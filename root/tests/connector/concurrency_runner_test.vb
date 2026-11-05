@@ -31,7 +31,7 @@ Public Class concurrency_runner_test
             Next
             concurrency_runner.execute(a)
             ' One thread may be stuck at the for loop in concurrency_runner.
-            assertion.more_or_equal(+max, Environment.ProcessorCount() - 1)
+            expectation.more_or_equal(+max, Environment.ProcessorCount() - 1)
         End If
         Return True
     End Function
