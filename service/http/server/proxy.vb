@@ -52,7 +52,6 @@ Public Module _proxy
                                    ByVal o As HttpListenerContext,
                                    ByVal comm As link_status) As event_comb
         Dim r As ref(Of HttpWebResponse) = Nothing
-        Dim cl As ref(Of Int64) = Nothing
         Dim ec As event_comb = Nothing
         Return New event_comb(
                         Function() As Boolean
@@ -75,6 +74,9 @@ Public Module _proxy
                                 Return waitfor(ec) AndAlso
                                        goto_next()
                             Else
+                                If Not ec.end_result() Then
+                                    i.Abort()
+                                End If
                                 r.close()
                                 o.Response().OutputStream().Close()
                                 o.Response().Close()
