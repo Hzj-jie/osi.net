@@ -15,16 +15,10 @@ Public NotInheritable Class url_path
                                  Optional ByVal e As Text.Encoding = Nothing) As Boolean
         result.renew()
         If Not request_absolute_path.null_or_empty() Then
-            Dim ss() As String = Nothing
-            ss = request_absolute_path.Split(path_separators, StringSplitOptions.RemoveEmptyEntries)
-            If isemptyarray(ss) Then
-                ' Odd. This should not happen.
-                Return False
-            Else
-                For i As Int32 = 0 To array_size_i(ss) - 1
-                    result.emplace_back(uri.path_encoder.decode(ss(i), e))
-                Next
-            End If
+            Dim ss() As String = request_absolute_path.Split(path_separators, StringSplitOptions.RemoveEmptyEntries)
+            For i As Int32 = 0 To array_size_i(ss) - 1
+                result.emplace_back(uri.path_encoder.decode(ss(i), e))
+            Next
         End If
         Return True
     End Function
