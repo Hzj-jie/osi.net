@@ -14,12 +14,12 @@ Public Structure singleentry
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function in_use() As Boolean
-        Return state = inuse
+        Return atomic.read(state) = inuse
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function not_in_use() As Boolean
-        Return state = free
+        Return atomic.read(state) = free
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
