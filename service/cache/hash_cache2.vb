@@ -111,7 +111,8 @@ Public Class hash_cache2(Of KEY_T As IComparable(Of KEY_T), VALUE_T, HASH_SIZE A
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  Return eva(value, r) AndAlso
+                                  Return ec.end_result() AndAlso
+                                         eva(value, r) AndAlso
                                          goto_end()
                               End Function)
     End Function
