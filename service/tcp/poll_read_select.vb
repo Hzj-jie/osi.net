@@ -70,23 +70,49 @@ Public NotInheritable Class poll_read_select
                                               assert(Not p.first Is Nothing)
                                               assert(Not p.first.first Is Nothing)
                                               If nowadays.milliseconds() < p.first.second Then
-                                                  v.Add(p.first.first.Client())
+                                                  Dim s As Socket = p.first.first.Client()
+                                                  Dim h As Int64 = npos
+                                                  Try
+                                                      If Not s Is Nothing Then
+                                                          h = s.handle_id()
+                                                      End If
+                                                  Catch
+                                                      h = npos
+                                                  End Try
+                                                  If h = npos Then
+                                                      Return True
+                                                  End If
+                                                  v.Add(s)
 #If DEBUG Then
-                                                  assert(m.find(p.first.first.handle_id()) = m.end())
+                                                  assert(m.find(h) = m.end())
 #End If
-                                                  m.emplace(p.first.first.handle_id(), p)
+                                                  m.emplace(h, p)
                                                   Return False
                                               Else
                                                   Return True
                                               End If
                                           End Function)
                                   If v.Count() > 0 Then
-                                      'the following logic will throw null reference exception
-                                      'if the TcpClient has been closed already.
-                                      Socket.Select(v, Nothing, Nothing, 0)
+                                      Try
+                                          Socket.Select(v, Nothing, Nothing, 0)
+                                      Catch
+                                          sync_select()
+                                          Return
+                                      End Try
                                       If v.Count() > 0 Then
                                           For Each i As Socket In v
-                                              [select](m(i.handle_id()))
+                                              Dim h As Int64 = npos
+                                              Try
+                                                  h = i.handle_id()
+                                              Catch
+                                                  h = npos
+                                              End Try
+                                              If h <> npos Then
+                                                  Dim it As map(Of Int64, pair(Of pair(Of TcpClient, Int64), Action)).iterator = m.find(h)
+                                                  If it <> m.end() Then
+                                                      [select]((+it).second)
+                                                  End If
+                                              End If
                                           Next
                                       End If
                                   End If
