@@ -63,8 +63,7 @@ Public NotInheritable Class slimqless2_runner
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function stopped() As Boolean
-        Return (t.ThreadState() = ThreadState.Aborted OrElse
-                t.ThreadState() = ThreadState.Stopped) AndAlso
+        Return ((t.ThreadState() And (ThreadState.Aborted Or ThreadState.Stopped)) <> 0) AndAlso
                assert(s.in_use())
     End Function
 
