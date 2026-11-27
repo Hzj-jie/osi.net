@@ -64,12 +64,16 @@ Public Class hashmapless(Of KEY_T As IComparable(Of KEY_T),
 
     Private Function empty(ByVal i As UInt32) As Boolean
         assert(valid_index(i))
-        Return data(CInt(i)).empty()
+        Using scoped_lock(i)
+            Return data(CInt(i)).empty()
+        End Using
     End Function
 
     Public Sub clear()
-        For i As Int32 = 0 To CInt(hash_size) - 1
-            data(i).clear()
+        For i As UInt32 = 0 To hash_size - uint32_1
+            Using scoped_lock(i)
+                data(CInt(i)).clear()
+            End Using
         Next
     End Sub
 
@@ -127,16 +131,12 @@ Public Class hashmapless(Of KEY_T As IComparable(Of KEY_T),
         assert(Not f Is Nothing)
         Dim index As UInt32 = index_of_key(k)
         Dim d As unordered_map(Of KEY_T, VALUE_T) = data(CInt(index))
-        While False
-            Using scoped_lock(index)
-                Dim work As unordered_map(Of KEY_T, VALUE_T).iterator = d.find(k)
-                If work = d.end() Then
-                    Exit While
-                End If
-                Dim r As pair(Of VALUE_T, Boolean) = pair.emplace_of((+work).second, False)
-                Return r
-            End Using
-        End While
+        Using scoped_lock(index)
+            Dim work As unordered_map(Of KEY_T, VALUE_T).iterator = d.find(k)
+            If work <> d.end() Then
+                Return pair.emplace_of((+work).second, False)
+            End If
+        End Using
         Return emplace(k, f())
     End Function
 
@@ -161,23 +161,38 @@ Public Class hashmapless(Of KEY_T As IComparable(Of KEY_T),
         If other Is Nothing Then
             Return False
         End If
+        If object_compare(Me, other) = 0 Then
+            Return True
+        End If
         If hash_size = other.hash_size Then
             For i As UInt32 = 0 To hash_size - uint32_1
-                Using scoped_lock(i)
-                    Using other.scoped_lock(i)
-                        assert(data(CInt(i)).insert(other.data(CInt(i))))
-                    End Using
+                Dim bucket As unordered_map(Of KEY_T, VALUE_T) = Nothing
+                Using other.scoped_lock(i)
+                    If Not other.data(CInt(i)).empty() Then
+                        copy(bucket, other.data(CInt(i)))
+                    End If
                 End Using
+                If Not bucket Is Nothing Then
+                    Using scoped_lock(i)
+                        assert(data(CInt(i)).insert(bucket))
+                    End Using
+                End If
             Next
         Else
             For i As UInt32 = 0 To other.hash_size - uint32_1
+                Dim bucket As unordered_map(Of KEY_T, VALUE_T) = Nothing
                 Using other.scoped_lock(i)
-                    Dim it As unordered_map(Of KEY_T, VALUE_T).iterator = other.data(CInt(i)).begin()
-                    While it <> other.data(CInt(i)).end()
-                        insert((+it).first, (+it).second)
+                    If Not other.data(CInt(i)).empty() Then
+                        copy(bucket, other.data(CInt(i)))
+                    End If
+                End Using
+                If Not bucket Is Nothing Then
+                    Dim it As unordered_map(Of KEY_T, VALUE_T).iterator = bucket.begin()
+                    While it <> bucket.end()
+                        emplace((+it).first, (+it).second)
                         it += 1
                     End While
-                End Using
+                End If
             Next
         End If
         Return True
