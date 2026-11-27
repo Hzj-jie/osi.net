@@ -40,8 +40,6 @@ Public NotInheritable Class error_message
         If err_type <= error_type.first OrElse err_type >= error_type.last OrElse err_type = error_type.other Then
             If err_type_char = character.null Then
                 err_type_char = character.x
-            Else
-                err_type_char = err_type_char
             End If
         Else
             err_type_char = error_type_char(err_type)
