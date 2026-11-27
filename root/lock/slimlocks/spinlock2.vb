@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.Runtime.CompilerServices
 Imports System.Threading
+Imports osi.root.connector
 Imports osi.root.constants
 
 Namespace slimlock
@@ -25,13 +26,13 @@ Namespace slimlock
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Sub release() Implements islimlock.release
-            Interlocked.Decrement(v)
+            assert(Interlocked.Exchange(v, 0) = 1)
         End Sub
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Sub wait() Implements islimlock.wait
-            While Interlocked.Increment(v) <> 1
-                Interlocked.Decrement(v)
+            While Interlocked.CompareExchange(v, 1, 0) <> 0
+                Thread.SpinWait(1)
             End While
         End Sub
     End Structure
