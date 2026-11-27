@@ -7,6 +7,7 @@ Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
+Imports osi.root.utils
 
 Partial Public Class cluster
     Public Function read(ByVal buff() As Byte, Optional ByVal offset As UInt32 = 0) As event_comb
@@ -44,6 +45,7 @@ Partial Public Class cluster
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(r, buff) AndAlso
                                          goto_end()
                               End Function)
     End Function
