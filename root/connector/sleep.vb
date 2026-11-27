@@ -3,7 +3,6 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
-Imports System.DateTime
 Imports System.Threading
 Imports osi.root.constants
 Imports osi.root.delegates
@@ -11,12 +10,21 @@ Imports osi.root.delegates
 Public Module _sleep
     Public Sub measure_sleep(ByVal ms As Int32)
         If ms > 0 Then
-            Dim left As Int32 = CInt(Math.Ceiling(ms * measure_sleep_percentage))
-            Dim till As Int64 = Now().milliseconds() + left
+            Dim target As Int64 = CInt(Math.Ceiling(ms * measure_sleep_percentage))
+            Dim left As Int64 = target
+#If NET8_0_OR_GREATER Then
+            Dim till As Int64 = Environment.TickCount64() + target
             While left > 0
-                Thread.Sleep(left)
-                left = CInt(till - Now().milliseconds())
+                Thread.Sleep(CInt(left))
+                left = till - Environment.TickCount64()
             End While
+#Else
+            Dim sw As Diagnostics.Stopwatch = Diagnostics.Stopwatch.StartNew()
+            While left > 0
+                Thread.Sleep(CInt(left))
+                left = target - sw.ElapsedMilliseconds()
+            End While
+#End If
         ElseIf ms = 0 Then
             Thread.Sleep(0)
         End If
@@ -95,13 +103,21 @@ Public Module _sleep
                                           ByVal ms As Int64,
                                           ByVal timeout_ms As Int64) As Boolean
         assert(Not d Is Nothing)
-        Dim start_ms As Int64 = Now().milliseconds()
+#If NET8_0_OR_GREATER Then
+        Dim start_ms As Int64 = Environment.TickCount64()
+#Else
+        Dim sw As Diagnostics.Stopwatch = Diagnostics.Stopwatch.StartNew()
+#End If
         Dim timeouted As Boolean = False
         sleep_wait_when(Function(ByRef x) As Boolean
                             If Not d(x) Then
                                 Return False
                             End If
-                            If Now().milliseconds() - start_ms >= timeout_ms Then
+#If NET8_0_OR_GREATER Then
+                            If Environment.TickCount64() - start_ms >= timeout_ms Then
+#Else
+                            If sw.ElapsedMilliseconds() >= timeout_ms Then
+#End If
                                 timeouted = True
                                 Return False
                             End If
