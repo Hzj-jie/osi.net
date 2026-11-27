@@ -19,7 +19,7 @@
 
   <Import Project="..\..\..\root\root.utt.net8.props" />
   <Import Project="$(ServicePath)\commander\commander.net8.props" />
-  <Import Project="$(ServicePath)\convertor\convertor.net8.props" />
+  <Import Project="$(ServicePath)\convertor\convertor.net8.props" Condition="'$(ConvertorProps)'==''" />
   <Import Project="$(ServicePath)\tcp\tcp.net8.props" />
   <Import Project="$(ServicePath)\udp\udp.net8.props" />
   <Import Project="$(ServicePath)\http\http.net8.props" />

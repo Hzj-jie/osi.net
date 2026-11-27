@@ -20,5 +20,5 @@
   <Import Project="..\..\..\root\root.utt.net8.props" />
   <Import Project="$(ServicePath)\iosys\iosys.net8.props" />
   <Import Project="$(ServicePath)\http\http.net8.props" />
-  <Import Project="$(ServicePath)\resource\resource.net8.props" />
+  <Import Project="$(ServicePath)\resource\resource.net8.props" Condition="'$(ResourceProps)'==''" />
 </Project>

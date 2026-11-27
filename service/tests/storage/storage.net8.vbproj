@@ -21,5 +21,5 @@
   <Import Project="$(ServicePath)\storage\storage.net8.props" />
   <Import Project="$(ServicePath)\http\http.net8.props" />
   <Import Project="$(ServicePath)\tcp\tcp.net8.props" />
-  <Import Project="$(ServicePath)\argument\argument.net8.props" />
+  <Import Project="$(ServicePath)\argument\argument.net8.props" Condition="'$(ArgumentProps)'==''" />
 </Project>

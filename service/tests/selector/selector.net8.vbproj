@@ -19,5 +19,5 @@
 
   <Import Project="..\..\..\root\root.utt.net8.props" />
   <Import Project="$(ServicePath)\selector\selector.net8.props" />
-  <Import Project="$(ServicePath)\transmitter\transmitter.net8.props" />
+  <Import Project="$(ServicePath)\transmitter\transmitter.net8.props" Condition="'$(TransmitterProps)'==''" />
 </Project>
