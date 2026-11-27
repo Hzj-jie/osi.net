@@ -25,19 +25,19 @@ Public NotInheritable Class slimqless2(Of T)
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Sub mark_value_written()
-            assert(v = bw)
+            assert(atomic.read(v) = bw)
             atomic.eva(v, aw)
         End Sub
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Function value_written() As Boolean
             assert(not_no_value())
-            Return v = aw
+            Return atomic.read(v) = aw
         End Function
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Function not_no_value() As Boolean
-            Return v <> nv
+            Return atomic.read(v) <> nv
         End Function
     End Structure
 
@@ -70,9 +70,9 @@ Public NotInheritable Class slimqless2(Of T)
         Public Function run(ByRef e As slimqless2(Of T)) As Boolean Implements ifunc(Of slimqless2(Of T), Boolean).run
 #If DEBUG Then
             assert(Not e Is Nothing)
-            assert(Not e.e Is Nothing)
+            assert(Not atomic.read(e.e) Is Nothing)
 #End If
-            Return Not e.e.vs.mark_value_writting()
+            Return Not atomic.read(e.e).vs.mark_value_writting()
         End Function
     End Structure
 
@@ -80,7 +80,7 @@ Public NotInheritable Class slimqless2(Of T)
     Public Sub emplace(ByVal v As T)
         Dim ne As New node()
         wait_when(mark_value_writting_d.instance, Me)
-        Dim n As node = e
+        Dim n As node = atomic.read(e)
         atomic.eva(n.next, ne)
         atomic.eva(e, ne)
         n.v = v
@@ -101,13 +101,14 @@ Public NotInheritable Class slimqless2(Of T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function pop(ByRef o As T) As Boolean
         While True
-            Dim nf As node = f.next
+            Dim nf As node = atomic.read(f.next)
             assert(Not nf Is Nothing)
-            If nf Is e Then
+            If nf Is atomic.read(e) Then
                 Return False
             End If
-            assert(Not nf.next Is Nothing)
-            If atomic.compare_exchange(f.next, nf.next, nf) Then
+            Dim nfn As node = atomic.read(nf.next)
+            assert(Not nfn Is Nothing)
+            If atomic.compare_exchange(f.next, nfn, nf) Then
                 assert(nf.vs.not_no_value())
                 wait_when(wait_written_d.instance, nf.vs)
                 o = nf.v
@@ -128,8 +129,8 @@ Public NotInheritable Class slimqless2(Of T)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function pick(ByRef o As T) As Boolean
-        Dim nf As node = f.next
-        If nf Is e Then
+        Dim nf As node = atomic.read(f.next)
+        If nf Is atomic.read(e) Then
             Return False
         End If
         wait_when(wait_written_d.instance, nf.vs)
@@ -148,6 +149,6 @@ Public NotInheritable Class slimqless2(Of T)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function empty() As Boolean
-        Return f.next Is e
+        Return atomic.read(f.next) Is atomic.read(e)
     End Function
 End Class
