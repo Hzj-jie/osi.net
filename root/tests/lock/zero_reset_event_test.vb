@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Threading
 Imports osi.root.constants
 Imports osi.root.lock
 Imports osi.root.procedure
@@ -41,6 +42,27 @@ Public NotInheritable Class zero_reset_event_test
         End Using
         Using e As zero_reset_event = New zero_reset_event(1)
             assertion.is_false(e.wait(0))
+        End Using
+    End Sub
+
+    <test>
+    Private Shared Sub concurrent_increase_decrease_does_not_lose_wakeup()
+        Using e As zero_reset_event = New zero_reset_event(0)
+            Dim threads(3) As Thread
+            For t As Int32 = 0 To threads.Length() - 1
+                threads(t) = New Thread(Sub()
+                                            For i As Int32 = 0 To 10000
+                                                e.increase()
+                                                e.decrease()
+                                            Next
+                                        End Sub)
+                threads(t).Start()
+            Next
+            For Each th As Thread In threads
+                th.Join()
+            Next
+            assertion.is_true(e.is_zero())
+            assertion.is_true(e.wait(1000))
         End Using
     End Sub
 
