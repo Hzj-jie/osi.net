@@ -51,8 +51,8 @@ Partial Public Class bt(Of T)
     Private Shared Sub assert_structure(ByVal r As node, ByVal v As vector(Of node))
         assert(Not r Is Nothing)
         assert(Not v Is Nothing)
-        For i As UInt32 = 0 To v.size() - uint32_1
-            assert(object_compare(v(i), r) <> 0)
+        For i As Int32 = 0 To CInt(v.size()) - 1
+            assert(object_compare(v(CUInt(i)), r) <> 0)
         Next
         v.emplace_back(r)
         If r.has_left_child() Then
