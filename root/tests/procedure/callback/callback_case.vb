@@ -40,7 +40,8 @@ Friend NotInheritable Class callback_case
     Private Function create_callback_action() As callback_action
         Dim i As Int32 = rnd_int(0, 2)
         Dim start_ms As Int64 = 0
-        Dim rtn As callback_action = New callback_action(Function() As Boolean
+        Dim rtn As callback_action = Nothing
+        rtn = New callback_action(Function() As Boolean
                                                              If i = 0 Then
                                                                  wait()
                                                              End If
