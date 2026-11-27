@@ -11,14 +11,11 @@ Public Module _choose
             If count > (from >> 1) Then
                 count = from - count
             End If
-            Dim r As Int32 = 1
+            Dim r As Int64 = 1
             For i As Int32 = 0 To count - 1
-                r *= from - i
+                r = (r * (from - i)) \ (i + 1)
             Next
-            For i As Int32 = 2 To count
-                r \= i
-            Next
-            Return r
+            Return CInt(r)
         End If
     End Function
 

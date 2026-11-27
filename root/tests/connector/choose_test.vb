@@ -53,6 +53,8 @@ Public Class choose_test
     End Function
 
     Public Overrides Function run() As Boolean
+        assertion.equal(choose(7, 30), 2035800)
+        assertion.equal(choose(15, 33), 1037158320)
         For i As Int32 = 0 To 1024 - 1
             If Not success_case() Then
                 Return False
