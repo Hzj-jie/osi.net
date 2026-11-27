@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.lock
 Imports System.Threading
 
 Public NotInheritable Class one_off
@@ -38,19 +39,19 @@ Public NotInheritable Class one_off(Of T As Class)
     End Operator
 
     Public Function has() As Boolean
-        Return Not i Is Nothing
+        Return Not atomic.read(i) Is Nothing
     End Function
 
     Public Function [get](ByRef i As T) As Boolean
-        Dim x As T = Me.i
+        If atomic.read(Me.i) Is Nothing Then
+            Return False
+        End If
+        Dim x As T = Interlocked.Exchange(Me.i, Nothing)
         If x Is Nothing Then
             Return False
         End If
-        If Interlocked.CompareExchange(Me.i, Nothing, x) Is x Then
-            i = x
-            Return True
-        End If
-        Return False
+        i = x
+        Return True
     End Function
 
     Public Function [get]() As T
@@ -69,10 +70,6 @@ Public NotInheritable Class one_off(Of T As Class)
     End Operator
 
     Public Overrides Function ToString() As String
-        Dim x As T = Nothing
-        If [get](x) Then
-            Return x.ToString()
-        End If
-        Return Convert.ToString(x)
+        Return Convert.ToString(atomic.read(Me.i))
     End Function
 End Class

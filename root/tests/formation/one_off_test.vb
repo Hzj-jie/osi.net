@@ -86,7 +86,20 @@ Public NotInheritable Class one_off_test
         assert(mre.Reset())
     End Sub
 
+    Private Shared Sub tostring_does_not_consume()
+        Dim o As one_off(Of String) = one_off.[New]("hello")
+        assertion.equal(o.ToString(), "hello")
+        assertion.equal(o.ToString(), "hello")
+        assertion.is_true(o.has())
+        Dim v As String = Nothing
+        assertion.is_true(o.get(v))
+        assertion.equal(v, "hello")
+        assertion.is_false(o.has())
+        assertion.equal(o.ToString(), "")
+    End Sub
+
     Public Overrides Function run() As Boolean
+        tostring_does_not_consume()
         is_get = True
         run_case()
         is_get = False
