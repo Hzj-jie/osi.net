@@ -1,4 +1,5 @@
 
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.utt
 Imports osi.root.utils
@@ -57,7 +58,27 @@ Public Class time_test
                      AddressOf thisyear)
     End Function
 
+    Private Shared Function low_res_concurrent_revise() As Boolean
+        Dim threads(3) As Thread
+        For t As Int32 = 0 To threads.Length() - 1
+            Dim idx As Int32 = t
+            threads(t) = New Thread(Sub()
+                                        For i As Int32 = 0 To 20000
+                                            If idx = 0 AndAlso (i And 15) = 0 Then
+                                                low_res_ticks_retriever.force_revise()
+                                            End If
+                                            assertion.more(low_res_ticks_retriever.milliseconds(), 0)
+                                        Next
+                                    End Sub)
+            threads(t).Start()
+        Next
+        For Each th As Thread In threads
+            th.Join()
+        Next
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
-        Return this()
+        Return this() AndAlso low_res_concurrent_revise()
     End Function
 End Class
