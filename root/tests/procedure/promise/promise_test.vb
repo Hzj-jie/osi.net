@@ -178,6 +178,25 @@ Public NotInheritable Class promise_test
         Return True
     End Function
 
+    Private Shared Function callback_runs_outside_lock_case() As Boolean
+        Dim resolve_fn As Action(Of Object) = Nothing
+        Dim finished As Boolean = False
+        Dim p As promise = promise.of(Sub(ByVal resolve As Action(Of Object))
+                                          resolve_fn = resolve
+                                      End Sub).
+                                   then(Sub(ByVal v As Object)
+                                            Dim t As New Thread(Sub()
+                                                                    resolve_fn(2)
+                                                                End Sub)
+                                            t.Start()
+                                            assertion.is_true(t.Join(5000))
+                                            finished = True
+                                        End Sub)
+        resolve_fn(1)
+        assertion.is_true(finished)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_case() AndAlso
                chain_more_case() AndAlso
@@ -185,6 +204,7 @@ Public NotInheritable Class promise_test
                chain_more_rejects_case() AndAlso
                share_resolve_case() AndAlso
                return_result_case() AndAlso
-               return_promise_case()
+               return_promise_case() AndAlso
+               callback_runs_outside_lock_case()
     End Function
 End Class

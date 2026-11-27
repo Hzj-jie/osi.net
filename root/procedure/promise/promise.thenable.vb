@@ -38,51 +38,64 @@ Partial Public NotInheritable Class promise
                 p.then(AddressOf resolve, AddressOf reject)
                 Return
             End If
+            Dim cb As Action(Of Object) = Nothing
             SyncLock Me
                 If status <> status_t.pending Then
                     Return
                 End If
                 status = status_t.fulfilled
                 Me.result = result
-                execute_next()
+                If Not [next] Is Nothing Then
+                    cb = [next].first
+                End If
             End SyncLock
             trace_stop()
+            If Not cb Is Nothing Then
+                cb(result)
+            End If
         End Sub
 
         Public Sub reject(ByVal reason As Object)
+            Dim cb As Action(Of Object) = Nothing
             SyncLock Me
                 If status <> status_t.pending Then
                     Return
                 End If
                 status = status_t.rejected
                 Me.reason = reason
-                execute_next()
+                If Not [next] Is Nothing Then
+                    cb = [next].second
+                End If
             End SyncLock
             trace_stop()
+            If Not cb Is Nothing Then
+                cb(reason)
+            End If
         End Sub
 
         Public Sub [then](ByVal on_resolve As Action(Of Object), ByVal on_reject As Action(Of Object))
             assert(Not on_resolve Is Nothing)
             assert(Not on_reject Is Nothing)
+            Dim cb As Action(Of Object) = Nothing
+            Dim arg As Object = Nothing
             SyncLock Me
                 assert([next] Is Nothing)
                 [next] = const_pair.emplace_of(on_resolve, on_reject)
-                execute_next()
+                Select Case status
+                    Case status_t.pending
+                    Case status_t.fulfilled
+                        cb = on_resolve
+                        arg = result
+                    Case status_t.rejected
+                        cb = on_reject
+                        arg = reason
+                    Case Else
+                        assert(False)
+                End Select
             End SyncLock
-        End Sub
-
-        Private Sub execute_next()
-            If [next] Is Nothing OrElse status = status_t.pending Then
-                Return
+            If Not cb Is Nothing Then
+                cb(arg)
             End If
-            Select Case status
-                Case status_t.fulfilled
-                    [next].first(result)
-                Case status_t.rejected
-                    [next].second(reason)
-                Case Else
-                    assert(False)
-            End Select
         End Sub
     End Class
 
