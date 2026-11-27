@@ -14,31 +14,25 @@ Public Module b2stylec
     Public Sub main(ByVal args() As String)
         global_init.execute(global_init_level.functor)
         Dim source As String = Nothing
-        Dim text_output As TextWriter = Nothing
-        Dim binary_output As Stream = Nothing
+        Dim binary_output_path As String = Nothing
         If isemptyarray(args) Then
             source = Console.In().ReadToEnd()
-            text_output = Console.Out()
         ElseIf array_size(args) = 1 Then
             source = File.ReadAllText(args(0))
-            text_output = Console.Out()
         Else
             source = File.ReadAllText(args(0))
-            binary_output = New FileStream(args(1), FileMode.Create)
+            binary_output_path = args(1)
         End If
         Dim e As executor = Nothing
         assert(compiler.with_default_functions().compile(source, e))
-        If Not text_output Is Nothing Then
+        If binary_output_path Is Nothing Then
             Dim s As String = Nothing
             assert(e.export(s))
-            Using text_output
-                text_output.Write(s)
-            End Using
+            Console.Out().Write(s)
         Else
-            assert(Not binary_output Is Nothing)
             Dim b() As Byte = Nothing
             assert(e.export(b))
-            Using binary_output
+            Using binary_output As New FileStream(binary_output_path, FileMode.Create)
                 binary_output.Write(b, 0, array_size_i(b))
             End Using
         End If
