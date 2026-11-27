@@ -74,6 +74,14 @@ Public NotInheritable Class piece_test
         assertion.is_true(p.empty())
     End Sub
 
+    <test>
+    Private Shared Sub valid_overflow()
+        Dim b() As Byte = {1, 2, 3}
+        assertion.is_false(piece.valid(b, max_uint32, CUInt(2)))
+        assertion.is_false(piece.valid(b, CUInt(2), max_uint32))
+        assertion.is_true(piece.valid(b, CUInt(1), CUInt(2)))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

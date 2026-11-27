@@ -80,7 +80,10 @@ Public NotInheritable Class piece
     Public Shared Function valid(ByVal buff() As Byte,
                                  ByVal offset As UInt32,
                                  ByVal count As UInt32) As Boolean
-        Return array_size(buff) >= offset + count AndAlso offset <= max_int32 AndAlso count <= max_int32
+        Return offset <= max_int32 AndAlso
+               count <= max_int32 AndAlso
+               offset <= array_size(buff) AndAlso
+               count <= array_size(buff) - offset
     End Function
 
     Shared Sub New()
