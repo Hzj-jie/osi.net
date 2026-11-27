@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.utils
@@ -29,22 +33,27 @@ Namespace encrypt
                                 ByVal offset As UInt32,
                                 ByVal count As UInt32,
                                 ByRef o() As Byte) As Boolean Implements encryptor.decrypt
-            If array_size(i) < offset + count OrElse
+            If offset > array_size(i) OrElse
+               count > array_size(i) - offset OrElse
+               count > max_int32 OrElse
                isemptyarray(key) Then
                 Return False
-            Else
-                Dim ki As Int32 = 0
-                Dim kl As Int32 = array_size(key)
-                ReDim o(count - 1)
-                For j As UInt32 = 0 To count - 1
-                    o(j) = i(j + offset) Xor key(ki)
-                    ki += 1
-                    If ki = kl Then
-                        ki = 0
-                    End If
-                Next
+            End If
+            If count = 0 Then
+                ReDim o(-1)
                 Return True
             End If
+            Dim ki As Int32 = 0
+            Dim kl As Int32 = array_size_i(key)
+            ReDim o(CInt(count) - 1)
+            For j As Int32 = 0 To CInt(count) - 1
+                o(j) = i(j + CInt(offset)) Xor key(ki)
+                ki += 1
+                If ki = kl Then
+                    ki = 0
+                End If
+            Next
+            Return True
         End Function
 
         Public Function encrypt(ByVal key() As Byte,

@@ -44,6 +44,10 @@ Public Class encrypt_test
                         assertion.array_not_equal(encrypted, ori)
                     End If
                 End If
+                Dim empty_out() As Byte = Nothing
+                assertion.is_true(e.encrypt(key, ori, uint32_0, uint32_0, empty_out))
+                assertion.equal(array_size(empty_out), uint32_0)
+                assertion.is_false(e.encrypt(key, ori, max_uint32, CUInt(2), empty_out))
             End If
             Return True
         End Function
