@@ -159,8 +159,7 @@ Partial Public NotInheritable Class server
                                                            goto_next()
                                                 Else
                                                     assert(cc.decrement() >= 0)
-                                                    Return waitfor(over_max_connection_count_wait_time) AndAlso
-                                                           goto_next()
+                                                    Return waitfor(over_max_connection_count_wait_time)
                                                 End If
                                             Else
                                                 Return goto_end()

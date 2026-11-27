@@ -11,6 +11,7 @@ Imports osi.root.procedure
 Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.http
 Imports osi.service.transmitter
 
@@ -172,4 +173,67 @@ Public Class http_server_test
             Return MyBase.finish()
         End Function
     End Class
+End Class
+
+<test>
+Public NotInheritable Class http_server_max_connection_count_test
+    <test>
+    Private Shared Sub over_max_connection_count_does_not_underflow()
+        Dim port As UInt16 = rnd_port()
+        Dim s As New server(New server.configuration() With {
+            .ls = New link_status(seconds_to_milliseconds(5)),
+            .max_connection_count = 1
+        })
+        Dim handled As New atomic_int()
+        AddHandler http_listener_context_handle.[New](s).handle_context,
+            Sub(ByVal ctx As HttpListenerContext, ByRef ec As event_comb)
+                ec = New event_comb(Function() As Boolean
+                                        Return waitfor(50) AndAlso goto_next()
+                                    End Function,
+                                    Function() As Boolean
+                                        handled.increment()
+                                        ctx.Response().StatusCode() = HttpStatusCode.OK
+                                        ctx.Response().StatusDescription() = "OK"
+                                        Return goto_end()
+                                    End Function)
+            End Sub
+        If assertion.is_true(s.add_port(port)) AndAlso assertion.is_true(s.start()) Then
+            Try
+                Dim ecs(3) As event_comb
+                For i As Int32 = 0 To ecs.Length() - 1
+#Disable Warning SYSLIB0014
+                    Dim w As WebRequest = WebRequest.Create(strcat("http://localhost:", port, "/"))
+#Enable Warning SYSLIB0014
+                    Dim resp As New ref(Of WebResponse)()
+                    Dim req As event_comb = Nothing
+                    ecs(i) = New event_comb(Function() As Boolean
+                                                req = w.get_response(resp)
+                                                Return waitfor(req, seconds_to_milliseconds(5)) AndAlso goto_next()
+                                            End Function,
+                                            Function() As Boolean
+                                                If Not (+resp) Is Nothing Then
+                                                    resp.get().Close()
+                                                Else
+                                                    w.Abort()
+                                                End If
+                                                Return goto_end()
+                                            End Function)
+                    assert_begin(ecs(i))
+                Next
+                timeslice_sleep_wait_until(Function() As Boolean
+                                               For i As Int32 = 0 To ecs.Length() - 1
+                                                   If Not ecs(i).end() Then
+                                                       Return False
+                                                   End If
+                                               Next
+                                               Return True
+                                           End Function,
+                                           seconds_to_milliseconds(10))
+            Finally
+                s.stop(30)
+            End Try
+            assertion.equal(s.connection_count(), 0)
+            assertion.more(+handled, 0)
+        End If
+    End Sub
 End Class
