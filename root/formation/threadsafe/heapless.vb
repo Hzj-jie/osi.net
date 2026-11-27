@@ -38,7 +38,7 @@ Public NotInheritable Class heapless(Of T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function size() As UInt32
         '< 0 is in partial of pop operation
-        Dim v As Int32 = _size
+        Dim v As Int32 = atomic.read(_size)
         Return If(v < 0, uint32_0, CUInt(v))
     End Function
 
@@ -63,7 +63,12 @@ Public NotInheritable Class heapless(Of T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function pop(ByRef d As T) As Boolean
         If atomic.decrement(_size, 0) Then
-            Return assert(q.pop(d))
+            If Not q.pop(d) Then
+                Dim o As T = Nothing
+                wait_when(Function() Not q.pop(o))
+                d = o
+            End If
+            Return True
         End If
         Return False
     End Function
