@@ -108,14 +108,20 @@ Namespace primitive
         End Sub
 
         Public Sub advance_instruction_ref(ByVal v As Int64) Implements imitation.advance_instruction_ref
-            If v < 0 AndAlso -v > _instruction_ref Then
-                executor_stop_error.throw(executor.error_type.instruction_ref_overflow)
-                assert(False)
-                Return
-            End If
-            _instruction_ref = CULng(CLng(_instruction_ref) + v)
-            If _instruction_ref >= _instructions.size() Then
-                executor_stop_error.throw(executor.error_type.instruction_ref_overflow)
+            If v < 0 Then
+                If v = min_int64 OrElse CULng(-v) > _instruction_ref Then
+                    executor_stop_error.throw(executor.error_type.instruction_ref_overflow)
+                    assert(False)
+                    Return
+                End If
+                _instruction_ref -= CULng(-v)
+            ElseIf v > 0 Then
+                If CULng(v) >= _instructions.size() - _instruction_ref Then
+                    executor_stop_error.throw(executor.error_type.instruction_ref_overflow)
+                    assert(False)
+                    Return
+                End If
+                _instruction_ref += CULng(v)
             End If
         End Sub
 
@@ -238,18 +244,19 @@ Namespace primitive
                 assert(_instruction_ref >= 0 AndAlso _instruction_ref < _instructions.size())
                 Try
                     _instructions(CUInt(_instruction_ref)).execute(Me)
+                    If _stop OrElse _halt Then
+                        Exit While
+                    End If
+                    If _do_not_advance_instruction_ref Then
+                        _do_not_advance_instruction_ref = False
+                    Else
+                        ' Detect instruction_ref_overflow error.
+                        advance_instruction_ref(int64_1)
+                    End If
                 Catch ex As executor_stop_error
                     halt(ex)
-                End Try
-                If _stop OrElse _halt Then
                     Exit While
-                End If
-                If _do_not_advance_instruction_ref Then
-                    _do_not_advance_instruction_ref = False
-                Else
-                    ' Detect instruction_ref_overflow error.
-                    advance_instruction_ref(int64_1)
-                End If
+                End Try
             End While
         End Sub
 

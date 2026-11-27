@@ -93,11 +93,34 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function instruction_ref_overflow_case() As Boolean
+            Dim sim As New simulator()
+            assertion.is_true(sim.import("jump rel5"))
+            sim.execute()
+            assertion.is_true(sim.halt())
+            assertion.equal(sim.halt_error(), executor.error_type.instruction_ref_overflow)
+
+            Dim sim2 As New simulator()
+            assertion.is_true(sim2.import("push"))
+            assertion.equal(assertion.catch_thrown(Of executor_stop_error)(
+                                Sub()
+                                    sim2.advance_instruction_ref(min_int64)
+                                End Sub).error_type,
+                            executor.error_type.instruction_ref_overflow)
+            assertion.equal(assertion.catch_thrown(Of executor_stop_error)(
+                                Sub()
+                                    sim2.advance_instruction_ref(max_int64)
+                                End Sub).error_type,
+                            executor.error_type.instruction_ref_overflow)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
                    access_heap_case() AndAlso
-                   dealloc_case()
+                   dealloc_case() AndAlso
+                   instruction_ref_overflow_case()
         End Function
     End Class
 End Namespace
