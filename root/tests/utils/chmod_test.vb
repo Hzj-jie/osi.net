@@ -10,6 +10,7 @@ Imports osi.root.envs
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 
 Public NotInheritable Class chmod_test
     Inherits [case]
@@ -42,4 +43,31 @@ Public NotInheritable Class chmod_test
         End If
         Return True
     End Function
+End Class
+
+<test>
+Public NotInheritable Class chmod_exe_test
+    <test>
+    Private Shared Sub chmod_exe_keeps_owner_writable()
+        If Not os.is_nix Then
+            Return
+        End If
+        Dim file_name As String = Path.Combine(osi.root.utils.deploys.temp_folder, guid_str())
+        Try
+            File.WriteAllText(file_name, "v1")
+            assertion.is_true(chmod_exe(file_name))
+#If NET8_0_OR_GREATER Then
+            If Not OperatingSystem.IsWindows() Then
+                assertion.equal(File.GetUnixFileMode(file_name),
+                                UnixFileMode.UserRead Or UnixFileMode.UserWrite Or UnixFileMode.UserExecute)
+            End If
+#End If
+            File.WriteAllText(file_name, "v2")
+            assertion.equal(File.ReadAllText(file_name), "v2")
+        Finally
+            If File.Exists(file_name) Then
+                File.Delete(file_name)
+            End If
+        End Try
+    End Sub
 End Class

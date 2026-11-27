@@ -71,6 +71,6 @@ Public Module _chmod
     End Function
 
     Public Function chmod_exe(ByVal file As String) As Boolean
-        Return chmod(file, FilePermissions.S_IXUSR Or FilePermissions.S_IRUSR)
+        Return chmod(file, FilePermissions.S_IRWXU)
     End Function
 End Module
