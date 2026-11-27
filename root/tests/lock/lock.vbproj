@@ -88,6 +88,7 @@
     <Compile Include="rwlock_test.vb" />
     <Compile Include="singleentry_test.vb" />
     <Compile Include="slimlock_tests.vb" />
+    <Compile Include="spinwait_test.vb" />
     <Compile Include="synclock_test.vb" />
     <Compile Include="volatile_vs_memorybarrier_test.vb" />
     <Compile Include="zero_reset_event_test.vb" />

@@ -50,10 +50,14 @@ Public Module spinwait
         End If
 #If USE_BUILT_IN_YIELD Then
         Return Thread.Yield()
-#Else
-        Dim start_ms As Int64 = environment_milliseconds()
+#ElseIf NET8_0_OR_GREATER Then
+        Dim start_ms As Int64 = Environment.TickCount64()
         sleep(0)
-        Return (environment_milliseconds() - start_ms) >= 8 * timeslice_length_ms
+        Return (Environment.TickCount64() - start_ms) >= 8 * timeslice_length_ms
+#Else
+        Dim sw As Diagnostics.Stopwatch = Diagnostics.Stopwatch.StartNew()
+        sleep(0)
+        Return sw.ElapsedMilliseconds() >= 8 * timeslice_length_ms
 #End If
     End Function
 
@@ -70,9 +74,15 @@ Public Module spinwait
         End If
         wait_rounds = 0
         yield_times = 0
-        Dim startMs As Int64 = environment_milliseconds()
+#If NET8_0_OR_GREATER Then
+        Dim startMs As Int64 = Environment.TickCount64()
         Dim rtn As Boolean = d()
-        While (environment_milliseconds() - startMs) < ms AndAlso rtn
+        While (Environment.TickCount64() - startMs) < ms AndAlso rtn
+#Else
+        Dim sw As Diagnostics.Stopwatch = Diagnostics.Stopwatch.StartNew()
+        Dim rtn As Boolean = d()
+        While sw.ElapsedMilliseconds() < ms AndAlso rtn
+#End If
             If not_force_yield() Then
                 yield_times.self_unchecked_inc()
             End If
