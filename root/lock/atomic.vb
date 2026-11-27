@@ -117,7 +117,10 @@ Public NotInheritable Class atomic
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function read(ByRef i As Double) As Double
         Thread.MemoryBarrier()
-        Return Thread.VolatileRead(i)
+        If amd64 Then
+            Return Thread.VolatileRead(i)
+        End If
+        Return Interlocked.CompareExchange(i, 0, 0)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -131,18 +134,25 @@ Public NotInheritable Class atomic
     Public Shared Function read(Of T As Class)(ByRef i As T) As T
         'no support in .net framework for cpu <32 bit
         Thread.MemoryBarrier()
-        Return direct_cast(Of T)(Thread.VolatileRead(unref(i)))
+#If NET8_0_OR_GREATER Then
+        Return Volatile.Read(i)
+#Else
+        Return Interlocked.CompareExchange(i, Nothing, Nothing)
+#End If
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function increment(ByRef i As Int32, ByVal max As UInt32) As Boolean
-        Thread.MemoryBarrier()
-        If Interlocked.Increment(i) > max Then
-            Interlocked.Decrement(i)
-            Return False
-        End If
-        Thread.MemoryBarrier()
-        Return True
+        While True
+            Dim cur As Int32 = read(i)
+            If cur = max_int32 OrElse CLng(cur) + 1 > max Then
+                Return False
+            End If
+            If Interlocked.CompareExchange(i, cur + 1, cur) = cur Then
+                Return True
+            End If
+        End While
+        Return False
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -155,19 +165,21 @@ Public NotInheritable Class atomic
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function decrement(ByRef i As Int32, ByVal min As Int32) As Boolean
-        Thread.MemoryBarrier()
-        If Interlocked.Decrement(i) < min Then
-            Interlocked.Increment(i)
-            Return False
-        End If
-        Thread.MemoryBarrier()
-        Return True
+        While True
+            Dim cur As Int32 = read(i)
+            If cur = min_int32 OrElse cur - 1 < min Then
+                Return False
+            End If
+            If Interlocked.CompareExchange(i, cur - 1, cur) = cur Then
+                Return True
+            End If
+        End While
+        Return False
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function compare_exchange(ByRef i As Int32, ByVal v As Int32, ByVal cmp As Int32) As Boolean
-        Thread.MemoryBarrier()
-        If i = cmp Then
+        If read(i) = cmp Then
             Return Interlocked.CompareExchange(i, v, cmp) = cmp
         End If
         Return False
@@ -175,8 +187,7 @@ Public NotInheritable Class atomic
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function compare_exchange(Of T As Class)(ByRef i As T, ByVal v As T, ByVal cmp As T) As Boolean
-        Thread.MemoryBarrier()
-        If Object.ReferenceEquals(i, cmp) Then
+        If Object.ReferenceEquals(read(i), cmp) Then
             Return Object.ReferenceEquals(Interlocked.CompareExchange(i, v, cmp), cmp)
         End If
         Return False
@@ -184,25 +195,24 @@ Public NotInheritable Class atomic
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function clear_if_not_nothing(Of T As Class)(ByRef i As T, Optional ByRef o As T = Nothing) As Boolean
-        If i Is Nothing Then
+        If read(i) Is Nothing Then
             Return False
         End If
-        Thread.MemoryBarrier()
-        o = i
-        If o Is Nothing Then
+        Dim prev As T = Interlocked.Exchange(i, Nothing)
+        If prev Is Nothing Then
             Return False
         End If
-        Return Interlocked.CompareExchange(i, Nothing, o) Is o
+        o = prev
+        Return True
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function set_if_nothing(Of T As Class)(ByRef i As T,
                                                          ByVal n As T,
                                                          Optional ByVal destroy As Action(Of T) = Nothing) As Boolean
-        If Not i Is Nothing OrElse n Is Nothing Then
+        If Not read(i) Is Nothing OrElse n Is Nothing Then
             Return False
         End If
-        Thread.MemoryBarrier()
         If Interlocked.CompareExchange(i, n, Nothing) Is Nothing Then
             Return True
         End If
@@ -216,11 +226,10 @@ Public NotInheritable Class atomic
     Public Shared Function create_if_nothing(Of T As Class)(ByRef i As T,
                                                             ByVal ctor As Func(Of T),
                                                             Optional ByVal destroy As Action(Of T) = Nothing) As Boolean
-        If Not i Is Nothing Then
+        If Not read(i) Is Nothing Then
             Return False
         End If
         Dim v As T = ctor()
-        Thread.MemoryBarrier()
         If Interlocked.CompareExchange(i, v, Nothing) Is Nothing Then
             Return True
         End If
@@ -234,7 +243,7 @@ Public NotInheritable Class atomic
     Public Shared Function create_if_nothing(Of T As {Class, New}) _
                                             (ByRef i As T,
                                              Optional ByVal destroy As Action(Of T) = Nothing) As Boolean
-        If i Is Nothing Then
+        If read(i) Is Nothing Then
             Return create_if_nothing(i, Function() New T(), destroy)
         End If
         Return False
