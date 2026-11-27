@@ -23,7 +23,7 @@ Partial Public NotInheritable Class free_cluster
                                       Dim offset As UInt64 = 0
                                       For i As UInt32 = 0 To cs.size() - uint32_1
                                           offset += cs(i).used_bytes()
-                                          If offset > max_uint32 Then
+                                          If offset > max_int32 Then
                                               Return False
                                           End If
                                       Next
@@ -49,6 +49,39 @@ Partial Public NotInheritable Class free_cluster
                                   Else
                                       Return False
                                   End If
+                              End Function)
+    End Function
+
+    Private Function reclaim_clusters(ByVal cs As vector(Of cluster)) As event_comb
+        Dim ecs As vector(Of event_comb) = Nothing
+        Dim targets As vector(Of cluster) = Nothing
+        Return New event_comb(Function() As Boolean
+                                  If cs.null_or_empty() Then
+                                      Return goto_end()
+                                  End If
+                                  ecs = New vector(Of event_comb)()
+                                  targets = New vector(Of cluster)()
+                                  For i As UInt32 = 0 To cs.size() - uint32_1
+                                      If cs(i).free() Then
+                                          assert(fcs.push(cs(i)))
+                                      Else
+                                          targets.emplace_back(cs(i))
+                                          ecs.emplace_back(cs(i).delete())
+                                      End If
+                                  Next
+                                  If ecs.empty() Then
+                                      Return goto_end()
+                                  End If
+                                  Return waitfor(+ecs) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  For i As UInt32 = 0 To ecs.size() - uint32_1
+                                      If ecs(i).end_result() Then
+                                          assert(fcs.push(targets(i)))
+                                      End If
+                                  Next
+                                  Return goto_end()
                               End Function)
     End Function
 
@@ -118,7 +151,9 @@ Partial Public NotInheritable Class free_cluster
                                       Return waitfor(ecs) AndAlso
                                              goto_next()
                                   Else
-                                      Return False
+                                      ec = reclaim_clusters(cs)
+                                      Return waitfor(ec) AndAlso
+                                             goto_last()
                                   End If
                               End Function,
                               Function() As Boolean
@@ -127,13 +162,22 @@ Partial Public NotInheritable Class free_cluster
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
-                                      Return False
+                                      ec = reclaim_clusters(cs)
+                                      Return waitfor(ec) AndAlso
+                                             goto_last()
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(result, True) AndAlso
-                                         goto_end()
+                                  If ec.end_result() Then
+                                      Return eva(result, True) AndAlso
+                                             goto_end()
+                                  End If
+                                  ec = reclaim_clusters(cs)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  Return False
                               End Function)
     End Function
 
