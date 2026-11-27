@@ -158,22 +158,44 @@ Public Module _localfile
         Dim fs As IO.FileStream = Nothing
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  fs = New IO.FileStream(file,
-                                                         If(append, IO.FileMode.Append, IO.FileMode.Create),
-                                                         IO.FileAccess.Write,
-                                                         IO.FileShare.Read,
-                                                         buff_size,
-                                                         IO.FileOptions.Asynchronous Or
-                                                         IO.FileOptions.WriteThrough)
+                                  Try
+                                      fs = New IO.FileStream(file,
+                                                             If(append, IO.FileMode.Append, IO.FileMode.Create),
+                                                             IO.FileAccess.Write,
+                                                             IO.FileShare.Read,
+                                                             buff_size,
+                                                             IO.FileOptions.Asynchronous Or
+                                                             IO.FileOptions.WriteThrough)
+                                  Catch ex As Exception
+                                      raise_error(error_type.warning,
+                                                  "failed to open file ",
+                                                  file,
+                                                  " for write, ex ",
+                                                  ex.Message())
+                                      Return False
+                                  End Try
                                   ec = fs.send(value, 0, array_size(value))
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  fs.Flush()
-                                  fs.Close()
-                                  fs.Dispose()
-                                  Return ec.end_result() AndAlso
+                                  Dim ok As Boolean = ec.end_result()
+                                  Try
+                                      If ok Then
+                                          fs.Flush()
+                                      End If
+                                  Catch ex As Exception
+                                      raise_error(error_type.warning,
+                                                  "failed to flush file ",
+                                                  file,
+                                                  ", ex ",
+                                                  ex.Message())
+                                      ok = False
+                                  Finally
+                                      fs.Close()
+                                      fs.Dispose()
+                                  End Try
+                                  Return ok AndAlso
                                          eva(result, True) AndAlso
                                          goto_end()
                               End Function)
@@ -186,15 +208,36 @@ Public Module _localfile
         Dim r() As Byte = Nothing
         Dim rc As ref(Of UInt32) = Nothing
         Dim exp As UInt32 = 0
+        Dim read_total As UInt32 = 0
         Return New event_comb(Function() As Boolean
-                                  fs = New IO.FileStream(key,
-                                                         IO.FileMode.Open,
-                                                         IO.FileAccess.Read,
-                                                         IO.FileShare.Read,
-                                                         buff_size,
-                                                         IO.FileOptions.Asynchronous Or
-                                                         IO.FileOptions.SequentialScan)
-                                  exp = CUInt(fs.Length())
+                                  Dim len As Int64 = 0
+                                  Try
+                                      fs = New IO.FileStream(key,
+                                                             IO.FileMode.Open,
+                                                             IO.FileAccess.Read,
+                                                             IO.FileShare.Read,
+                                                             buff_size,
+                                                             IO.FileOptions.Asynchronous Or
+                                                             IO.FileOptions.SequentialScan)
+                                      len = fs.Length()
+                                  Catch ex As Exception
+                                      If Not fs Is Nothing Then
+                                          fs.Close()
+                                          fs.Dispose()
+                                      End If
+                                      raise_error(error_type.warning,
+                                                  "failed to open file ",
+                                                  key,
+                                                  " for read, ex ",
+                                                  ex.Message())
+                                      Return False
+                                  End Try
+                                  If len > max_int32 Then
+                                      fs.Close()
+                                      fs.Dispose()
+                                      Return False
+                                  End If
+                                  exp = CUInt(len)
                                   If exp = 0 Then
                                       fs.Close()
                                       fs.Dispose()
@@ -209,10 +252,20 @@ Public Module _localfile
                                   End If
                               End Function,
                               Function() As Boolean
+                                  If Not ec.end_result() OrElse (+rc) = 0 Then
+                                      fs.Close()
+                                      fs.Dispose()
+                                      Return False
+                                  End If
+                                  read_total += (+rc)
+                                  If read_total < exp Then
+                                      rc.clear()
+                                      ec = fs.receive(r, read_total, exp - read_total, rc)
+                                      Return waitfor(ec)
+                                  End If
                                   fs.Close()
                                   fs.Dispose()
-                                  Return ec.end_result() AndAlso
-                                         (+rc) = exp AndAlso
+                                  Return read_total = exp AndAlso
                                          eva(result, r) AndAlso
                                          goto_end()
                               End Function)
@@ -277,21 +330,26 @@ Public Module _localfile
 
     Public Function directory_size(ByVal path As String, ByVal result As ref(Of Int64)) As event_comb
         Dim r As Int64 = 0
+        Dim suc As Boolean = False
         Return New event_comb(Function() As Boolean
                                   Return waitfor(Sub()
-                                                     Dim fs() As String = Nothing
-                                                     fs = list_files(path)
+                                                     Dim fs() As String = list_files(path)
+                                                     If fs Is Nothing Then
+                                                         Return
+                                                     End If
                                                      For i As Int32 = 0 To array_size_i(fs) - 1
                                                          Dim s As Int64 = file_size(fs(i))
                                                          If s > 0 Then
                                                              r += s
                                                          End If
                                                      Next
+                                                     suc = True
                                                  End Sub) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  Return eva(result, r) AndAlso
+                                  Return suc AndAlso
+                                         eva(result, r) AndAlso
                                          goto_end()
                               End Function)
     End Function
