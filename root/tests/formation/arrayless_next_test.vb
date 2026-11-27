@@ -1,7 +1,9 @@
 
+Imports System.Threading
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.utt
 
 Public Class arrayless_next_test
@@ -19,6 +21,11 @@ Public Class arrayless_next_test
                                 size)
             current = Nothing
             assertion.is_false(a.next(p, v))
+            assertion.equal(a.created_count(), uint32_0)
+            current = New Object()
+            assertion.is_true(a.next(p, v))
+            assertion.equal(p, uint32_0)
+            assertion.reference_equal(v, current)
         End Using
         Using code_block
             Dim a As arrayless(Of Object) = arrayless.[New](Function(ByVal i As UInt32) As Object
@@ -62,8 +69,36 @@ Public Class arrayless_next_test
                value_type_never_fail_case(Of UInt32)()
     End Function
 
+    Private Shared Function zero_size_and_concurrent_erase_case() As Boolean
+        Dim empty As New arrayless(Of Object)(uint32_0)
+        assertion.equal(empty.size(), uint32_0)
+        assertion.equal(empty.created_count(), uint32_0)
+        Dim p As UInt32 = 0
+        Dim v As Object = Nothing
+        assertion.is_false(empty.next(p, v))
+        empty.clear()
+
+        Dim a As New arrayless(Of Object)(CUInt(4))
+        Dim done As New atomic_bool()
+        Dim eraser As New Thread(Sub()
+                                     While Not (+done)
+                                         a.erase(uint32_0)
+                                     End While
+                                 End Sub)
+        eraser.Start()
+        For i As Int32 = 0 To 20000
+            Dim o As Object = Nothing
+            assertion.is_true(a.[New](uint32_0, o))
+            assertion.is_not_null(o)
+        Next
+        done.set(True)
+        eraser.Join()
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return value_type_never_fail_case() AndAlso
-               alloc_fail_case()
+               alloc_fail_case() AndAlso
+               zero_size_and_concurrent_erase_case()
     End Function
 End Class

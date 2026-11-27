@@ -1,6 +1,7 @@
 
 Imports osi.root.constants
 Imports osi.root.connector
+Imports osi.root.lock
 Imports lock_t = osi.root.lock.slimlock.monitorlock
 
 Public NotInheritable Class arrayless
@@ -18,7 +19,7 @@ End Class
 
 Public Class arrayless(Of T)
     Private Structure slot
-        Public d As Boolean
+        Public d As Int32
         Public l As lock_t
         Public v As T
     End Structure
@@ -42,7 +43,7 @@ Public Class arrayless(Of T)
         Else
             Me.c = [New]
         End If
-        ReDim Me.a(size - uint32_1)
+        ReDim Me.a(CInt(size) - 1)
     End Sub
 
     Public Sub New(ByVal [New] As Func(Of T), ByVal size As UInt32)
@@ -54,8 +55,11 @@ Public Class arrayless(Of T)
     End Sub
 
     Public Sub clear()
-        For i As UInt32 = 0 To size() - uint32_1
-            a(i).d = False
+        For i As Int32 = 0 To CInt(size()) - 1
+            a(i).l.wait()
+            atomic.eva(a(i).d, 0)
+            a(i).v = Nothing
+            a(i).l.release()
         Next
     End Sub
 
@@ -65,8 +69,8 @@ Public Class arrayless(Of T)
 
     Public Function created_count() As UInt32
         Dim r As UInt32 = 0
-        For i As UInt32 = 0 To size() - uint32_1
-            If a(i).d Then
+        For i As Int32 = 0 To CInt(size()) - 1
+            If atomic.read(a(i).d) <> 0 Then
                 r += uint32_1
             End If
         Next
@@ -76,19 +80,20 @@ Public Class arrayless(Of T)
     ' Create a new instance in an empty slot by using @c, and set the new @id and @o. If there is no empty slot, this
     ' function returns false.
     Public Function [next](ByVal c As Func(Of UInt32, T), ByRef id As UInt32, ByRef o As T) As Boolean
-        For i As UInt32 = 0 To size() - uint32_1
-            If Not a(i).d Then
+        For i As Int32 = 0 To CInt(size()) - 1
+            If atomic.read(a(i).d) = 0 Then
                 Dim found As Boolean = False
                 a(i).l.wait()
-                If Not a(i).d Then
+                If atomic.read(a(i).d) = 0 Then
                     assert(Not c Is Nothing)
-                    a(i).v = nothrow(c, i)
-                    a(i).d = True
+                    Dim v As T = nothrow(c, CUInt(i))
                     ' We expect the [New] function returns a valid instance, otherwise it means the allocation failed.
-                    ' Note, if T is a value type, 'Not a(i).v Is Nothing' always returns true. Refer to nothing_test.
-                    If Not a(i).v Is Nothing Then
-                        id = i
-                        o = a(i).v
+                    ' Note, if T is a value type, 'Not v Is Nothing' always returns true. Refer to nothing_test.
+                    If Not v Is Nothing Then
+                        a(i).v = v
+                        atomic.eva(a(i).d, 1)
+                        id = CUInt(i)
+                        o = v
                         found = True
                     End If
                 End If
@@ -129,17 +134,15 @@ Public Class arrayless(Of T)
     ' in the range [0, #size()), this function returns false.
     Public Function [New](ByVal id As UInt32, ByVal c As Func(Of UInt32, T), ByRef o As T) As Boolean
         If id < size() Then
-            If Not a(id).d Then
-                a(id).l.wait()
-                If Not a(id).d Then
-                    assert(Not c Is Nothing)
-                    a(id).v = nothrow(c, id)
-                    a(id).d = True
-                End If
-                a(id).l.release()
+            Dim idx As Int32 = CInt(id)
+            a(idx).l.wait()
+            If atomic.read(a(idx).d) = 0 Then
+                assert(Not c Is Nothing)
+                a(idx).v = nothrow(c, id)
+                atomic.eva(a(idx).d, 1)
             End If
-            assert(a(id).d)
-            o = a(id).v
+            o = a(idx).v
+            a(idx).l.release()
             Return True
         Else
             Return False
@@ -172,7 +175,7 @@ Public Class arrayless(Of T)
 
     Public Function has(ByVal id As UInt32, ByRef o As Boolean) As Boolean
         If id < size() Then
-            o = a(id).d
+            o = (atomic.read(a(CInt(id)).d) <> 0)
             Return True
         Else
             Return False
@@ -188,18 +191,19 @@ Public Class arrayless(Of T)
     ' Returns true if id < size() and a(id) has been created.
     Public Function [get](ByVal id As UInt32, ByRef o As T) As Boolean
         If id < size() Then
-            If Not a(id).d Then
+            Dim idx As Int32 = CInt(id)
+            If atomic.read(a(idx).d) = 0 Then
                 Return False
             Else
                 Dim r As Boolean = False
-                a(id).l.wait()
-                If a(id).d Then
-                    o = a(id).v
+                a(idx).l.wait()
+                If atomic.read(a(idx).d) <> 0 Then
+                    o = a(idx).v
                     r = True
                 Else
                     r = False
                 End If
-                a(id).l.release()
+                a(idx).l.release()
                 Return r
             End If
         Else
@@ -217,19 +221,20 @@ Public Class arrayless(Of T)
 
     Public Function [erase](ByVal id As UInt32) As Boolean
         If id < size() Then
-            If Not a(id).d Then
+            Dim idx As Int32 = CInt(id)
+            If atomic.read(a(idx).d) = 0 Then
                 Return False
             Else
                 Dim r As Boolean = False
-                a(id).l.wait()
-                If a(id).d Then
-                    a(id).d = False
-                    a(id).v = Nothing
+                a(idx).l.wait()
+                If atomic.read(a(idx).d) <> 0 Then
+                    atomic.eva(a(idx).d, 0)
+                    a(idx).v = Nothing
                     r = True
                 Else
                     r = False
                 End If
-                a(id).l.release()
+                a(idx).l.release()
                 Return r
             End If
         Else
