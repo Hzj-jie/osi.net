@@ -37,23 +37,28 @@ Partial Public Class client_flow_adapter
             Return sync_async(Function() As Boolean
                                   If Not c.alive() OrElse
                                      single_send_size = 0 OrElse
-                                     array_size(buff) < offset + count Then
+                                     offset > array_size(buff) OrElse
+                                     count > array_size(buff) - offset Then
                                       Return False
                                   ElseIf count = 0 Then
-                                      Return True
+                                      Return eva(sent, uint32_0)
                                   ElseIf c.poll_write() Then
                                       Dim size As UInt32 = min(count, single_send_size)
                                       assert(size > 0)
+                                      Dim s As Int32 = 0
                                       Try
-                                          assert(c.Client().Send(buff,
-                                                                 CInt(offset),
-                                                                 CInt(size),
-                                                                 SocketFlags.None) = size)
+                                          s = c.Client().Send(buff,
+                                                              CInt(offset),
+                                                              CInt(size),
+                                                              SocketFlags.None)
                                       Catch
                                           Return False
                                       End Try
-                                      timeout.update_send(size)
-                                      Return eva(sent, size)
+                                      If s <= 0 Then
+                                          Return False
+                                      End If
+                                      timeout.update_send(CUInt(s))
+                                      Return eva(sent, CUInt(s))
                                   Else
                                       Return Not timeout.send_timeout() AndAlso eva(sent, uint32_0)
                                   End If
@@ -67,10 +72,11 @@ Partial Public Class client_flow_adapter
             Return sync_async(Function() As Boolean
                                   If Not c.alive() Then
                                       Return False
-                                  ElseIf array_size(buff) < offset + count Then
+                                  ElseIf offset > array_size(buff) OrElse
+                                         count > array_size(buff) - offset Then
                                       Return False
                                   ElseIf count = 0 Then
-                                      Return True
+                                      Return eva(result, uint32_0)
                                   Else
                                       Dim b As Int32 = c.buffered_bytes()
                                       If b < 0 Then
@@ -78,16 +84,20 @@ Partial Public Class client_flow_adapter
                                       ElseIf b > 0 Then
                                           Dim size As UInt32 = min(count, CUInt(b))
                                           assert(size > 0)
+                                          Dim r As Int32 = 0
                                           Try
-                                              assert(c.Client().Receive(buff,
-                                                                        CInt(offset),
-                                                                        CInt(size),
-                                                                        SocketFlags.None) = size)
+                                              r = c.Client().Receive(buff,
+                                                                     CInt(offset),
+                                                                     CInt(size),
+                                                                     SocketFlags.None)
                                           Catch
                                               Return False
                                           End Try
-                                          timeout.update_receive(size)
-                                          Return eva(result, size)
+                                          If r <= 0 Then
+                                              Return False
+                                          End If
+                                          timeout.update_receive(CUInt(r))
+                                          Return eva(result, CUInt(r))
                                       Else
                                           Return Not timeout.receive_timeout() AndAlso eva(result, uint32_0)
                                       End If
