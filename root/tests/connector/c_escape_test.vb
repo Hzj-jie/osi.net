@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Text
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.utt
@@ -67,6 +68,13 @@ Public NotInheritable Class c_escape_test
                     assertion.equal(escaped, mapping(i, 0))
                 End If
             Next
+
+            Dim sb As New StringBuilder("____")
+            assertion.is_true("xx\n".c_unescape(CUInt(2), sb))
+            assertion.equal(sb(0), character.newline)
+            assertion.is_false("xx".c_unescape(CUInt(3), sb))
+            Dim buff_start As UInt32 = CUInt(5)
+            assertion.is_false("xx".c_escape(CUInt(0), sb, buff_start))
             Return True
         End Function
     End Class

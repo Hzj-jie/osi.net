@@ -153,7 +153,7 @@ Public Module _c_escape
                                            ByVal str_start As UInt32,
                                            ByVal buff As StringBuilder,
                                            ByRef buff_start As UInt32) As Boolean
-        If strlen(s) < str_start Then
+        If strlen(s) < str_start OrElse strlen(buff) < buff_start Then
             Return False
         End If
         Return c_escape(s, str_start, strlen(s) - str_start, buff, buff_start, strlen(buff) - buff_start)
@@ -413,7 +413,10 @@ Public Module _c_escape
     <Extension()> Public Function c_unescape(ByVal s As String,
                                              ByVal str_start As UInt32,
                                              ByVal buff As StringBuilder) As Boolean
-        Return c_unescape(s, str_start, strlen(s), buff, 0, strlen(buff))
+        If strlen(s) < str_start Then
+            Return False
+        End If
+        Return c_unescape(s, str_start, strlen(s) - str_start, buff, 0, strlen(buff))
     End Function
 
     <Extension()> Public Function c_unescape(ByVal s As String,
