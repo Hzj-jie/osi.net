@@ -20,6 +20,7 @@ Public NotInheritable Class connectivity
     End Enum
 
     Public Shared ReadOnly golden_hosts As const_array(Of String)
+    Private Shared ReadOnly sync As New Object()
     Private Shared l_result As result_t
     Private Shared l_ms As Int64
 
@@ -63,12 +64,18 @@ Public NotInheritable Class connectivity
                                                constants.default_connectivity_expiration_time_ms) As event_comb
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  If nowadays.low_res_milliseconds() - last_check_ms() >= last_result_expiration_ms Then
+                                  Dim cached_result As result_t = result_t.fail
+                                  Dim cached_ms As Int64 = 0
+                                  SyncLock sync
+                                      cached_result = l_result
+                                      cached_ms = l_ms
+                                  End SyncLock
+                                  If nowadays.milliseconds() - cached_ms >= last_result_expiration_ms Then
                                       ec = check(result)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End If
-                                  Return eva(result, last_check_result()) AndAlso
+                                  Return eva(result, cached_result) AndAlso
                                              goto_end()
                               End Function,
                               Function() As Boolean
@@ -89,8 +96,10 @@ Public NotInheritable Class connectivity
                                   If Not ec.end_result() Then
                                       Return False
                                   End If
-                                  l_result = +result
-                                  l_ms = nowadays.milliseconds()
+                                  SyncLock sync
+                                      l_result = +result
+                                      l_ms = nowadays.milliseconds()
+                                  End SyncLock
                                   Return goto_end()
                               End Function)
     End Function
@@ -127,6 +136,8 @@ Public NotInheritable Class connectivity
                                   If r_at Then
                                       If a_at Then
                                           res = result_t.accessible
+                                      ElseIf a_af Then
+                                          res = result_t.dns_resolvable
                                       Else
                                           res = result_t.partial_accessible
                                       End If
@@ -170,6 +181,7 @@ Public NotInheritable Class connectivity
         assert(Not dns_resolve_result Is Nothing)
         assert(Not access_result Is Nothing)
         Dim ec As event_comb = Nothing
+        Dim resp As ref(Of Net.WebResponse) = Nothing
         Return New event_comb(Function() As Boolean
                                   dns_resolve_result.set(False)
                                   access_result.set(False)
@@ -183,14 +195,17 @@ Public NotInheritable Class connectivity
                                       Return goto_end()
                                   End If
                                   dns_resolve_result.set(True)
+                                  resp = New ref(Of Net.WebResponse)()
 #Disable Warning SYSLIB0014
-                                  ec = Net.WebRequest.Create(strcat("http://", host)).get_response(
-                                           New ref(Of Net.WebResponse)())
+                                  ec = Net.WebRequest.Create(strcat("http://", host)).get_response(resp)
 #Enable Warning SYSLIB0014
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
+                                  If Not (+resp) Is Nothing Then
+                                      resp.get().Close()
+                                  End If
                                   If Not ec.end_result() Then
                                       raise_error(error_type.warning, "Failed to request http host of ", host)
                                   End If
@@ -200,11 +215,15 @@ Public NotInheritable Class connectivity
     End Function
 
     Public Shared Function last_check_result() As result_t
-        Return l_result
+        SyncLock sync
+            Return l_result
+        End SyncLock
     End Function
 
     Public Shared Function last_check_ms() As Int64
-        Return l_ms
+        SyncLock sync
+            Return l_ms
+        End SyncLock
     End Function
 
     Private Sub New()
