@@ -43,8 +43,6 @@ Partial Public NotInheritable Class logic
                 Me.ref = is_ref_type(type)
                 If Me.ref Then
                     type = type.Remove(type.Length() - 1)
-                Else
-                    type = type
                 End If
                 Me._type = type.Trim()
             End Sub
