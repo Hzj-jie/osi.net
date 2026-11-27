@@ -144,6 +144,7 @@ Public Module _console
                                                                (CShort(c.G) - g).power_2() +
                                                                (CShort(c.B) - b).power_2()
                                               If d = 0 OrElse d < min_d Then
+                                                  min_d = d
                                                   min_c = cc
                                                   If d = 0 Then
                                                       break_lambda.at_here()
