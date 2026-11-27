@@ -33,6 +33,8 @@ Public Class isolate_case_wrapper
         _assertion_failures = New atomic_int()
         _unsatisfied_expectations = New atomic_int()
         _assert_death_msg = New StringBuilder()
+        AddHandler receive_output, AddressOf received
+        AddHandler receive_error, AddressOf received
     End Sub
 
     Public Sub New(ByVal c As commandline_specified_case_wrapper, Optional ByVal timeout_ms As Int64 = -1)
@@ -47,8 +49,11 @@ Public Class isolate_case_wrapper
         If Not MyBase.prepare() Then
             Return False
         End If
-        _case_started = False
-        _case_finished = False
+        SyncLock _assert_death_msg
+            _assert_death_msg.Clear()
+            _case_started = False
+            _case_finished = False
+        End SyncLock
         _assertion_failures.set(0)
         _unsatisfied_expectations.set(0)
         Return True
@@ -59,20 +64,26 @@ Public Class isolate_case_wrapper
             ' Forward the output into the log of the main process.
             raise_error("isolate_case_wrapper received: ", s)
         End If
-        If Not _assert_death_msg.empty() Then
-            _assert_death_msg.AppendLine(s)
-        End If
-        If error_message.is_message_line(s, error_type.critical, character.null) Then
-            _assert_death_msg.AppendLine(s)
-            Return
-        End If
+        SyncLock _assert_death_msg
+            If Not _assert_death_msg.empty() Then
+                _assert_death_msg.AppendLine(s)
+            End If
+            If error_message.is_message_line(s, error_type.critical, character.null) Then
+                _assert_death_msg.AppendLine(s)
+                Return
+            End If
+        End SyncLock
         If Not error_message.is_message_line(s, error_type.other, constants.utt.errortype_char) Then
             Return
         End If
         If s.Contains(String.Concat(", start running ", c.full_name)) Then
-            _case_started = True
+            SyncLock _assert_death_msg
+                _case_started = True
+            End SyncLock
         ElseIf s.Contains(String.Concat(", finish running ", c.full_name)) Then
-            _case_finished = True
+            SyncLock _assert_death_msg
+                _case_finished = True
+            End SyncLock
         ElseIf s.Contains(" assertion failure, ") Then
             ' cover both "] - assertion failure, " and " assertion failure, " from event_comb_case.
             _assertion_failures.increment()
@@ -85,8 +96,6 @@ Public Class isolate_case_wrapper
         p.start_info().EnvironmentVariables()("no_file_log") = "1"
         p.start_info().EnvironmentVariables()("utt_report_case_name") = "1"
         p.start_info().EnvironmentVariables()("strong_assert") = "1"
-        AddHandler receive_output, AddressOf received
-        AddHandler receive_error, AddressOf received
         Return MyBase.init_process(p)
     End Function
 
@@ -96,8 +105,8 @@ Public Class isolate_case_wrapper
 
     Protected Overridable Function check_results() As Boolean
         ' Note, assertion failures from sub process may be expected.
-        Return assertion.is_true(_case_started, "case_started") And
-               assertion.is_true(_case_finished, "case_ended") And
+        Return assertion.is_true(case_started(), "case_started") And
+               assertion.is_true(case_finished(), "case_ended") And
                _assertion_failures.get() = 0
     End Function
 
@@ -106,11 +115,15 @@ Public Class isolate_case_wrapper
     End Function
 
     Public Function case_started() As Boolean
-        Return _case_started
+        SyncLock _assert_death_msg
+            Return _case_started
+        End SyncLock
     End Function
 
     Public Function case_finished() As Boolean
-        Return _case_finished
+        SyncLock _assert_death_msg
+            Return _case_finished
+        End SyncLock
     End Function
 
     Public Function assertion_failures() As UInt32
@@ -122,6 +135,8 @@ Public Class isolate_case_wrapper
     End Function
 
     Public Function assert_death_msg() As String
-        Return _assert_death_msg.ToString()
+        SyncLock _assert_death_msg
+            Return _assert_death_msg.ToString()
+        End SyncLock
     End Function
 End Class

@@ -43,10 +43,12 @@ Public NotInheritable Class isolate_case_wrapper_test
         Next
         For i As Int32 = 0 To dead_cases.array_size_i() - 1
             Dim c As isolate_case_wrapper = dead_cases(i)
-            assertion.is_true(c.prepare())
-            assertion.is_true(c.run())
-            assertion.is_true(c.finish())
-            assertion.is_true(c.assert_death_msg().Contains(type_info(Of assert_failed_case).name))
+            For r As Int32 = 0 To 1
+                assertion.is_true(c.prepare())
+                assertion.is_true(c.run())
+                assertion.is_true(c.finish())
+                assertion.is_true(c.assert_death_msg().Contains(type_info(Of assert_failed_case).name))
+            Next
         Next
 
         Return True
