@@ -128,7 +128,8 @@ Partial Public Class cluster
                            ByVal count As UInt32) As event_comb
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  If array_size(buff) < offset + count OrElse
+                                  If offset > array_size(buff) OrElse
+                                     count > array_size(buff) - offset OrElse
                                      remain_bytes() < count Then
                                       Return False
                                   ElseIf count = 0 Then
@@ -160,7 +161,10 @@ Partial Public Class cluster
     End Function
 
     Public Function append(ByVal buff() As Byte, Optional ByVal offset As UInt32 = 0) As event_comb
-        Return append(buff, offset, array_size(buff))
+        If offset > array_size(buff) Then
+            Return event_comb.failed()
+        End If
+        Return append(buff, offset, array_size(buff) - offset)
     End Function
 
     Private Function enlarge_virtdisk() As event_comb

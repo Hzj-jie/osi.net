@@ -8,6 +8,7 @@ Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.storage
 
 Public Class free_cluster_test
@@ -255,4 +256,40 @@ Public Class free_cluster_test
                                   End If
                               End Function)
     End Function
+End Class
+
+<test>
+Public NotInheritable Class cluster_data_test
+    <test>
+    Private Shared Sub read_populates_ref_and_append_uses_remaining_length()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim c As New ref(Of cluster)()
+        Dim r As New ref(Of Byte())()
+        Dim ec As event_comb = Nothing
+        assertion.is_true(async_sync(New event_comb(Function() As Boolean
+                                                        ec = cluster.ctor(vd, 1, 64, c)
+                                                        Return waitfor(ec) AndAlso goto_next()
+                                                    End Function,
+                                                    Function() As Boolean
+                                                        assertion.is_true(ec.end_result())
+                                                        assertion.is_not_null(+c)
+                                                        ec = (+c).append(New Byte() {10, 20, 30, 40}, CUInt(2))
+                                                        Return waitfor(ec) AndAlso goto_next()
+                                                    End Function,
+                                                    Function() As Boolean
+                                                        assertion.is_true(ec.end_result())
+                                                        ec = (+c).append(New Byte() {10, 20}, CUInt(3))
+                                                        Return waitfor(ec) AndAlso goto_next()
+                                                    End Function,
+                                                    Function() As Boolean
+                                                        assertion.is_false(ec.end_result())
+                                                        ec = (+c).read(r)
+                                                        Return waitfor(ec) AndAlso goto_next()
+                                                    End Function,
+                                                    Function() As Boolean
+                                                        assertion.is_true(ec.end_result())
+                                                        assertion.array_equal(+r, New Byte() {30, 40})
+                                                        Return goto_end()
+                                                    End Function)))
+    End Sub
 End Class
