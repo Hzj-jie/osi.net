@@ -69,11 +69,34 @@ Friend NotInheritable Class big_uint_predefined_case
         Return True
     End Function
 
+    Private Shared Function case6() As Boolean
+        Dim z As New big_uint()
+        assertion.is_true(z.and(New big_uint(5)).is_zero())
+        assertion.is_true(z.or(New big_uint(5)).is_zero())
+        assertion.is_true(z.xor(New big_uint(5)).is_zero())
+
+        Dim m As New big_uint(max_uint32)
+        assertion.is_true(m.not().is_zero())
+        assertion.equal(m.bit_count(), uint64_0)
+
+        Dim b1 As New big_uint(&H80000000UI)
+        b1.setbit(0, False)
+        assertion.is_true(b1.is_zero())
+        assertion.equal(b1.bit_count(), uint64_0)
+
+        Dim b2 As New big_uint(1)
+        b2.setrbit(0, False)
+        assertion.is_true(b2.is_zero())
+        assertion.equal(b2.bit_count(), uint64_0)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return case1() AndAlso
                case2() AndAlso
                case3() AndAlso
                case4() AndAlso
-               case5()
+               case5() AndAlso
+               case6()
     End Function
 End Class

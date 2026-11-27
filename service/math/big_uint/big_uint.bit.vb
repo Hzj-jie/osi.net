@@ -63,7 +63,7 @@ Partial Public NotInheritable Class big_uint
     '1. if that is longer than me, ignore the overlength bits
     '2. if that is shorter than me, treat all the bits left as 0
     Private Function bit_wise_operation(ByVal that As big_uint, ByVal op As bit_wise_operator) As big_uint
-        If that Is Nothing Then
+        If that Is Nothing OrElse is_zero() Then
             Return Me
         End If
         For i As UInt32 = 0 To v.size() - uint32_1
@@ -97,6 +97,7 @@ Partial Public NotInheritable Class big_uint
             For i As UInt32 = 0 To v.size() - uint32_1
                 v.set(i, Not v.get(i))
             Next
+            remove_extra_blank()
         End If
         Return Me
     End Function
@@ -165,6 +166,9 @@ Partial Public NotInheritable Class big_uint
         Dim bi As Byte = 0
         bit_pos(pos, vi, bi)
         v.set(vi, v.get(vi).setbit(bi, value))
+        If Not value Then
+            remove_extra_blank()
+        End If
     End Sub
 
     <MethodImpl(math_debug.aggressive_inlining)>
@@ -183,6 +187,9 @@ Partial Public NotInheritable Class big_uint
         bit_rpos(pos, vi, bi, ov, value, False)
         If Not ov OrElse value Then
             v.set(vi, v.get(vi).setrbit(bi, value))
+            If Not value Then
+                remove_extra_blank()
+            End If
         End If
     End Sub
 
