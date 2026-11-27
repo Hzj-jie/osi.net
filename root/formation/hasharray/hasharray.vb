@@ -37,8 +37,8 @@ Partial Public Class hasharray(Of T,
                       ByVal c As UInt32)
 #If Not Performance Then
         assert(Not v.null_or_empty())
-        assert(v.size() = predefined_column_counts(c))
         assert(c < predefined_column_counts.size())
+        assert(v.size() = predefined_column_counts(c))
 #End If
         Me.v = v
         Me.s = s
