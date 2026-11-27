@@ -38,8 +38,11 @@ Public Module _console
 
     Public Sub write_console(ByVal s As String)
         lock_console_output()
-        Console.Write(s)
-        release_console_output()
+        Try
+            Console.Write(s)
+        Finally
+            release_console_output()
+        End Try
     End Sub
 
     Public Sub write_console(ByVal ParamArray s() As Object)
@@ -61,34 +64,36 @@ Public Module _console
             lock_console_output()
         End If
 
-        Dim l As Int32 = Console.CursorLeft()
-        Dim t As Int32 = Console.CursorTop()
-        If err Then
-            write_console_error(s)
-        Else
-            write_console(s)
-        End If
-        ' The last character in the line is ignored, otherwise the cursor will go to next line.
-        If Console.BufferWidth() > 0 AndAlso
-           strlen(s) Mod Console.BufferWidth() > 0 AndAlso
-           strlen(s) Mod Console.BufferWidth() < (Console.BufferWidth() - 1) Then
-            s = New String(character.blank, Console.BufferWidth() - (strlen_i(s) Mod Console.BufferWidth()) - 1)
+        Try
+            Dim l As Int32 = Console.CursorLeft()
+            Dim t As Int32 = Console.CursorTop()
             If err Then
                 write_console_error(s)
             Else
                 write_console(s)
             End If
-        End If
-        Try
-            Console.SetCursorPosition(l, t)
-        Catch
+            ' The last character in the line is ignored, otherwise the cursor will go to next line.
+            If Console.BufferWidth() > 0 AndAlso
+               strlen(s) Mod Console.BufferWidth() > 0 AndAlso
+               strlen(s) Mod Console.BufferWidth() < (Console.BufferWidth() - 1) Then
+                s = New String(character.blank, Console.BufferWidth() - (strlen_i(s) Mod Console.BufferWidth()) - 1)
+                If err Then
+                    write_console_error(s)
+                Else
+                    write_console(s)
+                End If
+            End If
+            Try
+                Console.SetCursorPosition(l, t)
+            Catch
+            End Try
+        Finally
+            If err Then
+                release_console_error_output()
+            Else
+                release_console_output()
+            End If
         End Try
-
-        If err Then
-            release_console_error_output()
-        Else
-            release_console_output()
-        End If
     End Sub
 
     Public Sub rewrite_console(ByVal s As String)
@@ -101,8 +106,11 @@ Public Module _console
 
     Public Sub write_console_error(ByVal s As String)
         lock_console_error_output()
-        Console.Error.Write(s)
-        release_console_error_output()
+        Try
+            Console.Error.Write(s)
+        Finally
+            release_console_error_output()
+        End Try
     End Sub
 
     Public Sub write_console_error(ByVal ParamArray s() As Object)
