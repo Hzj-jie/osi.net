@@ -17,7 +17,8 @@ Public Module _path_name
     Public Const subnode_property_name As String = magic_char + this_level_path
     Public Const properties_property_name As String = magic_char
     Public Const lock_property_name As String = magic_char
-    Private ReadOnly p As pather(Of _path_separators, _this_level_paths, _parent_level_paths)
+    Private ReadOnly p As pather(Of _path_separators, _this_level_paths, _parent_level_paths) =
+        pather(Of _path_separators, _this_level_paths, _parent_level_paths).[default]
 
     Private Class _path_separators
         Inherits _strings
