@@ -1,6 +1,8 @@
 ﻿
 ##DEFAULT TYPE npos_uint
 ##DEFAULT SIGNED_TYPE Int32
+##DEFAULT SIGNED_MAX max_int32
+##DEFAULT SIGNED_CAST CInt
 ##DEFAULT CAST CUInt
 ##DEFAULT ZERO uint32_0
 ##DEFAULT MAX max_uint32
@@ -172,8 +174,8 @@ Partial Public Structure ##TYPE##
     End Operator
 
     Public Shared Operator =(ByVal this As ##TYPE##, ByVal that As ##SIGNED_TYPE##) As Boolean
-        If that < 0 AndAlso this.npos() Then
-            Return True
+        If this.npos() OrElse that < 0 Then
+            Return this.npos() AndAlso that < 0
         End If
         Return this.raw_value() = ##CAST##(that)
     End Operator
@@ -230,9 +232,13 @@ Partial Public Structure ##TYPE##
     End Operator
 
     Public Shared Operator <(ByVal this As ##TYPE##, ByVal that As ##SIGNED_TYPE##) As Boolean
-        If that <= 0 OrElse
-           this.npos() OrElse
-           this.raw_value() >= max_int32 Then
+        If this.npos() Then
+            Return False
+        End If
+        If that < 0 Then
+            Return True
+        End If
+        If this.raw_value() >= ##CAST##(##SIGNED_MAX##) Then
             Return False
         End If
         Return this.raw_value() < ##CAST##(that)
@@ -242,7 +248,7 @@ Partial Public Structure ##TYPE##
         If that < 0 Then
             Return False
         End If
-        If this.npos() OrElse this.raw_value() > max_int32 Then
+        If this.npos() OrElse this.raw_value() > ##CAST##(##SIGNED_MAX##) Then
             Return True
         End If
         Return this.raw_value() > ##CAST##(that)
@@ -299,9 +305,10 @@ Partial Public Structure ##TYPE##
     End Operator
 
     Public Shared Operator <=(ByVal this As ##TYPE##, ByVal that As ##SIGNED_TYPE##) As Boolean
-        If that < 0 OrElse
-           this.npos() OrElse
-           this.raw_value() > max_int32 Then
+        If that < 0 Then
+            Return True
+        End If
+        If this.npos() OrElse this.raw_value() > ##CAST##(##SIGNED_MAX##) Then
             Return False
         End If
         Return this.raw_value() <= ##CAST##(that)
@@ -314,7 +321,7 @@ Partial Public Structure ##TYPE##
         If that < 0 Then
             Return False
         End If
-        If this.raw_value() >= max_int32 Then
+        If this.raw_value() >= ##CAST##(##SIGNED_MAX##) Then
             Return True
         End If
         Return this.raw_value() >= ##CAST##(that)
@@ -354,8 +361,8 @@ Partial Public Structure ##TYPE##
         If this.npos() Then
             Return constants.npos
         End If
-        assert(this.raw_value() <= max_int32)
-        Return CInt(this.raw_value())
+        assert(this.raw_value() <= ##CAST##(##SIGNED_MAX##))
+        Return ##SIGNED_CAST##(this.raw_value())
     End Operator
 
     Public Shared Widening Operator CType(ByVal this As ##TYPE##) As U##SIGNED_TYPE##
@@ -377,7 +384,7 @@ Partial Public Structure ##TYPE##
     End Function
 
     Public Function CompareTo(ByVal that As ##TYPE##) As Int32 Implements IComparable(Of ##TYPE##).CompareTo
-        If npos() = that.npos() Then
+        If npos() AndAlso that.npos() Then
             Return 0
         End If
         If npos() Then

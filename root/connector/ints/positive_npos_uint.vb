@@ -577,8 +577,8 @@ Partial Public Structure positive_npos_uint
     End Operator
 
     Public Shared Operator =(ByVal this As positive_npos_uint, ByVal that As Int32) As Boolean
-        If that < 0 AndAlso this.npos() Then
-            Return True
+        If this.npos() OrElse that < 0 Then
+            Return this.npos() AndAlso that < 0
         End If
         Return this.raw_value() = CUInt(that)
     End Operator
@@ -635,9 +635,13 @@ Partial Public Structure positive_npos_uint
     End Operator
 
     Public Shared Operator <(ByVal this As positive_npos_uint, ByVal that As Int32) As Boolean
-        If that <= 0 OrElse
-           this.npos() OrElse
-           this.raw_value() >= max_int32 Then
+        If this.npos() Then
+            Return False
+        End If
+        If that < 0 Then
+            Return True
+        End If
+        If this.raw_value() >= CUInt(max_int32) Then
             Return False
         End If
         Return this.raw_value() < CUInt(that)
@@ -647,7 +651,7 @@ Partial Public Structure positive_npos_uint
         If that < 0 Then
             Return False
         End If
-        If this.npos() OrElse this.raw_value() > max_int32 Then
+        If this.npos() OrElse this.raw_value() > CUInt(max_int32) Then
             Return True
         End If
         Return this.raw_value() > CUInt(that)
@@ -704,9 +708,10 @@ Partial Public Structure positive_npos_uint
     End Operator
 
     Public Shared Operator <=(ByVal this As positive_npos_uint, ByVal that As Int32) As Boolean
-        If that < 0 OrElse
-           this.npos() OrElse
-           this.raw_value() > max_int32 Then
+        If that < 0 Then
+            Return True
+        End If
+        If this.npos() OrElse this.raw_value() > CUInt(max_int32) Then
             Return False
         End If
         Return this.raw_value() <= CUInt(that)
@@ -719,7 +724,7 @@ Partial Public Structure positive_npos_uint
         If that < 0 Then
             Return False
         End If
-        If this.raw_value() >= max_int32 Then
+        If this.raw_value() >= CUInt(max_int32) Then
             Return True
         End If
         Return this.raw_value() >= CUInt(that)
@@ -759,7 +764,7 @@ Partial Public Structure positive_npos_uint
         If this.npos() Then
             Return constants.npos
         End If
-        assert(this.raw_value() <= max_int32)
+        assert(this.raw_value() <= CUInt(max_int32))
         Return CInt(this.raw_value())
     End Operator
 
@@ -783,7 +788,7 @@ Partial Public Structure positive_npos_uint
 
     Public Function CompareTo(ByVal that As positive_npos_uint) As Int32 _
         Implements IComparable(Of positive_npos_uint).CompareTo
-        If npos() = that.npos() Then
+        If npos() AndAlso that.npos() Then
             Return 0
         End If
         If npos() Then

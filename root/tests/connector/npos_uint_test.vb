@@ -31,10 +31,14 @@ Public Class npos_uint_test
             assertion.is_true(x >= max_uint32)
             assertion.is_false(x > min_int32)
             assertion.is_true(x >= min_int32)
+            assertion.is_false(x < min_int32)
+            assertion.is_true(x <= min_int32)
             assertion.is_true(max_uint32 < x)
             assertion.is_true(max_uint32 <= x)
             assertion.is_false(min_int32 < x)
             assertion.is_true(min_int32 <= x)
+            assertion.is_false(min_int32 > x)
+            assertion.is_true(min_int32 >= x)
         Else
             Dim z As New npos_uint(CUInt(y))
             assertion.is_true(x = z)
@@ -61,6 +65,8 @@ Public Class npos_uint_test
             End If
             assertion.is_false(x > min_int32)
             assertion.is_false(x >= min_int32)
+            assertion.is_true(x < min_int32)
+            assertion.is_true(x <= min_int32)
             assertion.is_false(max_uint32 < x)
             If y = max_uint32 Then
                 assertion.is_true(max_uint32 <= x)
@@ -69,6 +75,8 @@ Public Class npos_uint_test
             End If
             assertion.is_false(min_int32 < x)
             assertion.is_false(min_int32 <= x)
+            assertion.is_true(min_int32 > x)
+            assertion.is_true(min_int32 >= x)
         End If
         Return True
     End Function
@@ -111,4 +119,86 @@ Public Class npos_uint_test
         Return allocate_all() AndAlso
                compare_case()
     End Function
+End Class
+
+<attributes.test>
+Public NotInheritable Class npos_uint_ops_test
+    <attributes.test>
+    Private Shared Sub compare_to_distinguishes_finite_values()
+        Dim a As New npos_uint(CUInt(1))
+        Dim b As New npos_uint(CUInt(2))
+        Dim a2 As New npos_uint(CUInt(1))
+        assertion.equal(a.CompareTo(a2), 0)
+        assertion.less(a.CompareTo(b), 0)
+        assertion.more(b.CompareTo(a), 0)
+        assertion.less(b.CompareTo(npos_uint.inf), 0)
+        assertion.more(npos_uint.inf.CompareTo(b), 0)
+        assertion.equal(npos_uint.inf.CompareTo(npos_uint.inf), 0)
+        assertion.not_equal(a, b)
+        assertion.equal(a, a2)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub signed_comparisons_handle_negative_and_inf()
+        Dim f As New npos_uint(CUInt(5))
+        assertion.is_false(f = -1)
+        assertion.is_true(f <> -1)
+        assertion.is_true(f < -1)
+        assertion.is_true(f <= -1)
+        assertion.is_false(f > -1)
+        assertion.is_false(f >= -1)
+        assertion.is_true(f = 5)
+        assertion.is_false(f = 0)
+
+        Dim inf As npos_uint = npos_uint.inf
+        assertion.is_true(inf = -1)
+        assertion.is_false(inf <> -1)
+        assertion.is_false(inf = 0)
+        assertion.is_true(inf <> 0)
+        assertion.is_false(inf = 5)
+        assertion.is_false(inf < -1)
+        assertion.is_true(inf <= -1)
+        assertion.is_false(inf > -1)
+        assertion.is_true(inf >= -1)
+        assertion.is_true(inf > 0)
+        assertion.is_true(inf >= 0)
+        assertion.is_false(inf < 0)
+        assertion.is_false(inf <= 0)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub uint64_variants_support_values_above_max_int32()
+        Dim big As Int64 = CLng(max_int32) + 1000L
+        Dim big2 As Int64 = CLng(max_int32) + 2000L
+        Dim x As New npos_uint64(big)
+        Dim y As New npos_uint64(big2)
+        assertion.less(x.CompareTo(y), 0)
+        assertion.more(y.CompareTo(x), 0)
+        assertion.is_true(x = big)
+        assertion.is_true(x < big2)
+        assertion.is_true(x <= big2)
+        assertion.is_true(x <= big)
+        assertion.is_false(x > big2)
+        assertion.is_false(x >= big2)
+        assertion.is_true(y > big)
+        assertion.is_true(y >= big)
+        assertion.is_true(x < -1L)
+        assertion.is_true(x <= -1L)
+        assertion.is_false(x = -1L)
+        Dim casted As Int64 = x
+        assertion.equal(casted, big)
+
+        Dim s As New size_t_64(big)
+        Dim sc As Int64 = s
+        assertion.equal(sc, big)
+        assertion.is_true(s < big2)
+
+        Dim t As New timeout_ms_t(big)
+        Dim tc As Int64 = t
+        assertion.equal(tc, big)
+        assertion.is_true(t < big2)
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

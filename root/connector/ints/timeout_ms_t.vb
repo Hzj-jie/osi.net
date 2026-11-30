@@ -583,8 +583,8 @@ Partial Public Structure timeout_ms_t
     End Operator
 
     Public Shared Operator =(ByVal this As timeout_ms_t, ByVal that As Int64) As Boolean
-        If that < 0 AndAlso this.npos() Then
-            Return True
+        If this.npos() OrElse that < 0 Then
+            Return this.npos() AndAlso that < 0
         End If
         Return this.raw_value() = CULng(that)
     End Operator
@@ -641,9 +641,13 @@ Partial Public Structure timeout_ms_t
     End Operator
 
     Public Shared Operator <(ByVal this As timeout_ms_t, ByVal that As Int64) As Boolean
-        If that <= 0 OrElse
-           this.npos() OrElse
-           this.raw_value() >= max_int32 Then
+        If this.npos() Then
+            Return False
+        End If
+        If that < 0 Then
+            Return True
+        End If
+        If this.raw_value() >= CULng(max_int64) Then
             Return False
         End If
         Return this.raw_value() < CULng(that)
@@ -653,7 +657,7 @@ Partial Public Structure timeout_ms_t
         If that < 0 Then
             Return False
         End If
-        If this.npos() OrElse this.raw_value() > max_int32 Then
+        If this.npos() OrElse this.raw_value() > CULng(max_int64) Then
             Return True
         End If
         Return this.raw_value() > CULng(that)
@@ -710,9 +714,10 @@ Partial Public Structure timeout_ms_t
     End Operator
 
     Public Shared Operator <=(ByVal this As timeout_ms_t, ByVal that As Int64) As Boolean
-        If that < 0 OrElse
-           this.npos() OrElse
-           this.raw_value() > max_int32 Then
+        If that < 0 Then
+            Return True
+        End If
+        If this.npos() OrElse this.raw_value() > CULng(max_int64) Then
             Return False
         End If
         Return this.raw_value() <= CULng(that)
@@ -725,7 +730,7 @@ Partial Public Structure timeout_ms_t
         If that < 0 Then
             Return False
         End If
-        If this.raw_value() >= max_int32 Then
+        If this.raw_value() >= CULng(max_int64) Then
             Return True
         End If
         Return this.raw_value() >= CULng(that)
@@ -765,8 +770,8 @@ Partial Public Structure timeout_ms_t
         If this.npos() Then
             Return constants.npos
         End If
-        assert(this.raw_value() <= max_int32)
-        Return CInt(this.raw_value())
+        assert(this.raw_value() <= CULng(max_int64))
+        Return CLng(this.raw_value())
     End Operator
 
     Public Shared Widening Operator CType(ByVal this As timeout_ms_t) As UInt64
@@ -788,7 +793,7 @@ Partial Public Structure timeout_ms_t
     End Function
 
     Public Function CompareTo(ByVal that As timeout_ms_t) As Int32 Implements IComparable(Of timeout_ms_t).CompareTo
-        If npos() = that.npos() Then
+        If npos() AndAlso that.npos() Then
             Return 0
         End If
         If npos() Then
