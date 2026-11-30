@@ -257,6 +257,75 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "I42PI42PI7PI9313737")
     End Sub
 
+    <test>
+    Private Shared Sub dealloc_and_undefine_global_and_namespace_primitives()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "int g_ptr;", character.newline,
+                                   "int g_arr[2];", character.newline,
+                                   "int g_val;", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  ::int n_arr[2];", character.newline,
+                                   "  ::int n_val;", character.newline,
+                                   "  ::int n_unqual_arr[2];", character.newline,
+                                   "  ::int n_unqual_val;", character.newline,
+                                   "  ::void cleanup_unqualified() {", character.newline,
+                                   "    n_unqual_arr[0] = 66;", character.newline,
+                                   "    ::b2style::std_out(n_unqual_arr[0]);", character.newline,
+                                   "    dealloc(n_unqual_arr);", character.newline,
+                                   "    undefine(n_unqual_arr);", character.newline,
+                                   "    n_unqual_val = 77;", character.newline,
+                                   "    ::b2style::std_out(n_unqual_val);", character.newline,
+                                   "    undefine(n_unqual_val);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  {", character.newline,
+                                   "    int tmp[2];", character.newline,
+                                   "    tmp[0] = 11;", character.newline,
+                                   "    g_ptr = tmp;", character.newline,
+                                   "    undefine(tmp);", character.newline,
+                                   "  }", character.newline,
+                                   "  b2style::std_out(g_ptr[0]);", character.newline,
+                                   "  dealloc(g_ptr);", character.newline,
+                                   "  g_arr[0] = 22;", character.newline,
+                                   "  b2style::std_out(g_arr[0]);", character.newline,
+                                   "  dealloc(g_arr);", character.newline,
+                                   "  undefine(g_arr);", character.newline,
+                                   "  g_val = 33;", character.newline,
+                                   "  b2style::std_out(g_val);", character.newline,
+                                   "  undefine(g_val);", character.newline,
+                                   "  N::n_arr[0] = 44;", character.newline,
+                                   "  b2style::std_out(N::n_arr[0]);", character.newline,
+                                   "  dealloc(N::n_arr);", character.newline,
+                                   "  undefine(N::n_arr);", character.newline,
+                                   "  N::n_val = 55;", character.newline,
+                                   "  b2style::std_out(N::n_val);", character.newline,
+                                   "  undefine(N::n_val);", character.newline,
+                                   "  N::cleanup_unqualified();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "11223344556677")
+
+        Dim use_after_undefine As String = strcat("#include <b2style.h>", character.newline,
+                                                  "int g_val;", character.newline,
+                                                  "void main() {", character.newline,
+                                                  "  g_val = 1;", character.newline,
+                                                  "  undefine(g_val);", character.newline,
+                                                  "  g_val = 2;", character.newline,
+                                                  "}", character.newline)
+        Dim err_log As String = error_event.capture_log(
+                                    error_type.user,
+                                    Sub()
+                                        assertion.is_false(b3style.with_default_functions().compile(use_after_undefine, Nothing))
+                                    End Sub)
+        assertions.of(err_log).contains("g_val")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -197,7 +197,8 @@ Partial Public NotInheritable Class b3style
                                   assert(n.child_count() = 4)
                                   Dim name As String = scope.variable_name.of(n.child(2))
                                   Return struct.dealloc_from_heap(name, o) OrElse
-                                         builders.of_dealloc_heap(name).to(o)
+                                         (resolve_primitive_name(name) AndAlso
+                                          builders.of_dealloc_heap(name).to(o))
                               End Function).
                 with_delegate("undefine",
                               Function(ByVal n As typed_node, ByVal o As logic_writer) As Boolean
@@ -206,7 +207,8 @@ Partial Public NotInheritable Class b3style
                                   assert(n.child_count() = 4)
                                   Dim name As String = scope.variable_name.of(n.child(2))
                                   Return struct.undefine(name, o) OrElse
-                                         (builders.of_undefine(name).to(o) AndAlso
+                                         (resolve_primitive_name(name) AndAlso
+                                          builders.of_undefine(name).to(o) AndAlso
                                           scope.current().variables().undefine(name))
                               End Function).
                                             _
@@ -248,6 +250,19 @@ Partial Public NotInheritable Class b3style
                 with(code_gen.of_first_child(Of logic_writer)("type-name-with-comma")).
                 with(Of template_type_name)().
                 with(Of heap_struct_name)()
+        End Function
+
+        Private Shared Function resolve_primitive_name(ByRef name As String) As Boolean
+            If compiler.logic.variable.is_heap_name(name) Then
+                Return True
+            End If
+            Dim p As builders.parameter = Nothing
+            If Not scope.current().variables().resolve(name, p, Nothing) Then
+                Return False
+            End If
+            assert(Not p Is Nothing)
+            name = p.name
+            Return True
         End Function
     End Class
 End Class
