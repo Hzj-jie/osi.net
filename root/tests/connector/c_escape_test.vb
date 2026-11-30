@@ -83,6 +83,27 @@ Public NotInheritable Class c_escape_test
             assertion.is_false("xx".c_escape(uint32_0, uint32_1, sb, buff_start, max_uint32))
             assertion.is_false("xx".c_unescape(uint32_1, max_uint32, sb, buff_start, uint32_2))
             assertion.is_false("xx".c_unescape(uint32_0, uint32_1, sb, buff_start, max_uint32))
+
+            assertion.is_false("\u0041".c_unescape(uint32_0, CUInt(2), out_s))
+            assertion.is_false("\u0041".c_unescape(uint32_0, CUInt(4), out_s))
+            assertion.is_false("\u0041".c_unescape(uint32_0, CUInt(5), out_s))
+            assertion.is_false("\U00000041".c_unescape(uint32_0, CUInt(6), out_s))
+            assertion.is_false("\U00000041".c_unescape(uint32_0, CUInt(9), out_s))
+            assertion.is_false("\x41".c_unescape(uint32_0, CUInt(2), out_s))
+            assertion.is_false("\x41".c_unescape(uint32_0, CUInt(3), out_s))
+
+            assertion.is_true("\u0041xx".c_unescape(uint32_0, CUInt(6), out_s))
+            assertion.equal(out_s, "A")
+            assertion.is_true("zz\u0041xx".c_unescape(uint32_2, CUInt(6), out_s))
+            assertion.equal(out_s, "A")
+            assertion.is_true("\U00000041xx".c_unescape(uint32_0, CUInt(10), out_s))
+            assertion.equal(out_s, "A")
+            assertion.is_true("zz\U00000041xx".c_unescape(uint32_2, CUInt(10), out_s))
+            assertion.equal(out_s, "A")
+            assertion.is_true("\x41xx".c_unescape(uint32_0, CUInt(4), out_s))
+            assertion.equal(out_s, "A")
+            assertion.is_true("zz\x41xx".c_unescape(uint32_2, CUInt(4), out_s))
+            assertion.equal(out_s, "A")
             Return True
         End Function
     End Class

@@ -304,6 +304,9 @@ Public Module _c_escape
                         c = character.backspace
                     Case character.u
                         Const u_size As Int32 = 4
+                        If str_start + str_len - i - uint32_1 < CUInt(u_size) Then
+                            Return False
+                        End If
                         assert(s.hex_bytes_len(CInt(i) + 1, u_size) <= array_size(b))
                         If Not s.hex_bytes(CInt(i) + 1, u_size, b) OrElse
                                Not big_endian_bytes_char(b, c) Then
@@ -313,6 +316,9 @@ Public Module _c_escape
                     Case character._U
                         'this is not the same as c++11, since the char in .net is unicode 16 bits
                         Const U_size As Int32 = 8
+                        If str_start + str_len - i - uint32_1 < CUInt(U_size) Then
+                            Return False
+                        End If
                         assert(s.hex_bytes_len(CInt(i) + 1, U_size) <= array_size(b))
                         If Not s.hex_bytes(CInt(i) + 1, U_size, b) OrElse
                                Not big_endian_bytes_char(b, c) OrElse
@@ -322,6 +328,9 @@ Public Module _c_escape
                         i += CUInt(U_size)
                     Case character.x
                         Const x_size As Int32 = 2
+                        If str_start + str_len - i - uint32_1 < CUInt(x_size) Then
+                            Return False
+                        End If
                         assert(s.hex_bytes_len(CInt(i) + 1, x_size) <= array_size(b))
                         If Not s.hex_bytes(CInt(i) + 1, x_size, b) Then
                             Return False
