@@ -55,7 +55,9 @@ Public NotInheritable Class inject_constructor(Of T)
         Dim objs() As Object = Nothing
         ReDim objs(array_size_i(args) - 1)
         For i As Int32 = 0 To array_size_i(args) - 1
-            objs(i) = type_string_serializer.r.from_str(info.GetParameters()(i).ParameterType(), args(i))
+            If Not type_string_serializer.r.from_str(info.GetParameters()(i).ParameterType(), args(i), objs(i)) Then
+                Return False
+            End If
         Next
         Return invoke(o, objs)
     End Function
@@ -78,8 +80,9 @@ Public NotInheritable Class inject_constructor(Of T)
                 objs(i) = info.GetParameters()(i).RawDefaultValue()
             End If
             Dim s As String = Nothing
-            If v.value(info.GetParameters()(i).Name(), s) Then
-                objs(i) = type_string_serializer.r.from_str(info.GetParameters()(i).ParameterType(), s)
+            If v.value(info.GetParameters()(i).Name(), s) AndAlso
+               Not type_string_serializer.r.from_str(info.GetParameters()(i).ParameterType(), s, objs(i)) Then
+                Return False
             End If
         Next
         Return invoke(o, objs)

@@ -56,6 +56,19 @@ Public NotInheritable Class inject_constructor_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub invoke_string_and_var_return_false_on_unparseable_input()
+        Dim o As test_class = Nothing
+        assertion.is_false(inject_constructor.invoke(o, "not-an-int", "0", "false"))
+        assertion.is_null(o)
+        assertion.is_false(inject_constructor.invoke(o, "1", "1", "not-a-bool"))
+        assertion.is_null(o)
+        assertion.is_false(inject_constructor.invoke(New var({"--i=not-an-int", "--s=0", "--b=false"}), o))
+        assertion.is_null(o)
+        assertion.is_false(inject_constructor.invoke(New var({"--i=1", "--s=1", "--b=not-a-bool"}), o))
+        assertion.is_null(o)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
