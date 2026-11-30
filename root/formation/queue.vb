@@ -93,17 +93,4 @@ Public NotInheritable Class queue(Of T)
     Public Function CloneT() As queue(Of T) Implements ICloneable(Of queue(Of T)).Clone
         Return New queue(Of T)(d)
     End Function
-
-    'in fact, there should be no such function, but it's here, so leave them
-    Public Function [erase](ByVal start As UInt32, ByVal [end] As UInt32) As Boolean
-        While start < [end] AndAlso d.erase(start) <> d.end()
-            start += uint32_1
-        End While
-
-        Return start = [end]
-    End Function
-
-    Public Function [erase](ByVal start As UInt32) As Boolean
-        Return [erase](start, start + uint32_1)
-    End Function
 End Class
