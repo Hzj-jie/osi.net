@@ -68,15 +68,6 @@ Partial Public NotInheritable Class nlexer
             Return True
         End Function
 
-        Public Shared Function end_of_groups(ByVal s As String, ByVal i As UInt32) As UInt32
-            While i < s.Length()
-                If m.find(s.char_at(i)) <> m.end() Then
-                    i += uint32_1
-                End If
-            End While
-            Return i
-        End Function
-
         Private Sub New()
         End Sub
     End Class
