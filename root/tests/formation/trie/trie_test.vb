@@ -25,6 +25,26 @@ Public NotInheritable Class trie_unit_test
         assertion.equal((+cit).value, 99)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub clone_copies_all_entries_independently()
+        Dim t As New stringtrie(Of Int32)()
+        assertion.is_true(t.emplace("", 1).second)
+        assertion.is_true(t.emplace("abc", 2).second)
+        assertion.is_true(t.emplace("abd", 3).second)
+
+        Dim c As stringtrie(Of Int32) = direct_cast(Of stringtrie(Of Int32))(t.Clone())
+        assertion.is_not_null(c)
+        assertion.equal((+c.find("")).value, 1)
+        assertion.equal((+c.find("abc")).value, 2)
+        assertion.equal((+c.find("abd")).value, 3)
+
+        assertion.is_true(c.erase("abc"))
+        assertion.is_true(c.emplace("xyz", 4).second)
+        assertion.is_true((+t.find("abc")).has_value)
+        assertion.equal((+t.find("abc")).value, 2)
+        assertion.equal(t.find("xyz"), t.end())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

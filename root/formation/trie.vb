@@ -275,14 +275,15 @@ Partial Public Class trie(Of KEY_T, VALUE_T, _CHILD_COUNT As _int64, _KEY_TO_IND
         Return [erase](k)
     End Function
 
-    Private Shared Sub copy_node(ByRef dest As node, ByVal source As node)
-        If source Is Nothing Then
-            Return
-        End If
-        copy(dest, source)
-        Dim i As Int32
-        For i = 0 To CInt(child_count) - 1
+    Private Shared Sub copy_node(ByVal dest As node, ByVal source As node)
+        assert(Not dest Is Nothing)
+        assert(Not source Is Nothing)
+        copy(dest.value, source.value)
+        copy(dest.has_value, source.has_value)
+        copy(dest._length, source._length)
+        For i As Int32 = 0 To CInt(child_count) - 1
             If Not source.child(i) Is Nothing Then
+                dest.child(i) = New node(child_count)
                 copy_node(dest.child(i), source.child(i))
                 dest.child(i).father = dest
             End If
