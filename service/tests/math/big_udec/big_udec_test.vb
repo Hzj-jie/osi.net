@@ -23,6 +23,17 @@ Public NotInheritable Class big_udec_test
         assertion.equal(a.str(), "-3")
     End Sub
 
+    <test>
+    Private Shared Sub sub_from_zero_does_not_mutate_rhs()
+        Dim z As big_udec = big_udec.zero()
+        Dim rhs As big_udec = big_udec.fraction(7, 3)
+        Dim overflow As Boolean = False
+        z.sub(rhs, overflow)
+        assertion.is_true(overflow)
+        assertion.equal(z, big_udec.fraction(2, 3))
+        assertion.equal(rhs, big_udec.fraction(7, 3))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -70,7 +70,7 @@ Partial Public NotInheritable Class big_udec
             Return Me
         End If
         If is_zero() Then
-            [sub](big_uint.zero(), that.n, that.d, overflow)
+            [sub](big_uint.zero(), that.n.CloneT(), that.d, overflow)
             Return Me
         End If
 
