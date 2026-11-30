@@ -27,6 +27,21 @@ Public NotInheritable Class action_event_test
         End Sub
     End Class
 
+    Private NotInheritable Class toggle_action0
+        Implements iaction
+
+        Public is_valid As Boolean = True
+        Public count As Int32
+
+        Public Function valid() As Boolean Implements iaction.valid
+            Return is_valid
+        End Function
+
+        Public Sub run() Implements iaction.run
+            count += 1
+        End Sub
+    End Class
+
     Private NotInheritable Class action1
         Implements iaction(Of Int32)
 
@@ -189,6 +204,94 @@ Public NotInheritable Class action_event_test
         assertion.is_true(r3.last3)
         assertion.is_false(owe.attached())
         GC.KeepAlive(r3)
+    End Sub
+
+    <test>
+    Private Shared Sub raise_one_skips_invalid_handlers_and_returns_false_when_none_valid()
+        Dim e As New action_event(Of _true)()
+        Dim a1 As New toggle_action0()
+        Dim a2 As New toggle_action0()
+        Dim a3 As New toggle_action0()
+        assertion.is_true(e.attach(a1))
+        assertion.is_true(e.attach(a2))
+        assertion.is_true(e.attach(a3))
+        a1.is_valid = False
+        a2.is_valid = False
+
+        assertion.is_true(e.raise_one())
+        assertion.equal(a1.count, 0)
+        assertion.equal(a2.count, 0)
+        assertion.equal(a3.count, 1)
+        assertion.is_false(e.attached())
+
+        Dim b1 As New toggle_action0()
+        Dim b2 As New toggle_action0()
+        assertion.is_true(e.attach(b1))
+        assertion.is_true(e.attach(b2))
+        b1.is_valid = False
+        b2.is_valid = False
+
+        assertion.is_false(e.raise_one())
+        assertion.equal(b1.count, 0)
+        assertion.equal(b2.count, 0)
+        assertion.is_false(e.attached())
+    End Sub
+
+    <test>
+    Private Shared Sub repeating_raise_and_raise_one_handle_invalid_handlers_once()
+        Dim e As New action_event(Of _false)()
+        Dim inv As New toggle_action0()
+        Dim v As New toggle_action0()
+        assertion.is_true(e.attach(inv))
+        assertion.is_true(e.attach(v))
+        inv.is_valid = False
+
+        e.raise()
+        assertion.equal(inv.count, 0)
+        assertion.equal(v.count, 1)
+        assertion.equal(e.attached_count(), uint32_1)
+
+        Dim e2 As New action_event(Of _false)()
+        Dim inv1 As New toggle_action0()
+        Dim inv2 As New toggle_action0()
+        Dim v1 As New toggle_action0()
+        Dim inv3 As New toggle_action0()
+        Dim v2 As New toggle_action0()
+        assertion.is_true(e2.attach(inv1))
+        assertion.is_true(e2.attach(inv2))
+        assertion.is_true(e2.attach(v1))
+        assertion.is_true(e2.attach(inv3))
+        assertion.is_true(e2.attach(v2))
+        inv1.is_valid = False
+        inv2.is_valid = False
+        inv3.is_valid = False
+
+        e2.raise()
+        assertion.equal(inv1.count, 0)
+        assertion.equal(inv2.count, 0)
+        assertion.equal(inv3.count, 0)
+        assertion.equal(v1.count, 1)
+        assertion.equal(v2.count, 1)
+        assertion.equal(e2.attached_count(), uint32_2)
+
+        Dim e3 As New action_event(Of _false)()
+        Dim r_inv As New toggle_action0()
+        Dim r_v1 As New toggle_action0()
+        Dim r_v2 As New toggle_action0()
+        assertion.is_true(e3.attach(r_inv))
+        assertion.is_true(e3.attach(r_v1))
+        assertion.is_true(e3.attach(r_v2))
+        r_inv.is_valid = False
+
+        assertion.is_true(e3.raise_one())
+        assertion.equal(r_inv.count, 0)
+        assertion.equal(r_v1.count, 1)
+        assertion.equal(r_v2.count, 0)
+        assertion.equal(e3.attached_count(), uint32_2)
+
+        assertion.is_true(e3.raise_one())
+        assertion.equal(r_v1.count, 1)
+        assertion.equal(r_v2.count, 1)
     End Sub
 
     Private Sub New()
