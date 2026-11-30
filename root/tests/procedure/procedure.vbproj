@@ -69,6 +69,7 @@
     <Compile Include="event_comb\event_comb_perf.vb" />
     <Compile Include="event_comb\event_comb_perf_case.vb" />
     <Compile Include="event_comb\event_comb_repeat_test.vb" />
+    <Compile Include="event_comb\event_comb_select_test.vb" />
     <Compile Include="event_comb\event_comb_test.vb" />
     <Compile Include="event_comb\event_comb_timeout_test.vb" />
     <Compile Include="event_comb\event_comb_waitfor_test.vb" />

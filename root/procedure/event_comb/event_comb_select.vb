@@ -69,7 +69,6 @@ Public Class event_comb_select(Of T)
 
     Protected Sub foreach(ByVal d As Func(Of pair(Of T, Action), Boolean))
         assert(Not d Is Nothing)
-        assert(Not q.empty())
         Dim s As Int64 = q.size()
         While s > 0
             Dim p As pair(Of T, Action) = Nothing
