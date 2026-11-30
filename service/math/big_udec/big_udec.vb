@@ -56,6 +56,7 @@ Partial Public NotInheritable Class big_udec
     End Sub
 
     Public Sub New(ByVal d As big_udec)
+        Me.New()
         assert(replace_by(d))
     End Sub
 
