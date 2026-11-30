@@ -13,6 +13,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.service.automata
 Imports builders = osi.service.compiler.logic.builders
 
@@ -48,7 +49,14 @@ Partial Public NotInheritable Class b3style
                 assert(scope.current().structs().resolve(type, name, sdef))
                 assert(Not sdef Is Nothing)
                 assert(sdef.primitive_count() > 0)
-                Return sdef.for_each_primitive(Function(ByVal t As builders.parameter) As Boolean
+                Return sdef.nesteds().
+                            map(Function(ByVal s As builders.parameter) As Boolean
+                                    assert(Not s Is Nothing)
+                                    assert(Not s.ref)
+                                    Return scope.current().variables().define(s.non_ref_type(), s.name)
+                                End Function).
+                            aggregate(bool_stream.aggregators.all_true, True) AndAlso
+                       sdef.for_each_primitive(Function(ByVal t As builders.parameter) As Boolean
                                                    Return value_declaration.declare_primitive_type(t.non_ref_type(),
                                                                                                    t.name,
                                                                                                    o)
@@ -86,6 +94,13 @@ Partial Public NotInheritable Class b3style
                                                       Return x.name
                                                   End Function).
                                               or_assert()).to(o) AndAlso
+                       sdef.nesteds().
+                            map(Function(ByVal s As builders.parameter) As Boolean
+                                    assert(Not s Is Nothing)
+                                    assert(Not s.ref)
+                                    Return scope.current().variables().undefine(s.name)
+                                End Function).
+                            aggregate(bool_stream.aggregators.all_true, True) AndAlso
                        sdef.for_each_primitive(Function(ByVal t As builders.parameter) As Boolean
                                                    Return builders.of_undefine(t.name).to(o) AndAlso
                                                           scope.current().variables().undefine(t.name)

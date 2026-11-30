@@ -673,6 +673,44 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "012_32_3r")
     End Sub
 
+    <test>
+    Private Sub static_cast_nested_struct_roundtrip()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "struct Inner {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "struct Outer {", character.newline,
+                                   "  Inner a;", character.newline,
+                                   "};", character.newline,
+                                   "void inspect(type_ptr p) {", character.newline,
+                                   "  static_cast(p, Outer);", character.newline,
+                                   "  Inner j;", character.newline,
+                                   "  j = p[0].a;", character.newline,
+                                   "  b2style::std_out(j.x);", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Outer s[2];", character.newline,
+                                   "  s[0].a.x = 12;", character.newline,
+                                   "  s[1].a.x = 34;", character.newline,
+                                   "  static_cast(s, type_ptr);", character.newline,
+                                   "  static_cast(s, Outer);", character.newline,
+                                   "  Inner i;", character.newline,
+                                   "  i = s[0].a;", character.newline,
+                                   "  b2style::std_out(i.x);", character.newline,
+                                   "  i = s[1].a;", character.newline,
+                                   "  b2style::std_out(i.x);", character.newline,
+                                   "  static_cast(s, type_ptr);", character.newline,
+                                   "  inspect(s);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "123412")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

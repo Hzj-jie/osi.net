@@ -265,6 +265,44 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "ABCD")
     End Sub
 
+    <test>
+    Private Sub static_cast_nested_struct_roundtrip()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "struct Inner {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "struct Outer {", character.newline,
+                                   "  Inner a;", character.newline,
+                                   "};", character.newline,
+                                   "void inspect(type_ptr p) {", character.newline,
+                                   "  static_cast(p, Outer);", character.newline,
+                                   "  Inner j;", character.newline,
+                                   "  j = p.a[0];", character.newline,
+                                   "  putchar(j.x);", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Outer s[2];", character.newline,
+                                   "  s.a.x[0] = 65;", character.newline,
+                                   "  s.a.x[1] = 66;", character.newline,
+                                   "  static_cast(s, type_ptr);", character.newline,
+                                   "  static_cast(s, Outer);", character.newline,
+                                   "  Inner i;", character.newline,
+                                   "  i = s.a[0];", character.newline,
+                                   "  putchar(i.x);", character.newline,
+                                   "  i = s.a[1];", character.newline,
+                                   "  putchar(i.x);", character.newline,
+                                   "  static_cast(s, type_ptr);", character.newline,
+                                   "  inspect(s);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABA")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
