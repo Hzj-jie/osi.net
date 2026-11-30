@@ -215,7 +215,7 @@ Public Module _strcat
                             ByVal vs() As String,
                             ByVal start As Int32,
                             ByVal count As Int32) As String
-        If start < 0 OrElse count < 0 OrElse isemptyarray(vs) Then
+        If start < 0 OrElse count < 0 OrElse isemptyarray(vs) OrElse start > vs.array_size_i() Then
             Return Nothing
         End If
         count = min(count, vs.array_size_i() - start)

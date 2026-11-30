@@ -37,6 +37,18 @@ Public NotInheritable Class strcat_test
         assertion.equal(r, "yzyzxxabc")
     End Sub
 
+    <test>
+    Private Shared Sub strjoin_handles_start_past_array_end()
+        Dim vs() As String = {"a", "b", "c"}
+        assertion.equal(strjoin(",", vs, 0, 3), "a,b,c")
+        assertion.equal(strjoin(",", vs, 1, 10), "b,c")
+        assertion.equal(strjoin(",", vs, 3, 1), "")
+        assertion.is_null(strjoin(",", vs, 4, 1))
+        assertion.is_null(strjoin(",", vs, 4))
+        assertion.is_null(strjoin(",", vs, -1, 1))
+        assertion.is_null(strjoin(",", vs, 0, -1))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
