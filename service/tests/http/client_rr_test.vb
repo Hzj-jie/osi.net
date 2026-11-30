@@ -182,6 +182,127 @@ Public NotInheritable Class client_rr_behavior_test
         End If
     End Sub
 
+    <test>
+    Private Shared Sub read_from_string_validates_bounds_for_nothing()
+        Dim target As New Object()
+        Dim set_len_called As Boolean = False
+        Dim last_len As Int64 = -1
+        Dim fetch_called As Boolean = False
+        Dim set_len As Action(Of Object, Int64) = Sub(o As Object, l As Int64)
+                                                      set_len_called = True
+                                                      last_len = l
+                                                  End Sub
+        Dim fetch As Func(Of Object, ref(Of Stream), event_comb) = Function(o As Object, r As ref(Of Stream)) As event_comb
+                                                                       fetch_called = True
+                                                                       Return event_comb.failed()
+                                                                   End Function
+
+        assertion.is_false(async_sync(read_from_string(DirectCast(Nothing, String),
+                                                       CUInt(5),
+                                                       CUInt(3),
+                                                       Nothing,
+                                                       target,
+                                                       uint32_0,
+                                                       set_len,
+                                                       fetch)))
+        assertion.is_false(set_len_called)
+        assertion.is_false(fetch_called)
+
+        assertion.is_false(async_sync(read_from_string(DirectCast(Nothing, String),
+                                                       uint32_0,
+                                                       CUInt(1),
+                                                       Nothing,
+                                                       target,
+                                                       uint32_0,
+                                                       set_len,
+                                                       fetch)))
+        assertion.is_false(set_len_called)
+        assertion.is_false(fetch_called)
+
+        assertion.is_true(async_sync(read_from_string(DirectCast(Nothing, String),
+                                                      uint32_0,
+                                                      uint32_0,
+                                                      Nothing,
+                                                      target,
+                                                      uint32_0,
+                                                      set_len,
+                                                      fetch)))
+        assertion.is_true(set_len_called)
+        assertion.equal(last_len, int64_0)
+        assertion.is_false(fetch_called)
+    End Sub
+
+    <test>
+    Private Shared Sub read_from_bytes_validates_bounds_before_send()
+        Dim target As New Object()
+        Dim buf() As Byte = {1, 2, 3, 4}
+        Dim set_len_called As Boolean = False
+        Dim last_len As Int64 = -1
+        Dim fetch_called As Boolean = False
+        Dim written() As Byte = Nothing
+        Dim set_len As Action(Of Object, Int64) = Sub(o As Object, l As Int64)
+                                                      set_len_called = True
+                                                      last_len = l
+                                                  End Sub
+        Dim ms As MemoryStream = Nothing
+        Dim fetch As Func(Of Object, ref(Of Stream), event_comb) = Function(o As Object, r As ref(Of Stream)) As event_comb
+                                                                       fetch_called = True
+                                                                       ms = New MemoryStream()
+                                                                       Return New event_comb(Function() As Boolean
+                                                                                                 r.set(ms)
+                                                                                                 Return goto_end()
+                                                                                             End Function)
+                                                                   End Function
+
+        assertion.is_false(async_sync(read_from_bytes(buf, CUInt(5), uint64_0, target, uint32_0, set_len, fetch)))
+        assertion.is_false(async_sync(read_from_bytes(buf, CUInt(2), CULng(3), target, uint32_0, set_len, fetch)))
+        assertion.is_false(async_sync(read_from_bytes(buf, uint32_0, CULng(max_uint32) + uint64_1, target, uint32_0, set_len, fetch)))
+        assertion.is_false(async_sync(read_from_bytes(DirectCast(Nothing, Byte()), uint32_0, uint64_1, target, uint32_0, set_len, fetch)))
+        assertion.is_false(async_sync(read_from_bytes(DirectCast(Nothing, Byte()), CUInt(1), uint64_0, target, uint32_0, set_len, fetch)))
+        assertion.is_false(set_len_called)
+        assertion.is_false(fetch_called)
+
+        assertion.is_true(async_sync(read_from_bytes(DirectCast(Nothing, Byte()), uint32_0, uint64_0, target, uint32_0, set_len, fetch)))
+        assertion.is_true(set_len_called)
+        assertion.equal(last_len, int64_0)
+        assertion.is_false(fetch_called)
+
+        set_len_called = False
+        last_len = -1
+        assertion.is_true(async_sync(read_from_bytes(buf, CUInt(1), CULng(2), target, uint32_0, set_len, fetch)))
+        assertion.is_true(set_len_called)
+        assertion.equal(last_len, CLng(2))
+        assertion.is_true(fetch_called)
+        If assertion.is_not_null(ms) Then
+            written = ms.ToArray()
+            assertion.array_equal(written, New Byte() {2, 3})
+        End If
+    End Sub
+
+    <test>
+    Private Shared Sub write_to_stream_resets_result_on_zero_content_length()
+        Dim result As New ref(Of UInt64)(CULng(42))
+        Using out_ms As New MemoryStream()
+            assertion.is_true(async_sync(write_to_stream(New Object(),
+                                                         out_ms,
+                                                         CUInt(64),
+                                                         uint32_0,
+                                                         uint32_0,
+                                                         uint64_0,
+                                                         result,
+                                                         Function(x As Object) As WebHeaderCollection
+                                                             Return New WebHeaderCollection()
+                                                         End Function,
+                                                         Function(x As Object) As Stream
+                                                             Return New MemoryStream()
+                                                         End Function,
+                                                         Function(x As Object) As Int64
+                                                             Return int64_0
+                                                         End Function)))
+        End Using
+        assertion.equal(+result, uint64_0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

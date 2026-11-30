@@ -176,6 +176,7 @@ Public Module _rr
                                           If content_length < 0 Then
                                               Return False
                                           ElseIf content_length = 0 Then
+                                              eva(result, uint64_0)
                                               Return goto_end()
                                           Else
                                               If max_content_length = 0 OrElse
@@ -255,10 +256,10 @@ Public Module _rr
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim b() As Byte = Nothing
+                                  If offset > strlen(i) OrElse count > strlen(i) - offset Then
+                                      Return False
+                                  End If
                                   If Not i Is Nothing Then
-                                      If offset > strlen(i) OrElse count > strlen(i) - offset Then
-                                          Return False
-                                      End If
                                       If enc Is Nothing Then
                                           enc = default_encoding
                                       End If
@@ -288,6 +289,9 @@ Public Module _rr
                                           ByVal set_content_length As Action(Of T, Int64),
                                           ByVal fetch_stream As Func(Of T, ref(Of Stream), event_comb)) _
                                          As event_comb
+        If offset > array_size(i) OrElse count > CULng(array_size(i)) - offset Then
+            Return event_comb.failed()
+        End If
         Return send(o,
                     count,
                     set_content_length,
