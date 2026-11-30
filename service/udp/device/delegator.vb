@@ -90,10 +90,12 @@ Public NotInheritable Class delegator
                                  ByVal sent As ref(Of UInt32)) As event_comb
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  If target Is Nothing OrElse Not c.active() Then
+                                  If c.active() Then
                                       ec = c.send(buff, len, sent)
-                                  Else
+                                  ElseIf Not target Is Nothing Then
                                       ec = c.send(buff, len, target, sent)
+                                  Else
+                                      Return False
                                   End If
                                   Return waitfor(ec) AndAlso
                                          goto_next()

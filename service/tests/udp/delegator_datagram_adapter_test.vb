@@ -3,6 +3,7 @@ Imports System.Net
 Imports System.Net.Sockets
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -23,6 +24,57 @@ Public NotInheritable Class delegator_dispose_test
         Using c2 As New UdpClient(port)
             assertion.equal(c2.buffered_bytes(), 0)
         End Using
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class delegator_bidirectional_send_test
+    Private Shared Sub send_and_receive(ByVal sender As delegator_datagram_adapter,
+                                        ByVal receiver As delegator_datagram_adapter,
+                                        ByVal payload() As Byte)
+        Dim sent As New ref(Of UInt32)()
+        assertion.is_true(async_sync(sender.send(payload, 0UI, array_size(payload), sent)))
+        assertion.equal(+sent, array_size(payload))
+        Dim received As New ref(Of Byte())()
+        assertion.is_true(async_sync(receiver.receive(received)))
+        assertion.array_equal(+received, payload)
+    End Sub
+
+    <test>
+    Private Shared Sub connected_bidirectional_send_and_receive()
+        Dim l As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim r As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim c1 As New UdpClient(l.Port())
+        Dim c2 As New UdpClient(r.Port())
+        Try
+            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024))
+            Dim a2 As New delegator_datagram_adapter(c2, Nothing, l, New transceive_timeout(1024, 1024))
+            send_and_receive(a1, a2, rnd_bytes(64))
+            send_and_receive(a2, a1, rnd_bytes(64))
+            send_and_receive(a1, a2, rnd_bytes(64))
+        Finally
+            c1.Close()
+            c2.Close()
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub unconnected_missing_target_bidirectional_send_and_receive()
+        Dim l As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim r As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim c1 As New UdpClient(l.Port())
+        Dim c2 As New UdpClient(r.Port())
+        Try
+            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024))
+            Dim a2 As New delegator_datagram_adapter(c2, Nothing, Nothing, New transceive_timeout(1024, 1024))
+            Dim b0() As Byte = rnd_bytes(32)
+            assertion.is_false(async_sync(a2.send(b0, 0UI, array_size(b0), New ref(Of UInt32)())))
+            send_and_receive(a1, a2, rnd_bytes(64))
+            send_and_receive(a2, a1, rnd_bytes(64))
+        Finally
+            c1.Close()
+            c2.Close()
+        End Try
     End Sub
 End Class
 
