@@ -235,6 +235,13 @@ Partial Public NotInheritable Class b3style
             End If
             assert(Not v Is Nothing)
             Return scope.current().variables().redefine(type, name) AndAlso
+                   v.nesteds().
+                     map(Function(ByVal s As builders.parameter) As Boolean
+                             assert(Not s Is Nothing)
+                             assert(Not s.ref)
+                             Return scope.current().variables().redefine(s.non_ref_type(), s.name)
+                         End Function).
+                     aggregate(bool_stream.aggregators.all_true, True) AndAlso
                    v.for_each_primitive(
                        Function(ByVal m As builders.parameter) As Boolean
                            assert(Not m Is Nothing)

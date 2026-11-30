@@ -874,6 +874,49 @@ Public MustInherit Class b2style_test_runner
     End Sub
 
     <test>
+    Private Sub reinterpret_cast_nested_struct_redefines_nested_type()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "struct InnerA {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "struct InnerB {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "struct OuterA {", character.newline,
+                                   "  InnerA i;", character.newline,
+                                   "};", character.newline,
+                                   "struct OuterB {", character.newline,
+                                   "  InnerB i;", character.newline,
+                                   "};", character.newline,
+                                   "void f(InnerA& a) {", character.newline,
+                                   "  b2style::std_out(""A"");", character.newline,
+                                   "  b2style::std_out(a.x);", character.newline,
+                                   "}", character.newline,
+                                   "void f(InnerB& b) {", character.newline,
+                                   "  b2style::std_out(""B"");", character.newline,
+                                   "  b2style::std_out(b.x);", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  OuterA o;", character.newline,
+                                   "  o.i.x = 7;", character.newline,
+                                   "  f(o.i);", character.newline,
+                                   "  InnerB__struct__type__id__type o.i.InnerB__struct__type__id;", character.newline,
+                                   "  OuterB__struct__type__id__type o.OuterB__struct__type__id;", character.newline,
+                                   "  reinterpret_cast(o, OuterB);", character.newline,
+                                   "  f(o.i);", character.newline,
+                                   "  reinterpret_cast(o, OuterA);", character.newline,
+                                   "  f(o.i);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "A7B7A7")
+    End Sub
+
+    <test>
     Private Sub template()
         Dim io As New console_io.test_wrapper()
         Dim e As executor = Nothing
