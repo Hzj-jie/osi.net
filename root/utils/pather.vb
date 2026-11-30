@@ -130,10 +130,13 @@ Public Class pather(Of _PATH_SEPARATORS As _strings,
         If path.null_or_empty() Then
             Return False
         End If
-        Dim ss() As String = Nothing
-        ss = split_path(path)
-        Dim v As New vector(Of String)()
-        assert(v.emplace_back(ss))
+        Dim v As vector(Of String) = Nothing
+        If Not split(path, v) Then
+            Return False
+        End If
+        If v.size() = uint32_1 AndAlso v(0).null_or_empty() Then
+            Return False
+        End If
         v.emplace_back(parent_level_paths(0))
         Return combine(normalize(v), o)
     End Function
@@ -177,19 +180,28 @@ Public Class pather(Of _PATH_SEPARATORS As _strings,
         End If
         o.renew()
         o.emplace_back(v(0))
+        Dim is_root As Boolean = v(0).null_or_empty()
         For i As Int32 = 1 To array_size_i(v) - 1
             If Not is_this_level_path(v(i)) Then
                 If parent_level_paths.has(v(i)) Then
-                    If Not o.empty() Then
-                        o.pop_back()
-                    Else
+                    If o.empty() OrElse parent_level_paths.has(o.back()) Then
                         o.emplace_back(v(i))
+                    ElseIf is_root AndAlso o.size() = uint32_1 Then
+                        ' Stay at root.
+                    ElseIf o.size() = uint32_1 AndAlso this_level_paths.has(o.back()) Then
+                        o.pop_back()
+                        o.emplace_back(v(i))
+                    Else
+                        o.pop_back()
                     End If
                 Else
                     o.emplace_back(v(i))
                 End If
             End If
         Next
+        If o.empty() Then
+            o.emplace_back(this_level_paths(0))
+        End If
         Return True
     End Function
 

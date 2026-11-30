@@ -124,6 +124,33 @@ Public NotInheritable Class pather_test
                   "local",
                   "sbin",
                   "*"})
+        add_case("../..",
+                 "../..",
+                 "../../..",
+                 "..",
+                 {"..",
+                  ".."})
+        add_case("/..",
+                 "/",
+                 Nothing,
+                 Nothing,
+                 {""})
+        add_case("/a/../../b",
+                 "/b",
+                 "/",
+                 "b",
+                 {"",
+                  "b"})
+        add_case("a/..",
+                 ".",
+                 "..",
+                 Nothing,
+                 {"."})
+        add_case("./..",
+                 "..",
+                 "../..",
+                 "..",
+                 {".."})
     End Sub
 
     Private Shared Function run_cases() As Boolean
