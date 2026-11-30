@@ -15,6 +15,7 @@ Partial Public NotInheritable Class json_serializer(Of T)
 
                                          Dim it As container_operator(Of ELEMENT).enumerator = container_operator(Of T, ELEMENT).r.enumerate(i)
                                          If it Is Nothing Then
+                                             o.Write(trailing)
                                              Return True
                                          End If
 

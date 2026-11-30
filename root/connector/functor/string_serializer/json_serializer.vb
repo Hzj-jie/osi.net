@@ -47,6 +47,7 @@ Partial Public NotInheritable Class json_serializer(Of T)
                        Dim a As Array = direct_cast(Of Array)(i)
                        If a Is Nothing Then
                            o.Write("[]")
+                           Return True
                        End If
                        o.Write("[")
                        For j As Int32 = 0 To a.GetLength(0) - 1

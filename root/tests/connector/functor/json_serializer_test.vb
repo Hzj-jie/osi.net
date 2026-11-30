@@ -56,6 +56,20 @@ Public NotInheritable Class json_serializer_test
                         "[""ABC"",True,100,100.12]")
     End Sub
 
+    <test>
+    Private Shared Sub null_arrays_and_containers()
+        assertion.equal(json_serializer.to_str(DirectCast(Nothing, Int32())), "[]")
+        assertion.equal(json_serializer.to_str(DirectCast(Nothing, String())), "[]")
+
+        Dim v As New vector(Of Int32)()
+        assertion.equal(json_serializer.to_str(v), "[]")
+        assertion.equal(json_serializer.to_str(DirectCast(Nothing, vector(Of Int32))), "[]")
+
+        Dim m As New map(Of String, Int32)()
+        assertion.equal(json_serializer.to_str(m), "{}")
+        assertion.equal(json_serializer.to_str(DirectCast(Nothing, map(Of String, Int32))), "{}")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
