@@ -42,6 +42,17 @@ Public NotInheritable Class config_streamreader_dataloader_test
         assertion.equal(cfg("trimmed")("k"), "v")
     End Sub
 
+    <test>
+    Private Shared Sub ignores_bare_key_value_separator_line()
+        Dim cfg As config = load_config("=",
+                                        "[sec]",
+                                        "k1=v1",
+                                        "=",
+                                        "k2=v2")
+        assertion.equal(cfg("sec")("k1"), "v1")
+        assertion.equal(cfg("sec")("k2"), "v2")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

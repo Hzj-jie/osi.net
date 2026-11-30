@@ -118,7 +118,8 @@ Friend NotInheritable Class config_streamreader_dataloader
                 If l.null_or_empty() Then
                     If v.null_or_empty() Then
                         raise_error(error_type.warning,
-                                        "a line with only key value separator, ignore")
+                                    "a line with only key value separator, ignore")
+                        Return
                     Else
                         l = v
                         v = ""
