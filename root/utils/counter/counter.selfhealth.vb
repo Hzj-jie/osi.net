@@ -1,7 +1,10 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.DateTime
 Imports System.Threading
-Imports osi.root.lock
 
 Namespace counter
     Public Module _counter_selfhealth
@@ -43,9 +46,7 @@ Namespace counter
 
             Private Shared Function return_clear(ByRef i As Int32) As Int64
                 If envs.counter_selfhealth Then
-                    Dim j As Int64 = atomic.read(i)
-                    atomic.eva(i, 0)
-                    Return j
+                    Return Interlocked.Exchange(i, 0)
                 Else
                     Return 0
                 End If
@@ -53,9 +54,7 @@ Namespace counter
 
             Private Shared Function return_clear(ByRef i As Int64) As Int64
                 If envs.counter_selfhealth Then
-                    Dim j As Int64 = atomic.read(i)
-                    atomic.eva(i, 0)
-                    Return j
+                    Return Interlocked.Exchange(i, 0L)
                 Else
                     Return 0
                 End If

@@ -4,8 +4,11 @@ Option Infer Off
 Option Strict On
 
 Imports System.Reflection
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
+Imports envs = osi.root.envs
+Imports osi.root.lock
 Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -113,6 +116,77 @@ Public NotInheritable Class counter_builder_test
         assertion.equal(field_array_length(record_of(helper_avg_id), "last_averages"), 7)
         Dim helper_rate_id As Int64 = counter.register_last_rate(strcat("counter_helper_rate_", guid_str()), 9)
         assertion.equal(field_array_length(record_of(helper_rate_id), "last_times_ticks"), 9)
+    End Sub
+
+    <test>
+    Private Shared Sub selfhealth_return_clear_does_not_drop_concurrent_updates()
+        Dim t As Type = GetType(counter._counter_selfhealth).GetNestedType("selfhealth", BindingFlags.NonPublic)
+        assertion.is_not_null(t)
+        Dim rec_inc As MethodInfo = t.GetMethod("record_increase_latency", BindingFlags.Static Or BindingFlags.Public)
+        Dim rec_write As MethodInfo = t.GetMethod("record_write_latency", BindingFlags.Static Or BindingFlags.Public)
+        Dim get_inc_times As MethodInfo = t.GetMethod("increase_times", BindingFlags.Static Or BindingFlags.Public)
+        Dim get_inc_lat As MethodInfo = t.GetMethod("increase_latency", BindingFlags.Static Or BindingFlags.Public)
+        Dim get_write_times As MethodInfo = t.GetMethod("write_times", BindingFlags.Static Or BindingFlags.Public)
+        Dim get_write_lat As MethodInfo = t.GetMethod("write_latency", BindingFlags.Static Or BindingFlags.Public)
+        assertion.is_not_null(rec_inc)
+        assertion.is_not_null(rec_write)
+        assertion.is_not_null(get_inc_times)
+        assertion.is_not_null(get_inc_lat)
+        assertion.is_not_null(get_write_times)
+        assertion.is_not_null(get_write_lat)
+
+        If Not envs.counter_selfhealth Then
+            rec_inc.Invoke(Nothing, New Object() {DateTime.Now().Ticks()})
+            rec_write.Invoke(Nothing, New Object() {DateTime.Now().Ticks()})
+            assertion.equal(CLng(get_inc_times.Invoke(Nothing, Nothing)), 0L)
+            assertion.equal(CLng(get_inc_lat.Invoke(Nothing, Nothing)), 0L)
+            assertion.equal(CLng(get_write_times.Invoke(Nothing, Nothing)), 0L)
+            assertion.equal(CLng(get_write_lat.Invoke(Nothing, Nothing)), 0L)
+            Return
+        End If
+
+        ' Drain any pre-existing counts before measuring concurrent updates.
+        get_inc_times.Invoke(Nothing, Nothing)
+        get_inc_lat.Invoke(Nothing, Nothing)
+        get_write_times.Invoke(Nothing, Nothing)
+        get_write_lat.Invoke(Nothing, Nothing)
+
+        Const writers As Int32 = 4
+        Const per_writer As Int32 = 20000
+        Dim done As New atomic_bool()
+        Dim total_inc_times As Int64 = 0
+        Dim total_write_times As Int64 = 0
+        Dim reader As New Thread(Sub()
+                                     While Not (+done)
+                                         total_inc_times += CLng(get_inc_times.Invoke(Nothing, Nothing))
+                                         get_inc_lat.Invoke(Nothing, Nothing)
+                                         total_write_times += CLng(get_write_times.Invoke(Nothing, Nothing))
+                                         get_write_lat.Invoke(Nothing, Nothing)
+                                     End While
+                                 End Sub)
+        reader.Start()
+
+        Dim ts(writers - 1) As Thread
+        For i As Int32 = 0 To writers - 1
+            ts(i) = New Thread(Sub()
+                                   Dim ticks As Int64 = DateTime.Now().Ticks()
+                                   For j As Int32 = 0 To per_writer - 1
+                                       rec_inc.Invoke(Nothing, New Object() {ticks})
+                                       rec_write.Invoke(Nothing, New Object() {ticks})
+                                   Next
+                               End Sub)
+            ts(i).Start()
+        Next
+        For i As Int32 = 0 To writers - 1
+            ts(i).Join()
+        Next
+        done.set(True)
+        reader.Join()
+
+        total_inc_times += CLng(get_inc_times.Invoke(Nothing, Nothing))
+        total_write_times += CLng(get_write_times.Invoke(Nothing, Nothing))
+        assertion.more_or_equal(total_inc_times, CLng(writers) * per_writer)
+        assertion.more_or_equal(total_write_times, CLng(writers) * per_writer)
     End Sub
 
     Private Sub New()
