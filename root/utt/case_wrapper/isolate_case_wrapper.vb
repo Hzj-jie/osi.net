@@ -87,7 +87,7 @@ Public Class isolate_case_wrapper
         ElseIf s.Contains(" assertion failure, ") Then
             ' cover both "] - assertion failure, " and " assertion failure, " from event_comb_case.
             _assertion_failures.increment()
-        ElseIf s.Contains(", unsatisfied expectation, ") Then
+        ElseIf s.Contains(" unsatisfied expectation, ") Then
             _unsatisfied_expectations.increment()
         End If
     End Sub

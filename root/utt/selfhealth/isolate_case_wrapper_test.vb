@@ -51,6 +51,13 @@ Public NotInheritable Class isolate_case_wrapper_test
             Next
         Next
 
+        Dim ue As isolate_case_wrapper = isolated(New unsatisfied_expectation_case())
+        assertion.is_true(ue.prepare())
+        assertion.is_true(ue.run())
+        assertion.is_true(ue.finish())
+        assertion.equal(ue.assertion_failures(), uint32_0)
+        assertion.equal(ue.unsatisfied_expectations(), uint32_2)
+
         Return True
     End Function
 
@@ -144,5 +151,16 @@ Public NotInheritable Class isolate_case_wrapper_test
                                              End Sub))
             End Sub
         End Class
+    End Class
+
+    Public NotInheritable Class unsatisfied_expectation_case
+        Inherits commandline_specified_case_wrapper
+
+        Public Sub New()
+            MyBase.New(New delegate_case(Sub()
+                                             expectation.is_true(False)
+                                             expectation.equal(0, 1)
+                                         End Sub))
+        End Sub
     End Class
 End Class
