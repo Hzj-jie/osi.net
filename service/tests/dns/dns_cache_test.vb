@@ -41,6 +41,7 @@ Public NotInheritable Class dns_cache_test
     End Function
 
     Public Overrides Function run() As Boolean
+        Dim resolved As Boolean = False
         For i As UInt32 = 0 To connectivity.golden_hosts.size() - uint32_1
             Dim host As String = connectivity.golden_hosts(i)
             Dim he As ref(Of IPHostEntry) = Nothing
@@ -48,6 +49,7 @@ Public NotInheritable Class dns_cache_test
             If Not async_sync(dns_cache.resolve(host, he)) Then
                 Continue For
             End If
+            resolved = True
 
             assertion.is_true(check_cache(Function(c) dns_cache.query_host_to_ip_cache(host, c), +he))
             For j As Int32 = 0 To array_size_i((+he).Aliases()) - 1
@@ -59,6 +61,7 @@ Public NotInheritable Class dns_cache_test
                 assertion.is_true(check_cache(Function(c) dns_cache.query_ip_to_host_cache(ip, c), +he))
             Next
         Next
+        assertion.is_true(resolved)
         Return True
     End Function
 End Class
