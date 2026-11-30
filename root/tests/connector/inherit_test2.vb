@@ -74,6 +74,12 @@ Public NotInheritable Class inherit_test2
         assertion.is_true(GetType(impl3(Of )).inherit(GetType(impl2(Of ))))
         assertion.is_true(GetType(impl4).inherit(GetType(impl2(Of Object))))
         assertion.is_true(GetType(impl4).inherit(GetType(impl2(Of ))))
+
+        assertion.is_false(GetType(Object).inherit(GetType(impl2(Of ))))
+        assertion.is_false(GetType(Int32).MakeByRefType().inherit(GetType(impl2(Of ))))
+        assertion.is_false(GetType(Int32).MakePointerType().inherit(GetType(impl2(Of ))))
+        assertion.is_false(GetType(Int32).MakeByRefType().inherit(GetType(System.Collections.Generic.List(Of ))))
+        assertion.is_false(GetType(Int32).MakePointerType().inherit(GetType(System.Collections.Generic.List(Of ))))
     End Sub
 
     Private Sub New()

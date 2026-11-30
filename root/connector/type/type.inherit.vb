@@ -39,7 +39,7 @@ Public Module _inherit
             Return False
         End If
         If base.is_unspecified_generic_type() Then
-            While Not t Is GetType(Object)
+            While Not t Is Nothing AndAlso Not t Is GetType(Object)
                 If t.IsGenericType() AndAlso t.GetGenericTypeDefinition() Is base Then
                     Return True
                 End If
