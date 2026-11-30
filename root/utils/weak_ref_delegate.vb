@@ -18,7 +18,7 @@ Public NotInheritable Class weak_ref_delegate
                    If Not x Is Nothing Then
                        Return f(x)
                    End If
-                   Return Nothing
+                   Return default_value
                End Function
     End Function
 
