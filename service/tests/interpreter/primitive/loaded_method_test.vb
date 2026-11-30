@@ -78,6 +78,18 @@ Namespace primitive
                             executor.error_type.interrupt_failure)
         End Sub
 
+        <test>
+        Private Shared Sub preserves_executor_stop_error_type()
+            Dim l As New loaded_method()
+            l.load(str_bytes(strcat("osi.service.interpreter.primitive.loaded_methods, ",
+                                    "osi.service.interpreter",
+                                    ":big_udec_to_str")))
+            assertion.equal(assertion.catch_thrown(Of executor_stop_error)(Sub()
+                                                                               l.execute(New Byte() {1})
+                                                                           End Sub).error_type,
+                            executor.error_type.interrupt_implementation_failure)
+        End Sub
+
         Private Shared Sub unsatisfied_signature_1(ByVal i() As Byte)
         End Sub
 

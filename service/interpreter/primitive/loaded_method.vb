@@ -61,6 +61,8 @@ Namespace primitive
             End If
             Try
                 Return last(i)
+            Catch ex As executor_stop_error
+                Throw
             Catch ex As Exception
                 raise_error(error_type.user, "Failed to execute loaded method ", last, " against ", i)
                 executor_stop_error.throw(executor.error_type.interrupt_failure)
