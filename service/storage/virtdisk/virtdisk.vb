@@ -152,8 +152,10 @@ Partial Public Class virtdisk
                                   ElseIf len = 0 Then
                                       'for perf concern, do not set position if not needed
                                       Return goto_end()
-                                  ElseIf array_size(buff) < offset + len OrElse
-                                         stream().Length() < start + len Then
+                                  ElseIf offset > array_size(buff) OrElse
+                                         len > array_size(buff) - offset OrElse
+                                         start > size() OrElse
+                                         len > size() - start Then
                                       Return False
                                   Else
                                       Return waitfor(l) AndAlso
@@ -203,8 +205,16 @@ Partial Public Class virtdisk
         Dim r() As Byte = Nothing
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  If len = 0 Then
-                                      Return goto_end()
+                                  If Not valid() Then
+                                      Return False
+                                  ElseIf len = 0 Then
+                                      ReDim r(-1)
+                                      Return eva(output, r) AndAlso
+                                             goto_end()
+                                  ElseIf start > size() OrElse
+                                         len > size() - start OrElse
+                                         len > max_int32 Then
+                                      Return False
                                   Else
                                       ReDim r(CInt(len) - 1)
                                       ec = read(start, len, r)
@@ -298,7 +308,10 @@ Partial Public Class virtdisk
                                   ElseIf count = 0 Then
                                       'for perf concern, do not set position if not needed
                                       Return goto_end()
-                                  ElseIf array_size(buff) < offset + count Then
+                                  ElseIf offset > array_size(buff) OrElse
+                                         count > array_size(buff) - offset OrElse
+                                         start > CULng(max_int64) OrElse
+                                         count > CULng(max_int64) - start Then
                                       Return False
                                   Else
                                       Return waitfor(l) AndAlso

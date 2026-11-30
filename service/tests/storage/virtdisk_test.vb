@@ -1,10 +1,42 @@
 
 Imports System.IO
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.root.procedure
 Imports osi.root.formation
 Imports osi.service.storage
+
+<test>
+Public NotInheritable Class virtdisk_bounds_test
+    <test>
+    Private Shared Sub zero_len_read_and_overflow_bounds()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim data() As Byte = {1, 2, 3, 4}
+        assertion.is_true(async_sync(vd.write(uint64_0, CUInt(4), data)))
+
+        Dim out_ref As New ref(Of Byte())()
+        assertion.is_true(async_sync(vd.read(uint64_0, uint32_0, out_ref)))
+        assertion.is_not_null(+out_ref)
+        assertion.equal(array_size(+out_ref), uint32_0)
+
+        Dim buff(3) As Byte
+        assertion.is_false(async_sync(vd.read(max_uint64, uint32_1, buff, uint32_0)))
+        assertion.is_false(async_sync(vd.read(uint64_0, max_uint32, buff, uint32_1)))
+        assertion.is_false(async_sync(vd.read(max_uint64, uint32_1, out_ref)))
+        assertion.is_false(async_sync(vd.write(uint64_0, max_uint32, buff, uint32_1)))
+        assertion.is_false(async_sync(vd.write(max_uint64, uint32_1, buff, uint32_0)))
+
+        vd.Dispose()
+        out_ref.clear()
+        assertion.is_false(async_sync(vd.read(uint64_0, uint32_0, out_ref)))
+        assertion.is_null(+out_ref)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
 
 Public Class virtdisk_test
     Inherits repeat_event_comb_case_wrapper
