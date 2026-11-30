@@ -79,6 +79,7 @@ Public NotInheritable Class rwlock
         Implements IDisposable
 
         Private ReadOnly l As rwlock
+        Private disposed As singleentry
 
         Public Sub New(ByVal l As rwlock)
             assert(Not l Is Nothing)
@@ -87,7 +88,9 @@ Public NotInheritable Class rwlock
         End Sub
 
         Public Sub Dispose() Implements IDisposable.Dispose
-            l.read_unlock()
+            If disposed.mark_in_use() Then
+                l.read_unlock()
+            End If
         End Sub
     End Class
 
@@ -95,6 +98,7 @@ Public NotInheritable Class rwlock
         Implements IDisposable
 
         Private ReadOnly l As rwlock
+        Private disposed As singleentry
 
         Public Sub New(ByVal l As rwlock)
             assert(Not l Is Nothing)
@@ -103,7 +107,9 @@ Public NotInheritable Class rwlock
         End Sub
 
         Public Sub Dispose() Implements IDisposable.Dispose
-            l.write_unlock()
+            If disposed.mark_in_use() Then
+                l.write_unlock()
+            End If
         End Sub
     End Class
 End Class

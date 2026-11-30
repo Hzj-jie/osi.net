@@ -169,6 +169,41 @@ Public NotInheritable Class rwlock_test
         assertion.equal(t.max_concurrent_write(), uint32_1)
     End Sub
 
+    <test>
+    Private Shared Sub scoped_locks_dispose_is_idempotent()
+        Using l As New rwlock()
+            Dim r As IDisposable = l.scoped_read_lock()
+            r.Dispose()
+            r.Dispose()
+
+            Dim w As IDisposable = l.scoped_write_lock()
+            w.Dispose()
+            w.Dispose()
+
+            Using r2 As IDisposable = l.scoped_read_lock()
+                Dim r1 As IDisposable = l.scoped_read_lock()
+                r1.Dispose()
+                r1.Dispose()
+
+                Using writer_started As New ManualResetEvent(False), writer_entered As New ManualResetEvent(False)
+                    Dim writer_done As New zero_reset_event(1)
+                    managed_thread_pool.push(Sub()
+                                                 assertion.is_true(writer_started.Set())
+                                                 Using l.scoped_write_lock()
+                                                     assertion.is_true(writer_entered.Set())
+                                                 End Using
+                                                 writer_done.decrease()
+                                             End Sub)
+                    assertion.is_true(writer_started.WaitOne(5000))
+                    assertion.is_false(writer_entered.WaitOne(50))
+                    r2.Dispose()
+                    assertion.is_true(writer_entered.WaitOne(5000))
+                    writer_done.wait_and_dispose()
+                End Using
+            End Using
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
