@@ -89,11 +89,17 @@ Public Class responder
                                    ByVal e As executor,
                                    ByVal s As Func(Of Boolean),
                                    ByRef o As responder) As Boolean
+        If v Is Nothing OrElse e Is Nothing Then
+            Return False
+        End If
         Dim pending_request_timeout_ms As Int64 = 0
         pending_request_timeout_ms =
             v("pending-request-timeout-ms").to(Of Int64)(npos)
         Dim name As String = Nothing
         If v.value("name", name) Then
+            If name.null_or_empty() Then
+                Return False
+            End If
             Return eva(o,
                        New responder(name, pending_request_timeout_ms, e, s))
         Else

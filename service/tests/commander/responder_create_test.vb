@@ -87,6 +87,42 @@ Public NotInheritable Class responder_create_test
     End Sub
 
     <test>
+    Private Shared Sub create_rejects_null_args_and_empty_name()
+        Dim exec As New dispatcher()
+        Dim stopping As Func(Of Boolean) = Function() As Boolean
+                                               Return False
+                                           End Function
+        Dim r As responder = Nothing
+        assertion.is_false(parameter_resolve(AddressOf constructor.resolve,
+                                             DirectCast(Nothing, var),
+                                             DirectCast(exec, executor),
+                                             stopping,
+                                             r))
+        assertion.is_null(r)
+
+        assertion.is_false(parameter_resolve(AddressOf constructor.resolve,
+                                             New var("--name=responder_create_test_null_exec"),
+                                             DirectCast(Nothing, executor),
+                                             stopping,
+                                             r))
+        assertion.is_null(r)
+
+        assertion.is_false(parameter_resolve(AddressOf constructor.resolve,
+                                             New var("~name"),
+                                             DirectCast(exec, executor),
+                                             stopping,
+                                             r))
+        assertion.is_null(r)
+
+        assertion.is_false(parameter_resolve(AddressOf constructor.resolve,
+                                             New var("--name="),
+                                             DirectCast(exec, executor),
+                                             stopping,
+                                             r))
+        assertion.is_null(r)
+    End Sub
+
+    <test>
     Private Shared Sub questioner_create_with_null_var_returns_false()
         Dim q As questioner = Nothing
         assertion.is_false(questioner.create(DirectCast(Nothing, var), q))
