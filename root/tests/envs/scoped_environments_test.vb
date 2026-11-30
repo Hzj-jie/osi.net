@@ -156,11 +156,25 @@ Public Class scoped_environments_test
         Return True
     End Function
 
+    Private Shared Function env_value_array_null_or_empty_case() As Boolean
+        Dim key As String = guid_str()
+        Dim value As String = guid_str()
+        Dim o As String = Nothing
+        assertion.is_false(env_value(New String() {Nothing, ""}, o))
+        Using New scoped_environments(key, value)
+            assertion.is_true(env_value(New String() {Nothing, "", key}, o))
+            assertion.equal(o, value)
+        End Using
+        assertion.is_false(env_value(New String() {Nothing, "", key}, o))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return case1() AndAlso
                case2() AndAlso
                case3() AndAlso
                nested_restore_case() AndAlso
-               duplicate_keys_restore_case()
+               duplicate_keys_restore_case() AndAlso
+               env_value_array_null_or_empty_case()
     End Function
 End Class

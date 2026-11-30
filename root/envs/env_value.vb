@@ -15,7 +15,7 @@ Public Module _env_value
             Dim envs As IDictionary = Environment.GetEnvironmentVariables()
             If Not envs.null_or_empty() Then
                 For i As Int32 = 0 To array_size_i(str) - 1
-                    If envs.Contains(str(i)) Then
+                    If Not str(i).null_or_empty() AndAlso envs.Contains(str(i)) Then
                         value = Convert.ToString(envs(str(i)))
                         raise_error("environment variable ", str(i), " = ", value)
                         Return True
