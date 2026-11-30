@@ -58,29 +58,5 @@ Partial Public NotInheritable Class ##CLASS_NAME##
         set_positive()
         Return Me
     End Function
-
-    Public Function power(ByVal that As ##IMPL_CLASS##) As ##CLASS_NAME##
-        Return power(share(that))
-    End Function
-
-    Public Function power(ByVal that As ##CLASS_NAME##) As ##CLASS_NAME##
-        If that Is Nothing OrElse that.is_zero() Then
-            set_positive()
-            set_one()
-            Return Me
-        End If
-        If is_zero() OrElse is_one() OrElse that.is_one() Then
-            Return Me
-        End If
-        If that.not_negative() Then
-            d.power(that.d)
-        ElseIf Not is_one_or_negative_one() Then
-            set_zero()
-        End If
-        If that.d.even() Then
-            set_positive()
-        End If
-        Return Me
-    End Function
 End Class
 

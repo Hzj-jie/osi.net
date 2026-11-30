@@ -1,0 +1,103 @@
+
+Option Explicit On
+Option Infer Off
+Option Strict On
+
+Imports osi.root.utt
+Imports osi.root.utt.attributes
+Imports osi.service.math
+
+<test>
+Public NotInheritable Class big_dec_test
+    <test>
+    Private Shared Sub arithmetic_and_parse_cases()
+        Dim a As big_dec = big_dec.parse("-1.5")
+        Dim b As big_dec = big_dec.parse("0.25")
+        assertion.equal((a + b).str(), "-1.25")
+        assertion.equal((a - b).str(), "-1.75")
+        assertion.equal((a * b).str(), "-0.375")
+        assertion.equal((a / b).str(), "-6")
+        assertion.is_true(a < b)
+        assertion.is_true((-a) > b)
+    End Sub
+
+    <test>
+    Private Shared Sub power_cases()
+        assertion.equal((New big_dec(2) ^ New big_dec(-2)).str(), "0.25")
+        assertion.equal((New big_dec(-2) ^ New big_dec(-2)).str(), "0.25")
+        assertion.equal((New big_dec(-2) ^ New big_dec(-3)).str(), "-0.125")
+        assertion.equal((New big_dec(-1) ^ New big_dec(-2)).str(), "1")
+        assertion.equal((New big_dec(-1) ^ New big_dec(-3)).str(), "-1")
+        assertion.equal((New big_dec(4) ^ (-New big_dec(big_udec.fraction(1, 2)))).str(), "0.5")
+        assertion.equal((New big_dec(-8) ^ New big_dec(big_udec.fraction(1, 3))).str(), "-2")
+        assertion.equal((New big_dec(-8) ^ (-New big_dec(big_udec.fraction(1, 3)))).str(), "-0.5")
+        assertion.equal((New big_dec(-8) ^ New big_dec(big_udec.fraction(2, 3))).str(), "4")
+        assertion.equal((New big_dec(-2) ^ New big_dec(big_udec.fraction(6, 3))).str(), "4")
+        assertion.equal((New big_dec(0) ^ New big_dec(0)).str(), "1")
+        assertion.equal((New big_dec(0) ^ New big_dec(2)).str(), "0")
+    End Sub
+
+    <test>
+    Private Shared Sub power_error_cases()
+        Dim dbz As Boolean = False
+        Dim img As Boolean = False
+
+        Dim z As New big_dec(0)
+        z.power(New big_dec(-1), dbz, img)
+        assertion.is_true(dbz)
+        assertion.is_false(img)
+        assertion.thrown(Of DivideByZeroException)(Sub()
+                                                       Dim x As big_dec = New big_dec(0) ^ New big_dec(-1)
+                                                   End Sub)
+
+        Dim n4 As New big_dec(-4)
+        n4.power(New big_dec(big_udec.fraction(1, 2)), dbz, img)
+        assertion.is_false(dbz)
+        assertion.is_true(img)
+        assertion.thrown(Of ImaginaryNumberException)(Sub()
+                                                          Dim x As big_dec = New big_dec(-4) ^ (-New big_dec(big_udec.fraction(1, 2)))
+                                                      End Sub)
+        assertion.thrown(Of ImaginaryNumberException)(Sub()
+                                                          Dim x As big_dec = New big_dec(-1) ^ New big_dec(big_udec.fraction(1, 2))
+                                                      End Sub)
+    End Sub
+
+    <test>
+    Private Shared Sub extract_cases()
+        assertion.equal(New big_dec(4).assert_extract(New big_dec(2)).str(), "2")
+        assertion.equal(New big_dec(4).assert_extract(New big_dec(-2)).str(), "0.5")
+        assertion.equal(New big_dec(-8).assert_extract(New big_dec(3)).str(), "-2")
+        assertion.equal(New big_dec(-8).assert_extract(New big_dec(-3)).str(), "-0.5")
+        assertion.equal(New big_dec(-2).assert_extract(New big_dec(big_udec.fraction(1, 2))).str(), "4")
+        assertion.equal(New big_dec(-2).assert_extract(-New big_dec(big_udec.fraction(1, 2))).str(), "0.25")
+        assertion.equal(New big_dec(0).assert_extract(New big_dec(2)).str(), "0")
+    End Sub
+
+    <test>
+    Private Shared Sub extract_error_cases()
+        Dim dbz As Boolean = False
+        Dim img As Boolean = False
+
+        Dim z As New big_dec(0)
+        z.extract(New big_dec(-2), dbz, img)
+        assertion.is_true(dbz)
+        assertion.is_false(img)
+        assertion.thrown(Of DivideByZeroException)(Sub()
+                                                       Dim x As big_dec = New big_dec(0).extract(New big_dec(-2))
+                                                   End Sub)
+
+        Dim n4 As New big_dec(-4)
+        n4.extract(New big_dec(2), dbz, img)
+        assertion.is_false(dbz)
+        assertion.is_true(img)
+        assertion.thrown(Of ImaginaryNumberException)(Sub()
+                                                          Dim x As big_dec = New big_dec(-4).extract(New big_dec(-2))
+                                                      End Sub)
+        assertion.thrown(Of ImaginaryNumberException)(Sub()
+                                                          Dim x As big_dec = New big_dec(-1).extract(New big_dec(2))
+                                                      End Sub)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

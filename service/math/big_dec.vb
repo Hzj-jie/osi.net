@@ -115,30 +115,6 @@ Partial Public NotInheritable Class big_dec
         set_positive()
         Return Me
     End Function
-
-    Public Function power(ByVal that As big_udec) As big_dec
-        Return power(share(that))
-    End Function
-
-    Public Function power(ByVal that As big_dec) As big_dec
-        If that Is Nothing OrElse that.is_zero() Then
-            set_positive()
-            set_one()
-            Return Me
-        End If
-        If is_zero() OrElse is_one() OrElse that.is_one() Then
-            Return Me
-        End If
-        If that.not_negative() Then
-            d.power(that.d)
-        ElseIf Not is_one_or_negative_one() Then
-            set_zero()
-        End If
-        If that.d.even() Then
-            set_positive()
-        End If
-        Return Me
-    End Function
 End Class
 
 'finish big_calculation.vbp --------

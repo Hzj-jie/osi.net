@@ -226,4 +226,12 @@ Partial Public NotInheritable Class big_udec
     Public Function odd() As Boolean
         Return Not even()
     End Function
+
+    Friend Function numerator_even() As Boolean
+        Return n.even()
+    End Function
+
+    Friend Function denominator_even() As Boolean
+        Return d.even()
+    End Function
 End Class

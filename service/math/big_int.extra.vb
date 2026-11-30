@@ -22,6 +22,30 @@ Partial Public NotInheritable Class big_int
         Return positive() AndAlso d.power_of_2()
     End Function
 
+    Public Function power(ByVal that As big_uint) As big_int
+        Return power(share(that))
+    End Function
+
+    Public Function power(ByVal that As big_int) As big_int
+        If that Is Nothing OrElse that.is_zero() Then
+            set_positive()
+            set_one()
+            Return Me
+        End If
+        If is_zero() OrElse is_one() OrElse that.is_one() Then
+            Return Me
+        End If
+        If that.not_negative() Then
+            d.power(that.d)
+        ElseIf Not is_one_or_negative_one() Then
+            set_zero()
+        End If
+        If that.d.even() Then
+            set_positive()
+        End If
+        Return Me
+    End Function
+
     Public Function as_uint64(ByRef overflow As Boolean) As UInt64
         If negative() Then
             overflow = True
