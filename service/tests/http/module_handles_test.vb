@@ -251,10 +251,10 @@ Public NotInheritable Class module_handles_test
         For i As UInt32 = 0 To concurrent_connection_count - uint32_1
             ecs.emplace_back(send_requests())
         Next
-        async_sync(New event_comb(Function() As Boolean
-                                      Return waitfor(+ecs) AndAlso
-                                             goto_end()
-                                  End Function))
+        assertion.is_true(async_sync(New event_comb(Function() As Boolean
+                                                        Return waitfor(+ecs) AndAlso
+                                                               goto_end()
+                                                    End Function)))
         s.stop(30)
         assertion.equal(s.connection_count(), 0)
         assertion.more_or_equal_and_less_or_equal(+response_count, (+request_count) * 0.999, (+request_count))
