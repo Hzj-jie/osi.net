@@ -37,7 +37,8 @@ Friend NotInheritable Class mapheap_cache(Of KEY_T As IComparable(Of KEY_T), VAL
 
     Private Function retired(ByVal d As reverse(Of UInt64)) As Boolean
         assert(Not d Is Nothing)
-        Return Not no_retire() AndAlso clock.ticks() - (+d) >= retire_ticks
+        Dim now As UInt64 = clock.ticks()
+        Return Not no_retire() AndAlso now >= (+d) AndAlso now - (+d) >= retire_ticks
     End Function
 
     Private Function retired(ByVal i As mapheap(Of KEY_T, reverse(Of UInt64)).iterator) As Boolean

@@ -116,12 +116,38 @@ Public Class mapheap_cache_test
         Return True
     End Function
 
+    Private Function backward_clock_step_test() As Boolean
+        assert(c.empty())
+        clock.set_ticks(retire_ticks * CULng(10))
+        Dim k As String = Nothing
+        Dim v() As Byte = Nothing
+        rnd_key_value(k, v)
+        c.set(k, v)
+
+        clock.set_ticks(retire_ticks * CULng(5))
+        Dim b() As Byte = Nothing
+        assertion.is_true(c.get(k, b))
+        assert_key_value(k, b)
+
+        clock.set_ticks(uint64_0)
+        b = Nothing
+        assertion.is_true(c.get(k, b))
+        assert_key_value(k, b)
+
+        clock.advance_ticks(retire_ticks)
+        assertion.is_false(c.get(k, b))
+        assertion.is_true(c.empty())
+        c.clear()
+        Return True
+    End Function
+
     Public Overrides Function reserved_processors() As Int16
         Return CShort(Environment.ProcessorCount())
     End Function
 
     Public Overrides Function run() As Boolean
         Return retired_test() AndAlso
-               oversize_test()
+               oversize_test() AndAlso
+               backward_clock_step_test()
     End Function
 End Class
