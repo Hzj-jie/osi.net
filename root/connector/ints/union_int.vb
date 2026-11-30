@@ -22,19 +22,13 @@ Public Structure union_int16
     <FieldOffset(0)>
     Public first_u8 As Byte
     <FieldOffset(0)>
-    Public first_s8 As Byte
+    Public first_s8 As SByte
     <FieldOffset(1)>
     Public second_u8 As Byte
     <FieldOffset(1)>
-    Public second_s8 As Byte
+    Public second_s8 As SByte
 End Structure
 
-<Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Portability",
-                                          "CA1900:ValueTypeFieldsShouldBePortable",
-                                          MessageId:="second_u16")>
-<Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Portability",
-                                          "CA1900:ValueTypeFieldsShouldBePortable",
-                                          MessageId:="second_s16")>
 <StructLayout(LayoutKind.Explicit)>
 Public Structure union_int32
     <FieldOffset(0)>
@@ -45,9 +39,9 @@ Public Structure union_int32
     Public first_u16 As UInt16
     <FieldOffset(0)>
     Public first_s16 As Int16
-    <FieldOffset(1)>
+    <FieldOffset(2)>
     Public second_u16 As UInt16
-    <FieldOffset(1)>
+    <FieldOffset(2)>
     Public second_s16 As Int16
 End Structure
 

@@ -248,6 +248,7 @@
     <Compile Include="type_functor\type_string_serializer_test.vb" />
     <Compile Include="type_test.vb" />
     <Compile Include="uint32_perf_test.vb" />
+    <Compile Include="union_int_test.vb" />
     <Compile Include="unchecked_int_test.vb" />
     <Compile Include="uri_path_encoder_bytes_test.vb" />
     <Compile Include="uri_path_encoder_string_test.vb" />
