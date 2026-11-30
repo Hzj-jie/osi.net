@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -38,6 +39,33 @@ Namespace binomial_distribution
             Dim r As tuple(Of Double, Double) = b.significant_range()
             assertion.near_match(r.first(), 35, 0.000001)
             assertion.near_match(r.second(), 65, 0.000001)
+        End Sub
+
+        <test>
+        Private Shared Sub serialization_and_equality()
+            Dim b1 As New bd(10, 0.25)
+            Dim b2 As New bd(10, 0.25)
+            Dim b3 As New bd(10, 0.75)
+            Dim b4 As New bd(20, 0.25)
+
+            assertion.is_true(equal(b1, b2))
+            assertion.is_false(equal(b1, b3))
+            assertion.is_false(equal(b1, b4))
+            assertion.equal(compare(b1, b2), 0)
+            assertion.less(compare(b1, b3), 0)
+            assertion.more(compare(b3, b1), 0)
+            assertion.less(compare(b1, b4), 0)
+            assertion.more(compare(b4, b1), 0)
+
+            Dim bytes() As Byte = bytes_serializer.to_bytes(b1)
+            assertion.is_false(isemptyarray(bytes))
+            Dim d1 As bd = Nothing
+            assertion.is_true(bytes_serializer.from_bytes(bytes, d1))
+            assertion.equal(d1, b1)
+            assertion.equal(d1.n, CULng(10))
+            assertion.equal(d1.p, 0.25)
+
+            assertion.equal(json_serializer.to_str(b1), "{""n"":10,""p"":0.25}")
         End Sub
 
         Private Sub New()

@@ -11,8 +11,8 @@ Imports SysMath = System.Math
 Partial Public NotInheritable Class binomial_distribution
     Implements distribution, IEquatable(Of binomial_distribution)
 
-    Private ReadOnly n As UInt64
-    Private ReadOnly p As Double
+    Public ReadOnly n As UInt64
+    Public ReadOnly p As Double
     Private ReadOnly sr As lazier(Of tuple(Of Double, Double)) =
         lazier.of(Function() As tuple(Of Double, Double)
                       Dim sigma As Double = SysMath.Sqrt(n * p * (1 - p))
