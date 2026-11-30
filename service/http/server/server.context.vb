@@ -274,6 +274,7 @@ Partial Public NotInheritable Class server
                                           Dim it As map(Of String, vector(Of String)).iterator = (+p).query.begin()
                                           While it <> (+p).query.end()
                                               assert(m((+it).first).emplace_back((+it).second))
+                                              it += 1
                                           End While
                                           merged_query = New ref(Of map(Of String, vector(Of String)))(m)
                                           Return eva(result, m) AndAlso

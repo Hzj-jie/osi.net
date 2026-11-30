@@ -161,6 +161,65 @@ Public NotInheritable Class server_context_test
             End Function)
     End Sub
 
+    <test>
+    Private Shared Sub parse_post_query_merges_url_and_form_body()
+        run_request(
+            Function(ByVal ctx As server.context) As event_comb
+                Dim ec1 As event_comb = Nothing
+                Dim ec2 As event_comb = Nothing
+                Dim r1 As New ref(Of map(Of String, vector(Of String)))()
+                Dim r2 As New ref(Of map(Of String, vector(Of String)))()
+                Return New event_comb(Function() As Boolean
+                                          ec1 = ctx.parse_post_query(r1)
+                                          Return waitfor(ec1) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          assertion.is_true(ec1.end_result())
+                                          assertion.is_not_null(+r1)
+                                          assertion.equal((+r1).size(), CUInt(3))
+                                          assertion.equal((+r1)("a"), vector.of("1"))
+                                          assertion.equal((+r1)("b"), vector.of("url", "post"))
+                                          assertion.equal((+r1)("c"), vector.of("3"))
+                                          ec2 = ctx.parse_post_query(r2)
+                                          Return waitfor(ec2) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          assertion.is_true(ec2.end_result())
+                                          assertion.reference_equal(+r2, +r1)
+                                          Return goto_end()
+                                      End Function)
+            End Function,
+            Function(ByVal port As UInt16) As request_builder
+                Return request_builder.[New]().
+                    with_url(strcat("http://localhost:", port, "/?a=1&b=url")).
+                    with_header("Content-Type", "application/x-www-form-urlencoded; charset=utf-8").
+                    with_body("b=post&c=3", Encoding.UTF8())
+            End Function)
+
+        run_request(
+            Function(ByVal ctx As server.context) As event_comb
+                Dim ec As event_comb = Nothing
+                Dim r As New ref(Of map(Of String, vector(Of String)))()
+                Return New event_comb(Function() As Boolean
+                                          ec = ctx.parse_post_query(r)
+                                          Return waitfor(ec) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          assertion.is_true(ec.end_result())
+                                          assertion.is_not_null(+r)
+                                          assertion.equal((+r).size(), CUInt(1))
+                                          assertion.equal((+r)("x"), vector.of("9"))
+                                          Return goto_end()
+                                      End Function)
+            End Function,
+            Function(ByVal port As UInt16) As request_builder
+                Return request_builder.[New]().
+                    with_url(strcat("http://localhost:", port, "/")).
+                    with_header("Content-Type", "application/x-www-form-urlencoded; charset=utf-8").
+                    with_body("x=9", Encoding.UTF8())
+            End Function)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
