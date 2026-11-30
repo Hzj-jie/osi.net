@@ -26,20 +26,26 @@ Partial Public NotInheritable Class onebound(Of K)
             assert(Not i Is Nothing)
             assert(p >= 0 AndAlso p <= 1)
             assert(lambda >= 0)
-            Return New model(i.map_each(Function(ByVal x As unordered_map(Of K, Double)) As unordered_map(Of K, Double)
-                                            Dim ex As ed = exponential_distribution(x)
-                                            If ex.lambda < lambda Then
-                                                Return New unordered_map(Of K, Double)()
-                                            End If
-                                            Return x.stream().
-                                                     map(x.second_mapper(Function(ByVal y As Double) As Double
-                                                                             Return ex.cumulative_distribute(y)
-                                                                         End Function)).
-                                                     filter(x.second_filter(Function(ByVal y As Double) As Boolean
-                                                                                Return y >= p
-                                                                            End Function)).
-                                                     collect_to(Of unordered_map(Of K, Double))()
-                                        End Function))
+            Dim r As unordered_map(Of K, unordered_map(Of K, Double)) =
+                i.map_each(Function(ByVal x As unordered_map(Of K, Double)) As unordered_map(Of K, Double)
+                               Dim ex As ed = exponential_distribution(x)
+                               If ex.lambda < lambda Then
+                                   Return New unordered_map(Of K, Double)()
+                               End If
+                               Return x.stream().
+                                        map(x.second_mapper(Function(ByVal y As Double) As Double
+                                                                Return ex.cumulative_distribute(y)
+                                                            End Function)).
+                                        filter(x.second_filter(Function(ByVal y As Double) As Boolean
+                                                                   Return y >= p
+                                                               End Function)).
+                                        collect_to(Of unordered_map(Of K, Double))()
+                           End Function)
+            Return New model(r.stream().
+                               filter(r.second_filter(Function(ByVal x As unordered_map(Of K, Double)) As Boolean
+                                                          Return Not x.empty()
+                                                      End Function)).
+                               collect_to(Of unordered_map(Of K, unordered_map(Of K, Double)))())
         End Function
 
         Public Shared Function exponential_distributions(ByVal i As model) As unordered_map(Of K, Double)

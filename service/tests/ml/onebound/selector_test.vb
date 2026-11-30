@@ -42,6 +42,24 @@ Namespace onebound
             assertion.near_match(m.affinity("a", "d"), 0.7769)
         End Sub
 
+        <test>
+        Private Shared Sub drops_empty_inner_maps()
+            Dim m As model = New trainer().
+                                 accumulate("a", "b").
+                                 accumulate("a", "c").
+                                 accumulate("a", "c").
+                                 dump()
+            Dim empty As model = New trainer().dump()
+
+            Dim high_p As model = selector.exponential(m, 0.999999)
+            assertion.equal(high_p, empty)
+            assertion.equal(selector.exponential(high_p, 0.5), empty)
+
+            Dim high_lambda As model = selector.exponential(m, 0, 100)
+            assertion.equal(high_lambda, empty)
+            assertion.equal(selector.exponential(high_lambda, 0.5), empty)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

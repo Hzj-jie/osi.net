@@ -188,6 +188,9 @@ Partial Public NotInheritable Class onebound(Of K)
                                                                     End Function)).
                                                                 collect_to(Of unordered_map(Of K, Double))()
                                                    End Function)).
+                               filter(m.second_filter(Function(ByVal x As unordered_map(Of K, Double)) As Boolean
+                                                          Return Not x.empty()
+                                                      End Function)).
                                collect_to(Of unordered_map(Of K, unordered_map(Of K, Double)))())
         End Function
 

@@ -57,6 +57,23 @@ Namespace onebound
             assertion.equal(m.affinity("b", "a"), 1)
         End Sub
 
+        <test>
+        Private Shared Sub filter_drops_empty_inner_maps()
+            Dim m As model = New trainer().
+                                 accumulate("a", "b", 1).
+                                 accumulate("c", "d", 2).
+                                 dump()
+            Dim empty As model = New trainer().dump()
+
+            Dim filtered_all As model = m.filter(10)
+            assertion.equal(filtered_all, empty)
+            assertion.equal(selector.exponential(filtered_all, 0.5), empty)
+
+            Dim filtered_some As model = m.filter(1.5)
+            assertion.equal(filtered_some, New trainer().accumulate("c", "d", 2).dump())
+            assertion.more(selector.exponential(filtered_some, 0).affinity("c", "d"), 0)
+        End Sub
+
         <command_line_specified>
         <test>
         Private Shared Sub combo_load()
