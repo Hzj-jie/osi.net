@@ -14,7 +14,7 @@ Namespace primitive
         Inherits chained_case_wrapper
 
         Public Sub New()
-            MyBase.New(New throw_exception(), New normal())
+            MyBase.New(New throw_exception(), New normal(), New restore_underflow())
         End Sub
 
         Private NotInheritable Class throw_exception
@@ -41,6 +41,22 @@ Namespace primitive
                 assertion.equal(s.states_size(), uint32_0)
                 assertion.array_equal(+s.access(data_ref.abs(0)),
                                       str_bytes(strcat("hello world", character.newline)))
+                Return True
+            End Function
+        End Class
+
+        Private NotInheritable Class restore_underflow
+            Inherits [case]
+
+            Public Overrides Function run() As Boolean
+                Dim s As New simulator()
+                assertion.is_true(s.import(strcat("push", Environment.NewLine,
+                                                  "stst", Environment.NewLine,
+                                                  "pop", Environment.NewLine,
+                                                  "rest")))
+                s.execute()
+                assertion.is_true(s.halt())
+                assertion.equal(s.halt_error(), executor.error_type.stack_access_out_of_boundary)
                 Return True
             End Function
         End Class

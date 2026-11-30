@@ -224,7 +224,11 @@ Namespace primitive
             End If
             Dim r As executor.state = _states.back()
             _states.pop_back()
-            assert(r.stack_size <= _stack.size())
+            If r.stack_size > _stack.size() Then
+                executor_stop_error.throw(executor.error_type.stack_access_out_of_boundary)
+                assert(False)
+                Return
+            End If
             _stack.resize(CUInt(r.stack_size))
             instruction_ref(r.instruction_ref)
         End Sub
