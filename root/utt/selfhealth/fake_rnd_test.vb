@@ -112,7 +112,20 @@ Public NotInheritable Class fake_rnd_test
         Return True
     End Function
 
+    Private Shared Function fake_rnd_edge_cases() As Boolean
+        assertion.equal(fake_rnd_uint(0UI, 2UI, 0UI), 0UI)
+        assertion.equal(fake_rnd_uint(0UI, 2UI, 1UI), 1UI)
+        assertion.equal(fake_rnd_uint(10UI, 15UI, 4UI), 14UI)
+        assertion.equal(fake_rnd_uint(0UI, max_uint32, max_uint32 - uint32_1), max_uint32 - uint32_1)
+        assertion.is_false(is_fake_next_bytes_chained("seed", New Byte() {1}, 0UI, 1UI))
+        assertion.is_true(is_fake_next_bytes_chained("seed", Array.Empty(Of Byte)(), 0UI, 1UI))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
+        If Not fake_rnd_edge_cases() Then
+            Return False
+        End If
         Dim r As Boolean = False
         For i As Int32 = 0 To 409600 - 1
             If Not fake_rnd_uint_case() OrElse

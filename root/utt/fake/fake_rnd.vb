@@ -20,14 +20,14 @@ Public Module _fake_rnd
         str_prefix = rnd_en_chars(rnd_int(2, 4 + 1))
         str_prefix_len = strlen(str_prefix)
         int_bit = 0
-        For i As Int32 = rnd_int(2, 4 + 1) - 1 To 0 Step -1
+        Dim remaining As Int32 = rnd_int(2, 4 + 1)
+        While remaining > 0
             Dim t As UInt32 = (uint32_1 << rnd_int(0, 31 + 1))
             If (int_bit And t) = 0 Then
                 int_bit += t
-            Else
-                i -= 1
+                remaining -= 1
             End If
-        Next
+        End While
         assert(int_bit > 0)
         bytes_prefix = next_bytes(rnd_uint(2, 4 + 1))
         bytes_prefix_len = array_size(bytes_prefix)
@@ -123,7 +123,6 @@ Public Module _fake_rnd
             Return min
         End If
         assert(max > 0)
-        max -= uint32_1
         Return min + (seed Mod (max - min))
     End Function
 
@@ -177,7 +176,7 @@ Public Module _fake_rnd
         If l = 0 Then
             Return sl = 0
         End If
-        If l Mod sl <> 0 Then
+        If sl = 0 OrElse l Mod sl <> 0 Then
             Return False
         End If
         For i As UInt32 = 0 To l - uint32_1 Step sl
