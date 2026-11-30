@@ -7,6 +7,7 @@ Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
+Imports osi.service.selector
 Imports osi.service.sharedtransmitter
 
 <test>
@@ -73,6 +74,54 @@ Public NotInheritable Class default_functor_test
         f.return_null = False
         assertion.is_true(f.create_sender(0, CByte(1), dev, remote, o))
         assertion.is_not_null(o)
+    End Sub
+
+    Private NotInheritable Class failing_collection
+        Implements sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).collection
+
+        Public Function [New](ByVal p As Int32,
+                              ByRef local_port As Byte,
+                              ByRef o As ref_instance(Of Object)) As Boolean _
+                             Implements sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).collection.[New]
+            Return False
+        End Function
+
+        Public Function [New](ByVal p As Int32,
+                              ByVal local_port As Byte,
+                              ByVal i As ref_instance(Of Object),
+                              ByRef dispenser As dispenser(Of Int32, const_pair(Of Byte, Byte))) As Boolean _
+                             Implements sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).collection.[New]
+            Return False
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub creator_with_functor_handles_missing_remote_and_failed_collection()
+        Dim f As New test_functor()
+        Dim remote As const_pair(Of Byte, Byte) = const_pair.emplace_of(CByte(1), CByte(2))
+
+        Dim no_remote As sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).creator =
+            sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).creator.[New]().with_functor(f)
+        assertion.is_false(no_remote.valid())
+        assertion.is_false(no_remote.create().is_valid())
+
+        Dim failed_collection As sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).creator =
+            sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).creator.[New]().
+                with_remote(remote).
+                with_collection(New failing_collection()).
+                with_functor(f)
+        assertion.is_false(failed_collection.valid())
+        assertion.is_false(failed_collection.create().is_valid())
+
+        Dim dev As ref_instance(Of Object) = ref_instance.[New](Function() As Object
+                                                                    Return New Object()
+                                                                End Function)
+        Dim dev_no_remote As sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).creator =
+            sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).creator.[New]().
+                with_component_ref(dev).
+                with_functor(f)
+        assertion.is_false(dev_no_remote.valid())
+        assertion.is_false(dev_no_remote.create().is_valid())
     End Sub
 
     Private Sub New()

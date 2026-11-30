@@ -98,10 +98,10 @@ Partial Public Class sharedtransmitter(Of PORT_T, ADDRESS_T, COMPONENT_T, DATA_T
 
         Public Function with_functor(ByVal f As functor) As creator
             If Not f Is Nothing Then
-                If Me.accepter Is Nothing Then
+                If Me.accepter Is Nothing AndAlso Not Me.remote Is Nothing Then
                     Me.accepter = f.new_accepter(Me.p, Me.remote)
                 End If
-                If Me.sender Is Nothing Then
+                If Me.sender Is Nothing AndAlso Not Me.component_ref Is Nothing AndAlso Not Me.remote Is Nothing Then
                     If Not f.create_sender(Me.p, Me.local_port, Me.component_ref, Me.remote, Me.sender) Then
                         raise_error(error_type.warning,
                                     "Failed to create sender from ",
