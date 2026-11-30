@@ -56,7 +56,10 @@ Public NotInheritable Class request_builder
     End Function
 
     Public Function with_headers() As request_builder
-        Return with_headers(New map(Of String, vector(Of String))())
+        If headers Is Nothing Then
+            Return with_headers(New map(Of String, vector(Of String))())
+        End If
+        Return Me
     End Function
 
     Public Function with_header(ByVal key As String, ByVal value As vector(Of String)) As request_builder

@@ -64,6 +64,7 @@
     <Compile Include="http_server_test.vb" />
     <Compile Include="link_status_test.vb" />
     <Compile Include="module_handles_test.vb" />
+    <Compile Include="request_builder_test.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="My Project\Application.Designer.vb">
       <AutoGen>True</AutoGen>
