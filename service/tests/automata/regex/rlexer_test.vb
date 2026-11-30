@@ -106,8 +106,27 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function create_from_rule_file_case() As Boolean
+            Dim l As lexer = Nothing
+            If assertion.is_true(lexer.create(rlexer_test_rule_files.rule1, l)) AndAlso
+               assertion.is_not_null(l) Then
+                Dim v As vector(Of typed_word) = Nothing
+                If assertion.is_true(l.match(cases(0).first, v)) AndAlso
+                   assertion.is_not_null(v) Then
+                    assertion.equal(v.size(), array_size(cases(0).second))
+                End If
+            End If
+
+            Dim missing As lexer = Nothing
+            assertion.is_false(lexer.create(strcat(rlexer_test_rule_files.rule1, ".", guid_str()), missing))
+            assertion.is_null(missing)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
-            If Not empty_rlexer_case() OrElse Not zero_length_regex_case() Then
+            If Not empty_rlexer_case() OrElse
+               Not zero_length_regex_case() OrElse
+               Not create_from_rule_file_case() Then
                 Return False
             End If
             Dim r As New rule()

@@ -40,7 +40,7 @@ Partial Public NotInheritable Class rlexer
     Public Shared Function create(ByVal rule_file As String, ByRef o As rlexer) As Boolean
         Dim r As New rule()
         Dim e As rule.exporter = Nothing
-        If r.parse(rule_file) AndAlso r.export(e) Then
+        If r.parse_file(rule_file) AndAlso r.export(e) Then
             assert(Not e Is Nothing)
             o = e.rlexer
             assert(Not o Is Nothing)
