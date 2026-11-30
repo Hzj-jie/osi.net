@@ -83,26 +83,18 @@ Public MustInherit Class measurement_case_wrapper
         Return max_int64
     End Function
 
-    Private Function assert_less(Of T)(ByVal i As T,
-                                       ByVal j As T,
-                                       ByVal name As String)
-        Return utt.assertion.less(i, j,
-                               "in case ", MyBase.name, ", value ", name, " is larger than ", name, "_upper_bound")
-    End Function
-
-    Private Function assert_more(Of T)(ByVal i As T,
-                                       ByVal j As T,
-                                       ByVal name As String)
-        Return utt.assertion.more(i, j,
-                               "in case ", MyBase.name, ", value ", name, " is smaller than ", name, "_lower_bound")
-    End Function
-
     Public NotOverridable Overrides Function reserved_processors() As Int16
         Return Environment.ProcessorCount()
     End Function
 
     Public NotOverridable Overrides Function run() As Boolean
+        _max = min_int64
+        _min = max_int64
+        _count = 0
+        _average = 0
+        _last_sample = 0
         Dim finished As New atomic_bool()
+        Dim stopped As New atomic_bool()
         _fs = sample()
         stopwatch.repeat(interval_ms,
                          Function() As Boolean
@@ -117,14 +109,17 @@ Public MustInherit Class measurement_case_wrapper
                              _average = _average * _count + _last_sample
                              _count += 1
                              _average /= _count
+                             Dim keep_running As Boolean = Not +finished
+                             If Not keep_running Then
+                                 stopped.set(True)
+                             End If
                              sampling.release()
-                             Return Not +finished
+                             Return keep_running
                          End Function)
 
         Dim rtn As Boolean = MyBase.run()
         finished.set(True)
-        sleep(interval_ms)
-        lazy_wait_when(Function() sampling.in_use())
+        lazy_wait_when(Function() Not +stopped OrElse sampling.in_use())
         raise_error("finished measurement case ",
                     name,
                     ", max = ",
