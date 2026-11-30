@@ -73,6 +73,7 @@
     <Compile Include="event_comb\event_comb_timeout_test.vb" />
     <Compile Include="event_comb\event_comb_waitfor_test.vb" />
     <Compile Include="event_comb\event_comb_while_test.vb" />
+    <Compile Include="event_comb\reference_count\reference_count_event_comb_1_events_test.vb" />
     <Compile Include="event_comb\reference_count\reference_count_event_comb_1_test.vb" />
     <Compile Include="event_comb\reference_count\reference_count_event_comb_2_test.vb" />
     <Compile Include="event_comb\reference_count\reference_count_event_comb_test.vb" />

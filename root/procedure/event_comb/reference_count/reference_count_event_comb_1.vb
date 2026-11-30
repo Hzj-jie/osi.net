@@ -120,9 +120,9 @@ Public Class reference_count_event_comb_1
     End Function
 
     Private Sub start()
+        RaiseEvent before_init()
         Dim ec As event_comb = Nothing
         assert_begin(New event_comb(Function() As Boolean
-                                        RaiseEvent before_init()
                                         ec = init()
                                         Return waitfor_or_null(ec) AndAlso
                                                goto_next()
@@ -143,8 +143,8 @@ Public Class reference_count_event_comb_1
                                                goto_next()
                                     End Function,
                                     Function() As Boolean
-                                        r.mark_stopped()
                                         RaiseEvent after_final()
+                                        r.mark_stopped()
                                         If ec.end_result_or_null() Then
                                             Return goto_end()
                                         Else
