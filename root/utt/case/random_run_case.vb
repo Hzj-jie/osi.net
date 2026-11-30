@@ -61,7 +61,17 @@ Public Class random_run(Of RT)
 
     Public Function [select]() As RT
         assert(Not calls.empty())
-        Dim j As Double = rnd_double(0, 1)
+        Dim total As Double = 0
+        Dim last_positive As UInt32 = 0
+        For i As UInt32 = 0 To calls.size() - uint32_1
+            assert(calls(i).first >= 0)
+            If calls(i).first > 0 Then
+                total += calls(i).first
+                last_positive = i
+            End If
+        Next
+        assert(total > 0)
+        Dim j As Double = rnd_double(0, total)
         For i As UInt32 = 0 To calls.size() - uint32_1
             If j < calls(i).first Then
                 Return calls(i).second()
@@ -69,6 +79,6 @@ Public Class random_run(Of RT)
                 j -= calls(i).first
             End If
         Next
-        Return Nothing
+        Return calls(last_positive).second()
     End Function
 End Class
