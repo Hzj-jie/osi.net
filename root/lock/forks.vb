@@ -7,11 +7,11 @@ Public Structure forks
     Private state As Int32
 
     Public Function free() As Boolean
-        Return state = f
+        Return atomic.read(state) = f
     End Function
 
     Public Function not_free() As Boolean
-        Return state <> f
+        Return Not free()
     End Function
 
     Public Function mark_as(ByVal s As Int32) As Boolean

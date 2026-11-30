@@ -1,4 +1,5 @@
 
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.lock
 Imports osi.root.utt
@@ -50,4 +51,60 @@ Public Class forks_test
             Return True
         End Function
     End Class
+End Class
+
+<attributes.test>
+Public NotInheritable Class forks_visibility_test
+    Private NotInheritable Class forks_holder
+        Public f As forks
+    End Class
+
+    <attributes.test>
+    Private Shared Sub free_and_not_free_observe_cross_thread_transitions()
+        Dim holder As New forks_holder()
+        assertion.is_true(holder.f.free())
+        assertion.is_false(holder.f.not_free())
+
+        Const rounds As Int32 = 200
+        Dim worker_failed As New atomic_int()
+        Dim worker As New Thread(Sub()
+                                     For i As Int32 = 1 To rounds
+                                         Dim deadline As Int64 = nowadays.milliseconds() + seconds_to_milliseconds(5)
+                                         While holder.f.free()
+                                             If nowadays.milliseconds() >= deadline Then
+                                                 worker_failed.increment()
+                                                 Return
+                                             End If
+                                             Thread.Yield()
+                                         End While
+                                         If Not holder.f.not_free() OrElse holder.f.mark_as(i + rounds) Then
+                                             worker_failed.increment()
+                                             Return
+                                         End If
+                                         holder.f.release()
+                                     Next
+                                 End Sub)
+        worker.Start()
+
+        For i As Int32 = 1 To rounds
+            assertion.is_true(holder.f.mark_as(i))
+            Dim deadline As Int64 = nowadays.milliseconds() + seconds_to_milliseconds(5)
+            While holder.f.not_free()
+                If nowadays.milliseconds() >= deadline Then
+                    Exit While
+                End If
+                Thread.Yield()
+            End While
+            assertion.is_true(holder.f.free())
+            assertion.is_false(holder.f.not_free())
+        Next
+
+        worker.Join()
+        assertion.equal(+worker_failed, 0)
+        assertion.is_true(holder.f.free())
+        assertion.is_false(holder.f.not_free())
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
