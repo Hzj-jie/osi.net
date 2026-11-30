@@ -11,7 +11,7 @@
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As ##TYPE##) As Boolean
-        If il <> sizeof_##NAME## OrElse array_size(i) < ii + il Then
+        If il <> sizeof_##NAME## OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -44,7 +44,7 @@
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As ##TYPE##) As Boolean
-        If il <> sizeof_##NAME## OrElse array_size(i) < ii + il Then
+        If il <> sizeof_##NAME## OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -58,7 +58,7 @@
                 o = 0
                 For j As Int32 = 0 To CInt(sizeof_##NAME##) - 1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -106,7 +106,7 @@
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As ##TYPE##) As Boolean
-        If il <> sizeof_##NAME## OrElse array_size(i) < ii + il Then
+        If il <> sizeof_##NAME## OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -120,7 +120,7 @@
                 o = 0
                 For j As Int32 = CInt(sizeof_##NAME##) - 1 To 0 Step -1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -147,7 +147,7 @@
             Return o
 #Else
             Dim o() As Byte = Nothing
-            ReDim o(CInt(sizeof_##NAME##))
+            ReDim o(CInt(sizeof_##NAME##) - 1)
             For j As Int32 = 0 To CInt(sizeof_##NAME##) - 1
                 o(j) = CByte(i And max_uint8)
                 i >>= bit_count_in_byte

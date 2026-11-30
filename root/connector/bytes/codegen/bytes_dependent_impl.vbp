@@ -59,7 +59,7 @@
 #Else
         size = sizeof_##NAME##
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else

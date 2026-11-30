@@ -100,7 +100,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_bool
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -211,7 +211,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_bool
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -322,7 +322,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_bool
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -441,7 +441,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_sbyte
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -552,7 +552,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_sbyte
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -663,7 +663,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_sbyte
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -782,7 +782,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_int8
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -893,7 +893,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_int8
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1004,7 +1004,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_int8
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1123,7 +1123,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint8
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1234,7 +1234,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint8
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1345,7 +1345,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint8
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1466,7 +1466,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint16
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1577,7 +1577,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint16
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1688,7 +1688,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint16
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1809,7 +1809,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_char
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1920,7 +1920,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_char
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2031,7 +2031,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_char
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2152,7 +2152,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint32
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2263,7 +2263,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint32
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2374,7 +2374,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint32
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2493,7 +2493,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint64
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2604,7 +2604,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint64
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2715,7 +2715,7 @@ Public Module _bytes_dependent_types
 #Else
         size = sizeof_uint64
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else

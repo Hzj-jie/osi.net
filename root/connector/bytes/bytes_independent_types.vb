@@ -29,7 +29,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Byte) As Boolean
-        If il <> sizeof_byte OrElse array_size(i) < ii + il Then
+        If il <> sizeof_byte OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -115,7 +115,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_byte
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -152,7 +152,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Byte) As Boolean
-        If il <> sizeof_byte OrElse array_size(i) < ii + il Then
+        If il <> sizeof_byte OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -166,7 +166,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = 0 To CInt(sizeof_byte) - 1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -268,7 +268,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_byte
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -304,7 +304,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Byte) As Boolean
-        If il <> sizeof_byte OrElse array_size(i) < ii + il Then
+        If il <> sizeof_byte OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -318,7 +318,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = CInt(sizeof_byte) - 1 To 0 Step -1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -345,7 +345,7 @@ Public Module _bytes_independent_types
             Return o
 #Else
             Dim o() As Byte = Nothing
-            ReDim o(CInt(sizeof_byte))
+            ReDim o(CInt(sizeof_byte) - 1)
             For j As Int32 = 0 To CInt(sizeof_byte) - 1
                 o(j) = CByte(i And max_uint8)
                 i >>= bit_count_in_byte
@@ -419,7 +419,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_byte
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -468,7 +468,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Int16) As Boolean
-        If il <> sizeof_int16 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_int16 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -554,7 +554,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_int16
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -591,7 +591,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Int16) As Boolean
-        If il <> sizeof_int16 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_int16 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -605,7 +605,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = 0 To CInt(sizeof_int16) - 1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -707,7 +707,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_int16
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -743,7 +743,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Int16) As Boolean
-        If il <> sizeof_int16 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_int16 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -757,7 +757,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = CInt(sizeof_int16) - 1 To 0 Step -1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -784,7 +784,7 @@ Public Module _bytes_independent_types
             Return o
 #Else
             Dim o() As Byte = Nothing
-            ReDim o(CInt(sizeof_int16))
+            ReDim o(CInt(sizeof_int16) - 1)
             For j As Int32 = 0 To CInt(sizeof_int16) - 1
                 o(j) = CByte(i And max_uint8)
                 i >>= bit_count_in_byte
@@ -858,7 +858,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_int16
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -907,7 +907,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As UInt16) As Boolean
-        If il <> sizeof_uint16 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_uint16 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -993,7 +993,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_uint16
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1030,7 +1030,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As UInt16) As Boolean
-        If il <> sizeof_uint16 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_uint16 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -1044,7 +1044,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = 0 To CInt(sizeof_uint16) - 1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -1146,7 +1146,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_uint16
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1182,7 +1182,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As UInt16) As Boolean
-        If il <> sizeof_uint16 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_uint16 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -1196,7 +1196,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = CInt(sizeof_uint16) - 1 To 0 Step -1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -1223,7 +1223,7 @@ Public Module _bytes_independent_types
             Return o
 #Else
             Dim o() As Byte = Nothing
-            ReDim o(CInt(sizeof_uint16))
+            ReDim o(CInt(sizeof_uint16) - 1)
             For j As Int32 = 0 To CInt(sizeof_uint16) - 1
                 o(j) = CByte(i And max_uint8)
                 i >>= bit_count_in_byte
@@ -1297,7 +1297,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_uint16
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1346,7 +1346,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Int32) As Boolean
-        If il <> sizeof_int32 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_int32 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -1432,7 +1432,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_int32
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1469,7 +1469,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Int32) As Boolean
-        If il <> sizeof_int32 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_int32 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -1483,7 +1483,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = 0 To CInt(sizeof_int32) - 1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -1585,7 +1585,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_int32
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1621,7 +1621,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Int32) As Boolean
-        If il <> sizeof_int32 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_int32 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -1635,7 +1635,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = CInt(sizeof_int32) - 1 To 0 Step -1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -1662,7 +1662,7 @@ Public Module _bytes_independent_types
             Return o
 #Else
             Dim o() As Byte = Nothing
-            ReDim o(CInt(sizeof_int32))
+            ReDim o(CInt(sizeof_int32) - 1)
             For j As Int32 = 0 To CInt(sizeof_int32) - 1
                 o(j) = CByte(i And max_uint8)
                 i >>= bit_count_in_byte
@@ -1736,7 +1736,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_int32
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1785,7 +1785,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As UInt32) As Boolean
-        If il <> sizeof_uint32 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_uint32 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -1871,7 +1871,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_uint32
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -1908,7 +1908,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As UInt32) As Boolean
-        If il <> sizeof_uint32 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_uint32 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -1922,7 +1922,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = 0 To CInt(sizeof_uint32) - 1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -2024,7 +2024,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_uint32
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2060,7 +2060,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As UInt32) As Boolean
-        If il <> sizeof_uint32 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_uint32 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -2074,7 +2074,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = CInt(sizeof_uint32) - 1 To 0 Step -1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -2101,7 +2101,7 @@ Public Module _bytes_independent_types
             Return o
 #Else
             Dim o() As Byte = Nothing
-            ReDim o(CInt(sizeof_uint32))
+            ReDim o(CInt(sizeof_uint32) - 1)
             For j As Int32 = 0 To CInt(sizeof_uint32) - 1
                 o(j) = CByte(i And max_uint8)
                 i >>= bit_count_in_byte
@@ -2175,7 +2175,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_uint32
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2224,7 +2224,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Int64) As Boolean
-        If il <> sizeof_int64 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_int64 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -2310,7 +2310,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_int64
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2347,7 +2347,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Int64) As Boolean
-        If il <> sizeof_int64 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_int64 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -2361,7 +2361,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = 0 To CInt(sizeof_int64) - 1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -2463,7 +2463,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_int64
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2499,7 +2499,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Int64) As Boolean
-        If il <> sizeof_int64 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_int64 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -2513,7 +2513,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = CInt(sizeof_int64) - 1 To 0 Step -1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -2540,7 +2540,7 @@ Public Module _bytes_independent_types
             Return o
 #Else
             Dim o() As Byte = Nothing
-            ReDim o(CInt(sizeof_int64))
+            ReDim o(CInt(sizeof_int64) - 1)
             For j As Int32 = 0 To CInt(sizeof_int64) - 1
                 o(j) = CByte(i And max_uint8)
                 i >>= bit_count_in_byte
@@ -2614,7 +2614,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_int64
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2663,7 +2663,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As UInt64) As Boolean
-        If il <> sizeof_uint64 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_uint64 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -2749,7 +2749,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_uint64
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2786,7 +2786,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As UInt64) As Boolean
-        If il <> sizeof_uint64 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_uint64 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -2800,7 +2800,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = 0 To CInt(sizeof_uint64) - 1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -2902,7 +2902,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_uint64
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -2938,7 +2938,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As UInt64) As Boolean
-        If il <> sizeof_uint64 OrElse array_size(i) < ii + il Then
+        If il <> sizeof_uint64 OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -2952,7 +2952,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = CInt(sizeof_uint64) - 1 To 0 Step -1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -2979,7 +2979,7 @@ Public Module _bytes_independent_types
             Return o
 #Else
             Dim o() As Byte = Nothing
-            ReDim o(CInt(sizeof_uint64))
+            ReDim o(CInt(sizeof_uint64) - 1)
             For j As Int32 = 0 To CInt(sizeof_uint64) - 1
                 o(j) = CByte(i And max_uint8)
                 i >>= bit_count_in_byte
@@ -3053,7 +3053,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_uint64
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -3102,7 +3102,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Single) As Boolean
-        If il <> sizeof_single OrElse array_size(i) < ii + il Then
+        If il <> sizeof_single OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -3188,7 +3188,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_single
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -3225,7 +3225,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Single) As Boolean
-        If il <> sizeof_single OrElse array_size(i) < ii + il Then
+        If il <> sizeof_single OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -3239,7 +3239,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = 0 To CInt(sizeof_single) - 1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -3341,7 +3341,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_single
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -3377,7 +3377,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Single) As Boolean
-        If il <> sizeof_single OrElse array_size(i) < ii + il Then
+        If il <> sizeof_single OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -3391,7 +3391,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = CInt(sizeof_single) - 1 To 0 Step -1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -3418,7 +3418,7 @@ Public Module _bytes_independent_types
             Return o
 #Else
             Dim o() As Byte = Nothing
-            ReDim o(CInt(sizeof_single))
+            ReDim o(CInt(sizeof_single) - 1)
             For j As Int32 = 0 To CInt(sizeof_single) - 1
                 o(j) = CByte(i And max_uint8)
                 i >>= bit_count_in_byte
@@ -3492,7 +3492,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_single
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -3541,7 +3541,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Double) As Boolean
-        If il <> sizeof_double OrElse array_size(i) < ii + il Then
+        If il <> sizeof_double OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -3627,7 +3627,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_double
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -3664,7 +3664,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Double) As Boolean
-        If il <> sizeof_double OrElse array_size(i) < ii + il Then
+        If il <> sizeof_double OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -3678,7 +3678,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = 0 To CInt(sizeof_double) - 1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -3780,7 +3780,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_double
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
@@ -3816,7 +3816,7 @@ Public Module _bytes_independent_types
                         ByVal ii As UInt32,
                         ByVal il As UInt32,
                         ByRef o As Double) As Boolean
-        If il <> sizeof_double OrElse array_size(i) < ii + il Then
+        If il <> sizeof_double OrElse ii > array_size(i) OrElse il > array_size(i) - ii Then
             Return False
         Else
 #If IS_BYTE Then
@@ -3830,7 +3830,7 @@ Public Module _bytes_independent_types
                 o = 0
                 For j As Int32 = CInt(sizeof_double) - 1 To 0 Step -1
                     o <<= bit_count_in_byte
-                    o += i(j)
+                    o += i(CInt(ii) + j)
                 Next
 #End If
             Else
@@ -3857,7 +3857,7 @@ Public Module _bytes_independent_types
             Return o
 #Else
             Dim o() As Byte = Nothing
-            ReDim o(CInt(sizeof_double))
+            ReDim o(CInt(sizeof_double) - 1)
             For j As Int32 = 0 To CInt(sizeof_double) - 1
                 o(j) = CByte(i And max_uint8)
                 i >>= bit_count_in_byte
@@ -3931,7 +3931,7 @@ Public Module _bytes_independent_types
 #Else
         size = sizeof_double
 #End If
-        If array_size(d) >= offset + size Then
+        If offset <= array_size(d) AndAlso size <= array_size(d) - offset Then
 #If IS_BYTE Then
             d(CInt(offset)) = i
 #Else
