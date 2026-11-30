@@ -166,7 +166,7 @@ Partial Public NotInheritable Class big_udec
             End If
             d = big_uint.one()
         Else
-            If Not big_uint.parse(s.Substring(0, i - 1), n, base) Then
+            If Not big_uint.parse(s.Substring(0, i), n, base) Then
                 Return False
             End If
             If Not big_uint.parse(s.Substring(i + 1), d, base) Then
