@@ -61,18 +61,8 @@ Public Class sbst(Of T)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Shadows Function emplace_hint(ByVal it As iterator, ByVal v As T) As tuple(Of iterator, Boolean)
-        Return splay(MyBase.emplace_hint(it, v))
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shadows Function emplace(ByVal v As T) As tuple(Of iterator, Boolean)
         Return splay(MyBase.emplace(v))
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Shadows Function insert_hint(ByVal it As iterator, ByVal v As T) As tuple(Of iterator, Boolean)
-        Return splay(MyBase.insert_hint(it, v))
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

@@ -227,22 +227,8 @@ Public Class bbst(Of T)
     End Sub
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Shadows Function emplace_hint(ByVal it As iterator, ByVal v As T) As tuple(Of iterator, Boolean)
-        Dim r As tuple(Of iterator, Boolean) = MyBase.emplace_hint(it, v)
-        rebalance(r)
-        Return r
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shadows Function emplace(ByVal v As T) As tuple(Of iterator, Boolean)
         Dim r As tuple(Of iterator, Boolean) = MyBase.emplace(v)
-        rebalance(r)
-        Return r
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Shadows Function insert_hint(ByVal it As iterator, ByVal v As T) As tuple(Of iterator, Boolean)
-        Dim r As tuple(Of iterator, Boolean) = MyBase.insert_hint(it, v)
         rebalance(r)
         Return r
     End Function

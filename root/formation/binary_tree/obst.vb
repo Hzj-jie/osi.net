@@ -106,13 +106,13 @@ Public Class obst(Of T)
     End Sub
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Function emplace_hint(ByVal it As iterator, ByVal v As T) As tuple(Of iterator, Boolean)
+    Public Function emplace(ByVal v As T) As tuple(Of iterator, Boolean)
         If empty() Then
             root = create_node(v)
             s = 1
             Return tuple.emplace_of(New iterator(root), True)
         End If
-        Dim n As node = If(it.is_end(), root, it.node())
+        Dim n As node = root
         While True
             assert(Not n Is Nothing)
             Dim c As Int32 = n.compare(v)
@@ -144,18 +144,8 @@ Public Class obst(Of T)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Function emplace(ByVal v As T) As tuple(Of iterator, Boolean)
-        Return emplace_hint(Nothing, v)
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Function insert_hint(ByVal it As iterator, ByVal v As T) As tuple(Of iterator, Boolean)
-        Return emplace_hint(it, copy_no_error(v))
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function insert(ByVal v As T) As tuple(Of iterator, Boolean)
-        Return insert_hint(Nothing, v)
+        Return emplace(copy_no_error(v))
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
