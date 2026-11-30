@@ -4,12 +4,36 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.argument
 
 <test>
 Public Class var_test
+    <test>
+    Private Shared Sub parse_empty_vector_and_empty_string_clears_state()
+        Dim v As New var("--a=1 extra")
+        assertion.equal(v("a"), "1")
+        assertion.is_false(v.other_values().empty())
+
+        v.parse(New vector(Of pair(Of String, String))())
+        assertion.is_false(v.value("a", ""))
+        assertion.is_true(v.other_values().empty())
+
+        v.parse("--b=2 foo")
+        assertion.equal(v("b"), "2")
+        v.parse("")
+        assertion.is_false(v.value("b", ""))
+        assertion.is_true(v.other_values().empty())
+
+        v.parse("--c=3 bar")
+        assertion.equal(v("c"), "3")
+        v.parse(DirectCast(Nothing, String))
+        assertion.is_false(v.value("c", ""))
+        assertion.is_true(v.other_values().empty())
+    End Sub
+
     <test>
     Private Shared Sub cloneable()
         Dim v As New var("--f=second ~t -case some other values")

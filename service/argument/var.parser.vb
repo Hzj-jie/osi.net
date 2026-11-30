@@ -46,7 +46,7 @@ Partial Public NotInheritable Class var
     Public Sub parse(ByVal args As vector(Of pair(Of String, String)))
         raw.clear()
         others.clear()
-        If Not args Is Nothing Then
+        If Not args.null_or_empty() Then
             For i As UInt32 = uint32_0 To args.size() - uint32_1
                 assert(Not args(i) Is Nothing)
                 assert(Not (args(i).first.null_or_empty() AndAlso
@@ -63,10 +63,11 @@ Partial Public NotInheritable Class var
     End Sub
 
     Public Sub parse(ByVal i As String)
-        If Not i.null_or_empty() Then
-            Dim ss() As String = Nothing
-            ss = i.Split({c.argument_separator}, StringSplitOptions.RemoveEmptyEntries)
-            parse(ss)
+        If i.null_or_empty() Then
+            raw.clear()
+            others.clear()
+        Else
+            parse(i.Split({c.argument_separator}, StringSplitOptions.RemoveEmptyEntries))
         End If
     End Sub
 End Class
