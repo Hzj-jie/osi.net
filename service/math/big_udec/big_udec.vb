@@ -201,7 +201,7 @@ Partial Public NotInheritable Class big_udec
         End If
         Dim r As big_uint = Nothing
         n.CloneT().assert_divide(d, r)
-        Return New big_udec(r, d)
+        Return New big_udec(r, d.CloneT())
     End Function
 
     Public Function int_part() As big_uint

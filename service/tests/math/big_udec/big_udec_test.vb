@@ -34,6 +34,16 @@ Public NotInheritable Class big_udec_test
         assertion.equal(rhs, big_udec.fraction(7, 3))
     End Sub
 
+    <test>
+    Private Shared Sub dec_part_does_not_alias_denominator()
+        Dim orig As big_udec = big_udec.fraction(7, 4)
+        Dim dec As big_udec = orig.dec_part()
+        assertion.equal(dec, big_udec.fraction(3, 4))
+        dec.add(big_udec.fraction(1, 5))
+        assertion.equal(orig, big_udec.fraction(7, 4))
+        assertion.equal(dec, big_udec.fraction(19, 20))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
