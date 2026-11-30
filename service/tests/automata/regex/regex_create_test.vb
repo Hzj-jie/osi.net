@@ -137,11 +137,11 @@ Namespace rlexer
                assertion.equal(v.size(), CUInt(2)) Then
                 Dim g As unmatched_matching_group = Nothing
                 Dim sg As string_matching_group = Nothing
-                If cast(v(0), g) AndAlso
-                   cast(+g, sg) Then
+                If assertion.is_true(cast(v(0), g)) AndAlso
+                   assertion.is_true(cast(+g, sg)) Then
                     assertion.array_equal(+sg, {"abc"})
                 End If
-                If cast(v(1), sg) Then
+                If assertion.is_true(cast(v(1), sg)) Then
                     assertion.array_equal(+sg, {"def"})
                 End If
             End If
@@ -184,6 +184,7 @@ Namespace rlexer
                    case6() AndAlso
                    case7() AndAlso
                    case8() AndAlso
+                   case9() AndAlso
                    failure_case()
         End Function
     End Class
