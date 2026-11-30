@@ -79,7 +79,7 @@ Public Class flow_datagram_adapter(Of _PACKET_SIZE As _int64)
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  If offset + count > array_size(buff) Then
+                                  If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
                                       Return False
                                   ElseIf count = uint32_0 Then
                                       Return eva(sent, uint32_0) AndAlso

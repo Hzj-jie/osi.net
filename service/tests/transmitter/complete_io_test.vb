@@ -5,10 +5,35 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.root.utils
 Imports osi.service.transmitter
+
+<test>
+Public NotInheritable Class complete_io_bounds_test
+    <test>
+    Private Shared Sub overflow_offset_and_count_returns_false()
+        Dim called As Boolean = False
+        Dim ec As event_comb = complete_io(New Byte() {1, 2},
+                                           uint32_1,
+                                           max_uint32,
+                                           Function(ByVal b() As Byte,
+                                                    ByVal o As UInt32,
+                                                    ByVal c As UInt32,
+                                                    ByVal r As ref(Of UInt32)) As event_comb
+                                               called = True
+                                               Return Nothing
+                                           End Function)
+        assertion.is_false(async_sync(ec))
+        assertion.is_false(called)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
 
 Public Class complete_io_test
     Inherits complete_io_test(Of mock_flow_dev)

@@ -242,7 +242,7 @@ Public Module _complete_io
         assert(Not partial_io Is Nothing)
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  If array_size(buff) < offset + count Then
+                                  If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
                                       Return False
                                   ElseIf count = 0 Then
                                       Return goto_end()
