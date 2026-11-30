@@ -55,7 +55,8 @@ Public Class valuer_test
                fail_case(Of String)("f", binding_flags.instance_public) AndAlso
                fail_case(Of String)("f", binding_flags.static_all) AndAlso
                fail_case(Of String)("F", binding_flags.instance_private) AndAlso
-               fail_case(Of String)("z", binding_flags.all)
+               fail_case(Of String)("z", binding_flags.all) AndAlso
+               null_object_case()
     End Function
 
 #If NET8_0_OR_GREATER Then
@@ -168,6 +169,23 @@ Public Class valuer_test
     Private Shared Function fail_case(Of T)(ByVal name As String, ByVal bindingflags As BindingFlags) As Boolean
         Dim v As valuer(Of T) = new_valuer(Of T)(name, bindingflags)
         assertion.is_false(v.valid())
+        Return True
+    End Function
+
+    Private Shared Function null_object_case() As Boolean
+        Dim nil As Object = Nothing
+        Dim vs() As valuer(Of Int32) = {
+            New valuer(Of Int32)(nil, binding_flags.instance_public, "a", True),
+            New valuer(Of Int32)(nil, binding_flags.instance_public, "a"),
+            New valuer(Of Int32)(nil, "a", True),
+            New valuer(Of Int32)(nil, "a")
+        }
+        For Each v As valuer(Of Int32) In vs
+            assertion.is_false(v.valid())
+            Dim x As Int32 = 0
+            assertion.is_false(v.try_get(x))
+            assertion.is_false(v.try_set(1))
+        Next
         Return True
     End Function
 End Class

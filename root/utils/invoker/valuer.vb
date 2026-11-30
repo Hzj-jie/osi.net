@@ -253,7 +253,7 @@ Public Class valuer(Of VT)
                    ByVal bindingflags As BindingFlags,
                    ByVal name As String,
                    ByVal suppress_error As Boolean)
-        Me.New(o.GetType(), bindingflags, o, name, suppress_error)
+        Me.New(If(o Is Nothing, Nothing, o.GetType()), bindingflags, o, name, suppress_error)
     End Sub
 
     Public Sub New(ByVal o As Object,
@@ -265,7 +265,7 @@ Public Class valuer(Of VT)
     Public Sub New(ByVal o As Object,
                    ByVal name As String,
                    ByVal suppress_error As Boolean)
-        Me.New(o.GetType(), o, name, suppress_error)
+        Me.New(If(o Is Nothing, Nothing, o.GetType()), o, name, suppress_error)
     End Sub
 
     Public Sub New(ByVal o As Object, ByVal name As String)
