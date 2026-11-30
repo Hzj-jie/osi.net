@@ -58,12 +58,49 @@ Public Class calculator_test
 
     Private Shared Function failure_case(ByVal e As int_basic_expression) As Boolean
         Return run_failure_cases(e, math_expression.failure_cases) AndAlso
-               run_failure_cases(e, math_expression.failure_cases2)
+               run_failure_cases(e, math_expression.failure_cases2) AndAlso
+               run_failure_cases(e, {{"", math_expression.error_defination.parse_error},
+                                     {"()", math_expression.error_defination.operand_mismatch},
+                                     {"+", math_expression.error_defination.operand_mismatch}})
+    End Function
+
+    Private Shared Function empty_stack_case() As Boolean
+        Dim c As New calculator(Of Int32)(int_binary_calculator.instance)
+        Dim err As calculator_error = Nothing
+
+        c.execute(err)
+        assertion.equal(err, calculator_error.operand_mismatch_error)
+
+        err = Nothing
+        c.emplace(calculator(Of Int32).bracket.left, err)
+        assertion.is_false(err.has_error())
+        c.emplace(calculator(Of Int32).bracket.right, err)
+        assertion.is_false(err.has_error())
+        c.execute(err)
+        assertion.equal(err, calculator_error.operand_mismatch_error)
+
+        err = Nothing
+        c.emplace(calculator(Of Int32).operator.increment, err)
+        assertion.is_false(err.has_error())
+        c.execute(err)
+        assertion.equal(err, calculator_error.operand_mismatch_error)
+
+        err = Nothing
+        c.emplace(3, err)
+        assertion.is_false(err.has_error())
+        c.emplace(calculator(Of Int32).operator.increment, err)
+        assertion.is_false(err.has_error())
+        c.emplace(4, err)
+        assertion.is_false(err.has_error())
+        assertion.equal(c.execute(err), 7)
+        assertion.is_false(err.has_error())
+        Return True
     End Function
 
     Public Overrides Function run() As Boolean
         Dim e As New int_basic_expression()
         Return predefined_case(e) AndAlso
-               failure_case(e)
+               failure_case(e) AndAlso
+               empty_stack_case()
     End Function
 End Class

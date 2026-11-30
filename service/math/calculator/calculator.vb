@@ -150,9 +150,8 @@ Public Class calculator(Of T)
                 Return e
             End If
         End While
-        assert(Not ts.empty())
-        If Not os.empty OrElse
-           ts.size() > 1 Then
+        If Not os.empty() OrElse
+           ts.size() <> 1 Then
             Return calculator_error.operand_mismatch_error
         ElseIf priority_level > 0 Then
             Return calculator_error.bracket_mismatch_error
@@ -163,8 +162,12 @@ Public Class calculator(Of T)
 
     Public Function execute(ByRef e As calculator_error) As T
         e = execute()
-        Dim r As T = ts.back()
-        ts.pop()
+        Dim r As T = Nothing
+        If Not e.has_error() Then
+            assert(ts.size() = 1)
+            r = ts.back()
+            ts.pop()
+        End If
         reset()
         Return r
     End Function
