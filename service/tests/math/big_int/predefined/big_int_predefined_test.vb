@@ -98,7 +98,7 @@ Public Class big_int_predefined_test
                             Try
                                 left \= right
                                 verify(divide_by_zero + "failed", s(4), r)
-                            Catch ex As Exception
+                            Catch ex As DivideByZeroException
                                 verify(divide_by_zero, s(4), r)
                             End Try
                         Else
@@ -109,7 +109,7 @@ Public Class big_int_predefined_test
                             Try
                                 left = left Mod right
                                 verify(divide_by_zero + "failed", s(4), r)
-                            Catch ex As Exception
+                            Catch ex As DivideByZeroException
                                 verify(divide_by_zero, s(4), r)
                             End Try
                         Else
@@ -142,6 +142,7 @@ Public Class big_int_predefined_test
                 Console.WriteLine([end])
                 Console.WriteLine("failure " + Convert.ToString(failure))
                 Console.WriteLine("total ticks " + Convert.ToString([end].Ticks() - start.Ticks()))
+                assertion.equal(failure, uint32_0)
                 Return True
             End Using
         End Function
