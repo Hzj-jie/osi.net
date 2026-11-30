@@ -32,7 +32,7 @@ Public Class uri_path_encoder_string_test
     Private Shared Function invalid_encoding() As Boolean
         Dim s As String = Nothing
         For i As Int32 = 0 To 128 - 1
-            strcat(s, If(rnd_bool(), "H", character.sbc0))
+            s = strcat(s, If(rnd_bool(), "H", character.sbc0))
         Next
         s = uri.path_encoder.encode(s, Text.Encoding.Unicode())
         Dim s2 As String = uri.path_encoder.decode(s, New Text.UTF8Encoding(False, True))
@@ -66,6 +66,10 @@ Public Class uri_path_encoder_string_test
         assertion.equal(uri.path_encoder.encode("//"), "%2F%2F")
         assertion.equal(uri.path_encoder.decode("%2F%2F"), "//")
         assertion.equal(uri.path_encoder.decode("%2f%2f"), "//")
+        assertion.equal(uri.path_encoder.decode("%%2F"), "%/")
+        assertion.equal(uri.path_encoder.decode("%g%2F"), "%g/")
+        assertion.equal(uri.path_encoder.decode("%2%2F"), "%2/")
+        assertion.equal(uri.path_encoder.decode("%20%ZZ%2F"), " %ZZ/")
         Return True
     End Function
 

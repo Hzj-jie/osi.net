@@ -88,10 +88,10 @@ Namespace uri
                         If hex_byte(t, b) Then
                             buff(last) = b
                             last += 1
+                            i += expected_hex_byte_length
                         Else
-                            append_with_last(strcat(constants.uri.escape, t))
+                            append_with_last(constants.uri.escape)
                         End If
-                        i += expected_hex_byte_length
                     Else
                         append_with_last(s(i))
                     End If
