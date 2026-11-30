@@ -204,8 +204,8 @@ Public Module _client_rr
                                 o,
                                 count,
                                 buff_size,
-                                send_rate_sec,
                                 receive_rate_sec,
+                                send_rate_sec,
                                 AddressOf set_content_length,
                                 AddressOf fetch_stream,
                                 close_input_stream)
