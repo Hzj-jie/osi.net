@@ -7,6 +7,7 @@ Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.service.automata
+Imports osi.service.interpreter.primitive
 Imports builders = osi.service.compiler.logic.builders
 
 Partial Public NotInheritable Class bstyle
@@ -45,7 +46,15 @@ Partial Public NotInheritable Class bstyle
         End Class
 
         Private Function condition_value(ByVal n As ref, ByVal o As logic_writer, ByRef condition As String) As Boolean
-            If Not n.second Is Nothing AndAlso Not code_gen_of(n.second).build(o) Then
+            If n.second Is Nothing Then
+                If Not builders.of_copy_const(
+                           scope.current().value_target().with_temp_target(
+                               scope.namespace_t.fully_qualified_name(bool.type_name),
+                               o).only(),
+                           New data_block(True)).to(o) Then
+                    Return False
+                End If
+            ElseIf Not code_gen_of(n.second).build(o) Then
                 Return False
             End If
             Using read_target As read_scoped(Of scope.value_target_t.target).ref(Of String) =
@@ -69,15 +78,21 @@ Partial Public NotInheritable Class bstyle
                                Dim condition As String = Nothing
                                Return (ref.first Is Nothing OrElse code_gen_of(ref.first).build(o)) AndAlso
                                       condition_value(ref, o, condition) AndAlso
-                                      builders.of_while_then(condition,
-                                                             Function() As Boolean
-                                                                 Dim cur_condition As String = Nothing
-                                                                 Return code_gen_of(ref.paragraph).build(o) AndAlso
-                                                                        (ref.third Is Nothing OrElse
-                                                                         code_gen_of(ref.third).build(o)) AndAlso
-                                                                        condition_value(ref, o, cur_condition) AndAlso
-                                                                        builders.of_copy(condition, cur_condition).to(o)
-                                                             End Function).to(o)
+                                      builders.of_while_then(
+                                          condition,
+                                          Function() As Boolean
+                                              If Not code_gen_of(ref.paragraph).build(o) OrElse
+                                                 (Not ref.third Is Nothing AndAlso
+                                                  Not code_gen_of(ref.third).build(o)) Then
+                                                  Return False
+                                              End If
+                                              If ref.second Is Nothing Then
+                                                  Return True
+                                              End If
+                                              Dim cur_condition As String = Nothing
+                                              Return condition_value(ref, o, cur_condition) AndAlso
+                                                     builders.of_copy(condition, cur_condition).to(o)
+                                          End Function).to(o)
                            End Using
                        End Function)
         End Function

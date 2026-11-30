@@ -149,6 +149,46 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "std_out ( __STATEMENT__ ) ;string s = __STATEMENT__ ;")
     End Sub
 
+    <test>
+    Private Sub for_loop_omitted_condition()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "void inc(int& x) {", character.newline,
+                                   "  int one = 1;", character.newline,
+                                   "  logic ""add x x one"";", character.newline,
+                                   "}", character.newline,
+                                   "bool eq(int x, int y) {", character.newline,
+                                   "  bool r;", character.newline,
+                                   "  logic ""equal r x y"";", character.newline,
+                                   "  return r;", character.newline,
+                                   "}", character.newline,
+                                   "void run_count() {", character.newline,
+                                   "  for (int i = 0; ; inc(i)) {", character.newline,
+                                   "    if (eq(i, 5)) {", character.newline,
+                                   "      putchar(100);", character.newline,
+                                   "      return;", character.newline,
+                                   "    }", character.newline,
+                                   "    putchar(65);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void run_empty() {", character.newline,
+                                   "  for (; ; ) {", character.newline,
+                                   "    putchar(66);", character.newline,
+                                   "    return;", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  run_count();", character.newline,
+                                   "  run_empty();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "AAAAAdB")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

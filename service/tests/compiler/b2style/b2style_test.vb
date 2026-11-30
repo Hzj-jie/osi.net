@@ -597,6 +597,37 @@ Public MustInherit Class b2style_test_runner_b3style_supported
                                              ToString())
     End Sub
 
+    <test>
+    Private Sub for_loop_omitted_condition()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "void run_count() {", character.newline,
+                                   "  for (int i = 0; ; i++) {", character.newline,
+                                   "    if (i == 5) {", character.newline,
+                                   "      b2style::std_out(i);", character.newline,
+                                   "      return;", character.newline,
+                                   "    }", character.newline,
+                                   "    b2style::std_out(i);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void run_empty() {", character.newline,
+                                   "  for (; ; ) {", character.newline,
+                                   "    b2style::std_out(""_done"");", character.newline,
+                                   "    return;", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  run_count();", character.newline,
+                                   "  run_empty();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "012345_done")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
