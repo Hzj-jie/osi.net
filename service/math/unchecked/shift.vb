@@ -8,18 +8,6 @@ Imports osi.root.constants
 
 Public NotInheritable Class shift
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Shared Function left(ByVal v As UInt64, ByVal moves As UInt32) As UInt64
-        If moves > max_int32 Then
-            v <<= max_int32
-            moves -= CUInt(max_int32)
-        End If
-        If moves <> 0 Then
-            v <<= CInt(moves)
-        End If
-        Return v
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function left(ByVal v As UInt64, ByVal moves As Byte) As UInt64
         v <<= moves
         Return v
