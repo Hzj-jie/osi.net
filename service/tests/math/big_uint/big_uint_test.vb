@@ -280,6 +280,58 @@ Public NotInheritable Class big_uint_cast_test
         assertion.equal(q, big_udec.fraction(9, 4))
     End Sub
 
+    <test>
+    Private Shared Sub self_aliasing_divide_and_modulus()
+        Dim dbz As Boolean = False
+        Dim rem_u As big_uint = Nothing
+
+        Dim u0 As New big_uint(0)
+        u0.divide(u0, dbz, rem_u)
+        assertion.is_true(dbz)
+        u0.modulus(u0, dbz)
+        assertion.is_true(dbz)
+
+        Dim u1 As New big_uint(max_uint64)
+        u1.divide(u1, dbz, rem_u)
+        assertion.is_false(dbz)
+        assertion.equal(u1, big_uint.one())
+        assertion.equal(rem_u, big_uint.zero())
+
+        Dim u2 As New big_uint(&H123456789ABCDEFUL)
+        u2.modulus(u2, dbz)
+        assertion.is_false(dbz)
+        assertion.equal(u2, big_uint.zero())
+
+        Dim u3 As New big_uint(&H123456789ABCDEFUL)
+        u3.divide(u3, dbz, rem_u)
+        assertion.is_false(dbz)
+        assertion.equal(u3, big_uint.one())
+        assertion.equal(rem_u, big_uint.zero())
+
+        Dim rem_i As big_int = Nothing
+        Dim i1 As New big_int(100000000000L)
+        i1.divide(i1, dbz, rem_i)
+        assertion.is_false(dbz)
+        assertion.equal(i1, New big_int(1))
+        assertion.equal(rem_i, New big_int(0))
+
+        Dim i2 As New big_int(-100000000000L)
+        i2.divide(i2, dbz, rem_i)
+        assertion.is_false(dbz)
+        assertion.equal(i2, New big_int(1))
+        assertion.equal(rem_i, New big_int(0))
+
+        Dim i3 As New big_int(100000000000L)
+        i3.modulus(i3, dbz)
+        assertion.is_false(dbz)
+        assertion.equal(i3, New big_int(0))
+
+        Dim i4 As New big_int(-100000000000L)
+        i4.modulus(i4, dbz)
+        assertion.is_false(dbz)
+        assertion.equal(i4, New big_int(0))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

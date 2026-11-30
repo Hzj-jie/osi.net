@@ -280,6 +280,10 @@ Partial Public NotInheritable Class big_uint
             Return Me
         End If
         divide_by_zero = False
+        If object_compare(Me, that) = 0 Then
+            set_zero()
+            Return Me
+        End If
         If that.power_of_2() Then
             [and](that - uint32_1)
             Return Me

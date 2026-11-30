@@ -16,6 +16,11 @@ Public NotInheritable Class big_uint
             Return Me
         End If
         divide_by_zero = False
+        If object_compare(Me, that) = 0 Then
+            set_one()
+            remainder = big_uint.zero()
+            Return Me
+        End If
         If is_zero() OrElse that.is_one() Then
             remainder = big_uint.zero()
             Return Me
