@@ -15,8 +15,8 @@ Partial Public NotInheritable Class binomial_distribution
     Private ReadOnly p As Double
     Private ReadOnly sr As lazier(Of tuple(Of Double, Double)) =
         lazier.of(Function() As tuple(Of Double, Double)
-                      Return tuple.of(p * n - SysMath.Sqrt(p * (1 - p) / n) * 3,
-                                      p * n + SysMath.Sqrt(p * (1 - p) / n) * 3)
+                      Dim sigma As Double = SysMath.Sqrt(n * p * (1 - p))
+                      Return tuple.of(p * n - sigma * 3, p * n + sigma * 3)
                   End Function)
 
     Shared Sub New()
@@ -38,15 +38,12 @@ Partial Public NotInheritable Class binomial_distribution
         If v < 0 Then
             Return 0
         End If
-        If v = 0 Then
-            Return possibility(v)
-        End If
         Dim v2 As UInt64 = assert_which.of(v).can_floor_to_uint64()
         If v2 >= n Then
             Return 1
         End If
         Dim r As Double = 0
-        For i As UInt64 = 0 To v2 - uint64_1
+        For i As UInt64 = 0 To v2
             r += possibility(i)
         Next
         Return r
@@ -60,7 +57,7 @@ Partial Public NotInheritable Class binomial_distribution
         If v2 > n Then
             Return 0
         End If
-        Return combinatories.of(v2, n) * (p ^ v2) * (1 - p) ^ (n - v2)
+        Return combinatories.of(n, v2) * (p ^ v2) * (1 - p) ^ (n - v2)
     End Function
 
     Public Function range_possibility(ByVal min As Double,
@@ -73,7 +70,7 @@ Partial Public NotInheritable Class binomial_distribution
         Return tuple.of(double_0, CDbl(n)).as_range()
     End Function
 
-    ' ~= N(p*n, sqrt(p*(1-p)/n))
+    ' ~= N(p*n, sqrt(n*p*(1-p)))
     Public Function significant_range() As tuple(Of Double, Double) Implements distribution.significant_range
         Return sr
     End Function
