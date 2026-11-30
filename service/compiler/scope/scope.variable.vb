@@ -38,19 +38,19 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         End Function
 
         Public Function define(ByVal type As String, ByVal name As String) As Boolean
-            If define(type, name, Function(ByVal n As String, ByVal t As String) As Boolean
-                                      Return s.emplace(n, t).second()
-                                  End Function) Then
-                Return True
-            End If
-            raise_error(error_type.user,
-                        "Variable ",
-                        name,
-                        " (new type ",
-                        type,
-                        ") has been defined already as ",
-                        s(name))
-            Return False
+            Return define(type, name, Function(ByVal n As String, ByVal t As String) As Boolean
+                                          If s.emplace(n, t).second() Then
+                                              Return True
+                                          End If
+                                          raise_error(error_type.user,
+                                                      "Variable ",
+                                                      n,
+                                                      " (new type ",
+                                                      t,
+                                                      ") has been defined already as ",
+                                                      s(n))
+                                          Return False
+                                      End Function)
         End Function
 
         Public Function redefine(ByVal type As String, ByVal name As String) As Boolean

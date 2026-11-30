@@ -3,6 +3,8 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt.attributes
 Imports osi.service.automata
 Imports osi.service.compiler
@@ -117,6 +119,15 @@ Public NotInheritable Class b2style_compile_error_test
     <test>
     Private Sub reinterpret_cast_without_type_id()
         run(_b2style_test_data.errors_reinterpret_cast_without_type_id, "s.S2__struct__type__id")
+    End Sub
+
+    <test>
+    Private Sub duplicate_root_variable_reports_existing_type()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "int dup_var;", character.newline,
+                                   "string dup_var;", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "dup_var", "has been defined already as ::int")
     End Sub
 
     Private Sub New()

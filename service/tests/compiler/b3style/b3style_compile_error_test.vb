@@ -3,6 +3,8 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt.attributes
 Imports osi.service.compiler
 
@@ -14,6 +16,15 @@ Public NotInheritable Class b3style_compile_error_test
     Private Sub define_class_constructor_for_non_class()
         run(_b3style_test_data.errors_define_class_constructor_for_non_class,
             b3style.class_initializer.failed_to_build_constructor_message("int", "x"))
+    End Sub
+
+    <test>
+    Private Sub duplicate_root_variable_reports_existing_type()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "int dup_var;", character.newline,
+                                   "string dup_var;", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "dup_var", "has been defined already as ::Integer")
     End Sub
 
     Protected Overrides Function parse(ByVal content As String) As Boolean
