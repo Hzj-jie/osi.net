@@ -23,6 +23,15 @@ Public NotInheritable Class big_udec_parse_str_test
         End While
     End Sub
 
+    <test>
+    Private Shared Sub parse_whitespace_returns_zero()
+        Dim o As big_udec = Nothing
+        assertion.is_true(big_udec.parse("   ", o))
+        assertion.is_true(o.is_zero())
+        assertion.is_true(big_udec.parse_fraction("   ", o))
+        assertion.is_true(o.is_zero())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
