@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.Reflection
+Imports osi.root.constants
 
 Partial Public Class struct(Of T)
     Private NotInheritable Class reflector
@@ -58,7 +59,7 @@ Partial Public Class struct(Of T)
             Public Shared Function value_type_set_to(ByVal vs() As Object,
                                                      ByVal definitions() As definition,
                                                      ByRef o As T) As Boolean
-                Dim x As ValueType = direct_cast(Of ValueType)(o)
+                Dim x As ValueType = direct_cast(Of ValueType)(alloc(Of T)())
                 If Not set_to(Of ValueType)(vs, definitions, x) Then
                     Return False
                 End If
@@ -70,7 +71,8 @@ Partial Public Class struct(Of T)
         Public Shared ReadOnly instance As reflector = New reflector()
         ' Do not initialize until the default implementation is used.
         Private Shared ReadOnly defs() As definition = Function() As definition()
-                                                           Dim fs() As FieldInfo = GetType(T).GetFields()
+                                                           Dim fs() As FieldInfo =
+                                                               GetType(T).GetFields(binding_flags.instance_public)
                                                            Dim defs(array_size_i(fs) - 1) As definition
                                                            For i As Int32 = 0 To array_size_i(fs) - 1
                                                                defs(i) = New definition(fs(i))
@@ -102,8 +104,12 @@ Partial Public Class struct(Of T)
                 ' Support struct types by using boxing.
                 Return definition.value_type_set_to(vs, defs, o)
             End If
-            o = alloc(Of T)()
-            Return definition.set_to(vs, defs, o)
+            Dim r As T = alloc(Of T)()
+            If Not definition.set_to(vs, defs, r) Then
+                Return False
+            End If
+            o = r
+            Return True
         End Function
 
         Private Sub New()
