@@ -10,8 +10,11 @@ Imports osi.root.constants
 Partial Public Class stream(Of T)
     Public NotInheritable Class collectors
         Public Shared Function to_str(Of ST)(ByVal sep As ST) As Action(Of StringBuilder, T)
+            Dim first As Boolean = True
             Return Sub(ByVal s As StringBuilder, ByVal v As T)
-                       If Not s.empty() Then
+                       If first Then
+                           first = False
+                       Else
                            s.Append(sep)
                        End If
                        s.Append(v)

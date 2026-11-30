@@ -44,6 +44,19 @@ Public NotInheritable Class stream_aggregators_test
         assertion.is_false(streams.of(True, True, False).aggregate(bool_stream.aggregators.all_true))
     End Sub
 
+    <test>
+    Private Shared Sub collectors_to_str_preserves_separators_for_empty_and_null_elements()
+        assertion.equal(streams.of("", "a").collect_by(stream(Of String).collectors.to_str()).ToString(), ", a")
+        assertion.equal(streams.of(DirectCast(Nothing, String), "a").
+                            collect_by(stream(Of String).collectors.to_str()).
+                            ToString(),
+                        ", a")
+        assertion.equal(streams.of("", "").collect_by(stream(Of String).collectors.to_str()).ToString(), ", ")
+        assertion.equal(streams.of("", "", "x").collect_by(stream(Of String).collectors.to_str()).ToString(), ", , x")
+        assertion.equal(streams.of("a", "b").collect_by(stream(Of String).collectors.to_str()).ToString(), "a, b")
+        assertion.equal(streams.of("", "a", "b").collect_by(stream(Of String).collectors.to_str(",")).ToString(), ",a,b")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
