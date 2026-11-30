@@ -82,27 +82,26 @@ Partial Public Class cluster
         Return New event_comb(Function() As Boolean
                                   If h Is Nothing OrElse isemptyarray(others) Then
                                       Return False
-                                  Else
-                                      For i As Int32 = 0 To array_size_i(others) - 1
-                                          If others(i) Is Nothing Then
-                                              Return False
-                                          End If
-                                      Next
                                   End If
                                   If h.has_next_id() Then
                                       Return False
                                   End If
-                                  For i As Int32 = 0 To array_size_i(others) - 2
-                                      If others(i).has_prev_id() OrElse others(i).has_next_id() Then
+                                  Dim ids As New unordered_set(Of Int64)()
+                                  assert(ids.emplace(h.id()).second)
+                                  For i As Int32 = 0 To array_size_i(others) - 1
+                                      If others(i) Is Nothing Then
                                           Return False
                                       End If
-                                      If (If(i = 0, h, others(i - 1))).id() = others(i).id() Then
+                                      If others(i).has_prev_id() Then
+                                          Return False
+                                      End If
+                                      If i < array_size_i(others) - 1 AndAlso others(i).has_next_id() Then
+                                          Return False
+                                      End If
+                                      If Not ids.emplace(others(i).id()).second Then
                                           Return False
                                       End If
                                   Next
-                                  If others(array_size_i(others) - 1).has_prev_id() Then
-                                      Return False
-                                  End If
 
                                   ReDim ecs(array_size_i(others))
                                   h.mark_free_as_empty()

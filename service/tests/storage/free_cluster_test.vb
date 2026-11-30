@@ -329,4 +329,36 @@ Public NotInheritable Class cluster_data_test
         assertion.is_true((+c1).has_prev_id())
         assertion.equal((+c1).prev_id(), (+h).id())
     End Sub
+
+    <test>
+    Private Shared Sub chain_rejects_duplicate_cluster_ids()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim h As New ref(Of cluster)()
+        Dim c1 As New ref(Of cluster)()
+        assertion.is_true(async_sync(cluster.ctor(vd, 1, 64, h)))
+        assertion.is_true(async_sync(cluster.ctor(vd, 2, 64, c1)))
+        assertion.is_not_null(+h)
+        assertion.is_not_null(+c1)
+
+        assertion.is_false(async_sync(cluster.chain(+h, {+h})))
+        assertion.is_false((+h).has_next_id())
+        assertion.is_false((+h).has_prev_id())
+
+        assertion.is_false(async_sync(cluster.chain(+h, {+c1, +c1})))
+        assertion.is_false((+h).has_next_id())
+        assertion.is_false((+c1).has_prev_id())
+        assertion.is_false((+c1).has_next_id())
+
+        assertion.is_false(async_sync(cluster.chain(+h, {+c1, +h})))
+        assertion.is_false((+h).has_next_id())
+        assertion.is_false((+h).has_prev_id())
+        assertion.is_false((+c1).has_prev_id())
+        assertion.is_false((+c1).has_next_id())
+
+        assertion.is_true(async_sync(cluster.chain(+h, {+c1})))
+        assertion.is_true((+h).has_next_id())
+        assertion.equal((+h).next_id(), (+c1).id())
+        assertion.is_true((+c1).has_prev_id())
+        assertion.equal((+c1).prev_id(), (+h).id())
+    End Sub
 End Class
