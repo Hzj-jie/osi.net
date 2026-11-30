@@ -13,10 +13,12 @@ Imports System.Runtime.CompilerServices
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.lock
 
 Public NotInheritable Class slimqless2_threadpool
     Private ReadOnly q As New waitable_slimqless2(Of Action)()
     Private ReadOnly rs(CInt(thread_pool.default_thread_count - uint32_1)) As slimqless2_runner
+    Private s As singleentry
 
     Public Sub New()
         For i As Int32 = 0 To array_size_i(rs) - 1
@@ -46,6 +48,9 @@ Public NotInheritable Class slimqless2_threadpool
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function stopping() As Boolean
+        If s.in_use() Then
+            Return True
+        End If
         For i As Int32 = 0 To rs.array_size_i() - 1
             If rs(i).stopping() Then
                 Return True
@@ -56,6 +61,9 @@ Public NotInheritable Class slimqless2_threadpool
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function [stop]() As Boolean
+        If Not s.mark_in_use() Then
+            Return False
+        End If
         Dim r As Boolean = True
         For i As Int32 = 0 To array_size_i(rs) - 1
             If Not rs(i).stop() Then

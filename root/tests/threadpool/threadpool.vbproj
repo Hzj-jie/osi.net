@@ -75,6 +75,7 @@
     <Compile Include="slimqless2_runner_synchronize_invoke_test.vb" />
     <Compile Include="slimqless2_runner_test.vb" />
     <Compile Include="slimqless2_threadpool_test.vb" />
+    <Compile Include="threadpool_stop_test.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="My Project\Application.Designer.vb">
       <AutoGen>True</AutoGen>
