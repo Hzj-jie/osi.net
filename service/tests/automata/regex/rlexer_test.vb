@@ -73,8 +73,41 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function zero_length_regex_case() As Boolean
+            Dim r_a As regex = Nothing
+            Dim r_c As regex = Nothing
+            assertion.is_true(regex.create("[a]?", r_a))
+            assertion.is_true(regex.create("[c]?", r_c))
+            Dim rs As vector(Of regex) = vector.emplace_of(r_a, r_c)
+            For Each mode As match_choice In {match_choice.greedy, match_choice.first_defined, match_choice.multipath}
+                Dim l As New lexer(rs, mode, mode)
+                Dim v As vector(Of typed_word) = Nothing
+                assertion.is_false(l.match("b", v))
+
+                v = Nothing
+                assertion.is_true(l.match("a", v))
+                If assertion.is_not_null(v) AndAlso assertion.equal(v.size(), CUInt(1)) Then
+                    assertion.equal(v(0).str(), "a")
+                    assertion.equal(v(0).type, CUInt(0))
+                End If
+
+                v = Nothing
+                assertion.is_true(l.match("ac", v))
+                If assertion.is_not_null(v) AndAlso assertion.equal(v.size(), CUInt(2)) Then
+                    assertion.equal(v(0).str(), "a")
+                    assertion.equal(v(0).type, CUInt(0))
+                    assertion.equal(v(1).str(), "c")
+                    assertion.equal(v(1).type, CUInt(1))
+                End If
+
+                v = Nothing
+                assertion.is_false(l.match("ab", v))
+            Next
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
-            If Not empty_rlexer_case() Then
+            If Not empty_rlexer_case() OrElse Not zero_length_regex_case() Then
                 Return False
             End If
             Dim r As New rule()
