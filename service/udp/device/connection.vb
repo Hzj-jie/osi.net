@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Net
 Imports System.Net.Sockets
 Imports osi.root.connector
@@ -56,7 +60,7 @@ Public NotInheritable Class connection
 
     Private Shared Function identity(ByVal c As UdpClient) As String
         assert(Not c Is Nothing)
-        Return c.identity(0)
+        Return c.identity()
     End Function
 
     Private Shared Sub close(ByVal c As delegator)

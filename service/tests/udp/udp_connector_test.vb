@@ -58,6 +58,19 @@ Public NotInheritable Class udp_connector_sources_test
         assertion.is_true(reset_null.ipv4)
         assertion.equal(reset_null.address_family, Net.Sockets.AddressFamily.InterNetwork)
     End Sub
+
+    <test>
+    Private Shared Sub connection_device_identity_matches_udp_client()
+        Using u As New Net.Sockets.UdpClient(New IPEndPoint(IPAddress.Loopback, 0))
+            Dim dev As idevice(Of Net.Sockets.UdpClient) = connection.[New](u)
+            Try
+                assertion.more(strlen(u.identity()), 1UI)
+                assertion.equal(dev.identity(), u.identity())
+            Finally
+                dev.close()
+            End Try
+        End Using
+    End Sub
 End Class
 
 Public NotInheritable Class udp_connector_test
