@@ -311,6 +311,10 @@ Public NotInheritable Class configuration_test2
         assertion.equal(config()("section", v)("unknown-key", v), default_str)
         assertion.equal(config()("section", v)("unknown-key2", v), default_str)
 
+        assertion.equal(config().parameter("section", "welcome", v), "Not Welcome")
+        assertion.equal(config().parameter("missing-section", "k", v, "fallback"), "fallback")
+        assertion.is_null(DirectCast(Nothing, config).parameter("section", "welcome"))
+
         Return True
     End Function
 

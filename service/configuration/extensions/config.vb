@@ -14,7 +14,7 @@ Public Module _config
                         ByVal s As String,
                         ByRef o As section,
                         ByVal variants As vector(Of pair(Of String, String))) As Boolean
-        Return Not c Is Nothing AndAlso c.get(s, o, variants) AndAlso assert(Not s Is Nothing)
+        Return Not c Is Nothing AndAlso c.get(s, o, variants) AndAlso assert(Not o Is Nothing)
     End Function
 
     <Extension()> Public Function sections(ByVal c As config,
@@ -82,18 +82,6 @@ Public Module _config
             Return s(key, variants, default_value)
         End If
         Return default_value
-    End Function
-
-    Private Function secondary_array(Of T)(ByVal c As config,
-                                           ByVal section As String,
-                                           ByVal key As String,
-                                           Optional ByVal variants As vector(Of pair(Of String, String)) = Nothing) _
-                                          As vector(Of T)
-        Dim s As section = Nothing
-        If gs(c, section, s, variants) Then
-            Return s.secondary_array(Of T)(key, variants)
-        End If
-        Return Nothing
     End Function
 
     Public Function parameter_list(Of T)(ByVal c As config,
