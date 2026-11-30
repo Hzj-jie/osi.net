@@ -42,8 +42,7 @@ Public NotInheritable Class device_adapter
                 o = [New](i, w)
                 Return True
             Else
-                o = i
-                Return True
+                Return False
             End If
         End If
     End Function

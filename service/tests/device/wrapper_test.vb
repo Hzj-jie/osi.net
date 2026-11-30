@@ -396,13 +396,59 @@ Public Class wrapper_test
         Return True
     End Function
 
+    Private Shared Function device_adapter_wrap_case() As Boolean
+        osi.service.device.wrapper(Of slot_int).clear()
+        Try
+            Dim ok_type As String = guid_str()
+            Dim fail_type As String = guid_str()
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              ok_type,
+                              Function(v As var, i As slot_int) As slot_int
+                                  Return New slot_wrap("ok", i)
+                              End Function))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              fail_type,
+                              Function(v As var, i As slot_int, ByRef r As slot_int) As Boolean
+                                  Return False
+                              End Function))
+
+            Dim base_obj As slot_int = New slot_impl()
+            Dim dev As idevice(Of slot_int) = base_obj.make_device()
+            Dim wrapped As idevice(Of slot_int) = Nothing
+
+            assertion.is_false(device_adapter.wrap(DirectCast(Nothing, var), dev, wrapped))
+            assertion.is_false(device_adapter.wrap(New var(strcat("--wrapper=", guid_str())), dev, wrapped))
+            assertion.is_false(device_adapter.wrap(New var(strcat("--wrapper=", fail_type)), dev, wrapped))
+
+            wrapped = Nothing
+            If assertion.is_true(device_adapter.wrap(New var(), dev, wrapped)) AndAlso
+               assertion.is_not_null(wrapped) Then
+                assertion.reference_equal(wrapped.get(), base_obj)
+            End If
+
+            wrapped = Nothing
+            If assertion.is_true(device_adapter.wrap(New var(strcat("--wrapper=", ok_type)), dev, wrapped)) AndAlso
+               assertion.is_not_null(wrapped) Then
+                Dim w As slot_wrap = Nothing
+                If assertion.is_true(cast(wrapped.get(), w)) AndAlso assertion.is_not_null(w) Then
+                    assertion.equal(w.tag, "ok")
+                    assertion.reference_equal(w.inner, base_obj)
+                End If
+            End If
+        Finally
+            osi.service.device.wrapper(Of slot_int).clear()
+        End Try
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return global_wrap_case() AndAlso
                typed_wrap_case() AndAlso
                erased_slot_case() AndAlso
                typed_wrapper_failure_case() AndAlso
                erase_and_empty_case() AndAlso
-               concurrent_register_erase_wrap_case()
+               concurrent_register_erase_wrap_case() AndAlso
+               device_adapter_wrap_case()
     End Function
 
     Public Overrides Function finish() As Boolean
