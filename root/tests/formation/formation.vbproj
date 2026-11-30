@@ -182,6 +182,7 @@
     <Compile Include="trie\trie_case.vb" />
     <Compile Include="trie\trie_perf.vb" />
     <Compile Include="trie\trie_test.vb" />
+    <Compile Include="ternary_test.vb" />
     <Compile Include="tuple_test.vb" />
     <Compile Include="unique_strong_map_test.vb" />
     <Compile Include="unique_weak_map_test.vb" />

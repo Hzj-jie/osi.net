@@ -94,6 +94,13 @@ Public Structure ternary
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of ternary)(obj, False))
+        If obj Is Nothing Then
+            Return 1
+        End If
+        Dim other As ternary = Nothing
+        If direct_cast(obj, other) Then
+            Return CompareTo(other)
+        End If
+        Return 1
     End Function
 End Structure
