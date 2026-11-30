@@ -81,9 +81,10 @@ Public Class rinne_case_wrapper
     Public NotOverridable Overrides Function run() As Boolean
         assert(test_size() > 0)
         For i As Int64 = 0 To test_size() - 1
-            If Not (MyBase.prepare() AndAlso
-                    MyBase.run() AndAlso
-                    MyBase.finish()) Then
+            If Not MyBase.prepare() Then
+                Return False
+            End If
+            If Not (MyBase.run() And MyBase.finish()) Then
                 Return False
             End If
         Next
