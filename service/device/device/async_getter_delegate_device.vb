@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Runtime.CompilerServices
 Imports osi.service.selector
 
@@ -18,7 +22,7 @@ Public Class async_getter_delegate_device(Of T, ASG As {async_getter(Of T), T})
 
     Private ReadOnly r As delegate_device_status_retriever(Of T)
 
-    Public Sub New(ByVal c As async_getter(Of T),
+    Public Sub New(ByVal c As ASG,
                    Optional ByVal validator As Func(Of T, Boolean) = Nothing,
                    Optional ByVal closer As Action(Of T) = Nothing,
                    Optional ByVal identifier As Func(Of T, String) = Nothing,
