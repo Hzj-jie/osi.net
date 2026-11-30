@@ -58,8 +58,10 @@ Public Class concurrency_event(Of AutoReset As _boolean)
                    assert(Not i Is Nothing)
                    If i.valid() Then
                        i.run()
-                   End If
-                   If ar Then
+                       If ar Then
+                           after_run()
+                       End If
+                   Else
                        after_run()
                    End If
                End Sub

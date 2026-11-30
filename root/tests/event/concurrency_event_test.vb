@@ -4,6 +4,7 @@ Imports osi.root.event
 Imports osi.root.lock
 Imports osi.root.utils
 Imports osi.root.connector
+Imports osi.root.delegates
 Imports osi.root.utt
 
 Public Class concurrency_event_test
@@ -54,4 +55,82 @@ Public Class concurrency_event_test
             Return MyBase.finish()
         End Function
     End Class
+End Class
+
+<attributes.test>
+Public NotInheritable Class manual_reset_concurrency_event_test
+    Private NotInheritable Class toggle_action
+        Implements iaction
+
+        Public is_valid As Boolean = True
+        Public ran_count As Int32 = 0
+
+        Public Function valid() As Boolean Implements iaction.valid
+            Return is_valid
+        End Function
+
+        Public Sub run() Implements iaction.run
+            ran_count += 1
+        End Sub
+    End Class
+
+    <attributes.test>
+    Private Shared Sub invalidated_queued_action_releases_slot()
+        Dim e As New manual_reset_concurrency_event(1)
+        Dim a1 As New toggle_action()
+        Dim a2 As New toggle_action()
+        Dim a3 As New toggle_action()
+        Dim a4 As New toggle_action()
+
+        assertion.is_true(e.attach(a1))
+        assertion.equal(a1.ran_count, 1)
+
+        assertion.is_true(e.attach(a2))
+        assertion.is_true(e.attach(a3))
+        assertion.equal(a2.ran_count, 0)
+        assertion.equal(a3.ran_count, 0)
+
+        a2.is_valid = False
+        e.release()
+
+        assertion.equal(a2.ran_count, 0)
+        assertion.equal(a3.ran_count, 1)
+
+        e.release()
+        assertion.is_true(e.attach(a4))
+        assertion.equal(a4.ran_count, 1)
+
+        e.release()
+        assertion.is_false(e.attached())
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub multiple_invalidated_queued_actions_all_release_slot()
+        Dim e As New manual_reset_concurrency_event(1)
+        Dim a1 As New toggle_action()
+        Dim a2 As New toggle_action()
+        Dim a3 As New toggle_action()
+        Dim a4 As New toggle_action()
+
+        assertion.is_true(e.attach(a1))
+        assertion.equal(a1.ran_count, 1)
+
+        assertion.is_true(e.attach(a2))
+        assertion.is_true(e.attach(a3))
+        assertion.is_true(e.attach(a4))
+
+        a2.is_valid = False
+        a3.is_valid = False
+        e.release()
+
+        assertion.equal(a2.ran_count, 0)
+        assertion.equal(a3.ran_count, 0)
+        assertion.equal(a4.ran_count, 1)
+
+        e.release()
+        assertion.is_false(e.attached())
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
