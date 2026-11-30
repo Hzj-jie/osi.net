@@ -1,5 +1,6 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.template
 Imports osi.root.utils
 Imports osi.root.formation
@@ -120,19 +121,27 @@ Public Class dfa(Of KEY_T,
                           ByVal count As UInt32,
                           ByVal result As RESULT_T,
                           ByRef ended As Boolean) As UInt32
-        Dim i As UInt32 = 0
+        ended = False
+        If count = 0 OrElse start >= array_size(k) Then
+            Return 0
+        End If
+        If count > array_size(k) - start Then
+            count = array_size(k) - start
+        End If
+        Dim i As UInt32 = start
         Dim s As status = statuses(start_status)
-        For i = start To start + count - 1
+        While i < start + count
             s = s.transition(k, i, result)
             If s Is Nothing Then
                 ended = False
-                Exit For
+                Exit While
             ElseIf object_compare(s, statuses(end_status)) = 0 Then
                 ended = True
-                i += 1
-                Exit For
+                i += uint32_1
+                Exit While
             End If
-        Next
+            i += uint32_1
+        End While
         Return i - start
     End Function
 
@@ -140,6 +149,10 @@ Public Class dfa(Of KEY_T,
                           ByVal start As UInt32,
                           ByVal result As RESULT_T,
                           ByRef ended As Boolean) As UInt32
+        If start >= array_size(k) Then
+            ended = False
+            Return 0
+        End If
         Return parse(k, start, array_size(k) - start, result, ended)
     End Function
 

@@ -59,6 +59,7 @@
     <Import Include="System" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="dfa_test.vb" />
     <Compile Include="lang_parser\lang_parser_test.vb" />
     <Compile Include="lang_parser\lang_parser_test_cases.vb" />
     <Compile Include="lexer_test.vb" />
