@@ -108,9 +108,23 @@ Public Class array_test
         Return True
     End Function
 
+    Private Shared Function hash_case() As Boolean
+        assertion.equal(New Int32() {}.hash(), 0)
+        assertion.equal(New Int32() {1, 2, 3}.hash(0), 0)
+        assertion.equal(New Int32() {10, 20, 30}.hash(), New Int32() {10, 20, 30}.hash())
+        assertion.equal(New Int32() {1, 2, 99}.hash(2), New Int32() {1, 2}.hash())
+        assertion.not_equal(New Int32() {1, 0}.hash(), New Int32() {2, 0}.hash())
+        assertion.not_equal(New Int32() {1, 5, 9}.hash(), New Int32() {2, 5, 9}.hash())
+        assertion.not_equal(New Int32() {1, 2}.hash(), New Int32() {2, 1}.hash())
+        assertion.not_equal(New Int32() {0}.hash(), New Int32() {0, 0}.hash())
+        assertion.not_equal(New Int32() {0, 1}.hash(), New Int32() {1}.hash())
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return reverse_case() AndAlso
                array_concat_case() AndAlso
-               concat_ext_case()
+               concat_ext_case() AndAlso
+               hash_case()
     End Function
 End Class

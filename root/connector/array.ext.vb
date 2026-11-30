@@ -73,10 +73,13 @@ Public Module _array_ext
 
     <Extension()> Public Function hash(Of T)(ByVal this() As T, ByVal size As UInt32) As Int32
         assert(size <= this.array_size())
-        Dim r As UInt32 = 0
+        If size = 0 Then
+            Return 0
+        End If
+        Dim r As UInt32 = 5381UI
         Dim i As UInt32 = 0
         While i < size
-            r = fast_to_uint32(Of T).on(this(CInt(i)))
+            r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of T).on(this(CInt(i))))
             i += uint32_1
         End While
         Return uint32_int32(r)
