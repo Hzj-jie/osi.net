@@ -12,16 +12,16 @@ Public Class async_getter_device_test
 
     Private Shared Function eventually_closed() As Boolean
         Dim w As New signal_event()
-        Dim d As idevice(Of async_getter(Of mock_dev(Of async_getter_device_test))) = New async_getter_mock_dev_device(Of async_getter_device_test)(w)
         Dim r As New mock_dev(Of async_getter_device_test)()
+        Dim d As idevice(Of async_getter(Of mock_dev(Of async_getter_device_test))) = New async_getter_mock_dev_device(Of async_getter_device_test)(r, w)
         assert(d.get().not_initialized())
         d.close()
         assertion.is_true(d.closed())
         assertion.is_false(d.is_valid())
         assertion.is_false(r.closed())
         w.mark()
-        assertion.is_true(d.get().wait_until_initialized(seconds_to_milliseconds(10)))
-        assertion.is_true(timeslice_sleep_wait_until(Function() r.closed(), seconds_to_milliseconds(1)))
+        assertion.is_true(timeslice_sleep_wait_until(Function() r.closed(), seconds_to_milliseconds(10)))
+        assertion.is_true(d.get().initialized())
         assertion.is_true(d.closed())
         assertion.is_false(d.is_valid())
         Return True
@@ -45,6 +45,7 @@ Public Class async_getter_device_test
     End Function
 
     Public Overrides Function run() As Boolean
-        Return valid_before_initialized()
+        Return eventually_closed() AndAlso
+               valid_before_initialized()
     End Function
 End Class
