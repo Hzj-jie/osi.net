@@ -53,7 +53,9 @@ Public MustInherit Class client_block_dev
                          ByVal offset As UInt32,
                          ByVal count As UInt32) As event_comb Implements block_injector.send
         Return sync_async(Function()
-                              Return array_size(buff) >= offset + count AndAlso store_request(buff, offset, count)
+                              Return offset <= array_size(buff) AndAlso
+                                     count <= array_size(buff) - offset AndAlso
+                                     store_request(buff, offset, count)
                           End Function)
     End Function
 

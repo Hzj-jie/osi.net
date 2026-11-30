@@ -59,6 +59,7 @@
     <Compile Include="dev_pool_single_test.vb" />
     <Compile Include="dev_pool_test.vb" />
     <Compile Include="http_client_test.vb" />
+    <Compile Include="http_dev_bounds_test.vb" />
     <Compile Include="http_server_test.vb" />
     <Compile Include="module_handles_test.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />

@@ -77,10 +77,10 @@ Public Class server_dev
                          ByVal len As UInt32) As event_comb Implements text.send
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  If finished Then
+                                  If ctx Is Nothing OrElse finished Then
                                       Return False
-                                  ElseIf ctx Is Nothing OrElse
-                                     strlen(s) < offset + len Then
+                                  ElseIf offset > strlen(s) OrElse
+                                         len > strlen(s) - offset Then
                                       ctx.Response().StatusCode() = HttpStatusCode.InternalServerError
                                       ctx.Response().StatusDescription() = "CANNOT_FULFILL_REQUEST"
                                       finished = True

@@ -62,7 +62,9 @@ Public MustInherit Class client_text_dev
                          ByVal offset As UInt32,
                          ByVal len As UInt32) As event_comb Implements text_injector.send
         Return sync_async(Function() As Boolean
-                              Return strlen(s) >= offset + len AndAlso store_request(s, offset, len)
+                              Return offset <= strlen(s) AndAlso
+                                     len <= strlen(s) - offset AndAlso
+                                     store_request(s, offset, len)
                           End Function)
     End Function
 
