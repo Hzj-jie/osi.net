@@ -135,6 +135,7 @@ Public NotInheritable Class ddos
                                   Function() As Boolean
                                       Dim it As map(Of String, UInt64).iterator = m.find(s)
                                       If it = m.end() Then
+                                          l.release()
                                           Return False
                                       Else
                                           With +it
