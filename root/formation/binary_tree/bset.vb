@@ -76,7 +76,10 @@ Public NotInheritable Class [bset](Of T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Overloads Function Equals(ByVal that As [bset](Of T)) As Boolean _
             Implements IEquatable(Of [bset](Of T)).Equals
-        If that Is Nothing OrElse that.empty() Then
+        If that Is Nothing Then
+            Return False
+        End If
+        If that.empty() Then
             Return empty()
         End If
         Return exclude(that).empty() AndAlso that.exclude(Me).empty()

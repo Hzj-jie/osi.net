@@ -188,7 +188,10 @@ Public NotInheritable Class bmap(Of KEY_T, VALUE_T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Overloads Function Equals(ByVal that As bmap(Of KEY_T, VALUE_T)) As Boolean _
             Implements IEquatable(Of bmap(Of KEY_T, VALUE_T)).Equals
-        If that Is Nothing OrElse that.empty() Then
+        If that Is Nothing Then
+            Return False
+        End If
+        If that.empty() Then
             Return empty()
         End If
         Return exclude(that).empty() AndAlso that.exclude(Me).empty()
