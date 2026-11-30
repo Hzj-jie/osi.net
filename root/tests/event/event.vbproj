@@ -55,6 +55,7 @@
     <Import Include="System" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="action_event_test.vb" />
     <Compile Include="concurrency_event_test.vb" />
     <Compile Include="count_down_event_test.vb" />
     <Compile Include="count_event_test.vb" />

@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.root.delegates
 Imports osi.root.template
@@ -147,7 +151,7 @@ Public Class action_event(Of _ONCE As _boolean, T1, T2, T3)
     End Function
 
     Public Function attach(ByVal v As iaction(Of T1, T2, T3)) As Boolean
-        Return q.attach(v)
+        Return q.attach(New action_wrapper(Of T1, T2, T3)(v))
     End Function
 
     Public Sub raise(ByVal v1 As T1, ByVal v2 As T2, ByVal v3 As T3)
