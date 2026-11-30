@@ -20,7 +20,9 @@ Public Class range_int
     End Sub
 
     Public Sub reset()
-        v = min
+        SyncLock l
+            v = min
+        End SyncLock
     End Sub
 
     Public Function increment() As Int32

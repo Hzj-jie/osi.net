@@ -170,6 +170,7 @@
     <Compile Include="optional_parameter_perf_test.vb" />
     <Compile Include="out_generic_behavior_test.vb" />
     <Compile Include="overload_behavior_test.vb" />
+    <Compile Include="range_int_test.vb" />
     <Compile Include="ref_test.vb" />
     <Compile Include="rate_timeout_test.vb" />
     <Compile Include="resolver_test.vb" />
