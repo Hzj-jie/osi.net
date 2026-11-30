@@ -27,6 +27,9 @@ Public Class block_wrapper
         If wrapper.bind(v, f) AndAlso
            assert(Not f Is Nothing) Then
             o = Function(i As block, ByRef r As block) As Boolean
+                    If i Is Nothing Then
+                        Return False
+                    End If
                     Dim wrapped As block = Nothing
                     If f(i, wrapped) Then
                         r = New block_wrapper(i, wrapped)
@@ -54,6 +57,9 @@ Public Class block_wrapper
     End Function
 
     Public Shared Function create(ByVal v As var, ByVal inner As block, ByRef o As block) As Boolean
+        If inner Is Nothing Then
+            Return False
+        End If
         Dim r As block = Nothing
         If wrapper.wrap(v, inner, r) Then
             o = New block_wrapper(inner, r)

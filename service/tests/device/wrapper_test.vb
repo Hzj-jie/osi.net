@@ -2,12 +2,14 @@
 Imports System.Threading
 Imports osi.root.constants
 Imports osi.root.connector
+Imports osi.root.delegates
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.service.argument
 Imports osi.service.device
+Imports osi.service.transmitter
 Imports wrapper = osi.service.device.wrapper
 
 Public Class wrapper_test
@@ -441,6 +443,21 @@ Public Class wrapper_test
         Return True
     End Function
 
+    Private Shared Function block_wrapper_null_case() As Boolean
+        Dim o As block = Nothing
+        assertion.is_false(block_wrapper.create(New var(""), Nothing, o))
+        assertion.is_null(o)
+
+        Dim f As _do_val_ref(Of block, block, Boolean) = Nothing
+        If assertion.is_true(block_wrapper.bind_wrap(New var(""), f)) AndAlso
+           assertion.is_not_null(f) Then
+            o = Nothing
+            assertion.is_false(f(Nothing, o))
+            assertion.is_null(o)
+        End If
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return global_wrap_case() AndAlso
                typed_wrap_case() AndAlso
@@ -448,7 +465,8 @@ Public Class wrapper_test
                typed_wrapper_failure_case() AndAlso
                erase_and_empty_case() AndAlso
                concurrent_register_erase_wrap_case() AndAlso
-               device_adapter_wrap_case()
+               device_adapter_wrap_case() AndAlso
+               block_wrapper_null_case()
     End Function
 
     Public Overrides Function finish() As Boolean
