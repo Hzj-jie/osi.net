@@ -35,6 +35,39 @@ Public NotInheritable Class vector_push_back_bounds_test
     End Sub
 End Class
 
+<test>
+Public NotInheritable Class vector_str_test
+    <test>
+    Private Shared Sub handles_nothing_elements()
+        Dim single_null As vector(Of String) = vector.emplace_of(DirectCast(Nothing, String))
+        assertion.equal(single_null.str(), "")
+        assertion.equal(single_null.str(","), "")
+
+        Dim leading_null As vector(Of String) = vector.emplace_of(DirectCast(Nothing, String), "a")
+        assertion.equal(leading_null.str(), " a")
+        assertion.equal(leading_null.str(","), ",a")
+
+        Dim middle_null As vector(Of String) = vector.emplace_of("a", DirectCast(Nothing, String), "b")
+        assertion.equal(middle_null.str(), "a  b")
+        assertion.equal(middle_null.str(","), "a,,b")
+
+        Dim trailing_null As vector(Of String) = vector.emplace_of("a", DirectCast(Nothing, String))
+        assertion.equal(trailing_null.str(), "a ")
+        assertion.equal(trailing_null.str(","), "a,")
+
+        Dim two_nulls As vector(Of String) = vector.emplace_of(DirectCast(Nothing, String), DirectCast(Nothing, String))
+        assertion.equal(two_nulls.str(), " ")
+        assertion.equal(two_nulls.str(","), ",")
+
+        Dim normal As vector(Of String) = vector.emplace_of("a", "b")
+        assertion.equal(normal.str(), "a b")
+        assertion.equal(normal.str(","), "a,b")
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
 Partial Public NotInheritable Class vector_test
     Inherits repeat_case_wrapper
     Private ReadOnly size_base As Int32 = 0

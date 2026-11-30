@@ -211,18 +211,14 @@ Public Module vector_extension
     <Extension()> Public Function str(Of T)(ByVal v As vector(Of T), ByVal separator As String) As String
         Return str(v,
                    Function(ByVal x As T) As String
-                       Return x.ToString()
+                       Return Convert.ToString(x)
                    End Function,
                    separator)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function str(Of T)(ByVal v As vector(Of T)) As String
-        Return str(v,
-                   Function(ByVal x As T) As String
-                       Return x.ToString()
-                   End Function,
-                   character.blank)
+        Return str(v, character.blank)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
