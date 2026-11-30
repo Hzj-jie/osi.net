@@ -200,11 +200,13 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If (+v) = npos Then
-                                      assertion.is_true(m.find(k) = m.end())
-                                  Else
-                                      If m.find(k) <> m.end() Then
-                                          assertion.more_or_equal(+v, m(k))
+                                  If assertion.is_true(ec.end_result()) Then
+                                      If (+v) = npos Then
+                                          assertion.is_true(m.find(k) = m.end())
+                                      Else
+                                          If m.find(k) <> m.end() Then
+                                              assertion.more_or_equal(+v, m(k))
+                                          End If
                                       End If
                                   End If
                                   Return goto_end()

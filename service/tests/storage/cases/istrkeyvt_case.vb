@@ -322,11 +322,13 @@ Public Class istrkeyvt_case(Of _KEY_LENGTH_LOW As _int64,
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If (+v) = npos Then
-                                      assertion.is_true(d.find(k) = d.end())
-                                  Else
-                                      If assertion.is_true(d.find(k) <> d.end()) Then
-                                          assertion.equal(+v, array_size(d(k).first))
+                                  If assertion.is_true(ec.end_result()) Then
+                                      If (+v) = npos Then
+                                          assertion.is_true(d.find(k) = d.end())
+                                      Else
+                                          If assertion.is_true(d.find(k) <> d.end()) Then
+                                              assertion.equal(+v, array_size(d(k).first))
+                                          End If
                                       End If
                                   End If
                                   Return goto_end()
