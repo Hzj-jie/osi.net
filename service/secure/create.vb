@@ -104,6 +104,9 @@ Public Module _create
                                                            ByVal i As block,
                                                            ByVal encrypt As Boolean,
                                                            ByRef o As bytes_transformer_block_wrapper) As Boolean
+        If v Is Nothing Then
+            Return False
+        End If
         Dim s As String = Nothing
         If (v.value("key", s) OrElse v.value("token", s)) Then
             Return create_bytes_transformer_block_wrapper(mode, s, v, i, encrypt, o)

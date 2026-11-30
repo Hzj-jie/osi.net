@@ -3,6 +3,8 @@ Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.service.argument
+Imports osi.service.device
 Imports osi.service.secure
 Imports osi.service.secure.encrypt
 
@@ -59,4 +61,21 @@ Public Class encrypt_test
                    run_case("ring")
         End Function
     End Class
+End Class
+
+<attributes.test>
+Public NotInheritable Class secure_create_test
+    <attributes.test>
+    Private Shared Sub null_var_returns_false()
+        Dim o As bytes_transformer_block_wrapper = Nothing
+        assertion.is_false(create_bytes_transformer_block_wrapper("xor", DirectCast(Nothing, var), Nothing, True, o))
+        assertion.is_null(o)
+        assertion.is_false(create_encrypt_bytes_transformer_block_wrapper("xor", DirectCast(Nothing, var), Nothing, o))
+        assertion.is_null(o)
+        assertion.is_false(create_decrypt_bytes_transformer_block_wrapper("xor", DirectCast(Nothing, var), Nothing, o))
+        assertion.is_null(o)
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
