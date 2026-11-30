@@ -39,7 +39,7 @@ Partial Public Class bytes_serializer(Of T)
                                write_to,
                                Function(ByVal i As MemoryStream, ByRef o As T) As Boolean
                                    Dim l As UInt32 = 0
-                                   If Not bytes_serializer.consume_from(i, l) Then
+                                   If Not bytes_serializer.consume_from(i, l) OrElse l > i.unread_length() Then
                                        Return False
                                    End If
                                    Return read_from(l, i, o)

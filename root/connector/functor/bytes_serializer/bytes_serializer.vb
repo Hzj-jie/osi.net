@@ -77,10 +77,9 @@ Partial Public Class bytes_serializer(Of T)
         i.assert_valid()
         p = CUInt(i.Position())
         If do_from_bytes(i, o, consume) Then
-            If consume Then
+            If consume OrElse i.eos() Then
                 Return True
             End If
-            Return i.eos()
         End If
         i.Position() = p
         Return False

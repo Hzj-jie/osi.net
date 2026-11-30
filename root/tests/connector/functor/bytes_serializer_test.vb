@@ -24,10 +24,68 @@ Public NotInheritable Class bytes_serializer_test
     <test>
     Private Shared Sub cannot_parse_invalid_decimal()
         Using ms As MemoryStream = New MemoryStream()
-            assertion.is_true(bytes_serializer.append_to(CULng(100), ms))
-            assertion.is_true(bytes_serializer.append_to(CULng(1000), ms))
+            assertion.is_true(bytes_serializer.append_to(0, ms))
+            assertion.is_true(bytes_serializer.append_to(0, ms))
+            assertion.is_true(bytes_serializer.append_to(0, ms))
+            assertion.is_true(bytes_serializer.append_to(-1, ms))
+            ms.Position() = 0
             Dim d As Decimal = 0
             assertion.is_false(bytes_serializer.read_from(ms, d))
+            assertion.equal(ms.Position(), 0L)
+        End Using
+    End Sub
+
+    <test>
+    Private Shared Sub byte_size_and_stream_edge_cases()
+        ' Malformed length prefix > unread_length (and > max_int32) must fail cleanly without reading past Length.
+        Using ms As MemoryStream = New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to("hello world", ms))
+            ms.SetLength(sizeof_uint32 + 3)
+            ms.Position() = 0
+            Dim s As String = Nothing
+            assertion.is_false(bytes_serializer.consume_from(ms, s))
+            assertion.equal(ms.Position(), 0L)
+        End Using
+
+        Using ms As MemoryStream = New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(max_uint32, ms))
+            ms.Position() = 0
+            Dim b() As Byte = Nothing
+            assertion.is_false(bytes_serializer.consume_from(ms, b))
+            assertion.equal(ms.Position(), 0L)
+            Dim o_ms As MemoryStream = Nothing
+            assertion.is_false(bytes_serializer.consume_from(ms, o_ms))
+            assertion.equal(ms.Position(), 0L)
+        End Using
+
+        ' Empty Byte() must clear any pre-existing output array.
+        Using ms As MemoryStream = New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(DirectCast(Nothing, Byte()), ms))
+            ms.Position() = 0
+            Dim b() As Byte = {1, 2, 3}
+            assertion.is_true(bytes_serializer.consume_from(ms, b))
+            assertion.is_null(b)
+        End Using
+
+        ' MemoryStream with Position > 0 must serialize all Length bytes without advancing its Position.
+        Using src As MemoryStream = memory_stream.of(New Byte() {10, 20, 30, 40, 50})
+            src.Position() = 3
+            Dim encoded() As Byte = bytes_serializer.to_bytes(src)
+            assertion.equal(src.Position(), 3L)
+            Dim dst As MemoryStream = Nothing
+            assertion.is_true(bytes_serializer.from_bytes(encoded, dst))
+            assertion.is_not_null(dst)
+            assertion.array_equal(dst.ToArray(), New Byte() {10, 20, 30, 40, 50})
+        End Using
+
+        ' read_from (consume = False) must restore Position when trailing bytes remain.
+        Using ms As MemoryStream = New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(123, ms))
+            assertion.is_true(bytes_serializer.append_to(456, ms))
+            ms.Position() = 0
+            Dim v As Int32 = 0
+            assertion.is_false(bytes_serializer.read_from(ms, v))
+            assertion.equal(ms.Position(), 0L)
         End Using
     End Sub
 

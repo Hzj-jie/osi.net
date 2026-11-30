@@ -46,6 +46,7 @@ Friend NotInheritable Class bytes_serializer_registry2
                                                      ByVal i As MemoryStream,
                                                      ByRef o() As Byte) As Boolean
                                                 If l = 0 Then
+                                                    o = Nothing
                                                     Return True
                                                 End If
                                                 ReDim o(CInt(l - uint32_1))
@@ -90,7 +91,8 @@ Friend NotInheritable Class bytes_serializer_registry2
                                             End Function,
                                             Function(ByVal i As MemoryStream, ByVal o As MemoryStream) As Boolean
                                                 assert(Not i Is Nothing)
-                                                i.CopyTo(o)
+                                                assert(Not o Is Nothing)
+                                                i.WriteTo(o)
                                                 Return True
                                             End Function,
                                             Function(ByVal l As UInt32,
