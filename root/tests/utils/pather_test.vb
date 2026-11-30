@@ -165,7 +165,9 @@ Public NotInheritable Class pather_test
         assertion.equal(p.directory_name("a"), "a/")
         assertion.equal(p.directory_name("\a\"), "\a\")
         assertion.equal(p.directory_name("\a"), "\a/")
-        assertion.equal(p.directory_name("a"), "a/")
+        assertion.equal(p.directory_name("a/"), "a/")
+        assertion.equal(p.directory_name("a\"), "a\")
+        assertion.equal(p.directory_name(""), "")
         Return True
     End Function
 
