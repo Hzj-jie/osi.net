@@ -88,7 +88,10 @@ Public Module _complete_io
                                                         Function(last_ec As event_comb,
                                                                  ByRef break_error As Boolean) As Boolean
                                                             assert(Not last_ec Is Nothing)
-                                                            break_error = (Not last_ec.end_result())
+                                                            If Not last_ec.end_result() Then
+                                                                break_error = True
+                                                                Return False
+                                                            End If
                                                             If (+p) > 0 Then
                                                                 If Not result Is Nothing Then
                                                                     eva(result, (+result) + (+p))

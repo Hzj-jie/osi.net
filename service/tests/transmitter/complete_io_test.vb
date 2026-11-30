@@ -31,6 +31,52 @@ Public NotInheritable Class complete_io_bounds_test
         assertion.is_false(called)
     End Sub
 
+    <test>
+    Private Shared Sub until_pending_read_failure_leaves_result_unchanged()
+        Dim result As New ref(Of UInt64)(10UL)
+        Dim write_called As Boolean = False
+        Dim ec As event_comb = until_pending(
+            Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                Return New event_comb(Function() As Boolean
+                                          eva(p, uint32_0)
+                                          Return False
+                                      End Function)
+            End Function,
+            Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32) As event_comb
+                write_called = True
+                Return event_comb.succeeded()
+            End Function,
+            16UI,
+            result)
+        assertion.is_false(async_sync(ec))
+        assertion.is_false(write_called)
+        assertion.equal(+result, 10UL)
+    End Sub
+
+    <test>
+    Private Shared Sub until_pending_write_failure_does_not_count_failed_bytes()
+        Dim result As New ref(Of UInt64)(0UL)
+        Dim step_index As Int32 = 0
+        Dim ec As event_comb = until_pending(
+            Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                Return sync_async(Sub()
+                                      step_index += 1
+                                      eva(p, If(step_index = 1, 4UI, 5UI))
+                                  End Sub)
+            End Function,
+            Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32) As event_comb
+                If step_index = 1 Then
+                    Return event_comb.succeeded()
+                End If
+                Return event_comb.failed()
+            End Function,
+            16UI,
+            result)
+        assertion.is_false(async_sync(ec))
+        assertion.equal(step_index, 2)
+        assertion.equal(+result, 4UL)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
