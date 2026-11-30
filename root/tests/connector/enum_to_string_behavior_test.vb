@@ -32,12 +32,12 @@ Public NotInheritable Class enum_to_string_behavior_test
 
     <test>
     Private Shared Sub to_string_vs_convert_to_string()
-        assertions.of(E.a.ToString()).Equals("a")
-        assertions.of(Convert.ToString(E.a)).Equals("0")
-        assertions.of(object_to_string(E.a)).Equals("a")
-        assertions.of(convert_to_string(E.a)).Equals("0")
-        assertions.of(object_to_string_obj(E.a)).Equals("a")
-        assertions.of(convert_to_string_obj(E.a)).Equals("0")
+        assertions.of(E.a.ToString()).equal("a")
+        assertions.of(Convert.ToString(E.a)).equal("0")
+        assertions.of(object_to_string(E.a)).equal("a")
+        assertions.of(convert_to_string(E.a)).equal("a")
+        assertions.of(object_to_string_obj(E.a)).equal("a")
+        assertions.of(convert_to_string_obj(E.a)).equal("a")
     End Sub
 
     Private Sub New()
