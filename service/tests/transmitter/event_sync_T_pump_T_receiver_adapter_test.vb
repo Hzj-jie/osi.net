@@ -37,6 +37,21 @@ Public Class event_sync_T_pump_T_receiver_adapter_test
             assertion.is_true(async_sync(r.sense(b.renew(), 100)))
             assertion.is_false(+b)
 
+            assertion.is_true(async_sync(r.sense(b.renew(), 0), 1000))
+            assertion.is_false(+b)
+
+            v = rnd_int()
+            sp.emplace(v)
+            assertion.is_true(async_sync(r.sense(b.renew(), 0), 1000))
+            assertion.is_true(+b)
+            assertion.is_true(async_sync(r.receive(p.renew()), 1000))
+            assertion.equal(+p, v)
+
+            Dim delayed As event_comb = r.sense(b.renew(), 20)
+            sleep(30)
+            assertion.is_true(async_sync(delayed, 1000))
+            assertion.is_false(+b)
+
             v = rnd_int()
             sp.emplace(v)
             assertion.is_true(async_sync(r.sense(b.renew(), 1)))

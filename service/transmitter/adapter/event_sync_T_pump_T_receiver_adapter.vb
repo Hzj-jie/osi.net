@@ -55,23 +55,34 @@ Public Class event_sync_T_pump_T_receiver_adapter(Of T)
 
     Public Function sense(ByVal pending As ref(Of Boolean),
                           ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+        Dim started As Boolean = False
         Dim end_time As Int64 = 0
-        If timeout_ms < 0 Then
-            end_time = max_int64
-        Else
-            end_time = nowadays.milliseconds + timeout_ms
-        End If
         Return New event_comb(Function() As Boolean
+                                  If Not started Then
+                                      started = True
+                                      If timeout_ms < 0 Then
+                                          end_time = max_int64
+                                      Else
+                                          end_time = nowadays.milliseconds() + timeout_ms
+                                      End If
+                                  End If
                                   If p.pending() Then
                                       Return eva(pending, True) AndAlso
                                              goto_end()
-                                  Else
+                                  End If
+                                  If end_time = max_int64 Then
                                       unmark_arrived_event()
-                                      Return If(end_time = max_int64,
-                                                waitfor(arrived_event),
-                                                waitfor(arrived_event, end_time - nowadays.milliseconds())) AndAlso
+                                      Return waitfor(arrived_event) AndAlso
                                              goto_next()
                                   End If
+                                  Dim remaining As Int64 = end_time - nowadays.milliseconds()
+                                  If remaining <= 0 Then
+                                      Return eva(pending, False) AndAlso
+                                             goto_end()
+                                  End If
+                                  unmark_arrived_event()
+                                  Return waitfor(arrived_event, remaining) AndAlso
+                                         goto_next()
                               End Function,
                               Function() As Boolean
                                   If p.pending() Then
