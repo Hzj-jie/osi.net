@@ -44,6 +44,17 @@ Public MustInherit Class iquestioner(Of _ENABLE_AUTO_PING As _boolean)
                                   End Function,
                                   Function() As Boolean
                                       If ec.end_result() Then
+                                          If enable_auto_ping Then
+                                              While True
+                                                  Dim cur As Int32 = +last_error
+                                                  If cur = 0 OrElse cur >= last_error_count Then
+                                                      Exit While
+                                                  End If
+                                                  If last_error.compare_exchange(0, cur) = cur Then
+                                                      Exit While
+                                                  End If
+                                              End While
+                                          End If
                                           Return goto_end()
                                       Else
                                           If enable_auto_ping AndAlso last_error.increment() = last_error_count Then
