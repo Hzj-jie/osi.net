@@ -185,3 +185,49 @@ Public NotInheritable Class agents_deliver_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class command_rreceiver_test
+    Private NotInheritable Class test_case
+        Public ReadOnly cmd As command
+
+        Public Sub New(ByVal cmd As command)
+            Me.cmd = cmd
+        End Sub
+
+        Public Shared Narrowing Operator CType(ByVal this As test_case) As command
+            If this Is Nothing Then
+                Return Nothing
+            End If
+            Return this.cmd
+        End Operator
+    End Class
+
+    Private NotInheritable Class recording_command_rreceiver
+        Inherits command_rreceiver(Of test_case)
+
+        Public received As command
+
+        Protected Overrides Function receive(ByVal i As command) As event_comb
+            received = i
+            Return event_comb.succeeded()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub receive_returns_false_when_command_is_nothing()
+        Dim rec As New recording_command_rreceiver()
+        assertion.is_false(async_sync(rec.receive(Nothing)))
+        assertion.is_null(rec.received)
+
+        assertion.is_false(async_sync(rec.receive(New test_case(Nothing))))
+        assertion.is_null(rec.received)
+
+        Dim cmd As command = command.[New]()
+        assertion.is_true(async_sync(rec.receive(New test_case(cmd))))
+        assertion.reference_equal(rec.received, cmd)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

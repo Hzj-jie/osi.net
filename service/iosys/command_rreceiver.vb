@@ -16,7 +16,7 @@ Public MustInherit Class command_rreceiver(Of CASE_T)
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim r As command = Nothing
-                                  If cast(c, r) Then
+                                  If cast(c, r) AndAlso Not r Is Nothing Then
                                       r.attach(constants.remote.action.push)
                                       ec = receive(r)
                                       Return waitfor(ec) AndAlso
