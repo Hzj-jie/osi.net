@@ -276,7 +276,8 @@ Public NotInheritable Class memory_stream
         If i Is Nothing OrElse
            offset < 0 OrElse
            count < 0 OrElse
-           array_size(i) < offset + count Then
+           offset > array_size_i(i) OrElse
+           count > array_size_i(i) - offset Then
             Return False
         End If
         ' The constructor of MemoryStream sets only _position but not Position(). So create a MemoryStream and
@@ -351,7 +352,8 @@ Public NotInheritable Class memory_stream
                                  ByRef o As MemoryStream) As Boolean
         If offset < 0 OrElse
            count < 0 OrElse
-           strlen(i) < offset + count Then
+           offset > strlen_i(i) OrElse
+           count > strlen_i(i) - offset Then
             Return False
         End If
         Dim b() As Byte = Nothing
