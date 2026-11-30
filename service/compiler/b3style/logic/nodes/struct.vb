@@ -212,11 +212,18 @@ Partial Public NotInheritable Class b3style
             End If
             assert(Not v Is Nothing)
             Return scope.current().variables().undefine(name) AndAlso
-               v.for_each_primitive(Function(ByVal m As builders.parameter) As Boolean
-                                        assert(Not m Is Nothing)
-                                        Return scope.current().variables().undefine(m.name) AndAlso
-                                               builders.of_undefine(m.name).to(o)
-                                    End Function)
+                   v.nesteds().
+                     map(Function(ByVal s As builders.parameter) As Boolean
+                             assert(Not s Is Nothing)
+                             assert(Not s.ref)
+                             Return scope.current().variables().undefine(s.name)
+                         End Function).
+                     aggregate(bool_stream.aggregators.all_true, True) AndAlso
+                   v.for_each_primitive(Function(ByVal m As builders.parameter) As Boolean
+                                            assert(Not m Is Nothing)
+                                            Return scope.current().variables().undefine(m.name) AndAlso
+                                                   builders.of_undefine(m.name).to(o)
+                                        End Function)
         End Function
 
         Public Shared Function redefine(ByVal name As String, ByVal type As String, ByVal o As logic_writer) As Boolean

@@ -69,6 +69,43 @@ Public NotInheritable Class b3style_test
         e.assert_execute_without_errors()
     End Sub
 
+    <test>
+    Private Shared Sub undefine_and_redeclare_nested_struct()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "struct Leaf {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "struct Mid {", character.newline,
+                                   "  Leaf l;", character.newline,
+                                   "};", character.newline,
+                                   "struct Outer {", character.newline,
+                                   "  Mid m;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Outer o;", character.newline,
+                                   "  o.m.l.x = 11;", character.newline,
+                                   "  b2style::std_out(o.m.l.x);", character.newline,
+                                   "  undefine(o);", character.newline,
+                                   "  Outer o;", character.newline,
+                                   "  o.m.l.x = 22;", character.newline,
+                                   "  b2style::std_out(o.m.l.x);", character.newline,
+                                   "  Leaf s;", character.newline,
+                                   "  s.x = 33;", character.newline,
+                                   "  b2style::std_out(s.x);", character.newline,
+                                   "  undefine(s);", character.newline,
+                                   "  Leaf s;", character.newline,
+                                   "  s.x = 44;", character.newline,
+                                   "  b2style::std_out(s.x);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "11223344")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

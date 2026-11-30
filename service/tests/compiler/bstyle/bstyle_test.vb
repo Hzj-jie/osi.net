@@ -228,6 +228,43 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "AAABBC")
     End Sub
 
+    <test>
+    Private Sub undefine_and_redeclare_nested_struct()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "struct Leaf {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "struct Mid {", character.newline,
+                                   "  Leaf l;", character.newline,
+                                   "};", character.newline,
+                                   "struct Outer {", character.newline,
+                                   "  Mid m;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Outer o;", character.newline,
+                                   "  o.m.l.x = 65;", character.newline,
+                                   "  putchar(o.m.l.x);", character.newline,
+                                   "  undefine(o);", character.newline,
+                                   "  Outer o;", character.newline,
+                                   "  o.m.l.x = 66;", character.newline,
+                                   "  putchar(o.m.l.x);", character.newline,
+                                   "  Leaf s;", character.newline,
+                                   "  s.x = 67;", character.newline,
+                                   "  putchar(s.x);", character.newline,
+                                   "  undefine(s);", character.newline,
+                                   "  Leaf s;", character.newline,
+                                   "  s.x = 68;", character.newline,
+                                   "  putchar(s.x);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABCD")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
