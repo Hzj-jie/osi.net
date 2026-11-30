@@ -33,11 +33,7 @@ Partial Public NotInheritable Class case2
                                            (ByVal t As Type, ByVal from As Func(Of MethodInfo, FI)) As vector(Of FI)
         assert(Not t Is Nothing)
         assert(Not from Is Nothing)
-        Dim ms() As MethodInfo = t.GetMethods(binding_flags.all_method)
-        If isemptyarray(ms) Then
-            Return Nothing
-        End If
-
+        Dim ms() As MethodInfo = t.GetMethods(binding_flags.all_method Or BindingFlags.DeclaredOnly)
         Dim vs As New vector(Of FI)()
         For i As Int32 = 0 To array_size_i(ms) - 1
             If ms(i).has_custom_attribute(Of AT) Then

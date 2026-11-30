@@ -104,6 +104,68 @@ Public Class case2_test
         End Sub
     End Class
 
+    <attributes.test>
+    Private Class inherited_base_case
+        Public Shared ReadOnly prepare_runs As New atomic_int()
+        Public Shared ReadOnly finish_runs As New atomic_int()
+        Public Shared ReadOnly base_test_runs As New atomic_int()
+
+        <attributes.prepare>
+        Protected Sub base_prepare()
+            prepare_runs.increment()
+        End Sub
+
+        <attributes.finish>
+        Public Sub base_finish()
+            finish_runs.increment()
+        End Sub
+
+        <attributes.test>
+        Protected Sub base_test()
+            base_test_runs.increment()
+        End Sub
+    End Class
+
+    <attributes.test>
+    Private Class inherited_derived_case
+        Inherits inherited_base_case
+
+        Public Shared ReadOnly derived_test_runs As New atomic_int()
+
+        <attributes.test>
+        Public Sub derived_test()
+            derived_test_runs.increment()
+        End Sub
+    End Class
+
+    <attributes.test>
+    Private Class inherited_empty_derived_case
+        Inherits inherited_base_case
+    End Class
+
+    Private Shared Sub run_inherited_cases()
+        Dim derived_cases As vector(Of [case]) = case2.create(GetType(inherited_derived_case))
+        assertion.equal(derived_cases.size(), CUInt(2))
+        For i As UInt32 = 0 To derived_cases.size() - uint32_1
+            assertion.is_true(derived_cases(i).prepare())
+            assertion.is_true(derived_cases(i).run())
+            assertion.is_true(derived_cases(i).finish())
+        Next
+        assertion.equal(CUInt(+inherited_base_case.prepare_runs), CUInt(2))
+        assertion.equal(CUInt(+inherited_base_case.finish_runs), CUInt(2))
+        assertion.equal(CUInt(+inherited_base_case.base_test_runs), uint32_1)
+        assertion.equal(CUInt(+inherited_derived_case.derived_test_runs), uint32_1)
+
+        Dim empty_cases As vector(Of [case]) = case2.create(GetType(inherited_empty_derived_case))
+        assertion.equal(empty_cases.size(), uint32_1)
+        assertion.is_true(empty_cases(0).prepare())
+        assertion.is_true(empty_cases(0).run())
+        assertion.is_true(empty_cases(0).finish())
+        assertion.equal(CUInt(+inherited_base_case.prepare_runs), CUInt(3))
+        assertion.equal(CUInt(+inherited_base_case.finish_runs), CUInt(3))
+        assertion.equal(CUInt(+inherited_base_case.base_test_runs), CUInt(2))
+    End Sub
+
     Public Overrides Function run() As Boolean
         Dim cases As vector(Of [case]) = case2.create(GetType(case2_case))
         assertion.equal(cases.size(), CUInt(3))
@@ -134,6 +196,7 @@ Public Class case2_test
         assertion.equal(case2_case.d_runs(), CUInt(5))
         assertion.equal(case2_case.multi_threading_case_runs(),
                      case2_case.multi_threading_case_repeat_count * case2_case.multi_threading_case_thread_count)
+        run_inherited_cases()
         Return True
     End Function
 End Class
