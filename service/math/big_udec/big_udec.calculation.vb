@@ -196,7 +196,7 @@ Partial Public NotInheritable Class big_udec
 
     Public Function power(ByVal that As big_uint) As big_udec
         If that Is Nothing OrElse that.is_zero() Then
-            set_zero()
+            set_one()
             Return Me
         End If
         If that.is_one() Then

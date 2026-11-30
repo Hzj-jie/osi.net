@@ -10,6 +10,21 @@ Imports osi.service.math
 <test>
 Public NotInheritable Class big_udec_power_test
     <test>
+    Private Shared Sub power_big_uint_zero_is_one()
+        Dim b As New big_udec(5)
+        b.power(big_uint.zero())
+        assertion.equal(b, big_udec.one())
+
+        Dim c As New big_udec(5)
+        c.power(DirectCast(Nothing, big_uint))
+        assertion.equal(c, big_udec.one())
+
+        Dim z As big_udec = big_udec.zero()
+        z.power(big_uint.zero())
+        assertion.equal(z, big_udec.one())
+    End Sub
+
+    <test>
     Private Shared Sub _100_power_2()
         Dim b As New big_udec(100)
         b.power(New big_udec(2))
