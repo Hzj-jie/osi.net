@@ -39,6 +39,10 @@ Public Class keyboard_status
     Public Function ctrl_or_alt() As Boolean
         Return ctrl() OrElse alt()
     End Function
+
+    Protected Overrides Function parse_meta(ByVal c As [case], ByRef i As Int32) As Boolean
+        Return c.keyboard_code(i)
+    End Function
 End Class
 
 Public Class status(Of _MIN As _int64, _MAX As _int64)
@@ -62,12 +66,17 @@ Public Class status(Of _MIN As _int64, _MAX As _int64)
         ReDim d(max - min + 1)
     End Sub
 
+    Protected Overridable Function parse_meta(ByVal c As [case], ByRef i As Int32) As Boolean
+        assert(Not c Is Nothing)
+        Return bytes_int32(c.meta, i)
+    End Function
+
     Public Function new_status(ByVal c As [case]) As Boolean Implements istatus.new_status
         assert(Not c Is Nothing)
         If c.action = action.down OrElse
            c.action = action.up Then
             Dim i As Int32 = 0
-            If bytes_int32(c.meta, i) AndAlso
+            If parse_meta(c, i) AndAlso
                valid_meta(i) Then
                 d(i - min) = (c.action = action.down)
                 Return True

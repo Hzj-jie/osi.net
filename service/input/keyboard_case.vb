@@ -87,7 +87,16 @@ Public Module _keyboard_case
 
     <Extension()> Public Function keyboard_case(ByVal c As Char, ByRef o As vector(Of [case])) As Boolean
         o.renew()
-        Return keyboard_case(c, False, False, False, o)
+        Dim caps_lock As Boolean = False
+        Dim num_lock As Boolean = False
+        Dim shift As Boolean = False
+        If Not keyboard_case(c, caps_lock, num_lock, shift, o) Then
+            Return False
+        End If
+        status_key(caps_lock, False, o, constants.keyboard.caps_lock)
+        status_key(num_lock, False, o, constants.keyboard.num_lock)
+        status_key(shift, False, o, constants.keyboard.shift)
+        Return True
     End Function
 
     <Extension()> Public Function keyboard_case(ByVal c As Char) As vector(Of [case])
