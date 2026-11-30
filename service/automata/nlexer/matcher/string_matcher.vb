@@ -20,7 +20,9 @@ Partial Public NotInheritable Class nlexer
 
         Public Function match(ByVal i As String, ByVal pos As UInt32) As [optional](Of UInt32) Implements matcher.match
             assert(Not i Is Nothing)
-            If i.Length() >= pos + l AndAlso String.Compare(i, CInt(pos), s, 0, CInt(l)) = 0 Then
+            If pos <= strlen(i) AndAlso
+               l <= strlen(i) - pos AndAlso
+               String.Compare(i, CInt(pos), s, 0, CInt(l)) = 0 Then
                 Return [optional].of(pos + l)
             End If
             Return [optional].empty(Of UInt32)()

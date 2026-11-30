@@ -27,6 +27,8 @@ Namespace rlexer
             assertion.is_true(v.null_or_empty())
             v = g.match("b")
             assertion.is_true(v.null_or_empty())
+            v = g.match("d", max_uint32)
+            assertion.is_true(v.null_or_empty())
             Return True
         End Function
 

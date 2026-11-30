@@ -30,7 +30,7 @@ Partial Public Class rlexer
             If Not r.null_or_empty() Then
                 Return Nothing
             End If
-            If pos + consumes > strlen(i) Then
+            If pos > strlen(i) OrElse consumes > strlen(i) - pos Then
                 Return Nothing
             End If
             r.renew()

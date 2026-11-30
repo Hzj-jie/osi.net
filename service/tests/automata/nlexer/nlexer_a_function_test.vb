@@ -41,6 +41,13 @@ Namespace nlexer
         }
 
         <test>
+        Private Shared Sub string_matcher_overflow_pos()
+            Dim m As New nl.string_matcher("ab")
+            assertions.of(m.match("ab", max_uint32)).is_empty()
+            assertions.of(m.match("ab", uint32_0)).has_value(uint32_2)
+        End Sub
+
+        <test>
         Private Shared Sub original_result()
             Dim r As [optional](Of nl) = nl.of(rules)
             If Not assertions.of(r).has_value() Then
