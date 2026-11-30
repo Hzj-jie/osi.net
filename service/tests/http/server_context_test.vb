@@ -220,6 +220,20 @@ Public NotInheritable Class server_context_test
             End Function)
     End Sub
 
+    <test>
+    Private Shared Sub add_port_string_rejects_invalid_ports()
+        Dim s As New server()
+        assertion.is_false(s.add_port(""))
+        assertion.is_false(s.add_port(CType(Nothing, String)))
+        assertion.is_false(s.add_port("abc"))
+        assertion.is_false(s.add_port("-1"))
+        assertion.is_false(s.add_port("99999"))
+        assertion.equal(s.prefixes_count(), 0)
+
+        assertion.is_true(s.add_port("8080"))
+        assertion.equal(s.prefixes_count(), 1)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

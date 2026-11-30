@@ -113,7 +113,8 @@ Partial Public NotInheritable Class server
     End Function
 
     Public Function add_port(ByVal port As String) As Boolean
-        Return add_port(port.to(Of UInt16)())
+        Dim p As UInt16 = 0
+        Return UInt16.TryParse(port, p) AndAlso add_port(p)
     End Function
 
     Private Function add_several(ByVal s As String, ByVal a As Func(Of String, Boolean)) As Boolean
