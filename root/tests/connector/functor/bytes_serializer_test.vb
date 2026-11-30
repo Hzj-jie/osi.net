@@ -158,6 +158,25 @@ Public NotInheritable Class bytes_serializer_test
         End Using
     End Sub
 
+    Private NotInheritable Class failing_json_type
+        Shared Sub New()
+            json_serializer(Of failing_json_type).register(
+                Function(ByVal i As failing_json_type, ByVal o As StringWriter) As Boolean
+                    Return False
+                End Function)
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub json_fallback_failure_returns_false_without_asserting()
+        Using ms As New MemoryStream()
+            assertion.is_false(bytes_serializer.write_to(New failing_json_type(), ms))
+            assertion.equal(ms.Length(), 0L)
+            assertion.is_false(bytes_serializer.append_to(New failing_json_type(), ms))
+            assertion.equal(ms.Length(), 0L)
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
