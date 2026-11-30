@@ -33,8 +33,11 @@ Public NotInheritable Class target_dispatcher(Of T)
                                      container(Of T).create(b, c) Then
                                       assert(Not c Is Nothing)
                                       ec = act(+c, i, o)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
+                                      If Not waitfor(ec) Then
+                                          c.release()
+                                          Return False
+                                      End If
+                                      Return goto_next()
                                   Else
                                       o.attach(constants.response.invalid_request)
                                       Return goto_end()

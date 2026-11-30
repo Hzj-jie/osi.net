@@ -4,10 +4,13 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.commander
+Imports osi.service.device
+Imports commander_constants = osi.service.commander.constants
 
 <test>
 Public NotInheritable Class dispatcher_test
@@ -51,6 +54,46 @@ Public NotInheritable Class dispatcher_test
 
         assertion.is_true(d.erase(New Byte() {1, 2, 3}))
         assertion.is_false(async_sync(d.execute(req_ok, command.[New]())))
+    End Sub
+
+    Private NotInheritable Class target_item
+    End Class
+
+    <test>
+    Private Shared Sub target_dispatcher_releases_device_when_callback_returns_nothing()
+        Dim pool_name As String = guid_str()
+        Dim item As New target_item()
+        Dim pool As delay_generate_device_pool(Of target_item) =
+            delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As target_item
+                                                                               Return item
+                                                                           End Function),
+                                             uint32_1,
+                                             pool_name)
+        assertion.is_true(device_pool_manager(Of target_item).register(pool_name, pool))
+        Try
+            Dim d As New dispatcher()
+            Dim td As New target_dispatcher(Of target_item)(d)
+            Dim action() As Byte = {7, 8, 9}
+            Dim called As Boolean = False
+            assertion.is_true(td.register(action,
+                                          Function(t As target_item, i As command, o As command) As event_comb
+                                              assertion.reference_equal(t, item)
+                                              called = True
+                                              Return Nothing
+                                          End Function))
+            Dim req As command = command.[New]().attach(action).attach(commander_constants.parameter.name, pool_name)
+            assertion.is_false(async_sync(d.execute(req, command.[New]())))
+            assertion.is_true(called)
+            assertion.equal(pool.free_count(), uint32_1)
+            assertion.equal(pool.total_count(), uint32_1)
+
+            Dim dev As idevice(Of target_item) = Nothing
+            assertion.is_true(pool.get(dev))
+            assertion.reference_equal(dev.get(), item)
+            assertion.is_true(pool.release(dev))
+        Finally
+            device_pool_manager(Of target_item).retire(pool_name)
+        End Try
     End Sub
 
     Private Sub New()
