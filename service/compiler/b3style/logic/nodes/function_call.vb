@@ -66,7 +66,10 @@ Partial Public NotInheritable Class b3style
                                                  build_caller)
                 End If
                 If scope.current().variables().defined(raw_function_name) Then
-                    Return build_caller_ref(raw_function_name, parameters)
+                    Dim p As builders.parameter = Nothing
+                    assert(scope.current().variables().resolve(raw_function_name, p, Nothing))
+                    assert(Not p Is Nothing)
+                    Return build_caller_ref(p.name, parameters)
                 End If
                 Return build_function_caller(scope.fully_qualified_function_name.of(raw_function_name),
                                              parameters,

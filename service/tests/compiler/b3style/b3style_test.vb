@@ -146,6 +146,45 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "ABABB")
     End Sub
 
+    <test>
+    Private Shared Sub invoke_global_and_namespace_delegates()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "delegate void func();", character.newline,
+                                   "delegate int int_func(int);", character.newline,
+                                   "func g;", character.newline,
+                                   "int_func g_ret;", character.newline,
+                                   "void print_a() { b2style::std_out(""A""); }", character.newline,
+                                   "void print_b() { b2style::std_out(""B""); }", character.newline,
+                                   "int inc(int x) { return x + 1; }", character.newline,
+                                   "int dbl(int x) { return x + x; }", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  ::func ng;", character.newline,
+                                   "  ::int_func ng_ret;", character.newline,
+                                   "  ::void call_local() {", character.newline,
+                                   "    ng();", character.newline,
+                                   "    ::b2style::std_out(ng_ret(7));", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  g = print_a;", character.newline,
+                                   "  g_ret = inc;", character.newline,
+                                   "  N::ng = print_b;", character.newline,
+                                   "  N::ng_ret = dbl;", character.newline,
+                                   "  g();", character.newline,
+                                   "  b2style::std_out(g_ret(5));", character.newline,
+                                   "  N::ng();", character.newline,
+                                   "  b2style::std_out(N::ng_ret(4));", character.newline,
+                                   "  N::call_local();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "A6B8B14")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
