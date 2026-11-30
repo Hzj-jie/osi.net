@@ -58,6 +58,18 @@ Public Class var_test
     End Sub
 
     <test>
+    Private Shared Sub switcher_value_clears_output_parameter()
+        Dim v As New var("~flag -f")
+        Dim s As String = "stale"
+        assertion.is_true(v.value("flag", s))
+        assertion.is_null(s)
+
+        s = "stale"
+        assertion.is_true(v.value("f", s))
+        assertion.is_null(s)
+    End Sub
+
+    <test>
     Private Shared Sub cloneable()
         Dim v As New var("--f=second ~t -case some other values")
         assertion.equal(v("f"), "second")

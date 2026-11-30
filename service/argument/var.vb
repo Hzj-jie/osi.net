@@ -94,6 +94,7 @@ Partial Public NotInheritable Class var
             Return False
         End If
         If v Is Nothing Then
+            o = Nothing
             Return True
         End If
         If select_first Then
