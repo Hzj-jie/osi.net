@@ -19,6 +19,9 @@ Public NotInheritable Class type_json_serializer
 
     Public Overrides Function serializer(ByVal type As Type,
                                          ByRef o As string_serializer(Of Object)) As Boolean
+        If type Is Nothing Then
+            Return False
+        End If
         If type.IsArray() OrElse type Is GetType(Array) Then
             o = array_serializer
             Return True
