@@ -306,7 +306,14 @@ Partial Public Structure tuple(Of T1, T2)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of tuple(Of T1, T2))(obj, False))
+        If obj Is Nothing Then
+            Return 1
+        End If
+        Dim other As tuple(Of T1, T2) = Nothing
+        If cast(Of tuple(Of T1, T2))().from(obj, other) Then
+            Return CompareTo(other)
+        End If
+        Return 1
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

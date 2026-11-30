@@ -222,7 +222,14 @@ Partial Public Structure ##TYPE_NAME##(Of ##TEMPLATE_LIST##)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of ##TYPE_NAME##(Of ##TEMPLATE_LIST##))(obj, False))
+        If obj Is Nothing Then
+            Return 1
+        End If
+        Dim other As ##TYPE_NAME##(Of ##TEMPLATE_LIST##) = Nothing
+        If cast(Of ##TYPE_NAME##(Of ##TEMPLATE_LIST##))().from(obj, other) Then
+            Return CompareTo(other)
+        End If
+        Return 1
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

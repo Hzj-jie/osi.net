@@ -86,9 +86,74 @@ Public NotInheritable Class tuple_test
         Return True
     End Function
 
+    Private Shared Sub assert_object_compare(Of T As IComparable)(ByVal v As T,
+                                                                  ByVal same As Object,
+                                                                  ByVal other As Object)
+        Dim null_obj As Object = Nothing
+        Dim str_obj As Object = "abc"
+        assertion.is_false(v.Equals(null_obj))
+        assertion.is_false(v.Equals(str_obj))
+        assertion.is_false(v.Equals(other))
+        assertion.is_true(v.Equals(same))
+        assertion.more(v.CompareTo(null_obj), 0)
+        assertion.not_equal(v.CompareTo(str_obj), 0)
+        assertion.not_equal(v.CompareTo(other), 0)
+        assertion.equal(v.CompareTo(same), 0)
+    End Sub
+
+    Private Shared Function object_compare_case() As Boolean
+        Dim null_obj As Object = Nothing
+        Dim str_obj As Object = "abc"
+
+        Dim t2 As tuple(Of Int32, Int32) = tuple.of(0, 0)
+        Dim same2 As Object = tuple.of(0, 0)
+        Dim diff_arity As Object = tuple.of(0, 0, 0)
+        Dim diff_type As Object = tuple.of(0L, 0L)
+        assert_object_compare(t2, same2, diff_arity)
+        assertion.is_false(t2.Equals(diff_type))
+        assertion.not_equal(t2.CompareTo(diff_type), 0)
+        assertion.is_false(t2 = null_obj)
+        assertion.is_false(t2 = str_obj)
+        assertion.is_false(t2 = diff_arity)
+        assertion.is_false(t2 = diff_type)
+        assertion.is_true(t2 = same2)
+        assertion.is_true(t2 <> null_obj)
+        assertion.is_true(t2 <> str_obj)
+        assertion.is_true(t2 <> diff_arity)
+        assertion.is_true(t2 <> diff_type)
+        assertion.is_false(t2 <> same2)
+
+        Dim t2_ref As tuple(Of String, String) = tuple.of(DirectCast(Nothing, String), DirectCast(Nothing, String))
+        Dim same2_ref As Object = tuple.of(DirectCast(Nothing, String), DirectCast(Nothing, String))
+        assert_object_compare(t2_ref, same2_ref, t2)
+        assertion.is_false(t2_ref = null_obj)
+        assertion.is_true(t2_ref <> null_obj)
+        assertion.is_false(t2_ref = str_obj)
+        assertion.is_true(t2_ref <> str_obj)
+        assertion.is_true(t2_ref = same2_ref)
+        assertion.is_false(t2_ref <> same2_ref)
+
+        Dim t3 As tuple(Of Int32, Int32, Int32) = tuple.of(0, 0, 0)
+        assert_object_compare(t3, tuple.of(0, 0, 0), t2)
+        assertion.is_false(t3 = null_obj)
+        assertion.is_true(t3 <> null_obj)
+        assertion.is_false(t3 = str_obj)
+        assertion.is_true(t3 <> str_obj)
+        assertion.is_false(t3 = CType(t2, Object))
+        assertion.is_true(t3 <> CType(t2, Object))
+
+        assert_object_compare(tuple.of(0, 0, 0, 0), tuple.of(0, 0, 0, 0), t3)
+        assert_object_compare(tuple.of(0, 0, 0, 0, 0), tuple.of(0, 0, 0, 0, 0), t3)
+        assert_object_compare(tuple.of(0, 0, 0, 0, 0, 0), tuple.of(0, 0, 0, 0, 0, 0), t3)
+        assert_object_compare(tuple.of(0, 0, 0, 0, 0, 0, 0), tuple.of(0, 0, 0, 0, 0, 0, 0), t3)
+        assert_object_compare(tuple.of(0, 0, 0, 0, 0, 0, 0, 0), tuple.of(0, 0, 0, 0, 0, 0, 0, 0), t3)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return create_case() AndAlso
                random_compare_case() AndAlso
-               predefined_compare_case()
+               predefined_compare_case() AndAlso
+               object_compare_case()
     End Function
 End Class
