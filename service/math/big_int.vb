@@ -832,11 +832,13 @@ End Class
 Partial Public NotInheritable Class big_int
     Public Function left_shift(ByVal size As Int32) As big_int
         d.left_shift(size)
+        confirm_signal()
         Return Me
     End Function
 
     Public Function left_shift(ByVal size As UInt64) As big_int
         d.left_shift(size)
+        confirm_signal()
         Return Me
     End Function
 
@@ -894,11 +896,13 @@ Partial Public NotInheritable Class big_int
 
     Public Function right_shift(ByVal size As Int32) As big_int
         d.right_shift(size)
+        confirm_signal()
         Return Me
     End Function
 
     Public Function right_shift(ByVal size As UInt64) As big_int
         d.right_shift(size)
+        confirm_signal()
         Return Me
     End Function
 

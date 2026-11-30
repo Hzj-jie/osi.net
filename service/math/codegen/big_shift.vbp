@@ -2,11 +2,13 @@
 Partial Public NotInheritable Class ##CLASS_NAME##
     Public Function left_shift(ByVal size As Int32) As ##CLASS_NAME##
         d.left_shift(size)
+        confirm_signal()
         Return Me
     End Function
 
     Public Function left_shift(ByVal size As UInt64) As ##CLASS_NAME##
         d.left_shift(size)
+        confirm_signal()
         Return Me
     End Function
 
@@ -64,11 +66,13 @@ Partial Public NotInheritable Class ##CLASS_NAME##
 
     Public Function right_shift(ByVal size As Int32) As ##CLASS_NAME##
         d.right_shift(size)
+        confirm_signal()
         Return Me
     End Function
 
     Public Function right_shift(ByVal size As UInt64) As ##CLASS_NAME##
         d.right_shift(size)
+        confirm_signal()
         Return Me
     End Function
 

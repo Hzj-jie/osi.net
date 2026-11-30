@@ -169,6 +169,23 @@ Public NotInheritable Class big_int_other_tests
         assertion.is_true(overflow)
     End Sub
 
+    Private Shared Sub assert_valid_zero(ByVal x As big_int)
+        assertion.is_true(x.is_zero())
+        assertion.equal(x.str(), "0")
+        assertion.is_true(x.equal(big_int.zero()))
+        assertion.equal(x.compare(big_int.zero()), 0)
+    End Sub
+
+    <test>
+    Private Shared Sub negative_shift_to_zero_normalizes_sign()
+        assert_valid_zero(New big_int(-1) >> 1)
+        assert_valid_zero((New big_int(-1)).right_shift(1))
+        assert_valid_zero((New big_int(-1)).right_shift(uint64_1))
+        assert_valid_zero((New big_int(-1)).left_shift(-1))
+        assert_valid_zero((New big_int(-12345)).left_shift(min_int32))
+        assert_valid_zero((New big_int(-12345)).right_shift(New big_uint(100)))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
