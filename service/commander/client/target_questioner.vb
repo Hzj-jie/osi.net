@@ -76,16 +76,6 @@ Public NotInheritable Class target_questioner
         End If
     End Operator
 
-    Private Function append_parameter_name(ByVal request As command) As Boolean
-        If request Is Nothing OrElse
-           request.has_parameter(constants.parameter.name) Then
-            Return False
-        Else
-            request.attach(constants.parameter.name, name)
-            Return True
-        End If
-    End Function
-
     Protected Overrides Function communicate(ByVal request As command,
                                              ByVal response As ref(Of command)) As event_comb
         Dim ec As event_comb = Nothing
