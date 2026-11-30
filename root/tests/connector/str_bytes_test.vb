@@ -20,6 +20,12 @@ Public Class str_bytes_test
             assertion.equal(array_size(o), uint32_0)
             assertion.is_null(str_bytes(Nothing))
             assertion.is_not_null(str_bytes(""))
+            Dim s As String = Nothing
+            assertion.is_false(bytes_str(DirectCast(Nothing, Byte()), uint32_0, s))
+            assertion.is_false(bytes_str(New Byte() {65, 66}, uint32_1, max_uint32, s))
+            assertion.is_false(str_bytes("ab", uint32_1, max_uint32, o))
+            Dim offset As UInt32 = max_uint32
+            assertion.is_false(str_bytes("ab", uint32_0, uint32_2, New Byte() {0, 0}, offset))
             Return True
         End Function
     End Class

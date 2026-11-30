@@ -12,15 +12,17 @@ Public Module _str_bytes
     Private Function valid_input_parameters(ByVal s As String,
                                             ByVal start As UInt32,
                                             ByVal len As UInt32) As Boolean
-        Return start + len <= strlen(s) AndAlso
-               Not s Is Nothing
+        Return Not s Is Nothing AndAlso
+               start <= strlen(s) AndAlso
+               len <= strlen(s) - start
     End Function
 
     Private Function valid_input_parameters(ByVal b() As Byte,
                                             ByVal start As UInt32,
                                             ByVal len As UInt32) As Boolean
-        Return start + len <= array_size(b) AndAlso
-               Not b Is Nothing
+        Return Not b Is Nothing AndAlso
+               start <= array_size(b) AndAlso
+               len <= array_size(b) - start
     End Function
 
     Public Function str_bytes(ByVal s As String,
@@ -32,7 +34,7 @@ Public Module _str_bytes
         If Not str_byte_count(s, start, len, l) Then
             Return False
         End If
-        If l + offset > array_size(d) Then
+        If offset > array_size(d) OrElse l > array_size(d) - offset Then
             Return False
         End If
         If l > 0 Then
@@ -178,7 +180,7 @@ Public Module _str_bytes
     End Function
 
     Public Function bytes_str(ByVal b() As Byte, ByVal start As UInt32, ByRef o As String) As Boolean
-        If array_size(b) < start Then
+        If b Is Nothing OrElse array_size(b) < start Then
             Return False
         End If
         assert(bytes_str(b, start, array_size(b) - start, o))
