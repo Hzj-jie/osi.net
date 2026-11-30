@@ -46,7 +46,7 @@ Public MustInherit Class token_info(Of COLLECTION, CONNECTION)
                                                  ByVal c As CONNECTION,
                                                  ByRef o As herald) As Boolean
         o = create_herald(p, c)
-        Return True
+        Return Not o Is Nothing
     End Function
 
     Protected Overridable Function create_herald(ByVal p As COLLECTION, ByVal c As CONNECTION) As herald

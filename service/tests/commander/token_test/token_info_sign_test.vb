@@ -111,3 +111,56 @@ Public Class token_info_sign_test
         Return True
     End Function
 End Class
+
+<attributes.test>
+Public NotInheritable Class token_info_create_herald_test
+    Private NotInheritable Class test_token_info
+        Inherits token_info(Of Int32, String)
+
+        Public h As herald
+
+        Public Overrides Function identity(ByVal p As Int32) As String
+            Return "p"
+        End Function
+
+        Public Overrides Function identity(ByVal c As String) As String
+            Return "c"
+        End Function
+
+        Public Overrides Function response_timeout_ms(ByVal p As Int32) As Int64
+            Return 1000
+        End Function
+
+        Public Overrides Sub shutdown(ByVal c As String)
+        End Sub
+
+        Protected Overrides Function create_herald(ByVal p As Int32, ByVal c As String) As herald
+            Return h
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub returns_false_when_create_herald_returns_nothing()
+        Dim ti As New test_token_info()
+        Dim o As herald = New mock_herald()
+        assertion.is_false(ti.create_questioner_herald(0, "c", o))
+        assertion.is_null(o)
+
+        o = New mock_herald()
+        assertion.is_false(ti.create_responder_herald(0, "c", o))
+        assertion.is_null(o)
+
+        Dim expected As herald = New mock_herald()
+        ti.h = expected
+        o = Nothing
+        assertion.is_true(ti.create_questioner_herald(0, "c", o))
+        assertion.reference_equal(o, expected)
+
+        o = Nothing
+        assertion.is_true(ti.create_responder_herald(0, "c", o))
+        assertion.reference_equal(o, expected)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
