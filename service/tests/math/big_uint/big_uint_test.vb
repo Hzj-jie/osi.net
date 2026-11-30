@@ -251,6 +251,35 @@ Public NotInheritable Class big_uint_cast_test
         assertion.is_true(d.is_zero())
     End Sub
 
+    <test>
+    Private Shared Sub self_aliasing_multiply()
+        Dim u1 As New big_uint(12345)
+        u1.multiply(u1)
+        assertion.equal(u1, New big_uint(12345UL * 12345UL))
+
+        Dim u2 As New big_uint(max_uint64)
+        Dim u2_expected As big_uint = u2.CloneT().multiply(u2.CloneT())
+        u2.multiply(u2)
+        assertion.equal(u2, u2_expected)
+
+        Dim i1 As New big_int(12345)
+        i1.multiply(i1)
+        assertion.equal(i1, New big_int(12345L * 12345L))
+
+        Dim i2 As New big_int(-12345)
+        i2.multiply(i2)
+        assertion.equal(i2, New big_int(12345L * 12345L))
+
+        Dim i3 As New big_int(-100000000000L)
+        Dim i3_expected As big_int = i3.CloneT().multiply(i3.CloneT())
+        i3.multiply(i3)
+        assertion.equal(i3, i3_expected)
+
+        Dim q As big_udec = big_udec.fraction(3, 2)
+        q.power_2()
+        assertion.equal(q, big_udec.fraction(9, 4))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

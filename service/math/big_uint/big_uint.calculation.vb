@@ -89,6 +89,9 @@ Partial Public NotInheritable Class big_uint
 
     <MethodImpl(math_debug.aggressive_inlining)>
     Public Function multiply(ByVal that As big_uint) As big_uint
+        If object_compare(Me, that) = 0 Then
+            Return power_2()
+        End If
         multiply(move(Me), that)
         Return Me
     End Function
