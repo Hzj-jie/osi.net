@@ -51,6 +51,10 @@ Public Class sign_test
             assertion.is_true(s.sign(k, b, l, r, o))
             assertion.is_true(s.sign(k, b, l, r, o2))
             assertion.array_equal(o, o2)
+            Dim slice(CInt(r) - 1) As Byte
+            arrays.copy(slice, uint32_0, b, l, r)
+            assertion.is_true(s.sign(k, slice, o2))
+            assertion.array_equal(o, o2)
 
             For i As Int32 = 0 To 3
                 Dim b2() As Byte = Nothing
@@ -65,4 +69,28 @@ Public Class sign_test
             Return True
         End Function
     End Class
+End Class
+
+<attributes.test>
+Public NotInheritable Class merge_hasher_test
+    <attributes.test>
+    Private Shared Sub concat_computes_single_hash()
+        Dim k() As Byte = {1, 2, 3}
+        Dim d() As Byte = {4, 5, 6, 7}
+        Dim kd() As Byte = {1, 2, 3, 4, 5, 6, 7}
+        Dim o() As Byte = Nothing
+
+        assertion.is_true(md5_merge_hasher.concat.sign(k, d, o))
+        Using h As MD5 = MD5.Create()
+            assertion.array_equal(o, h.ComputeHash(kd))
+        End Using
+
+        assertion.is_true(hash_algorithm_merge_hasher(Of hash_algorithm_merge_hasher.sha256_new).concat.sign(k, d, o))
+        Using h As SHA256 = SHA256.Create()
+            assertion.array_equal(o, h.ComputeHash(kd))
+        End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

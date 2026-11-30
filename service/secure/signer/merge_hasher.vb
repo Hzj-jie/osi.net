@@ -46,7 +46,7 @@ Namespace sign
                     ReDim b(array_size(key) + count - uint32_1)
                     arrays.copy(b, key)
                     arrays.copy(b, array_size(key), i, offset, count)
-                    Return compute(b)
+                    Return b
                 Case merge_method.ring
                     Dim o() As Byte = Nothing
                     assert(encrypt.ring.instance.encrypt(key, i, offset, count, o))
