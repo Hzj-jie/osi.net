@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.formation
@@ -23,19 +27,20 @@ Public Class manual_device_exporter_test
         Private ReadOnly m As imanual_device_exporter(Of Int32)
         Private ReadOnly i As atomic_int
         Private ReadOnly c As atomic_int
-        Private ReadOnly b As bit_array
+        Private ReadOnly b As bit_array_thread_safe
 
         Public Sub New()
             m = New manual_device_exporter(Of Int32)()
             i = New atomic_int()
             c = New atomic_int()
-            b = New bit_array()
+            b = New bit_array_thread_safe()
             AddHandler m.new_device_exported, Sub(d As idevice(Of Int32), ByRef export_result As Boolean)
                                                   If assertion.is_not_null(d) Then
                                                       c.increment()
                                                       assertion.less_or_equal(+c, +i)
-                                                      assertion.is_false(b(d.get()))
-                                                      b(d.get()) = True
+                                                      Dim id As UInt32 = CUInt(d.get())
+                                                      assertion.is_false(b(id))
+                                                      b(id) = True
                                                   End If
                                                   export_result = True
                                               End Sub
@@ -43,7 +48,7 @@ Public Class manual_device_exporter_test
 
         Public Overrides Function prepare() As Boolean
             If MyBase.prepare() Then
-                b.resize(device_id_space)
+                b.resize(CUInt(device_id_space))
                 Return True
             Else
                 Return False
@@ -57,7 +62,7 @@ Public Class manual_device_exporter_test
 
         Public Overrides Function finish() As Boolean
             assertion.equal(+c, device_id_space)
-            assert(+i, device_id_space)
+            assertion.equal(+i, device_id_space)
             b.clear()
             Return MyBase.finish()
         End Function
