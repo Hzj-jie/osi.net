@@ -262,16 +262,17 @@ Public Module _complete_io
                                                                           pending_counter)
                                                End Function,
                                                Function() As event_comb
+                                                   Dim inner_ec As event_comb = Nothing
                                                    Return New event_comb(
                                                               Function() As Boolean
                                                                   assert(array_size(buff) >= offset + count)
                                                                   p.renew()
-                                                                  ec = partial_io(buff, offset, count, p)
-                                                                  Return waitfor(ec) AndAlso
+                                                                  inner_ec = partial_io(buff, offset, count, p)
+                                                                  Return waitfor(inner_ec) AndAlso
                                                                          goto_next()
                                                               End Function,
                                                               Function() As Boolean
-                                                                  Return ec.end_result() AndAlso
+                                                                  Return inner_ec.end_result() AndAlso
                                                                          eva(offset, offset + (+p)) AndAlso
                                                                          goto_end()
                                                               End Function)

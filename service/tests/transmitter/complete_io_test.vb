@@ -77,6 +77,62 @@ Public NotInheritable Class complete_io_bounds_test
         assertion.equal(+result, 4UL)
     End Sub
 
+    <test>
+    Private Shared Sub partial_io_failure_or_null_after_partial_success_returns_false()
+        Dim buf() As Byte = {1, 2, 3, 4}
+        Dim calls As Int32 = 0
+        Dim ec1 As event_comb = complete_io(
+            buf,
+            0UI,
+            4UI,
+            Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                calls += 1
+                If calls = 1 Then
+                    assertion.equal(o, 0UI)
+                    assertion.equal(c, 4UI)
+                    Return sync_async(Sub()
+                                          eva(p, 2UI)
+                                      End Sub)
+                End If
+                assertion.equal(o, 2UI)
+                assertion.equal(c, 2UI)
+                Return event_comb.failed()
+            End Function)
+        assertion.is_false(async_sync(ec1))
+        assertion.equal(calls, 2)
+
+        calls = 0
+        Dim ec2 As event_comb = complete_io(
+            buf,
+            0UI,
+            4UI,
+            Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                calls += 1
+                If calls = 1 Then
+                    Return sync_async(Sub()
+                                          eva(p, 2UI)
+                                      End Sub)
+                End If
+                Return Nothing
+            End Function)
+        assertion.is_false(async_sync(ec2))
+        assertion.equal(calls, 2)
+
+        calls = 0
+        Dim ec3 As event_comb = complete_io(
+            buf,
+            0UI,
+            4UI,
+            Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                calls += 1
+                Return sync_async(Sub()
+                                      eva(p, 2UI)
+                                  End Sub)
+            End Function)
+        assertion.is_true(async_sync(ec3))
+        assertion.equal(calls, 2)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
