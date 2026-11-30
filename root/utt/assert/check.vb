@@ -221,31 +221,6 @@ Partial Public Class check(Of IS_TRUE_FUNC As __void(Of Boolean, Object()))
                         End Sub)
     End Function
 
-
-    Public Shared Function equal_after(Of T)(ByVal i As T,
-                                             ByVal j As T,
-                                             ByVal ParamArray msg() As Object) As IDisposable
-        Return defer.to(Sub()
-                            equal(i, j, msg)
-                        End Sub)
-    End Function
-
-    Public Shared Function more_after(Of T)(ByVal i As T,
-                                            ByVal j As T,
-                                            ByVal ParamArray msg() As Object) As IDisposable
-        Return defer.to(Sub()
-                            more(i, j, msg)
-                        End Sub)
-    End Function
-
-    Public Shared Function less_after(Of T)(ByVal i As T,
-                                            ByVal j As T,
-                                            ByVal ParamArray msg() As Object) As IDisposable
-        Return defer.to(Sub()
-                            less(i, j, msg)
-                        End Sub)
-    End Function
-
     Public Shared Function near_match(ByVal v As Double,
                                       ByVal exp As Double,
                                       ByVal diff As Double,
