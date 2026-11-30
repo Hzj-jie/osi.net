@@ -141,13 +141,31 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function heap_pointer_overflow_case() As Boolean
+            For Each ref_str As String In {"habs1", "hrel0"}
+                Dim sim As New simulator()
+                assertion.is_true(sim.import(strcat("push", Environment.NewLine,
+                                                    "push", Environment.NewLine,
+                                                    "cpc abs1 i1", Environment.NewLine,
+                                                    "alloc abs0 abs1", Environment.NewLine,
+                                                    "cpc habs0 i42", Environment.NewLine,
+                                                    "cpc abs1 a000000000000000001", Environment.NewLine,
+                                                    "cp abs0 ", ref_str)))
+                sim.execute()
+                assertion.is_true(sim.halt())
+                assertion.equal(sim.halt_error(), executor.error_type.heap_access_out_of_boundary)
+            Next
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
                    access_heap_case() AndAlso
                    dealloc_case() AndAlso
                    instruction_ref_overflow_case() AndAlso
-                   self_mov_case()
+                   self_mov_case() AndAlso
+                   heap_pointer_overflow_case()
         End Function
     End Class
 End Namespace

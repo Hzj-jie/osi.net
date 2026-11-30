@@ -164,7 +164,13 @@ Namespace primitive
             If p.on_stack() Then
                 Return r
             End If
-            Return access_heap(access_ref_as_uint64(r))
+            Dim pos As UInt64 = access_ref_as_uint64(r)
+            If carry_over() Then
+                executor_stop_error.throw(executor.error_type.heap_access_out_of_boundary)
+                assert(False)
+                Return Nothing
+            End If
+            Return access_heap(pos)
         End Function
 
         Public Sub push_stack() Implements imitation.push_stack
