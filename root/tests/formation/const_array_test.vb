@@ -1,0 +1,118 @@
+
+Option Explicit On
+Option Infer Off
+Option Strict On
+
+Imports osi.root.connector
+Imports osi.root.constants
+Imports osi.root.formation
+Imports osi.root.utt
+Imports osi.root.utt.attributes
+
+<test>
+Public NotInheritable Class const_array_test
+    <test>
+    Private Shared Sub basics_case()
+        Dim a As const_array(Of Int32) = const_array.of(New Int32() {1, 2, 3})
+        assertion.is_false(a.empty())
+        assertion.is_false(a.null_or_empty())
+        assertion.equal(a.size(), CUInt(3))
+        assertion.equal(a(0), 1)
+        assertion.equal(a(1), 2)
+        assertion.equal(a(2), 3)
+        assertion.equal(a.ToString(), "[1, 2, 3]")
+
+        Dim raw() As Int32 = a.as_array()
+        assertion.array_equal(raw, New Int32() {1, 2, 3})
+        raw(0) = 99
+        assertion.equal(a(0), 1)
+
+        Dim via_plus() As Int32 = +a
+        assertion.array_equal(via_plus, New Int32() {1, 2, 3})
+
+        Dim empty_arr As const_array(Of Int32) = const_array.of(New Int32() {})
+        assertion.is_true(empty_arr.empty())
+        assertion.is_true(empty_arr.null_or_empty())
+        assertion.equal(empty_arr.size(), uint32_0)
+        assertion.array_equal(empty_arr.as_array(), New Int32() {})
+
+        Dim null_arr As const_array(Of Int32) = Nothing
+        assertion.is_true(null_arr.null_or_empty())
+        assertion.is_null(+null_arr)
+    End Sub
+
+    <test>
+    Private Shared Sub factory_case()
+        Dim e As const_array(Of String) = const_array.elements("a", "b", "c")
+        assertion.equal(e.size(), CUInt(3))
+        assertion.equal(e(0), "a")
+        assertion.equal(e(1), "b")
+        assertion.equal(e(2), "c")
+
+        Dim r As const_array(Of Int32) = const_array.repeat_of(7, CUInt(4))
+        assertion.array_equal(r.as_array(), New Int32() {7, 7, 7, 7})
+
+        Dim idx As Int32 = 0
+        Dim g As const_array(Of Int32) = const_array.alloc_of(Function() As Int32
+                                                                  idx += 1
+                                                                  Return idx * 10
+                                                              End Function,
+                                                              CUInt(3))
+        assertion.array_equal(g.as_array(), New Int32() {10, 20, 30})
+        assertion.equal(g.stream().aggregate(stream(Of Int32).aggregators.sum), 60)
+    End Sub
+
+    <test>
+    Private Shared Sub equals_and_compare_case()
+        Dim a As const_array(Of Int32) = const_array.elements(1, 2, 3)
+        Dim b As const_array(Of Int32) = const_array.elements(1, 2, 3)
+        Dim c As const_array(Of Int32) = const_array.elements(1, 2, 4)
+        Dim empty1 As const_array(Of Int32) = const_array.of(New Int32() {})
+        Dim empty2 As const_array(Of Int32) = const_array.of(New Int32() {})
+
+        assertion.is_true(a.Equals(b))
+        assertion.is_true(a.Equals(direct_cast(Of Object)(b)))
+        assertion.equal(a.GetHashCode(), b.GetHashCode())
+        assertion.is_false(a.Equals(c))
+        assertion.is_false(a.Equals(direct_cast(Of Object)(c)))
+        assertion.is_false(a.Equals(direct_cast(Of const_array(Of Int32))(Nothing)))
+        assertion.is_false(a.Equals(direct_cast(Of Object)(Nothing)))
+        assertion.is_false(a.Equals(direct_cast(Of Object)("not a const_array")))
+        assertion.is_false(a.Equals(direct_cast(Of Object)(New const_array(Of Int32)() {a})))
+
+        assertion.is_true(empty1.Equals(empty2))
+        assertion.is_true(empty1.Equals(direct_cast(Of Object)(empty2)))
+        assertion.is_false(empty1.Equals(direct_cast(Of const_array(Of Int32))(Nothing)))
+        assertion.is_false(empty1.Equals(direct_cast(Of Object)(Nothing)))
+        assertion.is_false(empty1.Equals(direct_cast(Of Object)("x")))
+
+        assertion.equal(a.CompareTo(b), 0)
+        assertion.equal(a.CompareTo(direct_cast(Of Object)(b)), 0)
+        assertion.less(a.CompareTo(c), 0)
+        assertion.more(c.CompareTo(a), 0)
+        assertion.more(a.CompareTo(direct_cast(Of const_array(Of Int32))(Nothing)), 0)
+        assertion.more(a.CompareTo(direct_cast(Of Object)(Nothing)), 0)
+        assertion.equal(const_array.compare(direct_cast(Of const_array(Of Int32))(Nothing),
+                                            direct_cast(Of const_array(Of Int32))(Nothing)),
+                        0)
+        assertion.less(const_array.compare(Nothing, a), 0)
+        assertion.more(const_array.compare(a, Nothing), 0)
+    End Sub
+
+    <test>
+    Private Shared Sub clone_and_move_case()
+        Dim src As const_array(Of String) = const_array.elements("x", "y", "z")
+        Dim cloned As const_array(Of String) = src.CloneT()
+        assertion.is_true(src.Equals(cloned))
+        assertion.is_false(Object.ReferenceEquals(src, cloned))
+        assertion.is_true(src.Equals(src.Clone()))
+
+        Dim moved As const_array(Of String) = const_array(Of String).move(src)
+        assertion.array_equal(moved.as_array(), New String() {"x", "y", "z"})
+        assertion.array_equal(src.as_array(), New String() {Nothing, Nothing, Nothing})
+        assertion.is_null(const_array(Of String).move(Nothing))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
