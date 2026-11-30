@@ -3,12 +3,31 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Net
 Imports osi.root.connector
+Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.selector
 Imports osi.service.device
 Imports osi.service.udp
+
+<test>
+Public NotInheritable Class udp_connector_sources_test
+    <test>
+    Private Shared Sub sources_populates_wildcard_endpoints_when_host_unset()
+        Dim c As New connector(powerpoint.creator.[New]().
+                               with_local_port(rnd_port()).
+                               with_remote_port(12345).create())
+        Dim r As New vector(Of IPEndPoint)()
+        r.emplace_back(New IPEndPoint(IPAddress.Loopback, 1))
+        assertion.is_true(async_sync(c.sources(r)))
+        assertion.equal(r.size(), 2UI)
+        assertion.is_true(r(0).Equals(New IPEndPoint(IPAddress.Any, 12345)))
+        assertion.is_true(r(1).Equals(New IPEndPoint(IPAddress.IPv6Any, 12345)))
+    End Sub
+End Class
 
 Public NotInheritable Class udp_connector_test
     Inherits repeat_event_comb_case_wrapper

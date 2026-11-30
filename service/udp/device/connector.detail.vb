@@ -82,11 +82,9 @@ Partial Public NotInheritable Class connector
         Return New event_comb(Function() As Boolean
                                   result.clear()
                                   If p.host_or_ip.null_or_empty() Then
-                                      Dim r As New vector(Of IPEndPoint)()
-                                      r.emplace_back({New IPEndPoint(IPAddress.Any, p.remote_port),
-                                                      New IPEndPoint(IPAddress.IPv6Any, p.remote_port)})
-                                      Return eva(result, r) AndAlso
-                                             goto_end()
+                                      result.emplace_back({New IPEndPoint(IPAddress.Any, p.remote_port),
+                                                           New IPEndPoint(IPAddress.IPv6Any, p.remote_port)})
+                                      Return goto_end()
                                   Else
                                       e = New ref(Of IPHostEntry)()
                                       ec = dns_cache.resolve(p.host_or_ip, e, p.response_timeout_ms)
