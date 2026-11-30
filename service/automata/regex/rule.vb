@@ -52,7 +52,9 @@ Partial Public Class rlexer
         Private Function define(ByVal s As String) As Boolean
             Dim k As String = Nothing
             Dim v As String = Nothing
-            If Not strsep(s, k, v, define_separator) Then
+            If Not strsep(s, k, v, define_separator) OrElse
+               k.null_or_empty() OrElse
+               v.null_or_empty() Then
                 Return False
             End If
             macros.emplace_back(pair.emplace_of(k, v))

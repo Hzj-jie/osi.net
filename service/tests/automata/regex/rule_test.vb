@@ -43,7 +43,19 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function invalid_define_case() As Boolean
+            For Each bad As String In {"DEFINE foo ", "DEFINE  bar", "DEFINE "}
+                Dim r As New rule()
+                assertion.is_false(r.parse_content(bad), bad)
+            Next
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
+            If Not invalid_define_case() Then
+                Return False
+            End If
+
             Dim r As New rule()
             assertion.is_true(r.parse_file(rlexer_test_rule_files.rule1))
             If Not run(r) Then
