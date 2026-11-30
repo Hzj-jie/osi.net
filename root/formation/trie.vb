@@ -131,19 +131,16 @@ Partial Public Class trie(Of KEY_T, VALUE_T, _CHILD_COUNT As _int64, _KEY_TO_IND
         If it Is Nothing Then
             Return False
         End If
-        While Not it.child(CInt(child_count - uint32_1)) Is Nothing
-            it = it.child(CInt(child_count - uint32_1))
-        End While
-
-        Return True
-    End Function
-
-    Private Shared Function min(ByRef it As node) As Boolean
-        If it Is Nothing Then
-            Return False
-        End If
-        While Not it.child(0) Is Nothing
-            it = it.child(0)
+        Dim found As Boolean = True
+        While found
+            found = False
+            For i As Int32 = CInt(child_count) - 1 To 0 Step -1
+                If Not it.child(i) Is Nothing Then
+                    it = it.child(i)
+                    found = True
+                    Exit For
+                End If
+            Next
         End While
 
         Return True

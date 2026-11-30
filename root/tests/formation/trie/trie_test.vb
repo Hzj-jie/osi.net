@@ -72,6 +72,46 @@ Public NotInheritable Class trie_unit_test
         assertion.is_null(chartrie(Of Int32).first(t.end()))
     End Sub
 
+    <attributes.test>
+    Private Shared Sub rbegin_and_reverse_iteration()
+        Dim empty As New stringtrie(Of Int32)()
+        assertion.equal(empty.rbegin(), empty.begin())
+        assertion.equal(empty.rbegin() - 1, empty.rend())
+
+        Dim t As New stringtrie(Of Int32)()
+        Dim keys() As String = {"", "a", "ab", "ac", "b", "ba", "bc"}
+        For i As Int32 = 0 To array_size_i(keys) - 1
+            assertion.is_true(t.emplace(keys(i), i).second)
+        Next
+
+        assertion.equal(t.rbegin(), t.find("bc"))
+
+        Dim forward As New vector(Of String)()
+        Dim it As stringtrie(Of Int32).iterator = t.begin()
+        While it <> t.end()
+            If (+it).has_value Then
+                forward.emplace_back(stringtrie(Of Int32).first(it))
+            End If
+            it += 1
+        End While
+
+        Dim backward As New vector(Of String)()
+        it = t.rbegin()
+        While it <> t.rend()
+            If (+it).has_value Then
+                backward.emplace_back(stringtrie(Of Int32).first(it))
+            End If
+            it -= 1
+        End While
+
+        assertion.equal(forward.size(), array_size(keys))
+        assertion.equal(backward.size(), forward.size())
+        For i As UInt32 = 0 To forward.size() - uint32_1
+            assertion.equal(forward(i), keys(CInt(i)))
+            assertion.equal(backward(i), forward(forward.size() - uint32_1 - i))
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
