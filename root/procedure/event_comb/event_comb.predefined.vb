@@ -142,8 +142,9 @@ Partial Public Class event_comb
                        assert(Not c Is Nothing)
                        Return sync_async(Function() As Boolean
                                              Dim b As Boolean = False
-                                             Return c(ec, b) AndAlso
-                                                    eva(break_error, b)
+                                             Dim r As Boolean = c(ec, b)
+                                             eva(break_error, b)
+                                             Return r
                                          End Function)
                    End Function
         End If

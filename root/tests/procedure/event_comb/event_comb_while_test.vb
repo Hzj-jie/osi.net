@@ -192,9 +192,41 @@ Public NotInheritable Class event_comb_while_test
         Return True
     End Function
 
+    Private Shared Function case3_false_return_false() As Boolean
+        Const round As Int32 = 100
+        Dim i As Int32 = 0
+        Dim j As Int32 = 0
+        assertion.is_false(async_sync(event_comb.while(Function(last_ec As event_comb,
+                                                                ByRef error_break As Boolean) As Boolean
+                                                           If i > 0 Then
+                                                               If assertion.is_not_null(last_ec) Then
+                                                                   assertion.is_true(last_ec.end_result())
+                                                               End If
+                                                           Else
+                                                               assertion.is_null(last_ec)
+                                                           End If
+                                                           i += 1
+                                                           assertion.is_false(error_break)
+                                                           If i = round Then
+                                                               error_break = True
+                                                               Return False
+                                                           End If
+                                                           Return True
+                                                       End Function,
+                                                       Function() As event_comb
+                                                           Return sync_async(Sub()
+                                                                                 j += 1
+                                                                             End Sub)
+                                                       End Function)))
+        assertion.equal(i, j + 1)
+        assertion.equal(i, round)
+        Return True
+    End Function
+
     Private Shared Function case3() As Boolean
         Return case3_true() AndAlso
-               case3_false()
+               case3_false() AndAlso
+               case3_false_return_false()
     End Function
 
     Private Shared Function case4_true() As Boolean
@@ -244,9 +276,37 @@ Public NotInheritable Class event_comb_while_test
         Return True
     End Function
 
+    Private Shared Function case4_false_return_false() As Boolean
+        Const round As Int32 = 100
+        Dim i As Int32 = 0
+        Dim j As Int32 = 0
+        assertion.is_false(async_sync(event_comb.while(Function() As event_comb
+                                                           Return sync_async(Sub()
+                                                                                 j += 1
+                                                                             End Sub)
+                                                       End Function,
+                                                       Function(last_ec As event_comb,
+                                                                ByRef error_break As Boolean) As Boolean
+                                                           If assertion.is_not_null(last_ec) Then
+                                                               assertion.is_true(last_ec.end_result())
+                                                           End If
+                                                           assertion.is_false(error_break)
+                                                           i += 1
+                                                           If i = round Then
+                                                               error_break = True
+                                                               Return False
+                                                           End If
+                                                           Return True
+                                                       End Function)))
+        assertion.equal(i, j)
+        assertion.equal(i, round)
+        Return True
+    End Function
+
     Private Shared Function case4() As Boolean
         Return case4_true() AndAlso
-               case4_false()
+               case4_false() AndAlso
+               case4_false_return_false()
     End Function
 
     Public Overrides Function run() As Boolean
