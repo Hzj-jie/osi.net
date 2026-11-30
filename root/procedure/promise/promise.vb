@@ -31,11 +31,25 @@ Partial Public NotInheritable Class promise
         End If
         Dim r As New promise()
         t.then(Sub(ByVal result As Object)
-                   r.t.resolve(on_resolve(result))
+                   Dim v As Object = Nothing
+                   Try
+                       v = on_resolve(result)
+                   Catch ex As Exception
+                       log_unhandled_exception(ex)
+                       r.t.reject(ex)
+                       Return
+                   End Try
+                   r.t.resolve(v)
                End Sub,
                Sub(ByVal reason As Object)
                    If Not on_reject Is Nothing Then
-                       on_reject(reason)
+                       Try
+                           on_reject(reason)
+                       Catch ex As Exception
+                           log_unhandled_exception(ex)
+                           r.t.reject(ex)
+                           Return
+                       End Try
                    End If
                    r.t.reject(reason)
                End Sub)

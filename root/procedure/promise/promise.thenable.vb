@@ -11,6 +11,7 @@ Partial Public NotInheritable Class promise
     Partial Private Class thenable
         Private Enum status_t
             pending
+            resolving
             fulfilled
             rejected
         End Enum
@@ -32,33 +33,42 @@ Partial Public NotInheritable Class promise
             trace_start()
         End Sub
 
-        Public Sub resolve(ByVal result As Object)
+        Private Sub resolve(ByVal result As Object, ByVal expected As status_t)
             Dim p As promise = Nothing
-            If Not result Is Nothing AndAlso direct_cast(result, p) Then
-                p.then(AddressOf resolve, AddressOf reject)
-                Return
-            End If
+            Dim is_promise As Boolean = (Not result Is Nothing AndAlso direct_cast(result, p))
             Dim cb As Action(Of Object) = Nothing
             SyncLock Me
-                If status <> status_t.pending Then
+                If status <> expected Then
                     Return
                 End If
-                status = status_t.fulfilled
-                Me.result = result
-                If Not [next] Is Nothing Then
-                    cb = [next].first
+                If is_promise Then
+                    status = status_t.resolving
+                Else
+                    status = status_t.fulfilled
+                    Me.result = result
+                    If Not [next] Is Nothing Then
+                        cb = [next].first
+                    End If
                 End If
             End SyncLock
+            If is_promise Then
+                p.then(AddressOf resolve_adopted, AddressOf reject_adopted)
+                Return
+            End If
             trace_stop()
             If Not cb Is Nothing Then
                 cb(result)
             End If
         End Sub
 
-        Public Sub reject(ByVal reason As Object)
+        Private Sub resolve_adopted(ByVal result As Object)
+            resolve(result, status_t.resolving)
+        End Sub
+
+        Private Sub reject(ByVal reason As Object, ByVal expected As status_t)
             Dim cb As Action(Of Object) = Nothing
             SyncLock Me
-                If status <> status_t.pending Then
+                If status <> expected Then
                     Return
                 End If
                 status = status_t.rejected
@@ -73,6 +83,18 @@ Partial Public NotInheritable Class promise
             End If
         End Sub
 
+        Private Sub reject_adopted(ByVal reason As Object)
+            reject(reason, status_t.resolving)
+        End Sub
+
+        Public Sub resolve(ByVal result As Object)
+            resolve(result, status_t.pending)
+        End Sub
+
+        Public Sub reject(ByVal reason As Object)
+            reject(reason, status_t.pending)
+        End Sub
+
         Public Sub [then](ByVal on_resolve As Action(Of Object), ByVal on_reject As Action(Of Object))
             assert(Not on_resolve Is Nothing)
             assert(Not on_reject Is Nothing)
@@ -82,7 +104,7 @@ Partial Public NotInheritable Class promise
                 assert([next] Is Nothing)
                 [next] = const_pair.emplace_of(on_resolve, on_reject)
                 Select Case status
-                    Case status_t.pending
+                    Case status_t.pending, status_t.resolving
                     Case status_t.fulfilled
                         cb = on_resolve
                         arg = result
