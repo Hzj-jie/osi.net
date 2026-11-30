@@ -429,10 +429,83 @@ Public Class bit_test
                setrbit_case_int64()
     End Function
 
+    Private Shared Function power_of_2_case() As Boolean
+        assertion.is_false(CSByte(0).power_of_2())
+        assertion.is_false(CSByte(-1).power_of_2())
+        assertion.is_false(CSByte(-2).power_of_2())
+        assertion.is_false(min_int8.power_of_2())
+        assertion.is_false(max_int8.power_of_2())
+        assertion.is_false(CSByte(3).power_of_2())
+        For i As Int32 = 0 To 6
+            assertion.is_true(CSByte(1 << i).power_of_2())
+        Next
+
+        assertion.is_false(CByte(0).power_of_2())
+        assertion.is_false(CByte(3).power_of_2())
+        assertion.is_false(max_uint8.power_of_2())
+        For i As Int32 = 0 To 7
+            assertion.is_true(CByte(1 << i).power_of_2())
+        Next
+
+        assertion.is_false(CShort(0).power_of_2())
+        assertion.is_false(CShort(-1).power_of_2())
+        assertion.is_false(CShort(-4).power_of_2())
+        assertion.is_false(min_int16.power_of_2())
+        assertion.is_false(max_int16.power_of_2())
+        assertion.is_false(CShort(6).power_of_2())
+        For i As Int32 = 0 To 14
+            assertion.is_true(CShort(1 << i).power_of_2())
+        Next
+
+        assertion.is_false(CUShort(0).power_of_2())
+        assertion.is_false(CUShort(6).power_of_2())
+        assertion.is_false(max_uint16.power_of_2())
+        For i As Int32 = 0 To 15
+            assertion.is_true(CUShort(1 << i).power_of_2())
+        Next
+
+        assertion.is_false(0.power_of_2())
+        assertion.is_false((-1).power_of_2())
+        assertion.is_false((-8).power_of_2())
+        assertion.is_false(min_int32.power_of_2())
+        assertion.is_false(max_int32.power_of_2())
+        assertion.is_false(7.power_of_2())
+        For i As Int32 = 0 To 30
+            assertion.is_true((1 << i).power_of_2())
+        Next
+
+        assertion.is_false(0UI.power_of_2())
+        assertion.is_false(7UI.power_of_2())
+        assertion.is_false(max_uint32.power_of_2())
+        For i As Int32 = 0 To 31
+            assertion.is_true((1UI << i).power_of_2())
+        Next
+
+        assertion.is_false(0L.power_of_2())
+        assertion.is_false((-1L).power_of_2())
+        assertion.is_false((-16L).power_of_2())
+        assertion.is_false(min_int64.power_of_2())
+        assertion.is_false(max_int64.power_of_2())
+        assertion.is_false(9L.power_of_2())
+        For i As Int32 = 0 To 62
+            assertion.is_true((1L << i).power_of_2())
+        Next
+
+        assertion.is_false(0UL.power_of_2())
+        assertion.is_false(9UL.power_of_2())
+        assertion.is_false(max_uint64.power_of_2())
+        For i As Int32 = 0 To 63
+            assertion.is_true((1UL << i).power_of_2())
+        Next
+
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return bit_num_case() AndAlso
                _1count_case() AndAlso
                setbit_case() AndAlso
-               setrbit_case()
+               setrbit_case() AndAlso
+               power_of_2_case()
     End Function
 End Class

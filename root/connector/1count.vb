@@ -149,7 +149,7 @@ Public Module __1count
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function power_of_2(ByVal b As SByte) As Boolean
-        Return b._1count() = 1
+        Return b > 0 AndAlso b._1count() = 1
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -164,7 +164,7 @@ Public Module __1count
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function power_of_2(ByVal b As Int16) As Boolean
-        Return b._1count() = 1
+        Return b > 0 AndAlso b._1count() = 1
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -174,7 +174,7 @@ Public Module __1count
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function power_of_2(ByVal b As Int32) As Boolean
-        Return b._1count() = 1
+        Return b > 0 AndAlso b._1count() = 1
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -184,6 +184,6 @@ Public Module __1count
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function power_of_2(ByVal b As Int64) As Boolean
-        Return b._1count() = 1
+        Return b > 0 AndAlso b._1count() = 1
     End Function
 End Module
