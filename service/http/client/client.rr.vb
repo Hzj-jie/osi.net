@@ -303,14 +303,13 @@ Public Module _client_rr
         If h Is Nothing Then
             Return False
         End If
-        assert(Not h.gzip())
-        Return try_get_encoding(h(HttpResponseHeader.ContentEncoding), o) OrElse
+        Return (Not h.gzip() AndAlso try_get_encoding(h(HttpResponseHeader.ContentEncoding), o)) OrElse
                parse_encoding(h(HttpResponseHeader.ContentType), o)
     End Function
 
     Private Function parse_response_encoding_from_meta(ByVal s As String,
                                                        ByRef o As Encoding) As Boolean
-        Const regex As String = "<meta.*charset=(.*)"""
+        Const regex As String = "<meta[^>]*charset\s*=\s*[""']?([^""'\s>;/]+)"
         Dim match As RegularExpressions.Match = Nothing
         match = RegularExpressions.Regex.Match(s,
                                                regex,
@@ -325,7 +324,7 @@ Public Module _client_rr
 
     Private Function parse_response_encoding_from_pseduo(ByVal s As String,
                                                          ByRef o As Encoding) As Boolean
-        Const regex As String = "<?xml.*encoding=""(.*)"""
+        Const regex As String = "<\?xml[^>]*encoding\s*=\s*[""']([^""'\s>]+)[""']"
         Dim match As RegularExpressions.Match = Nothing
         match = RegularExpressions.Regex.Match(s,
                                                regex,
@@ -339,6 +338,7 @@ Public Module _client_rr
     End Function
 
     Private Function parse_response_encoding_from_body(ByVal i As MemoryStream,
+                                                       ByVal gziped As Boolean,
                                                        ByRef o As Encoding) As Boolean
         Const readsize As Int32 = 512
         If i Is Nothing OrElse Not i.CanRead() OrElse Not i.CanSeek() Then
@@ -347,10 +347,27 @@ Public Module _client_rr
         Dim readcount As Int32 = 0
         Dim buff(readsize - 1) As Byte
         assert(i.Seek(0, SeekOrigin.Begin) = 0)
-        readcount = i.Read(buff, 0, readsize)
+        Try
+            If gziped Then
+                Using gs As New GZipStream(i, CompressionMode.Decompress, True)
+                    While readcount < readsize
+                        Dim n As Int32 = gs.Read(buff, readcount, readsize - readcount)
+                        If n <= 0 Then
+                            Exit While
+                        End If
+                        readcount += n
+                    End While
+                End Using
+            Else
+                readcount = i.Read(buff, 0, readsize)
+            End If
+        Catch ex As InvalidDataException
+            Return False
+        Finally
+            assert(i.Seek(0, SeekOrigin.Begin) = 0)
+        End Try
         Dim s As String = Nothing
         Return Encoding.ASCII().try_get_string(buff, 0, readcount, s) AndAlso
-               assert(i.Seek(0, SeekOrigin.Begin) = 0) AndAlso
                (parse_response_encoding_from_meta(s, o) OrElse
                 parse_response_encoding_from_pseduo(s, o))
     End Function
@@ -363,11 +380,8 @@ Public Module _client_rr
             Return False
         End If
         gziped = h.gzip()
-        If gziped Then
-            Return parse_response_encoding_from_body(i, o)
-        End If
         Return parse_response_encoding_from_headers(h, o) OrElse
-               parse_response_encoding_from_body(i, o)
+               parse_response_encoding_from_body(i, gziped, o)
     End Function
 
     Public Function parse_response_body(ByVal h As WebHeaderCollection,
@@ -380,7 +394,9 @@ Public Module _client_rr
         Dim gzip As Boolean = False
         If Not parse_response_encoding(h, i, e, gzip) Then
             e = default_encoding
-            gzip = False
+        End If
+        If i.CanSeek() Then
+            assert(i.Seek(0, SeekOrigin.Begin) = 0)
         End If
 
         Dim s As Stream = Nothing
@@ -389,13 +405,16 @@ Public Module _client_rr
         Else
             s = i
         End If
-        Using r As TextReader = New StreamReader(s, e, False)
-            o = r.ReadToEnd()
-        End Using
-        If gzip Then
-            s.Close()
-            s.Dispose()
-        End If
+        Try
+            Using r As TextReader = New StreamReader(s, e, False)
+                o = r.ReadToEnd()
+            End Using
+        Finally
+            If gzip Then
+                s.Close()
+                s.Dispose()
+            End If
+        End Try
         Return True
     End Function
 

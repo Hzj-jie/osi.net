@@ -179,13 +179,15 @@ Public Module _rr
                                               Return goto_end()
                                           Else
                                               If max_content_length = 0 OrElse
-                                                 content_length <= max_content_length Then
+                                                 CULng(content_length) <= max_content_length Then
                                                   ec = fetch_stream(i).copy_to(o,
                                                                                CULng(content_length),
                                                                                buff_size,
                                                                                receive_rate_sec,
                                                                                send_rate_sec)
                                                   eva(result, CULng(content_length))
+                                              Else
+                                                  Return False
                                               End If
                                           End If
                                       End If
@@ -254,6 +256,9 @@ Public Module _rr
         Return New event_comb(Function() As Boolean
                                   Dim b() As Byte = Nothing
                                   If Not i Is Nothing Then
+                                      If offset > strlen(i) OrElse count > strlen(i) - offset Then
+                                          Return False
+                                      End If
                                       If enc Is Nothing Then
                                           enc = default_encoding
                                       End If
