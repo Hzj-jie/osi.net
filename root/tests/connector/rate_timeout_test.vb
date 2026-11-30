@@ -1,5 +1,6 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt
 
 Public Class rate_timeout_test
@@ -30,12 +31,32 @@ Public Class rate_timeout_test
         Return True
     End Function
 
+    Private Shared Function case3() As Boolean
+        Dim zero_rate As New rate_timeout(0, 100)
+        assertion.equal(zero_rate.timeout_ms(10), npos)
+        assertion.equal(zero_rate.clone().timeout_ms(10), npos)
+
+        Dim t As New rate_timeout(1000, 500)
+        assertion.equal(t.timeout_ms(0), 500)
+        assertion.equal(t.timeout_ms(1500), 2000)
+
+        Dim c As rate_timeout = t.clone()
+        assertion.equal(c.timeout_ms(0), 500)
+        assertion.equal(c.timeout_ms(1500), 2000)
+
+        Dim big As New rate_timeout(1000, 1000)
+        big.update(max_uint32)
+        assertion.equal(big.timeout_ms(max_uint32), CLng(max_uint32) + 1000)
+        Return True
+    End Function
+
     Public Overrides Function reserved_processors() As Int16
         Return 0
     End Function
 
     Public Overrides Function run() As Boolean
         Return case1() AndAlso
-               case2()
+               case2() AndAlso
+               case3()
     End Function
 End Class
