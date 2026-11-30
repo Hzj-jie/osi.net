@@ -22,9 +22,6 @@ Public NotInheritable Class url_query
         If input.null_or_empty() Then
             Return False
         End If
-        If result Is Nothing Then
-            result = New map(Of String, vector(Of String))()
-        End If
         If e Is Nothing Then
             e = default_encoding
         End If
@@ -34,6 +31,7 @@ Public NotInheritable Class url_query
             'odd, should not happen
             Return False
         End If
+        Dim parsed As New vector(Of pair(Of String, String))()
         For i As Int32 = 0 To array_size_i(ss) - 1
             If Not ss(i).null_or_empty() Then
                 Dim k As String = Nothing
@@ -48,8 +46,14 @@ Public NotInheritable Class url_query
                     Return False
                 End If
                 k = HttpUtility.UrlDecode(k, e)
-                result(k).emplace_back(v)
+                parsed.emplace_back(pair.emplace_of(k, v))
             End If
+        Next
+        If result Is Nothing Then
+            result = New map(Of String, vector(Of String))()
+        End If
+        For i As UInt32 = 0 To parsed.size() - uint32_1
+            result(parsed(i).first).emplace_back(parsed(i).second)
         Next
         Return True
     End Function

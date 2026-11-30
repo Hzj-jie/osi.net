@@ -23,9 +23,29 @@ Public NotInheritable Class url_query_test
 
         Dim bad1 As map(Of String, vector(Of String)) = Nothing
         assertion.is_false(url_query.parse("=val", bad1))
+        assertion.is_null(bad1)
 
         Dim bad2 As map(Of String, vector(Of String)) = Nothing
         assertion.is_false(url_query.parse("a=1&=2", bad2))
+        assertion.is_null(bad2)
+
+        Dim bad3 As map(Of String, vector(Of String)) = Nothing
+        assertion.is_false(url_query.parse("&&&", bad3))
+        assertion.is_null(bad3)
+
+        Dim existing As New map(Of String, vector(Of String))()
+        existing("k").emplace_back("v")
+        assertion.is_false(url_query.parse("a=1&=2", existing))
+        assertion.equal(existing.size(), CUInt(1))
+        assertion.equal(existing("k"), vector.of("v"))
+        assertion.is_false(url_query.parse("&&&", existing))
+        assertion.equal(existing.size(), CUInt(1))
+        assertion.equal(existing("k"), vector.of("v"))
+
+        assertion.is_true(url_query.parse("k=v2&n=1", existing))
+        assertion.equal(existing.size(), CUInt(2))
+        assertion.equal(existing("k"), vector.of("v", "v2"))
+        assertion.equal(existing("n"), vector.of("1"))
     End Sub
 
     <test>
