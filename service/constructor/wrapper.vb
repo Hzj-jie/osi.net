@@ -20,17 +20,6 @@ Public NotInheritable Class wrapper(Of T)
         w = New collectionless(Of _do_val_val_ref(Of var, T, T, Boolean))()
     End Sub
 
-    Private Shared Function convert(ByVal f As Func(Of var, T, T)) As _do_val_val_ref(Of var, T, T, Boolean)
-        If f Is Nothing Then
-            Return Nothing
-        Else
-            Return Function(ByVal v As var, ByVal t As T, ByRef o As T) As Boolean
-                       o = f(v, t)
-                       Return True
-                   End Function
-        End If
-    End Function
-
     Public Shared Function register(ByVal v As _do_val_val_ref(Of var, T, T, Boolean),
                                     Optional ByRef index As UInt32 = Nothing) As Boolean
         If v Is Nothing Then
@@ -55,12 +44,14 @@ Public NotInheritable Class wrapper(Of T)
 
     Public Shared Function [erase](ByVal type As String, ByVal index As UInt32) As Boolean
         Dim x As collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)) = Nothing
-        If wt.get(type, x) Then
-            x.erase(index)
-            Return True
-        Else
+        If Not wt.get(type, x) OrElse Not x.has(index) Then
             Return False
         End If
+        x.erase(index)
+        If x.empty() Then
+            wt.erase(type)
+        End If
+        Return True
     End Function
 
     Public Shared Function [erase](ByVal type As String) As Boolean
@@ -68,12 +59,11 @@ Public NotInheritable Class wrapper(Of T)
     End Function
 
     Public Shared Function [erase](ByVal index As UInt32) As Boolean
-        If w.empty() Then
+        If Not w.has(index) Then
             Return False
-        Else
-            w.erase(index)
-            Return True
         End If
+        w.erase(index)
+        Return True
     End Function
 
     Public Shared Function [erase]() As Boolean

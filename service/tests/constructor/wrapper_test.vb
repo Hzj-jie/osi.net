@@ -168,6 +168,40 @@ Partial Public NotInheritable Class wrapper_test
         assertion.is_not_null(r)
     End Sub
 
+    Private Interface erase_by_index_protector
+    End Interface
+
+    <test>
+    Private Shared Sub erase_by_index_checks_existence_and_prunes_empty_type()
+        Dim fn As Func(Of var, test_class(Of erase_by_index_protector), test_class(Of erase_by_index_protector)) =
+            Function(ByVal v As var,
+                     ByVal j As test_class(Of erase_by_index_protector)) As test_class(Of erase_by_index_protector)
+                Return New test_class(Of erase_by_index_protector)(j)
+            End Function
+
+        Dim idx As UInt32 = 0
+        assertion.is_true(wrapper.register(fn, idx))
+        assertion.is_false(wrapper(Of test_class(Of erase_by_index_protector)).erase(idx + uint32_1))
+        assertion.is_true(wrapper(Of test_class(Of erase_by_index_protector)).erase(idx))
+        assertion.is_false(wrapper(Of test_class(Of erase_by_index_protector)).erase(idx))
+        assertion.is_true(wrapper(Of test_class(Of erase_by_index_protector)).empty())
+
+        Const type As String = "erase_by_index_type"
+        Dim idx1 As UInt32 = 0
+        Dim idx2 As UInt32 = 0
+        assertion.is_true(wrapper.register(type, fn, idx1))
+        assertion.is_true(wrapper.register(type, fn, idx2))
+        assertion.is_false(wrapper(Of test_class(Of erase_by_index_protector)).empty())
+        assertion.is_false(wrapper(Of test_class(Of erase_by_index_protector)).erase(type, idx2 + uint32_1))
+        assertion.is_true(wrapper(Of test_class(Of erase_by_index_protector)).erase(type, idx1))
+        assertion.is_false(wrapper(Of test_class(Of erase_by_index_protector)).erase(type, idx1))
+        assertion.is_false(wrapper(Of test_class(Of erase_by_index_protector)).empty())
+        assertion.is_true(wrapper(Of test_class(Of erase_by_index_protector)).erase(type, idx2))
+        assertion.is_false(wrapper(Of test_class(Of erase_by_index_protector)).erase(type, idx2))
+        assertion.is_true(wrapper(Of test_class(Of erase_by_index_protector)).empty())
+        assertion.is_false(wrapper(Of test_class(Of erase_by_index_protector)).erase(type))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
