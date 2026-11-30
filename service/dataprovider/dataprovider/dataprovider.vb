@@ -146,7 +146,9 @@ Public Class dataprovider(Of T)
               Append("=").
               Append(Convert.ToString(p(i).second))
         Next
-        r.Chars(0) = "?"c
+        If r.Length() > 0 Then
+            r.Chars(0) = "?"c
+        End If
         Return Convert.ToString(r)
     End Function
 

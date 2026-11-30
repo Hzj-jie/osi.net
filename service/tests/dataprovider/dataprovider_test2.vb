@@ -30,6 +30,14 @@ Public NotInheritable Class dataprovider_test2
         assertion.is_false(strcontains(n, "key5"))
     End Sub
 
+    <test>
+    Private Shared Sub name_without_parameters_test()
+        Dim n As String = test_dataprovider.name("a-file-name")
+        assertion.is_true(n.EndsWith("://a-file-name"))
+        assertion.is_false(strcontains(n, "?"))
+        assertion.is_false(strcontains(n, "&"))
+    End Sub
+
     Private Sub New()
     End Sub
 
