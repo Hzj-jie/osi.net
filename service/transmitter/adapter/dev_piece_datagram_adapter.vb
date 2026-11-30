@@ -1,4 +1,5 @@
 
+Imports osi.root.constants
 Imports osi.root.template
 Imports osi.root.connector
 Imports osi.root.formation
@@ -27,8 +28,8 @@ Public Class dev_piece_datagram_adapter(Of _PACKET_SIZE As _int64)
     End Sub
 
     Private Shared Function attach_type_attribute(ByVal d As dev_T(Of piece)) As type_attribute
-        Dim r As New type_attribute()
-        r.set(datagram_trait.[New](type_attribute.of(d).get()).with_packet_size(packet_size))
+        Dim r As type_attribute = (New type_attribute()).with_store()
+        r.set(datagram_trait.[New](type_attribute.of(d).get(Of trait)()).with_packet_size(packet_size))
         Return r
     End Function
 
@@ -44,8 +45,11 @@ Public Class dev_piece_datagram_adapter(Of _PACKET_SIZE As _int64)
         Dim ec As event_comb = Nothing
         Dim sent As UInt32 = 0
         Return New event_comb(Function() As Boolean
-                                  If count = 0 Then
-                                      Return goto_end()
+                                  If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
+                                      Return False
+                                  ElseIf count = uint32_0 Then
+                                      Return eva(result, uint32_0) AndAlso
+                                             goto_end()
                                   Else
                                       sent = min(count, packet_size)
                                       If piece.create(buff, offset, sent, p) Then

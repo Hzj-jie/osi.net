@@ -59,6 +59,7 @@
     <Compile Include="complete_io_test.vb" />
     <Compile Include="complete_io_test2.vb" />
     <Compile Include="datagram_flow_adapter_test.vb" />
+    <Compile Include="dev_piece_datagram_adapter_test.vb" />
     <Compile Include="event_sync_T_pump_T_receiver_adapter_test.vb" />
     <Compile Include="flow_block_adapter_test.vb" />
     <Compile Include="flow_block_adapter_test2.vb" />
