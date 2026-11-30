@@ -301,7 +301,7 @@ Partial Public Class trie(Of KEY_T, VALUE_T, _CHILD_COUNT As _int64, _KEY_TO_IND
 End Class
 
 Public Class chartrie(Of VALUE_T)
-    Inherits trie(Of Char, VALUE_T, _max_uint16, _char_to_uint32)
+    Inherits trie(Of Char, VALUE_T, _65536, _char_to_uint32)
 
     Public Overloads Function find(ByVal s As String) As iterator
         Return MyBase.find(c_str(s))
@@ -369,7 +369,7 @@ Public Class chartrie(Of VALUE_T)
 End Class
 
 Public Class bytetrie(Of VALUE_T)
-    Inherits trie(Of Byte, VALUE_T, _max_uint8, _byte_to_uint32)
+    Inherits trie(Of Byte, VALUE_T, _256, _byte_to_uint32)
 End Class
 
 Public Class stringtrie(Of VALUE_T)

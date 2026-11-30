@@ -7,8 +7,28 @@ Imports System.Text
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.template
 Imports osi.root.utt
 Imports osi.service.automata
+
+<attributes.test>
+Public NotInheritable Class lexer_byte_255_test
+    <attributes.test>
+    Private Shared Sub adfa_handles_byte_255()
+        Dim a As New adfa(Of Byte, _256, _byte_to_uint32)()
+        Dim matched As Boolean = False
+        assertion.is_true(a.insert(New Byte() {&HFF},
+                                   Function(ByVal s() As Byte, ByVal i As UInt32, ByVal r As Int32) As Boolean
+                                       matched = (i = uint32_0 AndAlso s(0) = &HFF)
+                                       Return True
+                                   End Function))
+        assertion.is_true(a.parse(New Byte() {&HFF}, 0))
+        assertion.is_true(matched)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
 
 Public NotInheritable Class lexer_test
     Inherits chained_case_wrapper

@@ -20,7 +20,7 @@ Public Class lexer
     End Sub
 
     Private ReadOnly adfa As adfa(Of Byte,
-                                     _max_uint8,
+                                     _256,
                                      _byte_to_uint32,
                                      vector(Of word),
                                      stringtrie(Of Func(Of Byte(), UInt32, vector(Of word), Boolean)))
@@ -113,7 +113,7 @@ Public Class lexer
 
     Public Sub New(ByVal use_default_separators As Boolean, ByVal ignore_separators As Boolean)
         adfa = New adfa(Of Byte,
-                           _max_uint8,
+                           _256,
                            _byte_to_uint32,
                            vector(Of word),
                            stringtrie(Of Func(Of Byte(), UInt32, vector(Of word), Boolean)))()

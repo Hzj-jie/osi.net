@@ -87,6 +87,8 @@ Friend Class trie_case
             If r.second Then
                 assertion.equal(m.find(s), m.end())
                 m(s) = i
+            Else
+                assertion.not_equal(m.find(s), m.end())
             End If
             assertion.not_equal(t.find(s), t.end())
         End If

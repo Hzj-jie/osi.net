@@ -333,6 +333,14 @@ Public Class _max_uint16
     End Function
 End Class
 
+Public Class _65536
+    Inherits _int64
+
+    Protected Overrides Function at() As Int64
+        Return 65536
+    End Function
+End Class
+
 Public Class _99991
     Inherits _int64
 
