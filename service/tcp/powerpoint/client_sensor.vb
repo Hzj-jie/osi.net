@@ -1,6 +1,7 @@
 
 Imports System.Net.Sockets
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.connector
 Imports osi.root.utils
@@ -57,20 +58,32 @@ Public Class client_sensor
                               ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
             Dim ec As event_comb = Nothing
             Dim result As ref(Of Int32) = Nothing
+            Dim io_failed As atomic_bool = Nothing
             Return New event_comb(Function() As Boolean
                                       If checker.check() Then
                                           result = New ref(Of Int32)()
+                                          io_failed = New atomic_bool()
                                           ec = event_comb_async_operation.ctor(
                                                    Function(ac As AsyncCallback) As IAsyncResult
-                                                       Return c.Client().BeginReceive(buff,
-                                                                                      0,
-                                                                                      buff_size,
-                                                                                      SocketFlags.Peek,
-                                                                                      ac,
-                                                                                      Nothing)
+                                                       Try
+                                                           Return c.Client().BeginReceive(buff,
+                                                                                          0,
+                                                                                          buff_size,
+                                                                                          SocketFlags.Peek,
+                                                                                          ac,
+                                                                                          Nothing)
+                                                       Catch
+                                                           io_failed.set(True)
+                                                           Throw
+                                                       End Try
                                                    End Function,
                                                    Function(ar As IAsyncResult) As Int32
-                                                       Return c.Client().EndReceive(ar)
+                                                       Try
+                                                           Return c.Client().EndReceive(ar)
+                                                       Catch
+                                                           io_failed.set(True)
+                                                           Throw
+                                                       End Try
                                                    End Function,
                                                    result)
                                           Return waitfor(ec, timeout_ms) AndAlso
@@ -80,8 +93,16 @@ Public Class client_sensor
                                       End If
                                   End Function,
                                   Function() As Boolean
-                                      Return eva(pending, ec.end_result() AndAlso ((+result) = buff_size)) AndAlso
-                                             goto_end()
+                                      If ec.end_result() Then
+                                          Return ((+result) = buff_size) AndAlso
+                                                 eva(pending, True) AndAlso
+                                                 goto_end()
+                                      Else
+                                          Return timeout_ms >= 0 AndAlso
+                                                 Not (+io_failed) AndAlso
+                                                 eva(pending, False) AndAlso
+                                                 goto_end()
+                                      End If
                                   End Function)
         End Function
     End Class
