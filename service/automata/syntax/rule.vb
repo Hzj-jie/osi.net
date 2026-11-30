@@ -46,7 +46,7 @@ Partial Public NotInheritable Class syntaxer
         End Function
 
         Protected Overrides Function finish() As Boolean
-            Return collection.complete()
+            Return Not roots.empty() AndAlso collection.complete()
         End Function
 
         Private Shared Function split_types(ByVal s As String) As vector(Of String)
