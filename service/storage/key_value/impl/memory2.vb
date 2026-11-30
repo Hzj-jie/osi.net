@@ -34,7 +34,7 @@ Public NotInheritable Class memory2
         End If
         Dim c As Int64 = 0
         assert(capacity(c))
-        Return inc + vs <= c
+        Return inc <= c - vs
     End Function
 
     Public Function append_existing(ByVal it As store_t.iterator,
@@ -43,11 +43,13 @@ Public NotInheritable Class memory2
                                    Implements isynckeyvalue2(Of store_t.iterator).append_existing
         assert(it <> m.end())
         If Not enough_storage(array_size(value)) Then
-            Return False
+            result = False
+            Return True
         End If
         Dim original_size As UInt32 = array_size((+it).second)
         ReDim Preserve (+it).second(CInt(original_size) + array_size_i(value) - 1)
         arrays.copy((+it).second, original_size, value)
+        vs += array_size(value)
         result = True
         Return True
     End Function
@@ -62,6 +64,7 @@ Public NotInheritable Class memory2
                                     ByRef result As Boolean) As Boolean _
                                    Implements isynckeyvalue2(Of store_t.iterator).delete_existing
         result = assert(it <> m.end())
+        vs -= array_size((+it).second)
         m.erase(it)
         Return True
     End Function
@@ -72,7 +75,7 @@ Public NotInheritable Class memory2
     End Function
 
     Public Function full(ByRef result As Boolean) As Boolean Implements isynckeyvalue2(Of store_t.iterator).full
-        result = Not enough_storage(0)
+        result = Not enough_storage(1)
         Return True
     End Function
 
@@ -94,7 +97,7 @@ Public NotInheritable Class memory2
         End If
         Dim it As store_t.iterator = m.begin()
         While it <> m.end()
-            result.push_back(+((+it).first))
+            result.push_back(copy(+((+it).first)))
             it += 1
         End While
         Return True
@@ -145,7 +148,9 @@ Public NotInheritable Class memory2
                               ByRef result As Boolean) As Boolean _
                              Implements isynckeyvalue2(Of store_t.iterator).write_new
         If enough_storage(array_size(value)) Then
-            m(array_ref.of(key)) = value
+            assert(m.find(array_ref.of(key)) = m.end())
+            m(array_ref.of(copy(key))) = copy(value)
+            vs += array_size(value)
             result = True
         Else
             result = False
