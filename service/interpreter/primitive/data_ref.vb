@@ -186,8 +186,12 @@ Namespace primitive
 
         Public Function import(ByVal i() As Byte, ByRef p As UInt32) As Boolean Implements exportable.import
             Dim o As Int64 = 0
-            Return bytes_int64(i, o, p) AndAlso
-                   [set](o)
+            Dim q As UInt32 = p
+            If bytes_int64(i, o, q) AndAlso [set](o) Then
+                p = q
+                Return True
+            End If
+            Return False
         End Function
 
         Private Shared Function separate(ByVal s As String, ByRef t As String, ByRef o As Int64) As Boolean

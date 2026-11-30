@@ -127,5 +127,21 @@ Namespace primitive
                 assertion.equal(r, data_ref.abs(5), s)
             Next
         End Sub
+
+        <test>
+        Private Shared Sub failed_byte_import_preserves_pos_and_value()
+            For Each raw As Int64 In {-4L, -2L}
+                Dim r As data_ref = data_ref.abs(5)
+                Dim p As UInt32 = uint32_0
+                assertion.is_false(r.import(int64_bytes(raw), p))
+                assertion.equal(p, uint32_0)
+                assertion.equal(r, data_ref.abs(5))
+
+                p = uint32_2
+                assertion.is_false(r.import(array_concat(New Byte() {9, 9}, int64_bytes(raw)), p))
+                assertion.equal(p, uint32_2)
+                assertion.equal(r, data_ref.abs(5))
+            Next
+        End Sub
     End Class
 End Namespace
