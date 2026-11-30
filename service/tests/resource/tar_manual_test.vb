@@ -97,7 +97,7 @@ Public NotInheritable Class tar_manual_test
     <test>
     Private Shared Sub unpack_peek()
         Dim sam As New sampler()
-        Dim r As New tar.reader(New tar.selector() With {.pattern = pattern Or zip_files})
+        Dim r As New tar.reader(New tar.selector() With {.pattern = pattern Or pack_files})
         r.foreach(Sub(ByVal s As String, ByVal m As MemoryStream)
                       If sam.is_not_sampled() Then
                           Return

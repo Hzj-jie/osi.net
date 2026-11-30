@@ -7,26 +7,45 @@ Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.utils
 
 Partial Public NotInheritable Class tar
     Public NotInheritable Class writer
         Private ReadOnly fs As fs
         Private ReadOnly max_size As UInt32
         Private ReadOnly file_namer As Func(Of UInt32, String)
-        Private ReadOnly v As vector(Of String)
+        Private ReadOnly v As vector(Of tuple(Of String, String))
+
+        Private Shared Function entries_of(ByVal files As vector(Of String)) As vector(Of tuple(Of String, String))
+            assert(Not files Is Nothing)
+            Return files.stream().
+                         map(Function(ByVal s As String) As tuple(Of String, String)
+                                 Return tuple.emplace_of(s, s)
+                             End Function).
+                         collect_to(Of vector(Of tuple(Of String, String)))()
+        End Function
+
+        Private Shared Function entries_of(ByVal files As selector) As vector(Of tuple(Of String, String))
+            assert(Not files Is Nothing)
+            Return files.absolute().stream().
+                         map(Function(ByVal s As String) As tuple(Of String, String)
+                                 Return tuple.emplace_of(s, pather.default.relative_path(files.root, s))
+                             End Function).
+                         collect_to(Of vector(Of tuple(Of String, String)))()
+        End Function
 
         Public Sub New(ByVal max_size As UInt32, ByVal output_base As String, ByVal files As vector(Of String))
-            Me.New(default_fs.instance, max_size, output_base, files)
+            Me.New(default_fs.instance, max_size, output_base, entries_of(files))
         End Sub
 
         Public Sub New(ByVal max_size As UInt32, ByVal output_base As String, ByVal files As selector)
-            Me.New(max_size, output_base, assert_which.of(files).is_not_null().relative())
+            Me.New(default_fs.instance, max_size, output_base, entries_of(files))
         End Sub
 
         Private Sub New(ByVal fs As fs,
                         ByVal max_size As UInt32,
                         ByVal file_namer As Func(Of UInt32, String),
-                        ByVal files As vector(Of String))
+                        ByVal files As vector(Of tuple(Of String, String)))
             assert(Not fs Is Nothing)
             assert(max_size > 0)
             assert(Not file_namer Is Nothing)
@@ -40,7 +59,7 @@ Partial Public NotInheritable Class tar
         Private Sub New(ByVal fs As fs,
                         ByVal max_size As UInt32,
                         ByVal output_base As String,
-                        ByVal files As vector(Of String))
+                        ByVal files As vector(Of tuple(Of String, String)))
             Me.New(fs,
                    max_size,
                    Function(ByVal i As UInt32) As String
@@ -57,25 +76,25 @@ Partial Public NotInheritable Class tar
         Public Shared Function of_testing(ByVal fs As fs,
                                           ByVal max_size As UInt32,
                                           ByVal files As vector(Of String)) As writer
-            Return New writer(fs, max_size, "testing_output_", files)
+            Return New writer(fs, max_size, "testing_output_", entries_of(files))
         End Function
 
         Public Shared Function of_testing(ByVal fs As fs,
                                           ByVal max_size As UInt32,
                                           ByVal files As selector) As writer
-            Return of_testing(fs, max_size, assert_which.of(files).is_not_null().relative())
+            Return New writer(fs, max_size, "testing_output_", entries_of(files))
         End Function
 
         Public Shared Function zip(ByVal max_size As UInt32,
                                    ByVal output_base As String,
                                    ByVal files As vector(Of String)) As writer
-            Return New writer(zip_writer_fs.instance, max_size, output_base, files)
+            Return New writer(zip_writer_fs.instance, max_size, output_base, entries_of(files))
         End Function
 
         Public Shared Function zip(ByVal max_size As UInt32,
                                    ByVal output_base As String,
                                    ByVal files As selector) As writer
-            Return zip(max_size, output_base, assert_which.of(files).is_not_null().relative())
+            Return New writer(zip_writer_fs.instance, max_size, output_base, entries_of(files))
         End Function
 
         Public Shared Function in_mem(ByVal max_size As UInt32,
@@ -84,25 +103,28 @@ Partial Public NotInheritable Class tar
             Return New writer(New fs_wrapper(default_fs.instance, New in_mem_fs(output)),
                               max_size,
                               in_mem_fs.file,
-                              files)
+                              entries_of(files))
         End Function
 
         Public Shared Function in_mem(ByVal max_size As UInt32,
                                       ByVal files As selector,
                                       ByVal output As MemoryStream) As writer
-            Return in_mem(max_size, assert_which.of(files).is_not_null().relative(), output)
+            Return New writer(New fs_wrapper(default_fs.instance, New in_mem_fs(output)),
+                              max_size,
+                              in_mem_fs.file,
+                              entries_of(files))
         End Function
 
         Private Function dump(ByVal write_index As UInt32) As Boolean
             Dim m As New MemoryStream()
-            Dim it As vector(Of String).iterator = v.begin()
+            Dim it As vector(Of tuple(Of String, String)).iterator = v.begin()
             While it <> v.end()
                 Dim c As New MemoryStream()
-                If Not fs.read(+it, c) Then
+                If Not fs.read((+it).first(), c) Then
                     Return False
                 End If
                 c.Position() = 0
-                If Not bytes_serializer.append_to(+it, m) OrElse
+                If Not bytes_serializer.append_to((+it).second(), m) OrElse
                    Not bytes_serializer.append_to(c, m) Then
                     Return False
                 End If

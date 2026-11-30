@@ -152,6 +152,64 @@ Public NotInheritable Class tar_test
         End Try
     End Sub
 
+    Private Shared Sub assert_selector_dump(ByVal dumped As vector(Of tuple(Of String, MemoryStream)),
+                                            ByVal expected As map(Of String, Byte()))
+        assertion.equal(dumped.size(), expected.size())
+        Dim actual As New map(Of String, Byte())()
+        For i As UInt32 = 0 To dumped.size() - uint32_1
+            actual.emplace(dumped(i).first(), dumped(i).second().ToArray())
+        Next
+        Dim it As map(Of String, Byte()).iterator = expected.begin()
+        While it <> expected.end()
+            Dim ait As map(Of String, Byte()).iterator = actual.find((+it).first)
+            If assertion.not_equal(ait, actual.end(), (+it).first) Then
+                assertion.array_equal((+ait).second, (+it).second, (+it).first)
+            End If
+            it += 1
+        End While
+    End Sub
+
+    <test>
+    Private Shared Sub selector_root_outside_cwd()
+        Dim src_dir As String = Path.Combine(Path.GetTempPath(), strcat("tar_selector_src_", guid_str()))
+        Dim out_dir As String = Path.Combine(Path.GetTempPath(), strcat("tar_selector_out_", guid_str()))
+        Try
+            Dim sub_dir As String = Path.Combine(src_dir, "sub")
+            Directory.CreateDirectory(sub_dir)
+            Directory.CreateDirectory(out_dir)
+            Dim payload_a() As Byte = str_bytes("hello a")
+            Dim payload_b() As Byte = str_bytes("hello b")
+            File.WriteAllBytes(Path.Combine(src_dir, "a.txt"), payload_a)
+            File.WriteAllBytes(Path.Combine(sub_dir, "b.txt"), payload_b)
+
+            Dim expected As New map(Of String, Byte())()
+            expected.emplace("a.txt", payload_a)
+            expected.emplace(Path.Combine("sub", "b.txt"), payload_b)
+
+            Dim sel As New tar.selector() With {.root = src_dir}
+
+            assertion.is_true(New tar.writer(max_uint32, Path.Combine(out_dir, "pack_"), sel).dump())
+            assert_selector_dump(New tar.reader(New tar.selector() With {.root = out_dir, .pattern = "pack_*"}).dump(),
+                                 expected)
+
+            Using ms As New MemoryStream()
+                assertion.is_true(tar.writer.in_mem(max_uint32, sel, ms).dump())
+                assert_selector_dump(tar.reader.in_mem(ms).dump(), expected)
+            End Using
+
+            assertion.is_true(tar.writer.zip(max_uint32, Path.Combine(out_dir, "zip_"), sel).dump())
+            assert_selector_dump(tar.reader.unzip(New tar.selector() With {.root = out_dir, .pattern = "zip_*"}).dump(),
+                                 expected)
+        Finally
+            If Directory.Exists(src_dir) Then
+                Directory.Delete(src_dir, True)
+            End If
+            If Directory.Exists(out_dir) Then
+                Directory.Delete(out_dir, True)
+            End If
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
