@@ -176,6 +176,29 @@ Public NotInheritable Class struct_reflector_test
         assertion.equal(sv.get_hidden(), 0)
     End Sub
 
+    Private Structure s_with_asserting_ctor
+        Public ReadOnly a As Double
+        Public ReadOnly b As Double
+
+        Public Sub New(ByVal a As Double, ByVal b As Double)
+            assert(a > 0 OrElse b > 0)
+            Me.a = a
+            Me.b = b
+        End Sub
+    End Structure
+
+    <test>
+    Private Shared Sub assemble_value_type_does_not_invoke_parameterized_constructor()
+        Dim src As New s_with_asserting_ctor(0.25, 0.75)
+        Dim vs() As struct.variable = Nothing
+        assertion.is_true(struct.disassemble(src, vs))
+        assertion.equal(array_size_i(vs), 2)
+        Dim dst As s_with_asserting_ctor = Nothing
+        assertion.is_true(struct.assemble(vs, dst))
+        assertion.equal(dst.a, 0.25)
+        assertion.equal(dst.b, 0.75)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
