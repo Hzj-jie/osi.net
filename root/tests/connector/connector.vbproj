@@ -158,6 +158,7 @@
     <Compile Include="levenshtein_test.vb" />
     <Compile Include="managed_threadpool_behavior_test.vb" />
     <Compile Include="manual_reset_event_dead_lock_test.vb" />
+    <Compile Include="math_test.vb" />
     <Compile Include="member_info_behavior_test.vb" />
     <Compile Include="member_info_test.vb" />
     <Compile Include="memory_stream_behavior_test.vb" />

@@ -10,7 +10,7 @@ Imports osi.root.constants
 Public Module _math
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function is_integral(ByVal i As Double) As Boolean
-        Return i = Math.Truncate(i)
+        Return Not Double.IsInfinity(i) AndAlso i = Math.Truncate(i)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
