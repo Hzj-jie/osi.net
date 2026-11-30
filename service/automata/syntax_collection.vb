@@ -93,31 +93,21 @@ Public NotInheritable Class syntax_collection
         v.clear()
     End Sub
 
-    Private Function define(ByVal m As unordered_map(Of String, UInt32),
-                            ByVal name As String,
-                            Optional ByRef o As UInt32 = Nothing) As Boolean
-        assert(Not m Is Nothing)
+    Public Function define(ByVal name As String, ByRef o As UInt32) As Boolean
+        assert(Not token_type(name, uint32_0))
         If Not characters.valid_type_str(name) Then
             Return False
         End If
-        Dim it As unordered_map(Of String, UInt32).iterator = m.find(name)
-        If it = m.end() Then
+        Dim it As unordered_map(Of String, UInt32).iterator = syntax_str_type.find(name)
+        If it = syntax_str_type.end() Then
             o = next_type()
-            m.emplace(name, o)
+            assert(syntax_str_type.emplace(name, o).second)
+            str_syntax_type.emplace_back(name)
+            If syntaxer.dump_rules Then
+                raise_error(error_type.user, "Define syntax type ", name, ": ", o)
+            End If
         Else
             o = (+it).second
-        End If
-        Return True
-    End Function
-
-    Public Function define(ByVal name As String, ByRef o As UInt32) As Boolean
-        assert(Not token_type(name, uint32_0))
-        If Not define(syntax_str_type, name, o) Then
-            Return False
-        End If
-        str_syntax_type.emplace_back(name)
-        If syntaxer.dump_rules AndAlso o = next_type - uint32_1 Then
-            raise_error(error_type.user, "Define syntax type ", name, ": ", o)
         End If
         Return True
     End Function

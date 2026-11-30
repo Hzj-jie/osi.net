@@ -114,6 +114,7 @@
     <Compile Include="syntax\single_matching_test.vb" />
     <Compile Include="syntax\syntaxer_test.vb" />
     <Compile Include="syntax\syntaxer_test_rules.vb" />
+    <Compile Include="syntax\syntax_collection_test.vb" />
     <Compile Include="syntax\syntax_create_test.vb" />
     <Compile Include="syntax\syntax_test.vb" />
     <Compile Include="syntax\syntax_test2.vb" />
