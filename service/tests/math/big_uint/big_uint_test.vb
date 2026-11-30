@@ -355,6 +355,54 @@ Public NotInheritable Class big_uint_cast_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub getbit_and_setbit_use_msb_indexing()
+        Dim one As New big_uint(1)
+        assertion.equal(one.bit_count(), 1UL)
+        assertion.is_true(one.getbit(0))
+        one.setbit(0, False)
+        assertion.is_true(one.is_zero())
+        assertion.equal(one.bit_count(), 0UL)
+
+        Dim five As New big_uint(5)
+        assertion.equal(five.bit_count(), 3UL)
+        assertion.is_true(five.getbit(0))
+        assertion.is_false(five.getbit(1))
+        assertion.is_true(five.getbit(2))
+        five.setbit(1, True)
+        assertion.equal(five, New big_uint(7))
+        five.setbit(0, False)
+        assertion.equal(five, New big_uint(3))
+        assertion.equal(five.bit_count(), 2UL)
+        assertion.is_true(five.getbit(0))
+
+        Dim multi As New big_uint((1UL << 35) + 5UL)
+        assertion.equal(multi.bit_count(), 36UL)
+        assertion.is_true(multi.getbit(0))
+        assertion.is_false(multi.getbit(1))
+        assertion.is_false(multi.getbit(32))
+        assertion.is_true(multi.getbit(33))
+        assertion.is_false(multi.getbit(34))
+        assertion.is_true(multi.getbit(35))
+        multi.setbit(34, True)
+        assertion.equal(multi, New big_uint((1UL << 35) + 7UL))
+        multi.setbit(0, False)
+        assertion.equal(multi, New big_uint(7))
+        assertion.equal(multi.bit_count(), 3UL)
+        assertion.is_true(multi.getbit(0))
+
+        Dim aligned As New big_uint(&H80000005UI)
+        assertion.equal(aligned.bit_count(), 32UL)
+        assertion.is_true(aligned.getbit(0))
+        assertion.is_false(aligned.getbit(1))
+        assertion.is_true(aligned.getbit(29))
+        assertion.is_false(aligned.getbit(30))
+        assertion.is_true(aligned.getbit(31))
+        aligned.setbit(0, False)
+        assertion.equal(aligned, New big_uint(5))
+        assertion.equal(aligned.bit_count(), 3UL)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

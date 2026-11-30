@@ -24,12 +24,6 @@ Partial Public NotInheritable Class big_uint
     End Sub
 
     <MethodImpl(math_debug.aggressive_inlining)>
-    Private Sub bit_pos(ByVal pos As UInt64, ByRef v_index As UInt32, ByRef b_index As Byte)
-        bit_rpos(pos, v_index, b_index)
-        v_index = v.size() - uint32_1 - v_index
-    End Sub
-
-    <MethodImpl(math_debug.aggressive_inlining)>
     Private Sub bit_rpos(ByVal pos As UInt64,
                          ByRef v_index As UInt32,
                          ByRef b_rindex As Byte)
@@ -162,21 +156,16 @@ Partial Public NotInheritable Class big_uint
 
     <MethodImpl(math_debug.aggressive_inlining)>
     Public Sub setbit(ByVal pos As UInt64, Optional ByVal value As Boolean = True)
-        Dim vi As UInt32 = 0
-        Dim bi As Byte = 0
-        bit_pos(pos, vi, bi)
-        v.set(vi, v.get(vi).setbit(bi, value))
-        If Not value Then
-            remove_extra_blank()
-        End If
+        Dim bc As UInt64 = bit_count()
+        assert(pos < bc)
+        setrbit(bc - uint64_1 - pos, value)
     End Sub
 
     <MethodImpl(math_debug.aggressive_inlining)>
     Public Function getbit(ByVal pos As UInt64) As Boolean
-        Dim vi As UInt32 = 0
-        Dim bi As Byte = 0
-        bit_pos(pos, vi, bi)
-        Return v.get(vi).getbit(bi)
+        Dim bc As UInt64 = bit_count()
+        assert(pos < bc)
+        Return getrbit(bc - uint64_1 - pos)
     End Function
 
     <MethodImpl(math_debug.aggressive_inlining)>
