@@ -13,13 +13,17 @@ Imports osi.service.cache
 Imports osi.service.dns.constants
 
 Partial Public NotInheritable Class dns_cache
-    Private Shared ReadOnly h2ip As icache2(Of String, IPHostEntry)
-    Private Shared ReadOnly ip2h As icache2(Of String, IPHostEntry)
+    Private Shared h2ip As icache2(Of String, IPHostEntry)
+    Private Shared ip2h As icache2(Of String, IPHostEntry)
+
+    Private Shared Sub rebuild_caches()
+        mapheap_cache2(h2ip, max_size, retire_ticks, False)
+        mapheap_cache2(ip2h, max_size, retire_ticks, False)
+    End Sub
 
     Shared Sub New()
         default_init()
-        mapheap_cache2(h2ip, max_size, retire_ticks, False)
-        mapheap_cache2(ip2h, max_size, retire_ticks, False)
+        rebuild_caches()
     End Sub
 
     Public Shared Sub clear_cache()

@@ -56,6 +56,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="connectivity_test.vb" />
+    <Compile Include="dns_cache_init_test.vb" />
     <Compile Include="dns_cache_test.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="My Project\Application.Designer.vb">
