@@ -12,7 +12,6 @@ Public NotInheritable Class b3style_b2style_compile_error_test
 
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return b3style.with_default_functions().compile(content, Nothing)
-        Throw New NotImplementedException()
     End Function
 
     <test>
