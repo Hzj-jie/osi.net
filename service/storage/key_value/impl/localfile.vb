@@ -241,7 +241,7 @@ Public Module _localfile
                                   If exp = 0 Then
                                       fs.Close()
                                       fs.Dispose()
-                                      Return eva(result, r) AndAlso
+                                      Return eva(result, New Byte() {}) AndAlso
                                              goto_end()
                                   Else
                                       ReDim r(CInt(exp) - 1)
