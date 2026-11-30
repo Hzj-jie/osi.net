@@ -97,6 +97,7 @@
     <Compile Include="reference_count_runner_test.vb" />
     <Compile Include="shell_less_process_test.vb" />
     <Compile Include="shell_less_process_test_exe.vb" />
+    <Compile Include="socket_keepalive_test.vb" />
     <Compile Include="invoker\typeless_invoker_test.vb" />
     <Compile Include="type_attribute_forward_test.vb" />
     <Compile Include="type_attribute_perf_test.vb" />

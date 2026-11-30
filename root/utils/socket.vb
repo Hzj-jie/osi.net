@@ -265,7 +265,7 @@ Public Module _socket
             Return False
         End If
         Try
-            c.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, True)
+            c.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, enable)
         Catch ex As Exception
             If network_trace Then
                 raise_error(error_type.warning,
