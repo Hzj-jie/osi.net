@@ -40,6 +40,34 @@ Namespace primitive
             assertion.equal(p, uint32_0)
         End Sub
 
+        <test>
+        Private Shared Sub c_escaped_string_round_trips_special_characters()
+            Dim inputs() As String = {
+                strcat("line1", character.newline, "line2"),
+                strcat("col1", character.tab, "col2"),
+                "a\b",
+                "a\\b",
+                "a""b",
+                strcat("a", character.null, "b"),
+                "a\q",
+                strcat("mix", character.newline, character.tab, "\", """", character.null, "\q")
+            }
+            For Each raw As String In inputs
+                Dim d1 As New data_block(raw)
+                Dim s As String = Nothing
+                assertion.is_true(d1.str(data_block.prefix.c_escaped_string, s), raw)
+                assertion.is_true(s.StartsWith(data_block.prefix.c_escaped_string), s)
+                assertion.is_false(s.Contains(character.newline), s)
+                assertion.is_false(s.Contains(character.tab), s)
+                assertion.is_false(s.Contains(character.null), s)
+
+                Dim d2 As New data_block()
+                assertion.is_true(d2.import(s), s)
+                assertion.equal(d2, d1, raw)
+                assertion.equal(d2.as_string(), raw, raw)
+            Next
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

@@ -161,7 +161,7 @@ Namespace primitive
             assert(Not buff Is Nothing)
             Dim s As String = Nothing
             Return as_string(s) AndAlso
-                   c_unescape(s, o)
+                   c_escape(s, o)
         End Function
 
         Public Function as_c_escaped_string() As String
