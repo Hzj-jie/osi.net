@@ -12,6 +12,7 @@ Partial Public NotInheritable Class flip_events
     Public NotInheritable Class ref_counted_flip_event
         Inherits flip_event
 
+        Private ReadOnly l As New Object()
         Private ReadOnly r As atomic_int
 
         Public Sub New(ByVal e As events, ByVal r As atomic_int)
@@ -32,19 +33,23 @@ Partial Public NotInheritable Class flip_events
         End Sub
 
         Public Sub ref()
-            Dim v As Int32 = r.increment()
-            assert(v > 0)
-            If v = 1 Then
-                raise_to_high()
-            End If
+            SyncLock l
+                Dim v As Int32 = r.increment()
+                assert(v > 0)
+                If v = 1 Then
+                    raise_to_high()
+                End If
+            End SyncLock
         End Sub
 
         Public Sub unref()
-            Dim v As Int32 = r.decrement()
-            assert(v >= 0)
-            If v = 0 Then
-                raise_to_low()
-            End If
+            SyncLock l
+                Dim v As Int32 = r.decrement()
+                assert(v >= 0)
+                If v = 0 Then
+                    raise_to_low()
+                End If
+            End SyncLock
         End Sub
     End Class
 End Class

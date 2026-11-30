@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Threading
 Imports osi.root.constants
 Imports osi.root.event
 Imports osi.root.utils
@@ -74,6 +75,42 @@ Public NotInheritable Class flip_events_ref_counted_test
         f.unref()
         assertion.equal(to_high, uint32_2)
         assertion.equal(to_low, uint32_2)
+    End Sub
+
+    <test>
+    Private Shared Sub concurrent_ref_unref_events_alternate_strictly()
+        Dim state As Int32 = 0
+        Dim high_count As Int32 = 0
+        Dim low_count As Int32 = 0
+        Dim f As flip_events.ref_counted_flip_event = flip_events.ref_counted()(flip_event.events.of(
+            Sub()
+                assertion.equal(state, 0)
+                state = 1
+                high_count += 1
+            End Sub,
+            Sub()
+                assertion.equal(state, 1)
+                state = 0
+                low_count += 1
+            End Sub))
+        Const thread_count As Int32 = 4
+        Const iterations As Int32 = 1000
+        Dim threads(thread_count - 1) As Thread
+        For i As Int32 = 0 To thread_count - 1
+            threads(i) = New Thread(Sub()
+                                        For j As Int32 = 0 To iterations - 1
+                                            f.ref()
+                                            f.unref()
+                                        Next
+                                    End Sub)
+            threads(i).Start()
+        Next
+        For i As Int32 = 0 To thread_count - 1
+            threads(i).Join()
+        Next
+        assertion.equal(state, 0)
+        assertion.equal(high_count, low_count)
+        assertion.more(high_count, 0)
     End Sub
 
     Private Sub New()
