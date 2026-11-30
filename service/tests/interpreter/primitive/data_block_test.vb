@@ -4,10 +4,34 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.interpreter.primitive
 
 Namespace primitive
+    <test>
+    Public NotInheritable Class data_block_import_bounds_test
+        <test>
+        Private Shared Sub rejects_overflow_and_truncated_length_without_advancing_pos()
+            Dim overflow_bytes() As Byte = array_concat(uint32_bytes(max_uint32), New Byte() {1, 2})
+            Dim d As New data_block()
+            Dim p As UInt32 = uint32_0
+            assertion.is_false(d.import(overflow_bytes, p))
+            assertion.equal(p, uint32_0)
+
+            Dim truncated_bytes() As Byte = array_concat(New Byte() {9, 9},
+                                                         uint32_bytes(CUInt(10)),
+                                                         New Byte() {1, 2})
+            p = uint32_2
+            assertion.is_false(d.import(truncated_bytes, p))
+            assertion.equal(p, uint32_2)
+        End Sub
+
+        Private Sub New()
+        End Sub
+    End Class
+
     Public NotInheritable Class data_block_exportable_test
         Inherits exportable_test(Of data_block)
 

@@ -244,10 +244,11 @@ Namespace primitive
 
         Public Function import(ByVal i() As Byte, ByRef p As UInt32) As Boolean Implements exportable.import
             Dim l As UInt32 = 0
-            If bytes_uint32(i, l, p) AndAlso array_size(i) >= p + l Then
+            Dim q As UInt32 = p
+            If bytes_uint32(i, l, q) AndAlso l <= array_size(i) - q Then
                 ReDim buff(CInt(l) - 1)
-                arrays.copy(buff, uint32_0, i, p, l)
-                p += l
+                arrays.copy(buff, uint32_0, i, q, l)
+                p = q + l
                 Return True
             End If
             Return False
