@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.threadpool
 
 Partial Public NotInheritable Class callback_manager
@@ -53,25 +54,21 @@ Partial Public NotInheritable Class callback_manager
     End Function
 
     Public Function begin(ByVal action As callback_action) As Boolean
-        If action_not_valid(action) OrElse
-           current_pending_timeout() Then
-            Return False
-        Else
-            thread_pool.push(Sub()
-                                 work(action)
-                             End Sub)
-            Return True
-        End If
+        Return begin(action, npos)
     End Function
 
     Public Function begin(ByVal action As callback_action, ByVal timeout_ms As Int64) As Boolean
-        If Not begin(action) Then
+        If action_not_valid(action) OrElse
+           current_pending_timeout() Then
             Return False
         End If
         assert(Not action Is Nothing)
         If timeout_ms >= 0 Then
             action.set_timeout_ms(timeout_ms)
         End If
+        thread_pool.push(Sub()
+                             work(action)
+                         End Sub)
         Return True
     End Function
 End Class

@@ -78,3 +78,42 @@ Public NotInheritable Class callback_timeout_test
         End Function
     End Class
 End Class
+
+<attributes.test>
+Public NotInheritable Class callback_manager_begin_timeout_test
+    <attributes.test>
+    Private Shared Sub begin_sets_timeout_before_pushing_to_thread_pool()
+        assertion.is_false(callback_manager.global.begin(Nothing, 10))
+        Using New boost()
+            Const count As Int32 = 32
+            Dim cbs(count - 1) As callback_action
+            Dim check_counts(count - 1) As Int32
+            For i As Int32 = 0 To count - 1
+                Dim idx As Int32 = i
+                cbs(idx) = New callback_action(Function() As Boolean
+                                                   Return True
+                                               End Function,
+                                               Function() As Boolean
+                                                   check_counts(idx) += 1
+                                                   Return callback_action.check_stay
+                                               End Function,
+                                               Function() As Boolean
+                                                   Return True
+                                               End Function)
+                assertion.is_true(callback_manager.global.begin(cbs(idx), 0))
+            Next
+            For i As Int32 = 0 To count - 1
+                Dim idx As Int32 = i
+                assertion.is_true(timeslice_sleep_wait_until(Function() cbs(idx).finished(),
+                                                             seconds_to_milliseconds(10)))
+                assertion.equal(check_counts(idx), 1)
+                assertion.is_true(cbs(idx).begin_result().true_())
+                assertion.is_true(cbs(idx).check_result().false_())
+                assertion.is_true(cbs(idx).end_result().true_())
+            Next
+        End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
