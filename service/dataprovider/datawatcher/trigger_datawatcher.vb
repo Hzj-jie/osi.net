@@ -46,8 +46,7 @@ Public Class trigger_datawatcher
                                        End If
                                    End Function,
                                    Function() As Boolean
-                                       If inuse.in_use() Then
-                                           inuse.release()
+                                       If inuse.mark_not_in_use() Then
                                            Return goto_end()
                                        Else
                                            Return goto_begin()

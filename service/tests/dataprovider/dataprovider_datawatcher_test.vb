@@ -124,6 +124,65 @@ Public NotInheritable Class dataprovider_datawatcher_test
         assertion.is_true(consume_trigger(w))
     End Sub
 
+    <test>
+    Private Shared Sub trigger_datawatcher_concurrent_watch_does_not_double_release()
+        Dim r As New ref(Of singleentry)()
+        assertion.is_false(r.mark_not_in_use())
+        assertion.is_true(r.mark_in_use())
+        assertion.is_true(r.mark_not_in_use())
+        assertion.is_false(r.mark_not_in_use())
+
+        For iter As Int32 = 0 To 15
+            Dim w As New trigger_datawatcher(20)
+            Dim exp As expiration_controller.settable = expiration_controller.settable.[New]()
+            Dim ecs(7) As event_comb
+            For i As Int32 = 0 To ecs.Length - 1
+                ecs(i) = w.watch(exp)
+                assert_begin(ecs(i))
+            Next
+            assertion.is_true(sleep_wait_until(Function() As Boolean
+                                                   For i As Int32 = 0 To ecs.Length - 1
+                                                       If Not ecs(i).pending() Then
+                                                           Return False
+                                                       End If
+                                                   Next
+                                                   Return True
+                                               End Function,
+                                               1,
+                                               seconds_to_milliseconds(10)))
+            w.trigger()
+            assertion.is_true(sleep_wait_until(Function() As Boolean
+                                                   For i As Int32 = 0 To ecs.Length - 1
+                                                       If ecs(i).end() Then
+                                                           Return True
+                                                       End If
+                                                   Next
+                                                   Return False
+                                               End Function,
+                                               1,
+                                               seconds_to_milliseconds(10)))
+            exp.stop()
+            If assertion.is_true(sleep_wait_until(Function() As Boolean
+                                                      For i As Int32 = 0 To ecs.Length - 1
+                                                          If Not ecs(i).end() Then
+                                                              Return False
+                                                          End If
+                                                      Next
+                                                      Return True
+                                                  End Function,
+                                                  1,
+                                                  seconds_to_milliseconds(10))) Then
+                Dim succeeded As Int32 = 0
+                For i As Int32 = 0 To ecs.Length - 1
+                    If ecs(i).end_result() Then
+                        succeeded += 1
+                    End If
+                Next
+                assertion.equal(succeeded, 1)
+            End If
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

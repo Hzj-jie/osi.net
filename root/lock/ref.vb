@@ -68,8 +68,8 @@ Public Module _extension
         i.p.release()
     End Sub
 
-    <Extension()> Public Sub mark_not_in_use(ByVal i As ref(Of singleentry))
+    <Extension()> Public Function mark_not_in_use(ByVal i As ref(Of singleentry)) As Boolean
         assert(Not i Is Nothing)
-        i.p.mark_not_in_use()
-    End Sub
+        Return i.p.mark_not_in_use()
+    End Function
 End Module
