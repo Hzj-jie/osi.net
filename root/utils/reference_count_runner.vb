@@ -155,20 +155,24 @@ Public Class reference_count_runner(Of AUTO_MARK_STARTED As _boolean, AUTO_MARK_
         assert(_stopped.wait())
     End Sub
 
+    Private Sub unlocked_stop()
+        If Not _auto_mark_started Then
+            wait_for_start() ' Wait for last run to start
+        End If
+        b = 0
+        assert(_started.force_reset())
+        stop_process()
+        If Not _auto_mark_stopped Then
+            wait_for_stop()
+        End If
+    End Sub
+
     ' Returns true if this function call took effect.
     Public Function release() As Boolean
         l.wait()
         Try
             If b = 1 Then
-                If Not _auto_mark_started Then
-                    wait_for_start() ' Wait for last run to start
-                End If
-                b = 0
-                assert(_started.force_reset())
-                stop_process()
-                If Not _auto_mark_stopped Then
-                    wait_for_stop()
-                End If
+                unlocked_stop()
                 Return True
             Else
                 assert(b > 0)
@@ -195,10 +199,14 @@ Public Class reference_count_runner(Of AUTO_MARK_STARTED As _boolean, AUTO_MARK_
     End Sub
 
     Protected Overrides Sub disposer()
-        If binding() Then
-            b = 1
-            assert(release())
-        End If
+        l.wait()
+        Try
+            If b > 0 Then
+                unlocked_stop()
+            End If
+        Finally
+            l.release()
+        End Try
         _started.Close()
         _stopped.Close()
     End Sub
