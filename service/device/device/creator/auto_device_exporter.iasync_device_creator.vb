@@ -42,15 +42,18 @@ Partial Public MustInherit Class auto_device_exporter(Of T)
         ' Create the device and wait for its initialization.
         Protected Overrides Function create_device(ByVal p As ref(Of idevice(Of T))) As event_comb
             Dim ad As idevice(Of async_getter(Of T)) = Nothing
+            Dim ec As event_comb = Nothing
             Return New event_comb(Function() As Boolean
                                       If c.create(ad) AndAlso Not ad Is Nothing Then
                                           Dim ag As async_getter(Of T) = ad.get()
                                           If Not ag Is Nothing Then
-                                              Return waitfor(ag.get(DirectCast(Nothing, ref(Of T)))) AndAlso
-                                                     goto_next()
-                                          Else
-                                              Return False
+                                              ec = ag.get(DirectCast(Nothing, ref(Of T)))
+                                              If waitfor(ec) Then
+                                                  Return goto_next()
+                                              End If
                                           End If
+                                          ad.close()
+                                          Return False
                                       Else
                                           Return False
                                       End If
@@ -58,9 +61,13 @@ Partial Public MustInherit Class auto_device_exporter(Of T)
                                   Function() As Boolean
                                       assert(Not ad Is Nothing)
                                       Dim o As idevice(Of T) = Nothing
-                                      Return converter.adapt(ad, o) AndAlso
-                                             eva(p, o) AndAlso
-                                             goto_end()
+                                      If ec.end_result() AndAlso converter.adapt(ad, o) Then
+                                          Return eva(p, o) AndAlso
+                                                 goto_end()
+                                      Else
+                                          ad.close()
+                                          Return False
+                                      End If
                                   End Function)
         End Function
     End Class
