@@ -80,7 +80,7 @@ Partial Public Class sharedtransmitter(Of PORT_T, ADDRESS_T, COMPONENT_T, DATA_T
                                                      ByVal remote As const_pair(Of ADDRESS_T, PORT_T),
                                                      ByRef o As exclusive_sender) As Boolean
             o = create_sender(dev, remote)
-            Return True
+            Return Not o Is Nothing
         End Function
 
         Protected Overridable Function create_sender(ByVal id As PORT_T,
