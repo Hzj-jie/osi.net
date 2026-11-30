@@ -4,6 +4,7 @@ Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.template
 Imports osi.root.utt
+Imports osi.service.argument
 Imports osi.service.secure
 Imports osi.service.secure.sign
 
@@ -107,6 +108,55 @@ Public NotInheritable Class hasher_bounds_test
         assertion.is_false(md5_merge_hasher.concat.sign(Nothing, d, uint32_0, CUInt(2), o))
         assertion.is_true(md5_merge_hasher.concat.sign(k, d, uint32_0, uint32_0, o))
         assertion.is_true(isemptyarray(o))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<attributes.test>
+Public NotInheritable Class signer_constructor_resolve_test
+    Private Shared Function resolve_and_sign(ByVal args As String) As Byte()
+        Dim s As signer = Nothing
+        assertion.is_true(osi.service.device.constructor.resolve(New var(args), s))
+        assertion.is_not_null(s)
+        Dim k() As Byte = {1, 2, 3, 4}
+        Dim d() As Byte = {5, 6, 7, 8, 9}
+        Dim o() As Byte = Nothing
+        assertion.is_true(s.sign(k, d, o))
+        assertion.is_false(isemptyarray(o))
+        Return o
+    End Function
+
+    <attributes.test>
+    Private Shared Sub resolve_all_signer_families()
+        Dim hmac_sha256_sig() As Byte = resolve_and_sign("--type=hmac_sha256")
+        assertion.equal(array_size(hmac_sha256_sig), CUInt(32))
+
+        Dim hmac_md5_sig() As Byte = resolve_and_sign("--type=hmac_md5")
+        assertion.equal(array_size(hmac_md5_sig), CUInt(16))
+
+        Dim md5_concat() As Byte = resolve_and_sign("--type=md5")
+        Dim md5_ring() As Byte = resolve_and_sign("--type=md5 --merger=ring")
+        Dim md5_xor() As Byte = resolve_and_sign("--type=md5 --merger=xor")
+        assertion.equal(array_size(md5_concat), CUInt(16))
+        assertion.equal(array_size(md5_ring), CUInt(16))
+        assertion.equal(array_size(md5_xor), CUInt(16))
+        assertion.array_not_equal(md5_concat, md5_ring)
+        assertion.array_not_equal(md5_concat, md5_xor)
+
+        Dim sha256_concat() As Byte = resolve_and_sign("--type=sha256")
+        Dim sha256_ring() As Byte = resolve_and_sign("--type=sha256 --merger=ring")
+        Dim sha256_xor() As Byte = resolve_and_sign("--type=sha256 --merger=xor")
+        assertion.equal(array_size(sha256_concat), CUInt(32))
+        assertion.equal(array_size(sha256_ring), CUInt(32))
+        assertion.equal(array_size(sha256_xor), CUInt(32))
+        assertion.array_not_equal(sha256_concat, sha256_ring)
+        assertion.array_not_equal(sha256_concat, sha256_xor)
+
+        resolve_and_sign("--type=bypass")
+        resolve_and_sign("--type=xor")
+        resolve_and_sign("--type=ring")
     End Sub
 
     Private Sub New()

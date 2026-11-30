@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Security.Cryptography
 Imports osi.root.template
 Imports osi.root.connector
@@ -30,12 +34,12 @@ Namespace sign
             End If
             assert(Not h Is Nothing)
             h.Key() = key
-            Return h.ComputeHash(i, offset, count)
+            Return h.ComputeHash(i, CInt(offset), CInt(count))
         End Function
 
         Public Shared Sub register(ByVal type As String)
             assert(constructor.register(type,
-                                        Function(v As var) As hasher
+                                        Function(v As var) As signer
                                             Return instance
                                         End Function))
         End Sub

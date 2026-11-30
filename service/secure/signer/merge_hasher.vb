@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.template
 Imports osi.root.delegates
 Imports osi.root.constants
@@ -43,7 +47,7 @@ Namespace sign
             Select Case m
                 Case merge_method.concat
                     Dim b() As Byte = Nothing
-                    ReDim b(array_size(key) + count - uint32_1)
+                    ReDim b(CInt(array_size(key) + count - uint32_1))
                     arrays.copy(b, key)
                     arrays.copy(b, array_size(key), i, offset, count)
                     Return b
@@ -88,8 +92,14 @@ Namespace sign
 
         Public Shared Sub register(ByVal type As String)
             assert(constructor.register(type,
-                                        Function(v As var, ByRef o As hasher) As Boolean
-                                            Return create(v, o)
+                                        Function(v As var, ByRef o As signer) As Boolean
+                                            Dim r As merge_hasher(Of _New) = Nothing
+                                            If create(v, r) Then
+                                                o = r
+                                                Return True
+                                            Else
+                                                Return False
+                                            End If
                                         End Function))
         End Sub
     End Class
