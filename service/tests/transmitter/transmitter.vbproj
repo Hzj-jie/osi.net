@@ -71,6 +71,7 @@
     <Compile Include="mock\mock_flow_dev.vb" />
     <Compile Include="mock\mock_stream.vb" />
     <Compile Include="mock_dev_int_test.vb" />
+    <Compile Include="receive_end_result_test.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="My Project\Application.Designer.vb">
       <AutoGen>True</AutoGen>

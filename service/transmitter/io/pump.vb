@@ -86,7 +86,8 @@ Public Module _pump
                               End Function,
                               Function() As Boolean
                                   Dim r As T = Nothing
-                                  Return string_serializer.from_str(+p, r) AndAlso
+                                  Return ec.end_result() AndAlso
+                                         string_serializer.from_str(+p, r) AndAlso
                                          eva(o, r) AndAlso
                                          goto_end()
                               End Function)

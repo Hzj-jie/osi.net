@@ -43,7 +43,8 @@ Public Class block_dev_T_adapter(Of T)
                               End Function,
                               Function() As Boolean
                                   Dim r As T = Nothing
-                                  Return bytes_serializer.from_bytes(+p, r) AndAlso
+                                  Return ec.end_result() AndAlso
+                                         bytes_serializer.from_bytes(+p, r) AndAlso
                                          eva(o, r) AndAlso
                                          goto_end()
                               End Function)
