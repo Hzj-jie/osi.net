@@ -216,10 +216,11 @@ Public NotInheritable Class atomic
     Public Shared Function set_if_nothing(Of T As Class)(ByRef i As T,
                                                          ByVal n As T,
                                                          Optional ByVal destroy As Action(Of T) = Nothing) As Boolean
-        If Not read(i) Is Nothing OrElse n Is Nothing Then
+        If n Is Nothing Then
             Return False
         End If
-        If Interlocked.CompareExchange(i, n, Nothing) Is Nothing Then
+        If read(i) Is Nothing AndAlso
+           Interlocked.CompareExchange(i, n, Nothing) Is Nothing Then
             Return True
         End If
         If Not destroy Is Nothing Then

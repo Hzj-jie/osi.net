@@ -118,6 +118,66 @@ Public NotInheritable Class atomic_ops_test
         assertion.equal(below_max, max_int32)
     End Sub
 
+    <test>
+    Private Shared Sub set_if_nothing_destroys_rejected_candidates()
+        Dim target As Object = Nothing
+        Dim destroyed As New atomic_int()
+        Dim last_destroyed As Object = Nothing
+        Dim destroy_cb As Action(Of Object) = Sub(ByVal o As Object)
+                                                  destroyed.increment()
+                                                  last_destroyed = o
+                                              End Sub
+
+        assertion.is_false(atomic.set_if_nothing(target, DirectCast(Nothing, Object), destroy_cb))
+        assertion.equal(+destroyed, 0)
+        assertion.is_null(target)
+
+        Dim first As New Object()
+        assertion.is_true(atomic.set_if_nothing(target, first, destroy_cb))
+        assertion.reference_equal(target, first)
+        assertion.equal(+destroyed, 0)
+
+        Dim second As New Object()
+        assertion.is_false(atomic.set_if_nothing(target, second, destroy_cb))
+        assertion.reference_equal(target, first)
+        assertion.equal(+destroyed, 1)
+        assertion.reference_equal(last_destroyed, second)
+
+        assertion.is_false(atomic.set_if_nothing(target, DirectCast(Nothing, Object), destroy_cb))
+        assertion.equal(+destroyed, 1)
+
+        ' Under contention, exactly one candidate wins and all losing candidates are destroyed.
+        Const thread_count As Int32 = 8
+        For round As Int32 = 0 To 99
+            Dim slot As Object = Nothing
+            Dim wins As New atomic_int()
+            Dim round_destroyed As New atomic_int()
+            Dim threads(thread_count - 1) As Thread
+            Dim start_barrier As New Barrier(thread_count)
+            For t As Int32 = 0 To thread_count - 1
+                threads(t) = New Thread(Sub()
+                                            Dim candidate As New Object()
+                                            start_barrier.SignalAndWait()
+                                            If atomic.set_if_nothing(slot,
+                                                                     candidate,
+                                                                     Sub(ByVal lost As Object)
+                                                                         assertion.reference_equal(lost, candidate)
+                                                                         round_destroyed.increment()
+                                                                     End Sub) Then
+                                                wins.increment()
+                                            End If
+                                        End Sub)
+                threads(t).Start()
+            Next
+            For Each th As Thread In threads
+                th.Join()
+            Next
+            assertion.is_not_null(slot)
+            assertion.equal(+wins, 1)
+            assertion.equal(+round_destroyed, thread_count - 1)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
