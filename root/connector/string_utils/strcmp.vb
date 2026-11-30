@@ -84,7 +84,7 @@ Public Module _strcmp
                                          ByVal start2 As UInt32,
                                          ByVal len2 As UInt32,
                                          Optional ByVal case_sensitive As Boolean = True) As Int32
-        Return strcmp(strmid(s1, start1, len1), uint32_0, s2, start2, len2, case_sensitive)
+        Return strcmp(strmid(s1, start1, len1), strmid(s2, start2, len2), case_sensitive)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -162,6 +162,9 @@ Public Module _strcmp
     <Extension()> Public Function strendwith(ByVal s1 As String,
                                              ByVal s2 As String,
                                              Optional ByVal case_sensitive As Boolean = True) As Boolean
+        If strlen(s1) < strlen(s2) Then
+            Return False
+        End If
         Return strsame(s1, strlen(s1) - strlen(s2), s2, uint32_0, strlen(s2), case_sensitive)
     End Function
 
