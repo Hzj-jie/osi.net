@@ -44,7 +44,7 @@ Public Module _substring
             End If
             Return s.Substring(0, CInt(len))
         End If
-        If len = max_uint32 OrElse len + start >= s.Length() Then
+        If len >= CUInt(s.Length()) - start Then
             Return s.Substring(CInt(start))
         End If
         Return s.Substring(CInt(start), CInt(len))
@@ -59,7 +59,7 @@ Public Module _substring
         If len = 0 Then
             Return ""
         End If
-        If len = max_uint32 OrElse len + start >= s.Length() Then
+        If len >= CUInt(s.Length()) - start Then
             Return s.ToString(CInt(start), s.Length() - CInt(start))
         End If
         Return s.ToString(CInt(start), CInt(len))
