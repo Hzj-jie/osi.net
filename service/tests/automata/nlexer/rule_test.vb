@@ -91,6 +91,15 @@ Namespace nlexer
             assertions.of(r.match("d")).has_value(0)
         End Sub
 
+        <test>
+        Private Shared Sub empty_or_null_rule_returns_false()
+            Dim r As rule = Nothing
+            assertion.is_false(rule.of("", r))
+            assertion.is_null(r)
+            assertion.is_false(rule.of(Nothing, r))
+            assertion.is_null(r)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

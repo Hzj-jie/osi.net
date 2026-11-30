@@ -51,6 +51,9 @@ Partial Public NotInheritable Class nlexer
 
         ' Process abc[d,e|f]+
         Public Shared Function [of](ByVal s As String, ByRef o As rule) As Boolean
+            If s.null_or_empty() Then
+                Return False
+            End If
             Dim ms As New vector(Of matcher)()
             Dim i As UInt32 = 0
             While i < strlen(s)
