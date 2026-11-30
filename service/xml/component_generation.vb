@@ -151,6 +151,9 @@ Public Module _component_generation
     End Function
 
     Public Function create_loosen_comment(ByVal i As String, ByRef o As String) As Boolean
+        If i.null_or_empty() Then
+            Return False
+        End If
         Return create_comment(i.Replace(invalid_comment_text, invalid_comment_text_replacement), o)
     End Function
 
@@ -178,6 +181,9 @@ Public Module _component_generation
     End Function
 
     Public Function create_loosen_cdata(ByVal i As String, ByRef o As String) As Boolean
+        If i.null_or_empty() Then
+            Return False
+        End If
         Return create_cdata(i.Replace(invalid_cdata_text, invalid_cdata_text_replacement), o)
     End Function
 

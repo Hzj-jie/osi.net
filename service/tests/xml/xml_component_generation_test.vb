@@ -21,6 +21,34 @@ Public Class xml_component_generation_test
         assertion.is_true(strsame(create_text("<a b c>"), "&lt;a b c&gt;"))
         assertion.is_true(strsame(create_loosen_comment("<abc>--<bcd>"), "<!--<abc>- - <bcd>-->"))
         assertion.is_true(strsame(create_loosen_cdata("<abc>&&]]>.."), "<![CDATA[<abc>&&] ]>..]]>"))
+
+        Dim o As String = Nothing
+        assertion.is_false(create_comment(Nothing, o))
+        assertion.is_false(create_comment("", o))
+        assertion.is_false(create_comment("a--b", o))
+        assertion.is_true(create_comment("hello", o))
+        assertion.equal(o, "<!--hello-->")
+
+        assertion.is_false(create_loosen_comment(Nothing, o))
+        assertion.is_false(create_loosen_comment("", o))
+        assertion.is_true(create_loosen_comment("hello", o))
+        assertion.equal(o, "<!--hello-->")
+        assertion.is_true(create_loosen_comment("<abc>--<bcd>", o))
+        assertion.equal(o, "<!--<abc>- - <bcd>-->")
+
+        assertion.is_false(create_cdata(Nothing, o))
+        assertion.is_false(create_cdata("", o))
+        assertion.is_false(create_cdata("a]]>b", o))
+        assertion.is_true(create_cdata("hello", o))
+        assertion.equal(o, "<![CDATA[hello]]>")
+
+        assertion.is_false(create_loosen_cdata(Nothing, o))
+        assertion.is_false(create_loosen_cdata("", o))
+        assertion.is_true(create_loosen_cdata("hello", o))
+        assertion.equal(o, "<![CDATA[hello]]>")
+        assertion.is_true(create_loosen_cdata("<abc>&&]]>..", o))
+        assertion.equal(o, "<![CDATA[<abc>&&] ]>..]]>")
+
         Return True
     End Function
 End Class
