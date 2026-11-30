@@ -450,7 +450,12 @@ Public Module _strsplit
     End Function
 
     <Extension()> Public Function split_from(ByRef o As vector(Of String), ByVal s As String) As Boolean
-        Return strsplit(s, o)
+        Dim r As vector(Of String) = Nothing
+        If Not strsplit(s, r) OrElse r.empty() Then
+            Return False
+        End If
+        o = r
+        Return True
     End Function
 
     <Extension()> Public Function split_from_or_null(ByRef o As vector(Of String),
@@ -463,7 +468,7 @@ Public Module _strsplit
 
     <Extension()> Public Function split_from(Of T)(ByRef o As vector(Of T), ByVal s As String) As Boolean
         Dim r As vector(Of String) = Nothing
-        If Not strsplit(s, r) Then
+        If Not split_from(r, s) Then
             Return False
         End If
         o.renew()

@@ -8,6 +8,7 @@ Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 
 Public NotInheritable Class strsplit_test
     Inherits [case]
@@ -291,4 +292,38 @@ Public NotInheritable Class strsplit_test
         Return run_predefined_cases() AndAlso
                run_random_cases()
     End Function
+End Class
+
+<test>
+Public NotInheritable Class split_from_test
+    <test>
+    Private Shared Sub rejects_empty_whitespace_and_empty_quote_inputs()
+        Dim invalid_inputs() As String = {Nothing, "", "   ", vbTab + "  ", """"""}
+        For Each s As String In invalid_inputs
+            Dim orig_s As vector(Of String) = vector.emplace_of("keep")
+            Dim out_s As vector(Of String) = orig_s
+            assertion.is_false(out_s.split_from(s))
+            assertion.reference_equal(out_s, orig_s)
+            assertion.array_equal(+out_s, {"keep"})
+            assertion.is_null(out_s.split_from_or_null(s))
+
+            Dim orig_i As vector(Of Int32) = vector.emplace_of(42)
+            Dim out_i As vector(Of Int32) = orig_i
+            assertion.is_false(out_i.split_from(s))
+            assertion.reference_equal(out_i, orig_i)
+            assertion.array_equal(+out_i, {42})
+            assertion.is_null(out_i.split_from_or_null(s))
+        Next
+
+        Dim ok_s As vector(Of String) = Nothing
+        assertion.is_true(ok_s.split_from("a ""b c"""))
+        assertion.array_equal(+ok_s, {"a", "b c"})
+
+        Dim ok_i As vector(Of Int32) = Nothing
+        assertion.is_true(ok_i.split_from("1 2 3"))
+        assertion.array_equal(+ok_i, {1, 2, 3})
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
