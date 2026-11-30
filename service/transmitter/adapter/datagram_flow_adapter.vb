@@ -38,6 +38,11 @@ Public Class datagram_flow_adapter
 
     Public Function sense(ByVal pending As ref(Of Boolean),
                           ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+        If pump.pending() Then
+            Return sync_async(Sub()
+                                  eva(pending, True)
+                              End Sub)
+        End If
         Return underlying_device.sense(pending, timeout_ms)
     End Function
 End Class

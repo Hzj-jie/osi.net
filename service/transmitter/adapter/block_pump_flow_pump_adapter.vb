@@ -22,6 +22,10 @@ Public Class block_pump_flow_pump_adapter
         Me.buffered = Nothing
     End Sub
 
+    Public Function pending() As Boolean
+        Return Not buffered Is Nothing
+    End Function
+
     Private Function receive_from_buffer(ByVal buff() As Byte,
                                          ByVal offset As UInt32,
                                          ByVal count As UInt32,
