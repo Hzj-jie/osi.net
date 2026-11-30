@@ -267,12 +267,13 @@ Partial Public Class redundance_distributor
                                   ss = New vector(Of stringtrie(Of Boolean))()
                                   For i As Int32 = 0 To array_size(ecs) - 1
                                       If ecs(i).end_result() AndAlso Not (+(nr(i))) Is Nothing Then
-                                          Dim j As Int32 = i
-                                          ss.emplace_back(New stringtrie(Of Boolean)())
+                                          Dim t As New stringtrie(Of Boolean)()
+                                          Dim keys As vector(Of String) = +(nr(i))
+                                          ss.emplace_back(t)
                                           tecs.emplace_back(sync_async(
                                                 Sub()
-                                                    For k As Int32 = 0 To (+(nr(j))).size() - 1
-                                                        assert(ss(j).insert((+(nr(j)))(k), True) <> ss(j).end())
+                                                    For k As Int32 = 0 To keys.size() - 1
+                                                        assert(t.insert(keys(k), True) <> t.end())
                                                     Next
                                                 End Sub))
                                       End If
