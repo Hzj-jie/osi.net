@@ -95,29 +95,28 @@ Partial Public NotInheritable Class free_cluster
         Dim ec As event_comb = Nothing
         Dim h As cluster = Nothing
         Return New event_comb(Function() As Boolean
-                                  If isemptyarray(buff) Then
-                                      Return eva(result, True) AndAlso
-                                             goto_end()
-                                  Else
-                                      If head_cluster(id, h) Then
-                                          cs = New vector(Of cluster)()
-                                          chained_clusters(h, cs)
-                                          assert(Not cs.empty())
-                                          h = cs(cs.size() - uint32_1)
-                                          cs.clear()
-                                          offsets = New vector(Of UInt64)()
-                                          hr = h.remain_bytes()
-                                          If hr < array_size(buff) Then
-                                              ec = free_clusters(array_size(buff) - hr, cs, offsets)
-                                              Return waitfor(ec) AndAlso
-                                                     goto_next()
-                                          Else
-                                              Return goto_next()
-                                          End If
-                                      Else
-                                          Return eva(result, False) AndAlso
+                                  If head_cluster(id, h) Then
+                                      If isemptyarray(buff) Then
+                                          Return eva(result, True) AndAlso
                                                  goto_end()
                                       End If
+                                      cs = New vector(Of cluster)()
+                                      chained_clusters(h, cs)
+                                      assert(Not cs.empty())
+                                      h = cs(cs.size() - uint32_1)
+                                      cs.clear()
+                                      offsets = New vector(Of UInt64)()
+                                      hr = h.remain_bytes()
+                                      If hr < array_size(buff) Then
+                                          ec = free_clusters(array_size(buff) - hr, cs, offsets)
+                                          Return waitfor(ec) AndAlso
+                                                 goto_next()
+                                      Else
+                                          Return goto_next()
+                                      End If
+                                  Else
+                                      Return eva(result, False) AndAlso
+                                             goto_end()
                                   End If
                               End Function,
                               Function() As Boolean

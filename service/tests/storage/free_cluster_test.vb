@@ -289,4 +289,30 @@ Public NotInheritable Class cluster_data_test
                                                         Return goto_end()
                                                     End Function)))
     End Sub
+
+    <test>
+    Private Shared Sub append_empty_buffer_checks_head_cluster()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim fc As New ref(Of free_cluster)()
+        Dim id As New ref(Of Int64)()
+        Dim r As New ref(Of Boolean)()
+        assertion.is_true(async_sync(free_cluster.ctor(fc, vd)))
+        assertion.is_not_null(+fc)
+
+        assertion.is_true(async_sync((+fc).append(999, Nothing, r)))
+        assertion.is_false(+r)
+        assertion.is_true(async_sync((+fc).append(999, New Byte() {}, r)))
+        assertion.is_false(+r)
+
+        assertion.is_true(async_sync((+fc).alloc(16, id)))
+        assertion.is_true(async_sync((+fc).append(+id, Nothing, r)))
+        assertion.is_true(+r)
+        assertion.is_true(async_sync((+fc).append(+id, New Byte() {}, r)))
+        assertion.is_true(+r)
+
+        assertion.is_true(async_sync((+fc).delete(+id, r)))
+        assertion.is_true(+r)
+        assertion.is_true(async_sync((+fc).append(+id, New Byte() {}, r)))
+        assertion.is_false(+r)
+    End Sub
 End Class
