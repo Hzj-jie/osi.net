@@ -1,4 +1,5 @@
 
+Imports System.Threading
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.formation
@@ -272,11 +273,136 @@ Public Class wrapper_test
         Return True
     End Function
 
+    Private Interface mt_int
+    End Interface
+
+    Private Class mt_impl
+        Implements mt_int
+    End Class
+
+    Private Shared Function erase_and_empty_case() As Boolean
+        osi.service.device.wrapper(Of slot_int).clear()
+        Try
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).empty())
+
+            Dim g1 As UInt32 = uint32_0
+            Dim g2 As UInt32 = uint32_0
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              Function(v As var, i As slot_int) As slot_int
+                                  Return i
+                              End Function,
+                              g1))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              Function(v As var, i As slot_int) As slot_int
+                                  Return i
+                              End Function,
+                              g2))
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).empty())
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).erase(max_uint32))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).erase(g1))
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).erase(g1))
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).empty())
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).erase(g2))
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).erase(g2))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).empty())
+
+            Dim t As String = guid_str()
+            Dim t1 As UInt32 = uint32_0
+            Dim t2 As UInt32 = uint32_0
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              t,
+                              Function(v As var, i As slot_int) As slot_int
+                                  Return i
+                              End Function,
+                              t1))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              t,
+                              Function(v As var, i As slot_int) As slot_int
+                                  Return i
+                              End Function,
+                              t2))
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).empty())
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).erase(t, max_uint32))
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).erase(guid_str(), uint32_0))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).erase(t, t1))
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).erase(t, t1))
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).empty())
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).erase(t, t2))
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).erase(t, t2))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).empty())
+        Finally
+            osi.service.device.wrapper(Of slot_int).clear()
+        End Try
+        Return True
+    End Function
+
+    Private Shared Function concurrent_register_erase_wrap_case() As Boolean
+        osi.service.device.wrapper(Of mt_int).clear()
+        Try
+            Const thread_count As Int32 = 4
+            Const iterations As Int32 = 200
+            Dim shared_type As String = guid_str()
+            Dim threads(thread_count - 1) As Thread
+            For tid As Int32 = 0 To thread_count - 1
+                Dim worker_id As Int32 = tid
+                threads(tid) = New Thread(Sub()
+                                              Dim own_type As String = strcat("mt_type_", worker_id)
+                                              Dim v_own As New var(strcat("--wrapper=", own_type))
+                                              Dim v_shared As New var(strcat("--wrapper=", shared_type))
+                                              Dim v_global As New var()
+                                              Dim base_obj As mt_int = New mt_impl()
+                                              For iter As Int32 = 0 To iterations - 1
+                                                  Dim g_idx As UInt32 = uint32_0
+                                                  Dim s_idx As UInt32 = uint32_0
+                                                  Dim o_idx As UInt32 = uint32_0
+                                                  assertion.is_true(osi.service.device.wrapper(Of mt_int).register(
+                                                                    Function(v As var, i As mt_int) As mt_int
+                                                                        Return i
+                                                                    End Function,
+                                                                    g_idx))
+                                                  assertion.is_true(osi.service.device.wrapper(Of mt_int).register(
+                                                                    shared_type,
+                                                                    Function(v As var, i As mt_int) As mt_int
+                                                                        Return i
+                                                                    End Function,
+                                                                    s_idx))
+                                                  assertion.is_true(osi.service.device.wrapper(Of mt_int).register(
+                                                                    own_type,
+                                                                    Function(v As var, i As mt_int) As mt_int
+                                                                        Return i
+                                                                    End Function,
+                                                                    o_idx))
+                                                  Dim r As mt_int = Nothing
+                                                  assertion.is_true(osi.service.device.wrapper(Of mt_int).wrap(v_own, base_obj, r))
+                                                  assertion.reference_equal(r, base_obj)
+                                                  assertion.is_true(osi.service.device.wrapper(Of mt_int).wrap(v_shared, base_obj, r))
+                                                  assertion.reference_equal(r, base_obj)
+                                                  assertion.is_true(osi.service.device.wrapper(Of mt_int).wrap(v_global, base_obj, r))
+                                                  assertion.reference_equal(r, base_obj)
+                                                  assertion.is_true(osi.service.device.wrapper(Of mt_int).erase(own_type, o_idx))
+                                                  assertion.is_true(osi.service.device.wrapper(Of mt_int).erase(shared_type, s_idx))
+                                                  assertion.is_true(osi.service.device.wrapper(Of mt_int).erase(g_idx))
+                                              Next
+                                          End Sub)
+                threads(tid).Start()
+            Next
+            For tid As Int32 = 0 To thread_count - 1
+                threads(tid).Join()
+            Next
+            assertion.is_true(osi.service.device.wrapper(Of mt_int).empty())
+        Finally
+            osi.service.device.wrapper(Of mt_int).clear()
+        End Try
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return global_wrap_case() AndAlso
                typed_wrap_case() AndAlso
                erased_slot_case() AndAlso
-               typed_wrapper_failure_case()
+               typed_wrapper_failure_case() AndAlso
+               erase_and_empty_case() AndAlso
+               concurrent_register_erase_wrap_case()
     End Function
 
     Public Overrides Function finish() As Boolean
