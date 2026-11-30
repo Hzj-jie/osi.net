@@ -11,9 +11,9 @@ Public NotInheritable Class failure_case
     Inherits [case]
 
 #If TODO Then
-    Public Const expected_failure_count As Int32 = 28
+    Public Const expected_failure_count As Int32 = 29
 #Else
-    Public Const expected_failure_count As Int32 = 25
+    Public Const expected_failure_count As Int32 = 26
 #End If
 
     ' TODO: Test expectation.
@@ -89,6 +89,9 @@ Public NotInheritable Class failure_case
 #End If
             assertion.happening_in(Function() False, 1)
             assertion.not_happening_in(Function() True, 1)
+            assertion.is_false(assertion.death(Sub()
+                                               End Sub))
+            report_self_health_failure(expected_failure_count - 1, "assertion.death(no failure)")
         End If
 
         assertion.is_true(True)
@@ -117,6 +120,21 @@ Public NotInheritable Class failure_case
         End Using
         assertion.happening_in(Function() True, 1)
         assertion.not_happening_in(Function() False, 1)
+        assertion.is_true(assertion.death(Sub()
+                                              assert(False)
+                                          End Sub))
+        assertion.is_true(assertion.death(Sub()
+                                              assert(False, "outer")
+                                          End Sub,
+                                          Sub(ByVal msg As String)
+                                              assertion.str_contains(msg, "outer")
+                                              assertion.is_true(assertion.death(Sub()
+                                                                                    assert(False, "inner")
+                                                                                End Sub,
+                                                                                Sub(ByVal inner_msg As String)
+                                                                                    assertion.str_contains(inner_msg, "inner")
+                                                                                End Sub))
+                                          End Sub))
 
         Return Not selfhealth.in_stage()
     End Function

@@ -269,7 +269,6 @@ Partial Public Class check(Of IS_TRUE_FUNC As __void(Of Boolean, Object()))
                                  End Sub,
                                  Sub(ByVal msg As String)
                                      check_exception(msg)
-                                     r = False
                                  End Sub)
         Return r
     End Function

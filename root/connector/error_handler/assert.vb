@@ -52,6 +52,7 @@ Public Module _assert
         Try
             d()
         Catch ex As assertion_break
+            ignore_assertion_failure = False
             check_exception(ex.Message())
             Return
         Finally
