@@ -6,6 +6,7 @@ Option Strict On
 Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -51,6 +52,26 @@ Public NotInheritable Class config_streamreader_dataloader_test
                                         "k2=v2")
         assertion.equal(cfg("sec")("k1"), "v1")
         assertion.equal(cfg("sec")("k2"), "v2")
+    End Sub
+
+    <test>
+    Private Shared Sub unsupported_filter_type_clears_previous_filter()
+        Dim v001 As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(v001, "k", "001"))
+        Dim v1 As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(v1, "k", "1"))
+
+        Dim int_cfg As config = load_config("k=int",
+                                            "[sec]",
+                                            "val@k:1=matched")
+        assertion.equal(int_cfg("sec", v001)("val", v001), "matched")
+
+        Dim fallback_cfg As config = load_config("k=int",
+                                                 "k=unsupported-filter-type",
+                                                 "[sec]",
+                                                 "val@k:1=matched")
+        assertion.equal(fallback_cfg("sec", v001)("val", v001), default_str)
+        assertion.equal(fallback_cfg("sec", v1)("val", v1), "matched")
     End Sub
 
     Private Sub New()

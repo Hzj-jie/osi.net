@@ -77,9 +77,9 @@ Public NotInheritable Class filter_selector
     End Sub
 
     Public Sub [set](ByVal name As String, ByVal [type] As String)
-        Dim c As Func(Of String, ifilter) = Nothing
         Dim i As map(Of String, Func(Of String, ifilter)).iterator = types.find([type])
         If i = types.end() Then
+            m.erase(name)
             raise_error(error_type.warning,
                         "filter type ",
                         [type],
@@ -92,7 +92,6 @@ Public NotInheritable Class filter_selector
     End Sub
 
     Friend Function create(ByVal name As String, ByVal value As String) As ifilter
-        Dim c As Func(Of String, ifilter) = Nothing
         Dim i As map(Of String, Func(Of String, ifilter)).iterator = m.find(name)
         If i = m.end() Then
             Return [default](value)
