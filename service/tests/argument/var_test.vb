@@ -70,6 +70,34 @@ Public Class var_test
     End Sub
 
     <test>
+    Private Shared Sub bind_preserves_switcher_semantics()
+        Dim v As New var("~t -f")
+        assertion.is_true(v.bind("third", "flag"))
+        assertion.is_true(v.switch("third"))
+        assertion.is_null(v("third"))
+        Dim s As String = "stale"
+        assertion.is_true(v.value("third", s))
+        assertion.is_null(s)
+        assertion.is_true(v.switch("flag"))
+        assertion.is_null(v("flag"))
+
+        Dim v2 As New var("--a=1 ~ab")
+        assertion.is_true(v2.bind("abc"))
+        assertion.equal(v2("abc"), "1")
+        assertion.is_true(v2.bind("abc"))
+        assertion.is_true(v2.switch("abc"))
+        assertion.is_null(v2("abc"))
+
+        Dim v3 As New var("~a --ab=1")
+        assertion.is_true(v3.bind("abc"))
+        assertion.is_true(v3.switch("abc"))
+        assertion.is_null(v3("abc"))
+        assertion.is_true(v3.bind("abc"))
+        assertion.is_true(v3.switch("abc"))
+        assertion.is_null(v3("abc"))
+    End Sub
+
+    <test>
     Private Shared Sub cloneable()
         Dim v As New var("--f=second ~t -case some other values")
         assertion.equal(v("f"), "second")

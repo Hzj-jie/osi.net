@@ -14,10 +14,11 @@ Partial Public NotInheritable Class var
         Dim it As map(Of String, vector(Of String)).iterator = raw.begin()
         While it <> raw.end()
             If strsame(i, (+it).first, strlen((+it).first), c.case_sensitive) Then
-                If c.case_sensitive Then
-                    binded(i).push_back((+it).second)
-                Else
-                    binded(strtolower(i)).push_back((+it).second)
+                Dim k As String = If(c.case_sensitive, i, strtolower(i))
+                If (+it).second Is Nothing Then
+                    binded(k) = Nothing
+                ElseIf Not binded(k) Is Nothing Then
+                    binded(k).push_back((+it).second)
                 End If
                 raw.erase(it)
                 Return True
