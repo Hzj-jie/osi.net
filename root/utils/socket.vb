@@ -65,8 +65,11 @@ Public Module _socket
         If s Is Nothing Then
             Return False
         End If
+        Dim timeout_us As Int32 = If(timeout_ms < 0,
+                                     -1,
+                                     CInt(min(milliseconds_to_microseconds(timeout_ms), CLng(max_int32))))
         Try
-            Return s.Poll(CInt(milliseconds_to_microseconds(timeout_ms)), mode)
+            Return s.Poll(timeout_us, mode)
         Catch ex As Exception
             If network_trace Then
                 raise_error(error_type.warning,
