@@ -30,16 +30,16 @@ Public Module _equal
     Private NotInheritable Class equal_cache(Of T, T2)
         Private Shared ReadOnly f As _do_val_val_ref(Of T, T2, Boolean, Boolean) =
             Function() As _do_val_val_ref(Of T, T2, Boolean, Boolean)
-                If type_info(Of T, type_info_operators.implement, IEquatable(Of T2)).v Then
+                If type_info(Of T, type_info_operators.[is], IEquatable(Of T2)).v Then
                     Return always_succeed(AddressOf this_to_t2(Of T2))
                 End If
-                If type_info(Of T2, type_info_operators.implement, IEquatable(Of T)).v Then
+                If type_info(Of T2, type_info_operators.[is], IEquatable(Of T)).v Then
                     Return always_succeed(AddressOf that_to_t(Of T))
                 End If
-                If type_info(Of T, type_info_operators.implement, IEquatable(Of Object)).v Then
+                If type_info(Of T, type_info_operators.[is], IEquatable(Of Object)).v Then
                     Return always_succeed(AddressOf this_to_t2(Of Object))
                 End If
-                If type_info(Of T2, type_info_operators.implement, IEquatable(Of Object)).v Then
+                If type_info(Of T2, type_info_operators.[is], IEquatable(Of Object)).v Then
                     Return always_succeed(AddressOf that_to_t(Of Object))
                 End If
                 If type_info(Of T).is_object OrElse type_info(Of T2).is_object Then

@@ -128,10 +128,90 @@ Public Class equal_test
         Return True
     End Function
 
+    Private Interface iequatable_inf
+        Inherits IEquatable(Of iequatable_inf)
+
+        Function value() As Int32
+    End Interface
+
+    Private NotInheritable Class iequatable_inf_impl
+        Implements iequatable_inf
+
+        Private ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Function value() As Int32 Implements iequatable_inf.value
+            Return v
+        End Function
+
+        Public Overloads Function Equals(ByVal other As iequatable_inf) As Boolean _
+                                        Implements IEquatable(Of iequatable_inf).Equals
+            Return Not other Is Nothing AndAlso v = other.value()
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return False
+        End Function
+    End Class
+
+    Private Interface iequatable_obj_inf
+        Inherits IEquatable(Of Object)
+
+        Function value() As Int32
+    End Interface
+
+    Private NotInheritable Class iequatable_obj_impl
+        Implements iequatable_obj_inf
+
+        Private ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Function value() As Int32 Implements iequatable_obj_inf.value
+            Return v
+        End Function
+
+        Public Function eq_obj(ByVal obj As Object) As Boolean Implements IEquatable(Of Object).Equals
+            Dim other As iequatable_obj_inf = TryCast(obj, iequatable_obj_inf)
+            Return Not other Is Nothing AndAlso v = other.value()
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return False
+        End Function
+    End Class
+
+    Private Shared Function interface_iequatable_case() As Boolean
+        Dim a As iequatable_inf = New iequatable_inf_impl(7)
+        Dim b As iequatable_inf = New iequatable_inf_impl(7)
+        Dim c As iequatable_inf = New iequatable_inf_impl(8)
+        assertion.is_true(equal(a, b))
+        assertion.is_false(equal(a, c))
+
+        Dim ea As IEquatable(Of iequatable_inf) = a
+        assertion.is_true(equal(ea, b))
+        assertion.is_false(equal(ea, c))
+        assertion.is_true(equal(b, ea))
+        assertion.is_false(equal(c, ea))
+
+        Dim oa As iequatable_obj_inf = New iequatable_obj_impl(11)
+        Dim ob As iequatable_obj_inf = New iequatable_obj_impl(11)
+        Dim oc As iequatable_obj_inf = New iequatable_obj_impl(12)
+        assertion.is_true(equal(oa, ob))
+        assertion.is_false(equal(oa, oc))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_cases() AndAlso
                iequality_case() AndAlso
                object_equals_case() AndAlso
-               value_type_equals_case()
+               value_type_equals_case() AndAlso
+               interface_iequatable_case()
     End Function
 End Class
