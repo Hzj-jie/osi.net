@@ -96,7 +96,14 @@ Public Structure one_of(Of T1, T2)
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of one_of(Of T1, T2))().from(obj, False))
+        If obj Is Nothing Then
+            Return 1
+        End If
+        Dim other As one_of(Of T1, T2) = Nothing
+        If cast(Of one_of(Of T1, T2))().from(obj, other) Then
+            Return CompareTo(other)
+        End If
+        Return 1
     End Function
 
     Public Function CompareTo(ByVal other As one_of(Of T1, T2)) As Int32 _
@@ -105,7 +112,11 @@ Public Structure one_of(Of T1, T2)
     End Function
 
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
-        Return EqualsT(cast(Of one_of(Of T1, T2))().from(obj, False))
+        If obj Is Nothing Then
+            Return False
+        End If
+        Dim other As one_of(Of T1, T2) = Nothing
+        Return cast(Of one_of(Of T1, T2))().from(obj, other) AndAlso EqualsT(other)
     End Function
 
     Public Overrides Function GetHashCode() As Int32
