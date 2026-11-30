@@ -337,4 +337,47 @@ Namespace logic
             assertion.equal(e.get().access_as_uint32(data_ref.abs(1)), 7UI)
         End Sub
     End Class
+
+    Public NotInheritable Class import_executor_heap_callee_ref
+        Inherits import_executor_case
+
+        Public Sub New()
+            MyBase.New(
+                "type uint 4" + character.newline +
+                "callee_ref fn uint ( )" + character.newline +
+                "callee f1 uint ( ) {" + character.newline +
+                "  define v uint" + character.newline +
+                "  copy_const v i7" + character.newline +
+                "  return f1 v" + character.newline +
+                "}" + character.newline +
+                "callee f2 uint ( ) {" + character.newline +
+                "  define v uint" + character.newline +
+                "  copy_const v i11" + character.newline +
+                "  return f2 v" + character.newline +
+                "}" + character.newline +
+                "define len uint" + character.newline +
+                "copy_const len i2" + character.newline +
+                "define idx0 uint" + character.newline +
+                "copy_const idx0 i0" + character.newline +
+                "define idx1 uint" + character.newline +
+                "copy_const idx1 i1" + character.newline +
+                "define_heap ds fn len" + character.newline +
+                "define d fn" + character.newline +
+                "define out1 uint" + character.newline +
+                "define out2 uint" + character.newline +
+                "address_of ds[idx0] f1" + character.newline +
+                "address_of d f2" + character.newline +
+                "copy ds[idx1] d" + character.newline +
+                "copy d ds[idx0]" + character.newline +
+                "caller_ref d out1 ( )" + character.newline +
+                "copy d ds[idx1]" + character.newline +
+                "caller_ref d out2 ( )" + character.newline)
+        End Sub
+
+        Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
+            MyBase.check_result(e)
+            assertion.equal(e.get().access_as_uint32(data_ref.abs(5)), 7UI)
+            assertion.equal(e.get().access_as_uint32(data_ref.abs(6)), 11UI)
+        End Sub
+    End Class
 End Namespace

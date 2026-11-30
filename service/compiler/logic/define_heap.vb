@@ -29,16 +29,20 @@ Partial Public NotInheritable Class logic
 
         Private Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
             assert(Not o Is Nothing)
-            If Not scope.current().types().retrieve(type, Nothing) Then
-                errors.type_undefined(type, name)
-                Return False
+            Dim resolved_type As String = type
+            If Not scope.current().types().retrieve(resolved_type, Nothing) Then
+                If Not scope.current().anchor_refs().declared(resolved_type) Then
+                    errors.type_undefined(type, name)
+                    Return False
+                End If
+                resolved_type = scope.type_t.ptr_type
             End If
             Dim size As variable = Nothing
             If Not variable.of(Me.size, o, size) Then
                 Return False
             End If
             Dim offset As UInt64 = 0
-            If Not scope.current().variables().define(name, type, offset) Then
+            If Not scope.current().variables().define(name, resolved_type, offset) Then
                 Return False
             End If
             o.emplace_back(command_str(command.push))

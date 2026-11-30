@@ -75,6 +75,17 @@ Partial Public NotInheritable Class logic
                 Return s.ar.decl(type, return_type, parameters)
             End Function
 
+            Public Function declared(ByVal type As String) As Boolean
+                Dim s As scope = Me.s
+                While Not s Is Nothing
+                    If s.ar.find_decl(type, Nothing) Then
+                        Return True
+                    End If
+                    s = s.parent
+                End While
+                Return False
+            End Function
+
             Public Function define(ByVal type As String, ByVal name As String) As Boolean
                 Dim anchor As anchor_ref = Nothing
                 Dim s As scope = Me.s
