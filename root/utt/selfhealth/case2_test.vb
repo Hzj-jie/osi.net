@@ -184,6 +184,8 @@ Public Class case2_test
         Dim base_constructed As UInt32 = case2_case.constructed()
         Dim cases As vector(Of [case]) = case2.create(GetType(case2_case))
         assertion.equal(cases.size(), CUInt(3))
+        assertion.equal(cases(0).reserved_processors(), CShort(10))
+        assertion.equal(cases(1).reserved_processors(), CShort(5))
 
         assertion.is_true(cases(0).prepare())
         assertion.is_true(cases(0).run())

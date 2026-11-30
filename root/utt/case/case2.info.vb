@@ -57,7 +57,7 @@ Partial Public NotInheritable Class case2
                             i.command_line_specified OrElse j.command_line_specified,
                             i.flaky OrElse j.flaky,
                             i.has_reserved_processors OrElse j.has_reserved_processors,
-                            If(i.has_reserved_processors, i.reserved_processors, j.reserved_processors))
+                            If(j.has_reserved_processors, j.reserved_processors, i.reserved_processors))
         End Function
 
         Public Shared Function from(ByVal member As MemberInfo) As info
