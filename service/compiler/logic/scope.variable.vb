@@ -75,14 +75,20 @@ Partial Public NotInheritable Class logic
                 Return stack.size() + undefined
             End Function
 
-            Public Function define(ByVal name As String, ByVal type As String) As Boolean
+            Public Function define(ByVal name As String, ByVal type As String, ByRef offset As UInt64) As Boolean
                 assert(Not name.null_or_whitespace())
                 assert(Not type.null_or_whitespace())
                 If stack.find(name) <> stack.end() Then
                     errors.redefine(name, type, stack(name).type)
                     Return False
                 End If
-                Return assert(stack.emplace(name, New ref(size() + uint32_1, type)).second())
+                offset = size() + uint32_1
+                Return assert(stack.emplace(name, New ref(offset, type)).second())
+            End Function
+
+            Public Function define(ByVal name As String, ByVal type As String) As Boolean
+                Dim offset As UInt64 = 0
+                Return define(name, type, offset)
             End Function
 
             Public Function redefine(ByVal name As String, ByVal type As String) As Boolean
@@ -103,12 +109,17 @@ Partial Public NotInheritable Class logic
                 Me.s = s
             End Sub
 
+            Public Function define(ByVal name As String, ByVal type As String, ByRef offset As UInt64) As Boolean
+                Return s.v.define(name, type, offset)
+            End Function
+
             Public Function define(ByVal name As String, ByVal type As String) As Boolean
                 Return s.v.define(name, type)
             End Function
 
-            Public Function defined_in_current_scope(ByVal name As String) As Boolean
-                Return s.v.find(name, Nothing)
+            Public Function defined_in_current_scope(ByVal name As String, ByVal offset As UInt64) As Boolean
+                Dim r As ref = Nothing
+                Return s.v.find(name, r) AndAlso r.offset = offset
             End Function
 
             Public Function undefine(ByVal name As String) As Boolean

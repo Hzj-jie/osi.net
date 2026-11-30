@@ -214,6 +214,66 @@ Namespace logic
             assertion.is_true(e.access_as_bool(data_ref.abs(11)))
         End Sub
 
+        <test>
+        Private Shared Sub undefine_heap_then_redeclare_preserves_transferred_block()
+            Dim code_stack_redeclare As String = make_case(
+                "type int 4",
+                "define len int",
+                "copy_const len i2",
+                "define idx int",
+                "copy_const idx i0",
+                "define outer int",
+                "define read_back int",
+                "start_scope {",
+                "define_heap a int len",
+                "copy_const a[idx] i123",
+                "copy outer a",
+                "undefine a",
+                "define a int",
+                "copy_const a i456",
+                "}",
+                "copy read_back outer[idx]",
+                "dealloc_heap outer")
+            Dim e1 As executor = Nothing
+            If assertion.is_true(New importer().import(code_stack_redeclare, e1)) AndAlso
+               assertion.is_not_null(e1) Then
+                e1.execute()
+                assertion.is_false(e1.halt(), lazier.of(AddressOf e1.halt_error))
+                assertion.array_equal(+e1.access(data_ref.abs(3)), int32_bytes(123))
+            End If
+
+            Dim code_heap_redeclare As String = make_case(
+                "type int 4",
+                "define len int",
+                "copy_const len i2",
+                "define idx int",
+                "copy_const idx i0",
+                "define outer int",
+                "define read_back int",
+                "start_scope {",
+                "define_heap a int len",
+                "copy_const a[idx] i789",
+                "copy outer a",
+                "undefine a",
+                "define_heap a int len",
+                "copy_const a[idx] i321",
+                "}",
+                "copy read_back outer[idx]",
+                "dealloc_heap outer")
+            Dim e2 As executor = Nothing
+            If assertion.is_true(New importer().import(code_heap_redeclare, e2)) AndAlso
+               assertion.is_not_null(e2) Then
+                e2.execute()
+                assertion.is_false(e2.halt(), lazier.of(AddressOf e2.halt_error))
+                assertion.array_equal(+e2.access(data_ref.abs(3)), int32_bytes(789))
+                assertion.equal(assertion.catch_thrown(Of executor_stop_error)(
+                                    Sub()
+                                        direct_cast(Of simulator)(e2).access_heap(CULng(1) << 32)
+                                    End Sub).error_type,
+                                executor.error_type.heap_access_out_of_boundary)
+            End If
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

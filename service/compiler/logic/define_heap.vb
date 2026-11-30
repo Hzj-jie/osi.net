@@ -37,13 +37,14 @@ Partial Public NotInheritable Class logic
             If Not variable.of(Me.size, o, size) Then
                 Return False
             End If
-            If Not scope.current().variables().define(name, type) Then
+            Dim offset As UInt64 = 0
+            If Not scope.current().variables().define(name, type, offset) Then
                 Return False
             End If
             o.emplace_back(command_str(command.push))
             o.emplace_back(instruction_builder.str(command.alloc, "rel0", size))
             scope.current().when_end_scope(Sub()
-                                               If scope.current().variables().defined_in_current_scope(name) Then
+                                               If scope.current().variables().defined_in_current_scope(name, offset) Then
                                                    ' The heap ptr has not been removed.
                                                    o.emplace_back(instruction_builder.str(command.dealloc, "rel0"))
                                                End If
