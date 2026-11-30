@@ -250,7 +250,7 @@ Public Class async_thread_safe_lazier(Of T)
                                       If begin_get.mark_in_use() Then
                                           assert(v Is Nothing OrElse type_info(Of T).is_valuetype)
                                           r.renew()
-                                          ec = d(r)
+                                          ec = prepare(r)
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
@@ -258,14 +258,16 @@ Public Class async_thread_safe_lazier(Of T)
                                                  goto_next()
                                       End If
                                   Else
-                                      Return eva(r, v) AndAlso
+                                      Return initialization_succeeded() AndAlso
+                                             eva(r, v) AndAlso
                                              goto_end()
                                   End If
                               End Function,
                               Function() As Boolean
                                   If ec Is Nothing Then
                                       assert(initialized)
-                                      Return eva(r, v) AndAlso
+                                      Return initialization_succeeded() AndAlso
+                                             eva(r, v) AndAlso
                                              goto_end()
                                   Else
                                       If ec.end_result() Then

@@ -1,10 +1,13 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.selector
 
 Public Class async_thread_safe_lazier_test
@@ -60,4 +63,74 @@ Public Class async_thread_safe_lazier_test
                                   End Function)
         End Function
     End Class
+End Class
+
+<test>
+Public NotInheritable Class async_thread_safe_lazier_behavior_test
+    Private NotInheritable Class custom_prepare_lazier
+        Inherits async_thread_safe_lazier(Of String)
+
+        Public Sub New()
+            MyBase.New(Function(ByVal r As ref(Of String)) As event_comb
+                           Return sync_async(Sub()
+                                                 eva(r, "from-d")
+                                             End Sub)
+                       End Function)
+        End Sub
+
+        Protected Overrides Function prepare(ByVal r As ref(Of String)) As event_comb
+            Return sync_async(Sub()
+                                  eva(r, "from-prepare")
+                              End Sub)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub failed_initialization_fails_concurrent_and_subsequent_gets()
+        Dim gate As New signal_event()
+        Dim started As New signal_event()
+        Dim l As New async_thread_safe_lazier(Of String)(
+            Function(ByVal r As ref(Of String)) As event_comb
+                Return New event_comb(Function() As Boolean
+                                          started.mark()
+                                          Return waitfor(gate) AndAlso
+                                                 goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return False
+                                      End Function)
+            End Function)
+        Dim r1 As New ref(Of String)()
+        Dim r2 As New ref(Of String)()
+        Dim ec1 As event_comb = l.get(r1)
+        Dim ec2 As event_comb = l.get(r2)
+        assert_begin(ec1)
+        assertion.is_true(started.wait(seconds_to_milliseconds(5)))
+        assert_begin(ec2)
+        assertion.is_true(timeslice_sleep_wait_until(Function() ec2.pending(), seconds_to_milliseconds(5)))
+        gate.mark()
+        assertion.is_true(timeslice_sleep_wait_until(Function() ec1.end_result_raw().notunknown() AndAlso
+                                                                ec2.end_result_raw().notunknown(),
+                                                     seconds_to_milliseconds(5)))
+        assertion.is_false(ec1.end_result())
+        assertion.is_false(ec2.end_result())
+        assertion.is_true(r1.empty())
+        assertion.is_true(r2.empty())
+        assertion.equal(l.alive(), ternary.false)
+
+        Dim r3 As New ref(Of String)()
+        assertion.is_false(async_sync(l.get(r3)))
+        assertion.is_true(r3.empty())
+    End Sub
+
+    <test>
+    Private Shared Sub get_calls_overridden_prepare()
+        Dim l As New custom_prepare_lazier()
+        Dim r As New ref(Of String)()
+        assertion.is_true(async_sync(l.get(r)))
+        assertion.equal(+r, "from-prepare")
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
