@@ -10,7 +10,7 @@ Imports SysMath = System.Math
 Partial Public NotInheritable Class bernoulli_distribution
     Implements distribution, IEquatable(Of bernoulli_distribution)
 
-    Private ReadOnly p As Double
+    Public ReadOnly p As Double
 
     Shared Sub New()
         struct(Of bernoulli_distribution).register()
