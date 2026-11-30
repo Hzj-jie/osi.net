@@ -16,6 +16,7 @@ Option Strict On
 
 #If True Then
 Imports System.Threading
+Imports osi.root.lock
 #End If
 Imports osi.root.constants
 Imports osi.root.connector
@@ -70,7 +71,11 @@ Public NotInheritable Class bit_array
             Dim index As Int32 = 0
             Dim p As Byte = uint8_0
             devide(i, p, index)
+#If True Then
+            Return getbit(atomic.read(b(index)), p)
+#Else
             Return getbit(b(index), p)
+#End If
         End Get
         Set(ByVal value As Boolean)
             Dim index As Int32 = 0
@@ -78,7 +83,7 @@ Public NotInheritable Class bit_array
             devide(i, p, index)
 #If True Then
             While True
-                Dim d As Int32 = b(index)
+                Dim d As Int32 = atomic.read(b(index))
                 Dim n As Int32 = d
                 setbit(n, p, value)
                 If Interlocked.CompareExchange(b(index), n, d) = d Then
