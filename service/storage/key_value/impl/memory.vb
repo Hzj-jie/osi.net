@@ -33,7 +33,7 @@ Public NotInheritable Class memory
         Else
             Dim c As Int64 = 0
             assert(capacity(c))
-            Return inc + vs <= c
+            Return inc <= c - vs
         End If
     End Function
 
@@ -41,10 +41,9 @@ Public NotInheritable Class memory
                            ByVal value() As Byte,
                            ByRef result As Boolean) As Boolean Implements isynckeyvalue.append
         If enough_storage(array_size(value)) Then
-            Dim k As New array_ref(Of Byte)(key)
-            Dim it As store_t.iterator = m.find(k)
+            Dim it As store_t.iterator = m.find(array_ref.of(key))
             If it = m.end() Then
-                m(k) = value
+                m(array_ref.of(copy(key))) = copy(value)
             Else
                 Dim original_size As UInt32 = array_size((+it).second)
                 ReDim Preserve (+it).second(CInt(original_size) + array_size_i(value) - 1)
@@ -82,7 +81,7 @@ Public NotInheritable Class memory
     End Function
 
     Public Function full(ByRef result As Boolean) As Boolean Implements isynckeyvalue.full
-        result = Not enough_storage(0)
+        result = Not enough_storage(1)
         Return True
     End Function
 
@@ -103,7 +102,7 @@ Public NotInheritable Class memory
         End If
         Dim it As store_t.iterator = m.begin()
         While it <> m.end()
-            result.push_back(+((+it).first))
+            result.push_back(copy(+((+it).first)))
             it += 1
         End While
         Return True
@@ -121,7 +120,7 @@ Public NotInheritable Class memory
             inc = array_size(value)
         End If
         If enough_storage(inc) Then
-            m(array_ref.of(key)) = value
+            m(array_ref.of(copy(key))) = copy(value)
             vs += inc
             result = True
         Else
