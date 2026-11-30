@@ -99,14 +99,16 @@ Public Module _tagparser
                                             If remove_attribute_surroundings AndAlso
                                                Not s.null_or_empty() Then
                                                 assert(array_size(attribute_surrounding) = 2)
-                                                If strstartwith(s, constants.value_leading_str) AndAlso
+                                                If strlen(s) >= constants.value_leading_len + constants.value_final_len AndAlso
+                                                   strstartwith(s, constants.value_leading_str) AndAlso
                                                    strendwith(s, constants.value_final_str) Then
                                                     s = strmid(s,
                                                                constants.value_leading_len,
                                                                strlen(s) -
                                                                constants.value_leading_len -
                                                                constants.value_final_len)
-                                                ElseIf strstartwith(s, constants.value_leading_2_str) AndAlso
+                                                ElseIf strlen(s) >= constants.value_leading_2_len + constants.value_final_2_len AndAlso
+                                                       strstartwith(s, constants.value_leading_2_str) AndAlso
                                                        strendwith(s, constants.value_final_2_str) Then
                                                     s = strmid(s,
                                                                constants.value_leading_2_len,
