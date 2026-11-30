@@ -37,7 +37,7 @@ Partial Public NotInheritable Class wordbreaker
                     If s.null_or_whitespace() Then
                         Continue For
                     End If
-                    s.strsep(AddressOf _character.cjk,
+                    s.strsep(AddressOf _character.not_cjk,
                      Sub(ByVal l As UInt32, ByVal i As UInt32)
                          sentence(s, l, i, r)
                      End Sub)
