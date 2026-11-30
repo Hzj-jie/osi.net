@@ -344,7 +344,9 @@ Public Module _bit
     End Function
 
     Private Function bit_byte(ByVal s As String, ByVal start As Int32, ByRef b As Byte) As Boolean
-        If strlen(s) < start + bit_count_in_byte Then
+        If start < 0 OrElse
+           start > strlen_i(s) OrElse
+           bit_count_in_byte > strlen_i(s) - start Then
             Return False
         End If
         b = 0
@@ -362,8 +364,10 @@ Public Module _bit
     <Extension()> Public Function bit_bytes(ByVal s As String,
                                             ByVal buff() As Byte,
                                             Optional ByVal start As Int32 = 0) As Boolean
-        If strlen(s) Mod bit_count_in_byte <> 0 OrElse
-           array_size(buff) < start + strlen(s) \ bit_count_in_byte Then
+        If start < 0 OrElse
+           strlen(s) Mod bit_count_in_byte <> 0 OrElse
+           start > array_size_i(buff) OrElse
+           strlen_i(s) \ bit_count_in_byte > array_size_i(buff) - start Then
             Return False
         Else
             Dim j As Int32 = start

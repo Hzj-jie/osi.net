@@ -141,7 +141,14 @@ Public Class bit_test
         assertion.is_false("1111111111111111111111111111111111111111111111111111111111111112".bit_uint64(Nothing))
         assertion.is_false("11111111111111111111111111111111111111111111111111111111111111111".bit_uint64(Nothing))
         assertion.is_false(strcat("1111111111111111111111111111111111111111111111111111111111111111",
-                            "1111111111111111111111111111111111111111111111111111111111111111").bit_int64(Nothing))
+                            "1111111111111111111111111111111111111111111111111111111111111111").bit_uint64(Nothing))
+        Dim bit_buff(2) As Byte
+        assertion.is_true("1010101001010101".bit_bytes(bit_buff, 1))
+        assertion.array_equal(bit_buff, {0, &HAA, &H55})
+        assertion.is_false("10101010".bit_bytes(bit_buff, -1))
+        assertion.is_false("10101010".bit_bytes(bit_buff, max_int32))
+        assertion.is_false("1010101".bit_bytes(bit_buff, 0))
+        assertion.is_false("10101012".bit_bytes(bit_buff, 0))
         Return True
     End Function
 
