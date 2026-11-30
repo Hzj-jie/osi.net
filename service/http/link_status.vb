@@ -85,7 +85,7 @@ Public Class link_status
                 End If
             End If
             buff_size = v(p_buff_size)
-            rate_sec = v(rate_sec)
+            rate_sec = v(p_rate_sec)
             max_content_length = v(p_max_content_length)
             If server_ls Then
                 o = New link_status("0", buff_size, rate_sec, max_content_length)
