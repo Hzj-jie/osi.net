@@ -20,6 +20,10 @@ Partial Public NotInheritable Class logic
 
         Protected Overrides Function process(ByVal ptr As variable, ByVal o As vector(Of String)) As Boolean
             assert(Not ptr Is Nothing)
+            If Not scope.current().types().retrieve(type, Nothing) Then
+                errors.type_undefined(type, ptr.name)
+                Return False
+            End If
             assert(scope.current().variables().redefine(ptr.name, type))
             Return True
         End Function

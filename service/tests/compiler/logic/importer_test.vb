@@ -274,6 +274,21 @@ Namespace logic
             End If
         End Sub
 
+        <test>
+        Private Shared Sub redefine_undefined_type_fails()
+            Dim code As String = make_case(
+                "type int 4",
+                "define x int",
+                "redefine x UndefinedType")
+            Dim e As executor = Nothing
+            Dim err_log As String = error_event.capture_log(
+                                        error_type.user,
+                                        Sub()
+                                            assertion.is_false(New importer().import(code, e))
+                                        End Sub)
+            assertions.of(err_log).contains("UndefinedType")
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

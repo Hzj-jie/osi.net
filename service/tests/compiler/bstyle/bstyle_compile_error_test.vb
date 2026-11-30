@@ -34,6 +34,36 @@ Public NotInheritable Class bstyle_compile_error_test
         run(str_bytes(src), "\q")
     End Sub
 
+    <test>
+    Private Sub reinterpret_cast_invalid_struct_and_type()
+        Dim p2s As String = strcat("#include <bstyle.h>", character.newline,
+                                   "struct SomeStruct {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int v;", character.newline,
+                                   "  reinterpret_cast(v, SomeStruct);", character.newline,
+                                   "}", character.newline)
+        run(str_bytes(p2s), "v", "SomeStruct")
+
+        Dim s2p As String = strcat("#include <bstyle.h>", character.newline,
+                                   "struct SomeStruct {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  SomeStruct s;", character.newline,
+                                   "  reinterpret_cast(s, int);", character.newline,
+                                   "}", character.newline)
+        run(str_bytes(s2p), "s")
+
+        Dim undef As String = strcat("#include <bstyle.h>", character.newline,
+                                     "void main() {", character.newline,
+                                     "  int x;", character.newline,
+                                     "  reinterpret_cast(x, UndefinedType);", character.newline,
+                                     "}", character.newline)
+        run(str_bytes(undef), "UndefinedType")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return bstyle.with_default_functions().compile(content, Nothing)
     End Function

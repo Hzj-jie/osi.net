@@ -135,6 +135,58 @@ Public MustInherit Class b2style_compile_error_test_runner
         run(str_bytes(src), "\q")
     End Sub
 
+    <test>
+    Private Sub reinterpret_cast_primitive_to_struct()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "struct SomeStruct {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int v;", character.newline,
+                                   "  reinterpret_cast(v, SomeStruct);", character.newline,
+                                   "}", character.newline)
+        run(str_bytes(src), "v", "SomeStruct")
+    End Sub
+
+    <test>
+    Private Sub reinterpret_cast_struct_to_primitive()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "struct SomeStruct {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  SomeStruct s;", character.newline,
+                                   "  reinterpret_cast(s, int);", character.newline,
+                                   "}", character.newline)
+        run(str_bytes(src), "s")
+    End Sub
+
+    <test>
+    Private Sub reinterpret_cast_mismatched_struct_fields()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "struct S1 {", character.newline,
+                                   "  int a;", character.newline,
+                                   "};", character.newline,
+                                   "struct S2 {", character.newline,
+                                   "  int b;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  S1 s;", character.newline,
+                                   "  reinterpret_cast(s, S2);", character.newline,
+                                   "}", character.newline)
+        run(str_bytes(src), "s.b")
+    End Sub
+
+    <test>
+    Private Sub reinterpret_cast_to_undefined_type_without_use()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int x;", character.newline,
+                                   "  reinterpret_cast(x, UndefinedType);", character.newline,
+                                   "}", character.newline)
+        run(str_bytes(src), "UndefinedType")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
