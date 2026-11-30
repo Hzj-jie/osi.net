@@ -60,13 +60,13 @@ Public Class udp_dev_test
         Dim ec As event_comb = Nothing
         Dim i As Int32 = 0
         Return New event_comb(Function() As Boolean
-                                  If i < 50 Then
-                                      If i > 0 Then
-                                          assert(Not ec Is Nothing)
-                                          If Not assertion.is_true(ec.end_result()) Then
-                                              Return False
-                                          End If
+                                  If i > 0 Then
+                                      assert(Not ec Is Nothing)
+                                      If Not assertion.is_true(ec.end_result()) Then
+                                          Return False
                                       End If
+                                  End If
+                                  If i < 50 Then
                                       i += 1
                                       If rnd_bool() Then
                                           ec = send_and_receive_once(u1, u2)
