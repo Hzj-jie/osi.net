@@ -60,7 +60,10 @@ Namespace logic
                           "define v type*"),
                 make_case("unknown"),
                 make_case("define v unknown_type",
-                          "add v v v")
+                          "add v v v"),
+                make_case("type int 4",
+                          "define len int",
+                          "define_heap a unknown_type len")
             }
 
         <test>

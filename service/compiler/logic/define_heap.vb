@@ -29,6 +29,10 @@ Partial Public NotInheritable Class logic
 
         Private Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
             assert(Not o Is Nothing)
+            If Not scope.current().types().retrieve(type, Nothing) Then
+                errors.type_undefined(type, name)
+                Return False
+            End If
             Dim size As variable = Nothing
             If Not variable.of(Me.size, o, size) Then
                 Return False
