@@ -46,6 +46,7 @@ Public NotInheritable Class rwlock_test
             Using l.scoped_read_lock()
                 Dim c As Int32 = rac.increment()
                 assert(c > 0)
+                assertion.equal(+wac, 0)
                 update_max(max_rac, c)
                 assertion.equal(k.GetHashCode(), v)
                 If Not on_read Is Nothing Then
@@ -55,15 +56,19 @@ Public NotInheritable Class rwlock_test
             End Using
         End Sub
 
-        Public Sub write()
-            Dim c As Int32 = wac.increment()
-            assert(c > 0)
-            update_max(max_wac, c)
+        Public Sub write(Optional ByVal on_write As Action = Nothing)
             Using l.scoped_write_lock()
+                Dim c As Int32 = wac.increment()
+                assertion.equal(c, 1)
+                assertion.equal(+rac, 0)
+                update_max(max_wac, c)
                 k = guid_str()
                 v = k.GetHashCode()
+                If Not on_write Is Nothing Then
+                    on_write()
+                End If
+                assertion.equal(wac.decrement(), 0)
             End Using
-            assert(wac.decrement() >= 0)
         End Sub
 
         Public Function max_concurrent_read() As UInt32
@@ -110,11 +115,47 @@ Public NotInheritable Class rwlock_test
     End Sub
 
     <test>
-    <flaky>
     Private Shared Sub multiple_writes_can_not_happen_in_parallel()
         Dim t As New test_class()
-        Dim zre As New zero_reset_event(101)
-        For i As Int32 = 0 To 100
+        Using writer1_in As New ManualResetEvent(False), writer1_out As New ManualResetEvent(False)
+            Dim pair_done As New zero_reset_event(2)
+            managed_thread_pool.push(Sub()
+                                         t.write(Sub()
+                                                     assertion.is_true(writer1_in.Set())
+                                                     sleep(50)
+                                                 End Sub)
+                                         assertion.is_true(writer1_out.Set())
+                                         pair_done.decrease()
+                                     End Sub)
+            managed_thread_pool.push(Sub()
+                                         assertion.is_true(writer1_in.WaitOne(5000))
+                                         t.write(Sub()
+                                                     assertion.is_true(writer1_out.WaitOne(5000))
+                                                 End Sub)
+                                         pair_done.decrease()
+                                     End Sub)
+            pair_done.wait_and_dispose()
+        End Using
+        Using reader1_in As New ManualResetEvent(False), reader2_in As New ManualResetEvent(False)
+            Dim pair_done As New zero_reset_event(2)
+            managed_thread_pool.push(Sub()
+                                         t.read(Sub()
+                                                    assertion.is_true(reader1_in.Set())
+                                                    assertion.is_true(reader2_in.WaitOne(5000))
+                                                End Sub)
+                                         pair_done.decrease()
+                                     End Sub)
+            managed_thread_pool.push(Sub()
+                                         assertion.is_true(reader1_in.WaitOne(5000))
+                                         t.read(Sub()
+                                                    assertion.is_true(reader2_in.Set())
+                                                End Sub)
+                                         pair_done.decrease()
+                                     End Sub)
+            pair_done.wait_and_dispose()
+        End Using
+        Dim zre As New zero_reset_event(32)
+        For i As Int32 = 0 To 31
             managed_thread_pool.push(Sub()
                                          For j As Int32 = 0 To 100
                                              t.write()
@@ -125,7 +166,7 @@ Public NotInheritable Class rwlock_test
         Next
         zre.wait_and_dispose()
         assertion.more(t.max_concurrent_read(), uint32_1)
-        assertion.more(t.max_concurrent_write(), uint32_1)
+        assertion.equal(t.max_concurrent_write(), uint32_1)
     End Sub
 
     Private Sub New()
