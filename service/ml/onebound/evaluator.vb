@@ -49,12 +49,12 @@ Partial Public NotInheritable Class onebound(Of K)
             assert(Not splitters Is Nothing)
             assert(Not cache Is Nothing)
             assert(v.size() > i)
-            If i = v.size() - 1 OrElse possibility = 0 Then
-                Return New result(splitters, possibility)
+            If If(splitters.empty(), i + uint32_1, i - splitters.back()) > longest_sequence Then
+                Return New result(splitters, 0)
             End If
 
-            If i - If(splitters.empty(), uint32_0, splitters.back()) > longest_sequence Then
-                Return New result(splitters, 0)
+            If i = v.size() - 1 OrElse possibility = 0 Then
+                Return New result(splitters, possibility)
             End If
 
             Dim l As result = Nothing

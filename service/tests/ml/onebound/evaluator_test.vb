@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -65,6 +66,32 @@ Namespace onebound
                             vector.of(vector.of("an".c_str())))
             assertion.equal(e(vector.of("and".c_str())),
                             vector.of(vector.of("and".c_str())))
+        End Sub
+
+        <test>
+        Private Shared Sub longest_sequence_limit()
+            Dim m As model = New trainer().
+                                 accumulate("a"c, "b"c, 0.9).
+                                 accumulate("b"c, "c"c, 0.9).
+                                 accumulate("c"c, "d"c, 0.9).
+                                 accumulate("d"c, "e"c, 0.9).
+                                 dump()
+            Dim e2 As New evaluator(m, 2)
+            For Each s As String In {"abcd", "abcde"}
+                Dim r As vector(Of vector(Of Char)) = e2(vector.of(s.c_str()))
+                Dim joined As New vector(Of Char)()
+                For i As UInt32 = 0 To r.size() - uint32_1
+                    assertion.less_or_equal(r(i).size(), 2UI)
+                    joined.emplace_back(r(i))
+                Next
+                assertion.equal(New String(+joined), s)
+            Next
+
+            Dim e1 As New evaluator(m, 1)
+            assertion.equal(e1(vector.of("abc".c_str())),
+                            vector.of(vector.of("a".c_str()),
+                                      vector.of("b".c_str()),
+                                      vector.of("c".c_str())))
         End Sub
 
         Private Sub New()
