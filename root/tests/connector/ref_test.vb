@@ -291,6 +291,7 @@ Public NotInheritable Class ref_test
                    operators() AndAlso
                    [overrides]() AndAlso
                    clone() AndAlso
+                   empty() AndAlso
                    operator_less_or_great()
         End Function
     End Class
