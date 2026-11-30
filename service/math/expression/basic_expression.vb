@@ -113,6 +113,8 @@ Public Class basic_expression(Of T)
                 emplace_clear(o, v)
                 o.emplace_back(operators.at(match_index))
                 i += longest_match - 1
+            Else
+                emplace_clear(o, v)
             End If
         Next
         emplace_clear(o, v)

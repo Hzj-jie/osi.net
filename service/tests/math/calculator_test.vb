@@ -53,7 +53,8 @@ Public Class calculator_test
     End Function
 
     Private Shared Function predefined_case(ByVal e As int_basic_expression) As Boolean
-        Return run_success_cases(e, math_expression.predefined_cases)
+        Return run_success_cases(e, math_expression.predefined_cases) AndAlso
+               run_success_cases(e, {{"    200 +   300        ", "500"}})
     End Function
 
     Private Shared Function failure_case(ByVal e As int_basic_expression) As Boolean
@@ -61,7 +62,9 @@ Public Class calculator_test
                run_failure_cases(e, math_expression.failure_cases2) AndAlso
                run_failure_cases(e, {{"", math_expression.error_defination.parse_error},
                                      {"()", math_expression.error_defination.operand_mismatch},
-                                     {"+", math_expression.error_defination.operand_mismatch}})
+                                     {"+", math_expression.error_defination.operand_mismatch},
+                                     {"1 2", math_expression.error_defination.operand_mismatch},
+                                     {"1 2 + 3", math_expression.error_defination.operand_mismatch}})
     End Function
 
     Private Shared Function empty_stack_case() As Boolean
