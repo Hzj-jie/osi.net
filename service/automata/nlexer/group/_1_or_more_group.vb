@@ -18,10 +18,13 @@ Partial Public NotInheritable Class nlexer
         End Sub
 
         Public Function match(ByVal i As String, ByVal pos As UInt32) As [optional](Of UInt32) Implements matcher.match
-            Dim r As [optional](Of UInt32) = [optional].empty(Of UInt32)()
+            Dim r As [optional](Of UInt32) = g.match(i, pos)
+            If Not r Then
+                Return r
+            End If
             While True
-                Dim n As [optional](Of UInt32) = g.match(i, If(r, +r, pos))
-                If n Then
+                Dim n As [optional](Of UInt32) = g.match(i, +r)
+                If Not n.empty() AndAlso (+n) > (+r) Then
                     r = n
                 Else
                     Exit While

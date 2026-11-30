@@ -21,7 +21,7 @@ Partial Public NotInheritable Class nlexer
             Dim r As [optional](Of UInt32) = [optional].of(pos)
             While True
                 Dim n As [optional](Of UInt32) = g.match(i, +r)
-                If n Then
+                If Not n.empty() AndAlso (+n) > (+r) Then
                     r = n
                 Else
                     Exit While
