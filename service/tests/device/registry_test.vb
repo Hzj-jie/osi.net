@@ -205,7 +205,9 @@ Public Class registry_test
         Return True
     End Function
 
-    Private Shared Function assert_mock_dev_wrapper(ByVal i As idevice_creator(Of mock_dev), ByVal v As var) As Boolean
+    Private Shared Function assert_mock_dev_wrapper(ByVal i As idevice_creator(Of mock_dev),
+                                                    ByVal v As var,
+                                                    ByVal expect_wrapper As Boolean) As Boolean
         If assertion.is_not_null(i) Then
             Dim j As wrappered_device_creator(Of mock_dev) = Nothing
             If assertion.is_true(cast(i, j)) AndAlso assert(Not j Is Nothing) Then
@@ -215,18 +217,33 @@ Public Class registry_test
                     Return False
                 End If
                 assertion.reference_equal(valuer.get(Of var)(j, binding_flags.instance_private, "v"), v)
+                Dim d As idevice(Of mock_dev) = Nothing
+                If assertion.is_true(j.create(d)) Then
+                    Try
+                        If Not If(expect_wrapper,
+                                  assert_mock_dev_wrapper(d, v),
+                                  assert_mock_dev_impl(d, v)) Then
+                            Return False
+                        End If
+                    Finally
+                        If Not d Is Nothing Then
+                            d.close()
+                        End If
+                    End Try
+                End If
             End If
         End If
         Return True
     End Function
 
     Private Shared Function assert_mock_dev_wrapper(ByVal i As iauto_device_exporter(Of mock_dev),
-                                                    ByVal v As var) As Boolean
+                                                    ByVal v As var,
+                                                    ByVal expect_wrapper As Boolean) As Boolean
         If assertion.is_not_null(i) Then
             Dim j As auto_device_exporter(Of mock_dev) = Nothing
             If assertion.is_true(cast(i, j)) AndAlso assert(Not j Is Nothing) Then
                 Dim k As idevice_creator(Of mock_dev) = (New valuer(Of idevice_creator(Of mock_dev))(j, binding_flags.instance_private, "c")).get()
-                If Not assert_mock_dev_wrapper(k, v) Then
+                If Not assert_mock_dev_wrapper(k, v, expect_wrapper) Then
                     Return False
                 End If
             End If
@@ -240,11 +257,12 @@ Public Class registry_test
     End Function
 
     Private Shared Function assert_mock_dev_wrapper(ByVal i As auto_pre_generated_device_pool(Of mock_dev),
-                                                    ByVal v As var) As Boolean
+                                                    ByVal v As var,
+                                                    ByVal expect_wrapper As Boolean) As Boolean
         If assertion.is_not_null(i) Then
             Dim j As iauto_device_exporter(Of mock_dev) = Nothing
             assert(valuer.try_get(i, binding_flags.instance_private, "e", j))
-            If Not assert_mock_dev_wrapper(j, v) Then
+            If Not assert_mock_dev_wrapper(j, v, expect_wrapper) Then
                 Return False
             End If
         End If
@@ -252,11 +270,12 @@ Public Class registry_test
     End Function
 
     Private Shared Function assert_mock_dev_wrapper(ByVal i As idevice_pool(Of mock_dev),
-                                                    ByVal v As var) As Boolean
+                                                    ByVal v As var,
+                                                    ByVal expect_wrapper As Boolean) As Boolean
         If assertion.is_not_null(i) Then
             Dim j As idevice_creator(Of mock_dev) = Nothing
             assert(valuer.try_get_recursively(DirectCast(i, Object), binding_flags.instance_private, "c", j))
-            If Not assert_mock_dev_wrapper(j, v) Then
+            If Not assert_mock_dev_wrapper(j, v, expect_wrapper) Then
                 Return False
             End If
         End If
@@ -264,13 +283,15 @@ Public Class registry_test
     End Function
 
     Private Shared Function assert_mock_dev_wrapper(ByVal i As delay_generate_device_pool(Of mock_dev),
-                                                    ByVal v As var) As Boolean
-        Return assert_mock_dev_wrapper(DirectCast(i, idevice_pool(Of mock_dev)), v)
+                                                    ByVal v As var,
+                                                    ByVal expect_wrapper As Boolean) As Boolean
+        Return assert_mock_dev_wrapper(DirectCast(i, idevice_pool(Of mock_dev)), v, expect_wrapper)
     End Function
 
     Private Shared Function assert_mock_dev_wrapper(ByVal i As one_off_device_pool(Of mock_dev),
-                                                    ByVal v As var) As Boolean
-        Return assert_mock_dev_wrapper(DirectCast(i, idevice_pool(Of mock_dev)), v)
+                                                    ByVal v As var,
+                                                    ByVal expect_wrapper As Boolean) As Boolean
+        Return assert_mock_dev_wrapper(DirectCast(i, idevice_pool(Of mock_dev)), v, expect_wrapper)
     End Function
 
     Private Shared Function assert_mock_dev_wrapper(ByVal i As singleton_device_pool(Of mock_dev),
@@ -328,13 +349,13 @@ Public Class registry_test
         Dim i As idevice_creator(Of mock_dev) = Nothing
         assertion.is_true(constructor.resolve(v, i))
         ' Always wrappered by wrappered_device_creator
-        If Not assert_mock_dev_wrapper(i, v) Then
+        If Not assert_mock_dev_wrapper(i, v, False) Then
             Return False
         End If
 
         v = New var("--wrapper=mock_dev_wrapper")
         assertion.is_true(constructor.resolve(v, i))
-        Return assert_mock_dev_wrapper(i, v)
+        Return assert_mock_dev_wrapper(i, v, True)
     End Function
 
     Private Shared Function idevice_exportor_case() As Boolean
@@ -342,13 +363,13 @@ Public Class registry_test
         Dim i As iauto_device_exporter(Of mock_dev) = Nothing
         assertion.is_true(constructor.resolve(v, i))
         ' Always wrappered by wrappered_device_creator
-        If Not assert_mock_dev_wrapper(i, v) Then
+        If Not assert_mock_dev_wrapper(i, v, False) Then
             Return False
         End If
 
         v = New var("--wrapper=mock_dev_wrapper")
         assertion.is_true(constructor.resolve(v, i))
-        Return assert_mock_dev_wrapper(i, v)
+        Return assert_mock_dev_wrapper(i, v, True)
     End Function
 
     Private Shared Function auto_pre_generated_device_pool_case() As Boolean
@@ -356,7 +377,7 @@ Public Class registry_test
         Dim i As auto_pre_generated_device_pool(Of mock_dev) = Nothing
         assertion.is_true(constructor.resolve(v, i))
         Try
-            If Not assert_mock_dev_wrapper(i, v) Then
+            If Not assert_mock_dev_wrapper(i, v, False) Then
                 Return False
             End If
         Finally
@@ -365,10 +386,10 @@ Public Class registry_test
             End If
         End Try
 
-        v = New var("--warpper=mock_dev_wrapper --max-count=10")
+        v = New var("--wrapper=mock_dev_wrapper --max-count=10")
         assertion.is_true(constructor.resolve(v, i))
         Try
-            Return assert_mock_dev_wrapper(i, v)
+            Return assert_mock_dev_wrapper(i, v, True)
         Finally
             If Not i Is Nothing Then
                 i.close()
@@ -380,13 +401,13 @@ Public Class registry_test
         Dim v As New var()
         Dim i As delay_generate_device_pool(Of mock_dev) = Nothing
         assertion.is_true(constructor.resolve(v, i))
-        If Not assert_mock_dev_wrapper(i, v) Then
+        If Not assert_mock_dev_wrapper(i, v, False) Then
             Return False
         End If
 
         v = New var("--wrapper=mock_dev_wrapper")
         assertion.is_true(constructor.resolve(v, i))
-        Return assert_mock_dev_wrapper(i, v)
+        Return assert_mock_dev_wrapper(i, v, True)
     End Function
 
     Private Shared Function manual_pre_generated_device_pool_case() As Boolean
@@ -418,13 +439,13 @@ Public Class registry_test
         Dim v As New var()
         Dim i As one_off_device_pool(Of mock_dev) = Nothing
         assertion.is_true(constructor.resolve(v, i))
-        If Not assert_mock_dev_wrapper(i, v) Then
+        If Not assert_mock_dev_wrapper(i, v, False) Then
             Return False
         End If
 
         v = New var("--wrapper=mock_dev_wrapper")
         assertion.is_true(constructor.resolve(v, i))
-        Return assert_mock_dev_wrapper(i, v)
+        Return assert_mock_dev_wrapper(i, v, True)
     End Function
 
     Private Shared Function singleton_device_pool_case() As Boolean
@@ -455,7 +476,7 @@ Public Class registry_test
                 Dim k As auto_pre_generated_device_pool(Of mock_dev) = Nothing
                 If assertion.is_true(cast(j, k)) Then
                     Try
-                        If Not assert_mock_dev_wrapper(k, v) Then
+                        If Not assert_mock_dev_wrapper(k, v, i = 1) Then
                             Return False
                         End If
                     Finally
@@ -469,7 +490,7 @@ Public Class registry_test
                 assertion.is_true(constructor.resolve(v, j))
                 Dim k As delay_generate_device_pool(Of mock_dev) = Nothing
                 If assertion.is_true(cast(j, k)) Then
-                    If Not assert_mock_dev_wrapper(k, v) Then
+                    If Not assert_mock_dev_wrapper(k, v, i = 1) Then
                         Return False
                     End If
                 End If
@@ -495,7 +516,7 @@ Public Class registry_test
                 assertion.is_true(constructor.resolve(v, j))
                 Dim k As one_off_device_pool(Of mock_dev) = Nothing
                 If assertion.is_true(cast(j, k)) Then
-                    If Not assert_mock_dev_wrapper(k, v) Then
+                    If Not assert_mock_dev_wrapper(k, v, i = 1) Then
                         Return False
                     End If
                 End If
@@ -531,7 +552,9 @@ Public Class registry_test
 
     Public Overrides Function finish() As Boolean
         assert(constructor.erase(Of mock_dev)())
+        assert(constructor.erase(Of idevice(Of mock_dev))())
         assert(constructor.erase(Of idevice_creator(Of mock_dev))())
+        assert(constructor.erase(Of imanual_device_exporter(Of mock_dev))())
         assert(wrapper.erase(Of mock_dev)("mock_dev_wrapper"))
         Return MyBase.finish()
     End Function
