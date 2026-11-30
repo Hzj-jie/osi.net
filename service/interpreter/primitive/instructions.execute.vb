@@ -262,7 +262,7 @@ Namespace primitive
                 Dim p0 As ref(Of Byte()) = Me.p0(imi)
                 Dim p1 As ref(Of Byte()) = Me.p1(imi)
                 Dim l As UInt32 = imi.access_as_uint32(d2)
-                If l >= array_size(+p1) Then
+                If imi.carry_over() OrElse l >= array_size(+p1) Then
                     p0.clear()
                 Else
                     Dim r(CInt(array_size(+p1) - l - uint32_1)) As Byte
@@ -279,13 +279,19 @@ Namespace primitive
                 assert(Not imi Is Nothing)
                 Dim p0 As ref(Of Byte()) = Me.p0(imi)
                 Dim p1 As ref(Of Byte()) = Me.p1(imi)
-                Dim sl() As UInt32 = imi.access_as_uint32(d2, d3)
-                assert(array_size(sl) = 2)
-                If sl(0) >= array_size(+p1) OrElse sl(1) = uint32_0 Then
+                Dim start As UInt32 = imi.access_as_uint32(d2)
+                Dim start_overflow As Boolean = imi.carry_over()
+                Dim len As UInt32 = imi.access_as_uint32(d3)
+                Dim len_overflow As Boolean = imi.carry_over()
+                imi.carry_over(start_overflow OrElse len_overflow)
+                If start_overflow OrElse
+                   start >= array_size(+p1) OrElse
+                   (Not len_overflow AndAlso len = uint32_0) Then
                     p0.clear()
                 Else
-                    Dim r(CInt(min(array_size(+p1) - sl(0), sl(1)) - uint32_1)) As Byte
-                    arrays.copy(r, uint32_0, +p1, sl(0), array_size(r))
+                    Dim remain As UInt32 = array_size(+p1) - start
+                    Dim r(CInt(If(len_overflow, remain, min(remain, len)) - uint32_1)) As Byte
+                    arrays.copy(r, uint32_0, +p1, start, array_size(r))
                     p0.set(r)
                 End If
             End Sub
@@ -320,7 +326,8 @@ Namespace primitive
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 Dim vs As vector(Of Byte()) = Nothing
                 Dim u As UInt32 = imi.access_as_uint32(d2)
-                If chunks.parse(+p1(imi), vs) AndAlso
+                If Not imi.carry_over() AndAlso
+                   chunks.parse(+p1(imi), vs) AndAlso
                    u < vs.size() Then
                     p0(imi).set(vs(u))
                 Else

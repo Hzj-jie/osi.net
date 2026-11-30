@@ -182,6 +182,78 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function cut_overflow_case() As Boolean
+            Dim sim_cut As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs0 sKEEP", Environment.NewLine,
+                                             "cpc abs1 sabcd", Environment.NewLine,
+                                             "cpc abs2 a0000000001", Environment.NewLine,
+                                             "cut abs0 abs1 abs2"),
+                                      sim_cut))
+            assertion.is_true(isemptyarray(+sim_cut.access(data_ref.abs(0))))
+            assertion.is_true(sim_cut.carry_over())
+
+            Dim sim_scut As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs0 sKEEP", Environment.NewLine,
+                                             "cpc abs2 sfirst", Environment.NewLine,
+                                             "sapp abs1 abs2", Environment.NewLine,
+                                             "cpc abs2 ssecond", Environment.NewLine,
+                                             "sapp abs1 abs2", Environment.NewLine,
+                                             "cpc abs2 a0000000001", Environment.NewLine,
+                                             "scut abs0 abs1 abs2"),
+                                      sim_scut))
+            assertion.is_true(isemptyarray(+sim_scut.access(data_ref.abs(0))))
+            assertion.is_true(sim_scut.carry_over())
+
+            Dim sim_cutl_start As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs0 sKEEP", Environment.NewLine,
+                                             "cpc abs1 sabcd", Environment.NewLine,
+                                             "cpc abs2 a0000000001", Environment.NewLine,
+                                             "cpc abs3 i2", Environment.NewLine,
+                                             "cutl abs0 abs1 abs2 abs3"),
+                                      sim_cutl_start))
+            assertion.is_true(isemptyarray(+sim_cutl_start.access(data_ref.abs(0))))
+            assertion.is_true(sim_cutl_start.carry_over())
+
+            Dim sim_cutl_len As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs0 sKEEP", Environment.NewLine,
+                                             "cpc abs1 sabcd", Environment.NewLine,
+                                             "cpc abs2 i1", Environment.NewLine,
+                                             "cpc abs3 a0000000001", Environment.NewLine,
+                                             "cutl abs0 abs1 abs2 abs3"),
+                                      sim_cutl_len))
+            assertion.array_equal(+sim_cutl_len.access(data_ref.abs(0)), str_bytes("bcd"))
+            assertion.is_true(sim_cutl_len.carry_over())
+
+            Dim sim_cutl_both As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs0 sKEEP", Environment.NewLine,
+                                             "cpc abs1 sabcd", Environment.NewLine,
+                                             "cpc abs2 a0000000001", Environment.NewLine,
+                                             "cpc abs3 a0000000001", Environment.NewLine,
+                                             "cutl abs0 abs1 abs2 abs3"),
+                                      sim_cutl_both))
+            assertion.is_true(isemptyarray(+sim_cutl_both.access(data_ref.abs(0))))
+            assertion.is_true(sim_cutl_both.carry_over())
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
@@ -191,7 +263,8 @@ Namespace primitive
                    self_mov_case() AndAlso
                    heap_pointer_overflow_case() AndAlso
                    jmpr_overflow_case() AndAlso
-                   int_overflow_case()
+                   int_overflow_case() AndAlso
+                   cut_overflow_case()
         End Function
     End Class
 End Namespace
