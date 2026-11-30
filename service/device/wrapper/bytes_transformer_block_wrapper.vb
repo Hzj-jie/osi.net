@@ -58,8 +58,11 @@ Public Class bytes_transformer_block_wrapper
     End Function
 
     Public Function chain(ByVal f As bytes_transformer, ByVal s As bytes_transformer) As Boolean
-        Return st.chain(f) AndAlso
-               rt.chain(s)
+        If f Is Nothing OrElse s Is Nothing Then
+            Return False
+        End If
+        Return assert(st.chain(f)) AndAlso
+               assert(rt.chain(s))
     End Function
 
     Public Function chain(ByVal v As pair(Of bytes_transformer, bytes_transformer)) As Boolean

@@ -53,6 +53,27 @@ Public NotInheritable Class bytes_transformer_block_wrapper_state_test
         assertion.is_true(w.empty())
         assertion.equal(w.size(), 0UI)
     End Sub
+
+    <test>
+    Private Shared Sub chain_rejects_null_without_partial_mutation()
+        Dim w As New bytes_transformer_block_wrapper(New dummy_block())
+        assertion.is_false(w.chain(New forward_bytes_transformer(), Nothing))
+        assertion.is_true(w.empty())
+        assertion.equal(w.size(), 0UI)
+
+        assertion.is_false(w.chain(Nothing, New forward_bytes_transformer()))
+        assertion.is_true(w.empty())
+        assertion.equal(w.size(), 0UI)
+
+        assertion.is_false(w.chain(DirectCast(Nothing, bytes_transformer), DirectCast(Nothing, bytes_transformer)))
+        assertion.is_true(w.empty())
+        assertion.equal(w.size(), 0UI)
+
+        assertion.is_true(w.chain(New forward_bytes_transformer(), New forward_bytes_transformer()))
+        assertion.is_false(w.chain(New forward_bytes_transformer(), Nothing))
+        assertion.is_false(w.empty())
+        assertion.equal(w.size(), 1UI)
+    End Sub
 End Class
 
 Public Class bytes_transformer_block_wrapper_test
