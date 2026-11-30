@@ -96,22 +96,50 @@ End Class
 
 Public Class async_thread_unsafe_lazier(Of T)
     Implements async_getter(Of T)
+    Private ReadOnly finish_get As signal_event
     Private ReadOnly d As Func(Of ref(Of T), event_comb)
     Private ReadOnly inited As ManualResetEvent
     Private state As ternary
+    Private initializing As Boolean
     Private v As T
 
     Public Sub New(ByVal d As Func(Of ref(Of T), event_comb))
         assert(Not d Is Nothing)
+        Me.finish_get = New signal_event()
         Me.d = d
         Me.inited = New ManualResetEvent(False)
         Me.state = ternary.unknown
+        Me.initializing = False
         Me.v = Nothing
     End Sub
 
+    Private Function do_initialize(ByVal r As ref(Of T)) As event_comb
+        assert(initializing)
+        assert(not_initialized())
+        assert(v Is Nothing OrElse type_info(Of T).is_valuetype)
+        Dim ec As event_comb = Nothing
+        Return New event_comb(Function() As Boolean
+                                  r.renew()
+                                  ec = initialize(r)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  If ec.end_result() Then
+                                      v = (+r)
+                                  End If
+                                  state = ec.end_result()
+                                  finish_get.mark()
+                                  assert(inited.Set())
+                                  Return ec.end_result() AndAlso
+                                         goto_end()
+                              End Function)
+    End Function
+
     Private Sub start_initialization()
-        If Not initialized() Then
-            assert_begin([get](DirectCast(Nothing, ref(Of T))))
+        If Not initialized() AndAlso Not initializing Then
+            initializing = True
+            assert_begin(do_initialize(Nothing))
         End If
     End Sub
 
@@ -147,11 +175,15 @@ Public Class async_thread_unsafe_lazier(Of T)
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
                                   If not_initialized() Then
-                                      assert(v Is Nothing OrElse type_info(Of T).is_valuetype)
-                                      r.renew()
-                                      ec = initialize(r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
+                                      If Not initializing Then
+                                          initializing = True
+                                          ec = do_initialize(r)
+                                          Return waitfor(ec) AndAlso
+                                                 goto_next()
+                                      Else
+                                          Return waitfor(finish_get) AndAlso
+                                                 goto_next()
+                                      End If
                                   Else
                                       Return initialization_succeeded() AndAlso
                                              eva(r, v) AndAlso
@@ -159,13 +191,15 @@ Public Class async_thread_unsafe_lazier(Of T)
                                   End If
                               End Function,
                               Function() As Boolean
-                                  If ec.end_result() Then
-                                      v = (+r)
+                                  If ec Is Nothing Then
+                                      assert(initialized())
+                                      Return initialization_succeeded() AndAlso
+                                             eva(r, v) AndAlso
+                                             goto_end()
+                                  Else
+                                      Return ec.end_result() AndAlso
+                                             goto_end()
                                   End If
-                                  state = ec.end_result()
-                                  assert(inited.Set())
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
                               End Function)
     End Function
 
