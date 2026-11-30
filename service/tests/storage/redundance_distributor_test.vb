@@ -9,6 +9,7 @@ Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
+Imports osi.service.argument
 Imports osi.service.device
 Imports osi.service.storage
 
@@ -179,6 +180,35 @@ Public NotInheritable Class redundance_distributor_list_test
         assertion.is_true(s.find("k3") <> s.end())
         assertion.is_true(async_sync(d.stop()))
         sleep(seconds_to_milliseconds(2))
+    End Sub
+
+    <test>
+    Private Shared Sub create_resolves_via_constructor()
+        Dim n1 As String = guid_str()
+        Dim n2 As String = guid_str()
+        assertion.is_true(manager.register(n1, memory.ctor()))
+        assertion.is_true(manager.register(n2, memory.ctor()))
+        Try
+            For Each args As String In {strcat("--type=redundance-distributor ", n1, " ", n2),
+                                        strcat("--type=redundance-distributor --verify-rate=500 ", n1, " ", n2)}
+                Dim d As istrkeyvt = Nothing
+                assertion.is_true(constructor.resolve(New var(args), d))
+                assertion.is_not_null(d)
+                Dim ok As New ref(Of Boolean)()
+                assertion.is_true(async_sync(d.modify("k", {1, 2, 3}, 10, ok)))
+                assertion.is_true(+ok)
+                Dim val As New ref(Of Byte())()
+                Dim ts As New ref(Of Int64)()
+                assertion.is_true(async_sync(d.read("k", val, ts)))
+                assertion.array_equal(+val, New Byte() {1, 2, 3})
+                assertion.equal(+ts, 10L)
+                assertion.is_true(async_sync(d.stop()))
+            Next
+            sleep(seconds_to_milliseconds(2))
+        Finally
+            assertion.is_true(manager.erase(n1, [default](Of istrkeyvt).null))
+            assertion.is_true(manager.erase(n2, [default](Of istrkeyvt).null))
+        End Try
     End Sub
 
     Private Sub New()

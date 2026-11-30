@@ -549,7 +549,7 @@ Partial Public Class redundance_distributor
         End If
     End Function
 
-    Public Shared Function create(ByVal v As var, ByRef o As redundance_distributor) As Boolean
+    Public Shared Function create(ByVal v As var, ByRef o As istrkeyvt) As Boolean
         If v Is Nothing Then
             Return False
         Else
