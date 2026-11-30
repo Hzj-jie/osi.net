@@ -38,30 +38,35 @@ Public Class count_reset_event(Of _MAX_COUNT As _int64)
 
     Public Sub [set]()
         l.wait()
-        p += 1
-        If p = 1 Then
-            ' Any exception will break this event.
-            assert(m.force_set())
-        End If
-        If MAX_COUNT > 0 AndAlso p > MAX_COUNT Then
-            p = MAX_COUNT
-        End If
-        l.release()
+        Try
+            If MAX_COUNT = 0 OrElse p < MAX_COUNT Then
+                p += 1
+                If p = 1 Then
+                    ' Any exception will break this event.
+                    assert(m.force_set())
+                End If
+            End If
+        Finally
+            l.release()
+        End Try
     End Sub
 
     Private Function acquire() As Boolean
         Dim r As Boolean = True
         l.wait()
-        If p = 1 Then
-            p = 0
-            assert(m.force_reset())
-        ElseIf p > 1 Then
-            p -= 1
-        Else
-            assert(p = 0)
-            r = False
-        End If
-        l.release()
+        Try
+            If p = 1 Then
+                p = 0
+                assert(m.force_reset())
+            ElseIf p > 1 Then
+                p -= 1
+            Else
+                assert(p = 0)
+                r = False
+            End If
+        Finally
+            l.release()
+        End Try
         Return r
     End Function
 
@@ -100,9 +105,12 @@ Public Class count_reset_event(Of _MAX_COUNT As _int64)
 
     Public Sub reset()
         l.wait()
-        p = 0
-        assert(m.force_reset())
-        l.release()
+        Try
+            p = 0
+            assert(m.force_reset())
+        Finally
+            l.release()
+        End Try
     End Sub
 
     <Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Design", "CA1063:ImplementIDisposableCorrectly")>

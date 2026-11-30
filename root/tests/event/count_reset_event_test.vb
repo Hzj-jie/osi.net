@@ -3,10 +3,12 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Reflection
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.event
 Imports osi.root.lock
+Imports osi.root.template
 Imports osi.root.utt
 
 Public Class count_reset_event_basic_test
@@ -121,4 +123,76 @@ Public Class count_reset_event_timed_wait_test
         End Using
         Return True
     End Function
+End Class
+
+<attributes.test>
+Public NotInheritable Class count_reset_event_bounds_test
+    Private NotInheritable Class _max_int32
+        Inherits _int64
+
+        Protected Overrides Function at() As Int64
+            Return max_int32
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub bounded_caps_releases_at_max_count()
+        Using e As New count_reset_event(Of _2)()
+            For i As Int32 = 0 To 4
+                e.set()
+            Next
+            assertion.is_true(e.wait(int64_0))
+            assertion.is_true(e.wait(int64_0))
+            assertion.is_false(e.wait(int64_0))
+        End Using
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub bounded_max_int32_does_not_overflow_or_deadlock()
+        Using e As New count_reset_event(Of _max_int32)()
+            e.set()
+            Dim f As FieldInfo = GetType(count_reset_event(Of _max_int32)).GetField(
+                "p", BindingFlags.Instance Or BindingFlags.NonPublic)
+            assert(Not f Is Nothing)
+            f.SetValue(e, max_int32)
+
+            e.set()
+            e.set()
+            assertion.equal(CInt(f.GetValue(e)), max_int32)
+            assertion.is_true(e.wait(int64_0))
+            assertion.equal(CInt(f.GetValue(e)), max_int32 - 1)
+            e.set()
+            assertion.equal(CInt(f.GetValue(e)), max_int32)
+            e.reset()
+            assertion.is_false(e.wait(int64_0))
+        End Using
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub unbounded_overflow_releases_lock_cleanly()
+        Using e As New count_reset_event()
+            e.set()
+            Dim f As FieldInfo = GetType(count_reset_event(Of _0)).GetField(
+                "p", BindingFlags.Instance Or BindingFlags.NonPublic)
+            assert(Not f Is Nothing)
+            f.SetValue(e, max_int32)
+
+            Dim overflowed As Boolean = False
+            Try
+                e.set()
+            Catch ex As OverflowException
+                overflowed = True
+            End Try
+            assertion.is_true(overflowed)
+
+            assertion.is_true(e.wait(int64_0))
+            e.reset()
+            assertion.is_false(e.wait(int64_0))
+            e.set()
+            assertion.is_true(e.wait(int64_0))
+        End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
