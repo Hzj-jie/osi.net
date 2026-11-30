@@ -8,6 +8,7 @@ Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.service.interpreter.primitive
+Imports osi.service.math
 Imports osi.service.resource
 
 Namespace primitive
@@ -308,6 +309,34 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function fsub_carry_over_case() As Boolean
+            Dim q1 As big_udec = big_udec.fraction(New big_uint(1), New big_uint(4))
+            Dim q3 As big_udec = big_udec.fraction(New big_uint(3), New big_uint(4))
+            Dim five_halves As big_udec = big_udec.fraction(New big_uint(5), New big_uint(2))
+
+            Dim sim As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 a", q1.as_bytes().hex_str(), Environment.NewLine,
+                                             "cpc abs2 a", q3.as_bytes().hex_str(), Environment.NewLine,
+                                             "fsub abs0 abs1 abs2", Environment.NewLine,
+                                             "cpco abs3", Environment.NewLine,
+                                             "cpc abs4 a", five_halves.as_bytes().hex_str(), Environment.NewLine,
+                                             "fsub abs5 abs4 abs2"),
+                                      sim))
+            assertion.is_true(sim.access_as_bool(data_ref.abs(3)))
+            assertion.equal(New big_udec(+sim.access(data_ref.abs(0))),
+                            big_udec.fraction(New big_uint(1), New big_uint(2)))
+            assertion.is_false(sim.carry_over())
+            assertion.equal(New big_udec(+sim.access(data_ref.abs(5))),
+                            big_udec.fraction(New big_uint(7), New big_uint(4)))
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
@@ -319,7 +348,8 @@ Namespace primitive
                    jmpr_overflow_case() AndAlso
                    int_overflow_case() AndAlso
                    cut_overflow_case() AndAlso
-                   div_and_ext_by_zero_case()
+                   div_and_ext_by_zero_case() AndAlso
+                   fsub_carry_over_case()
         End Function
     End Class
 End Namespace
