@@ -444,7 +444,7 @@ Public Module _unchecked
         Return this
     End Function
 
-    <Extension()> Public Function self_unchecked_dec(ByVal this As int8, Optional ByVal that As int8 = int8_1) As int8
+    <Extension()> Public Function self_unchecked_dec(ByRef this As int8, Optional ByVal that As int8 = int8_1) As int8
         this = this.unchecked_dec(that)
         Return this
     End Function
@@ -480,7 +480,7 @@ Public Module _unchecked
         Return this
     End Function
 
-    <Extension()> Public Function self_unchecked_dec(ByVal this As int16, Optional ByVal that As int16 = int16_1) As int16
+    <Extension()> Public Function self_unchecked_dec(ByRef this As int16, Optional ByVal that As int16 = int16_1) As int16
         this = this.unchecked_dec(that)
         Return this
     End Function
@@ -516,7 +516,7 @@ Public Module _unchecked
         Return this
     End Function
 
-    <Extension()> Public Function self_unchecked_dec(ByVal this As int32, Optional ByVal that As int32 = int32_1) As int32
+    <Extension()> Public Function self_unchecked_dec(ByRef this As int32, Optional ByVal that As int32 = int32_1) As int32
         this = this.unchecked_dec(that)
         Return this
     End Function
@@ -552,7 +552,7 @@ Public Module _unchecked
         Return this
     End Function
 
-    <Extension()> Public Function self_unchecked_dec(ByVal this As int64, Optional ByVal that As int64 = int64_1) As int64
+    <Extension()> Public Function self_unchecked_dec(ByRef this As int64, Optional ByVal that As int64 = int64_1) As int64
         this = this.unchecked_dec(that)
         Return this
     End Function
@@ -588,7 +588,7 @@ Public Module _unchecked
         Return this
     End Function
 
-    <Extension()> Public Function self_unchecked_dec(ByVal this As uint8, Optional ByVal that As uint8 = uint8_1) As uint8
+    <Extension()> Public Function self_unchecked_dec(ByRef this As uint8, Optional ByVal that As uint8 = uint8_1) As uint8
         this = this.unchecked_dec(that)
         Return this
     End Function
@@ -624,7 +624,7 @@ Public Module _unchecked
         Return this
     End Function
 
-    <Extension()> Public Function self_unchecked_dec(ByVal this As uint16, Optional ByVal that As uint16 = uint16_1) As uint16
+    <Extension()> Public Function self_unchecked_dec(ByRef this As uint16, Optional ByVal that As uint16 = uint16_1) As uint16
         this = this.unchecked_dec(that)
         Return this
     End Function
@@ -660,7 +660,7 @@ Public Module _unchecked
         Return this
     End Function
 
-    <Extension()> Public Function self_unchecked_dec(ByVal this As uint32, Optional ByVal that As uint32 = uint32_1) As uint32
+    <Extension()> Public Function self_unchecked_dec(ByRef this As uint32, Optional ByVal that As uint32 = uint32_1) As uint32
         this = this.unchecked_dec(that)
         Return this
     End Function
@@ -696,7 +696,7 @@ Public Module _unchecked
         Return this
     End Function
 
-    <Extension()> Public Function self_unchecked_dec(ByVal this As uint64, Optional ByVal that As uint64 = uint64_1) As uint64
+    <Extension()> Public Function self_unchecked_dec(ByRef this As uint64, Optional ByVal that As uint64 = uint64_1) As uint64
         this = this.unchecked_dec(that)
         Return this
     End Function

@@ -190,7 +190,7 @@ public static class Program
                 "        this = this.unchecked_inc(that)",
                 "        Return this",
                 "    End Function", "",
-                "    <Extension()> Public Function self_unchecked_dec(ByVal this As {0}, Optional ByVal that As {0} = {0}_1) As {0}",
+                "    <Extension()> Public Function self_unchecked_dec(ByRef this As {0}, Optional ByVal that As {0} = {0}_1) As {0}",
                 "        this = this.unchecked_dec(that)",
                 "        Return this",
                 "    End Function");

@@ -62,7 +62,60 @@ Public Class unchecked_int_test
         End If
     End Function
 
+    Private Shared Sub self_unchecked_inc_dec_case()
+        Dim s8 As SByte = max_int8
+        assertion.equal(s8.self_unchecked_inc(), min_int8)
+        assertion.equal(s8, min_int8)
+        assertion.equal(s8.self_unchecked_dec(), max_int8)
+        assertion.equal(s8, max_int8)
+        assertion.equal(s8.self_unchecked_dec(5), CSByte(max_int8 - 5))
+        assertion.equal(s8, CSByte(max_int8 - 5))
+
+        Dim s16 As Int16 = max_int16
+        assertion.equal(s16.self_unchecked_inc(), min_int16)
+        assertion.equal(s16, min_int16)
+        assertion.equal(s16.self_unchecked_dec(), max_int16)
+        assertion.equal(s16, max_int16)
+
+        Dim s32 As Int32 = max_int32
+        assertion.equal(s32.self_unchecked_inc(), min_int32)
+        assertion.equal(s32, min_int32)
+        assertion.equal(s32.self_unchecked_dec(), max_int32)
+        assertion.equal(s32, max_int32)
+
+        Dim s64 As Int64 = max_int64
+        assertion.equal(s64.self_unchecked_inc(), min_int64)
+        assertion.equal(s64, min_int64)
+        assertion.equal(s64.self_unchecked_dec(), max_int64)
+        assertion.equal(s64, max_int64)
+
+        Dim u8 As Byte = max_uint8
+        assertion.equal(u8.self_unchecked_inc(), CByte(0))
+        assertion.equal(u8, CByte(0))
+        assertion.equal(u8.self_unchecked_dec(), max_uint8)
+        assertion.equal(u8, max_uint8)
+
+        Dim u16 As UInt16 = max_uint16
+        assertion.equal(u16.self_unchecked_inc(), 0US)
+        assertion.equal(u16, 0US)
+        assertion.equal(u16.self_unchecked_dec(), max_uint16)
+        assertion.equal(u16, max_uint16)
+
+        Dim u32 As UInt32 = max_uint32
+        assertion.equal(u32.self_unchecked_inc(), 0UI)
+        assertion.equal(u32, 0UI)
+        assertion.equal(u32.self_unchecked_dec(), max_uint32)
+        assertion.equal(u32, max_uint32)
+
+        Dim u64 As UInt64 = max_uint64
+        assertion.equal(u64.self_unchecked_inc(), 0UL)
+        assertion.equal(u64, 0UL)
+        assertion.equal(u64.self_unchecked_dec(), max_uint64)
+        assertion.equal(u64, max_uint64)
+    End Sub
+
     Public Overrides Function run() As Boolean
+        self_unchecked_inc_dec_case()
         For i As Int32 = min_int8 To max_int8
             For j As Int32 = min_int8 To max_int8
                 Dim this As unchecked_int8 = 0
