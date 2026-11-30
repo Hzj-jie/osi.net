@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.IO
 Imports System.Runtime.CompilerServices
 Imports osi.root.constants
@@ -101,6 +105,13 @@ Public Module _injector
     <Extension()> Public Function send(ByVal f As stream_injector,
                                        ByVal s As Stream) As event_comb
         assert(Not f Is Nothing)
-        Return f.send(s, If(s Is Nothing, uint32_0, If(s.CanSeek(), s.Length(), max_uint32)))
+        If s Is Nothing Then
+            Return f.send(s, uint32_0)
+        End If
+        If Not s.CanSeek() Then
+            Return f.send(s, max_uint32)
+        End If
+        Dim rem_len As Int64 = s.Length() - s.Position()
+        Return f.send(s, If(rem_len <= 0, uint32_0, If(rem_len >= CLng(max_uint32), max_uint32, CUInt(rem_len))))
     End Function
 End Module
