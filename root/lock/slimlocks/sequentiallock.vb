@@ -18,10 +18,11 @@ Namespace slimlock
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Sub wait() Implements islimlock.wait
             atomic.create_if_nothing(are, False)
-            Dim tokengot As Int32 = Interlocked.Increment(assign_token) - 1
-            While token < tokengot
+            Dim next_token As Int32 = Interlocked.Increment(assign_token)
+            Dim tokengot As Int32 = If(next_token = min_int32, max_int32, next_token - 1)
+            While atomic.read(token) <> tokengot
                 are.WaitOne()
-                If token < tokengot Then
+                If atomic.read(token) <> tokengot Then
                     are.Set()
                     force_yield()
                 End If

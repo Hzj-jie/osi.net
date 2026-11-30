@@ -86,6 +86,7 @@
       <DesignTimeSharedInput>True</DesignTimeSharedInput>
     </Compile>
     <Compile Include="rwlock_test.vb" />
+    <Compile Include="sequentiallock_test.vb" />
     <Compile Include="singleentry_test.vb" />
     <Compile Include="slimlock_tests.vb" />
     <Compile Include="spinwait_test.vb" />
