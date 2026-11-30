@@ -66,17 +66,31 @@ Public NotInheritable Class chunk
     End Function
 
     Public Shared Function consume_from(ByVal ms As MemoryStream, ByRef o() As Byte) As Boolean
+        If ms Is Nothing Then
+            Return False
+        End If
+        Dim saved_pos As Int64 = ms.Position()
         Dim b() As Byte = Nothing
         Dim offset As UInt32 = 0
-        ms.get_buffer(b, offset)
-        If Not parse_head(b, offset, o) Then
+        Dim len As UInt32 = 0
+        ms.get_buffer(b, offset, len)
+        Dim l As UInt32 = 0
+        If Not parse_head_length(b, offset, len, l) OrElse l > len - offset Then
             Return False
         End If
         ms.Position() = offset
-        If o Is Nothing Then
+        If l = 0 Then
+            o = Nothing
             Return True
         End If
-        Return ms.try_read(o)
+        Dim r() As Byte = Nothing
+        ReDim r(CInt(l - uint32_1))
+        If Not ms.try_read(r) Then
+            ms.Position() = saved_pos
+            Return False
+        End If
+        o = r
+        Return True
     End Function
 
     Public Shared Function head() As Byte()
@@ -89,14 +103,29 @@ Public NotInheritable Class chunk
         Return parse_head(head, 0, o)
     End Function
 
-    Private Shared Function parse_head(ByVal buff() As Byte, ByRef offset As UInt32, ByRef o() As Byte) As Boolean
-        Dim l As UInt32 = 0
-        Dim c As UInt32 = 0
-        If Not bytes_serializer.consume_from(buff, offset, l) OrElse
-           Not bytes_serializer.consume_from(buff, offset, c) Then
+    Private Shared Function parse_head_length(ByVal buff() As Byte,
+                                              ByRef offset As UInt32,
+                                              ByVal buff_end As UInt32,
+                                              ByRef l As UInt32) As Boolean
+        If offset > buff_end OrElse buff_end - offset < head_size Then
             Return False
         End If
-        If c <> (l Xor checksum) Then
+        Dim p As UInt32 = offset
+        Dim c As UInt32 = 0
+        If Not bytes_serializer.consume_from(buff, p, l) OrElse
+           Not bytes_serializer.consume_from(buff, p, c) Then
+            Return False
+        End If
+        If c <> (l Xor checksum) OrElse l > max_int32 Then
+            Return False
+        End If
+        offset = p
+        Return True
+    End Function
+
+    Private Shared Function parse_head(ByVal buff() As Byte, ByRef offset As UInt32, ByRef o() As Byte) As Boolean
+        Dim l As UInt32 = 0
+        If Not parse_head_length(buff, offset, array_size(buff), l) Then
             Return False
         End If
 

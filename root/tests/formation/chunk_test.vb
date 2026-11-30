@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.IO
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -84,6 +85,42 @@ Public NotInheritable Class chunk_test
         End Using
         assertion.is_true(chunk.parse_head(serialized, serialized))
         assertion.equal(array_size(serialized), array_size(b))
+    End Sub
+
+    <test>
+    Private Shared Sub consume_from_and_parse_head_reject_truncated_and_overflow()
+        Using ms As New MemoryStream()
+            Dim payload() As Byte = {1, 2, 3, 4, 5, 6}
+            assertion.is_true(chunk.append_to(payload, ms))
+            ' Truncate Length while Capacity still holds the full header and payload bytes.
+            ms.SetLength(CLng(chunk.head_size) + 2)
+            ms.Position() = 0
+            Dim o() As Byte = Nothing
+            assertion.is_false(chunk.consume_from(ms, o))
+            assertion.equal(ms.Position(), 0)
+
+            ms.SetLength(4)
+            ms.Position() = 0
+            assertion.is_false(chunk.consume_from(ms, o))
+            assertion.equal(ms.Position(), 0)
+        End Using
+
+        ' Craft a header whose length > max_int32 with matching checksum.
+        Dim zero_hdr() As Byte = Nothing
+        Using ms As New MemoryStream()
+            assertion.is_true(chunk.append_to(DirectCast(Nothing, Byte()), ms))
+            zero_hdr = ms.ToArray()
+        End Using
+        Dim checksum As UInt32 = 0
+        Dim p As UInt32 = sizeof_uint32
+        assertion.is_true(bytes_serializer.consume_from(zero_hdr, p, checksum))
+        Dim bad_hdr() As Byte = array_concat(uint32_bytes(max_uint32), uint32_bytes(max_uint32 Xor checksum))
+        Dim parsed() As Byte = Nothing
+        assertion.is_false(chunk.parse_head(bad_hdr, parsed))
+        Using ms As MemoryStream = memory_stream.of(bad_hdr)
+            assertion.is_false(chunk.consume_from(ms, parsed))
+            assertion.equal(ms.Position(), 0)
+        End Using
     End Sub
 
     Private Sub New()
