@@ -168,7 +168,8 @@ Public NotInheritable Class endian
 
     Private NotInheritable Class reverse_supported_cache(Of T)
         Public Shared ReadOnly v As Boolean =
-            type_info(Of T).is_number AndAlso Not type_info(Of T, type_info_operators.equal, Decimal).v
+            (type_info(Of T).is_number AndAlso Not type_info(Of T, type_info_operators.equal, Decimal).v) OrElse
+            type_info(Of T, type_info_operators.equal, Char).v
 
         Private Sub New()
         End Sub
