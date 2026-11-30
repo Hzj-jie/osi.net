@@ -30,6 +30,7 @@ Public Class keyboard_command_receiver
                               End Function,
                               Function() As Boolean
                                   If ec Is Nothing OrElse ec.end_result() Then
+                                      ec = Nothing
                                       If rs.alt() Then
                                           RaiseEvent alt_command(kc, ec)
                                       End If
@@ -41,6 +42,7 @@ Public Class keyboard_command_receiver
                               End Function,
                               Function() As Boolean
                                   If ec Is Nothing OrElse ec.end_result() Then
+                                      ec = Nothing
                                       If rs.ctrl_alt() Then
                                           RaiseEvent ctrl_alt_command(kc, ec)
                                       End If
@@ -52,6 +54,7 @@ Public Class keyboard_command_receiver
                               End Function,
                               Function() As Boolean
                                   If ec Is Nothing OrElse ec.end_result() Then
+                                      ec = Nothing
                                       RaiseEvent command(kc, rs.ctrl(), rs.alt(), ec)
                                       Return If(ec Is Nothing, True, waitfor(ec)) AndAlso
                                              goto_next()
