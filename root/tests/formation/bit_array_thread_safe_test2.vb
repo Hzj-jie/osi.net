@@ -7,7 +7,6 @@ Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
-Imports osi.root.utt.attributes
 
 Public NotInheritable Class bit_array_thread_safe_test2
     Public NotInheritable Class bit_array_thread_safe_test2_size_1000
@@ -26,7 +25,6 @@ Public NotInheritable Class bit_array_thread_safe_test2
         End Sub
     End Class
 
-    <test>
     Public NotInheritable Class bit_array_thread_safe_test2_size_1024
         Inherits multithreading_case_wrapper
 
