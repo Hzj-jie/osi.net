@@ -26,7 +26,7 @@ Partial Public Class bt(Of T)
 #If Not Performance Then
             assert(Not n Is Nothing)
 #End If
-            Return create_node(n.value(), cmp)
+            Return create_node(copy_no_error(n.value()), cmp)
         End Function
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -39,7 +39,7 @@ Partial Public Class bt(Of T)
 #If Not Performance Then
             assert(Not n Is Nothing)
 #End If
-            Return create_node(n.value())
+            Return create_node(copy_no_error(n.value()))
         End Function
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -95,7 +95,7 @@ Partial Public Class bt(Of T)
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Private Sub New(ByVal n As node)
-            Me.New(n.value(), n.heighted_box().left_height, n.heighted_box().right_height)
+            Me.New(copy_no_error(n.value()), n.heighted_box().left_height, n.heighted_box().right_height)
         End Sub
 
         <MethodImpl(method_impl_options.aggressive_inlining)>

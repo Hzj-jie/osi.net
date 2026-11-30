@@ -77,6 +77,50 @@ Public NotInheritable Class map_test3
         assertion.is_true(um1.Equals(um2))
     End Sub
 
+    <test>
+    Private Shared Sub cloned_maps_do_not_share_entry_values()
+        Dim m1 As New map(Of String, Int32)()
+        m1("a") = 1
+        m1("b") = 2
+        Dim m2 As map(Of String, Int32) = m1.clone()
+        m2("a") = 99
+        assertion.equal(m1("a"), 1)
+        assertion.equal(m1("b"), 2)
+        assertion.equal(m2("a"), 99)
+        assertion.equal(m2("b"), 2)
+
+        Dim bm1 As New bmap(Of String, Int32)()
+        bm1("a") = 1
+        bm1("b") = 2
+        Dim bm2 As bmap(Of String, Int32) = bm1.clone()
+        bm2("a") = 99
+        assertion.equal(bm1("a"), 1)
+        assertion.equal(bm2("a"), 99)
+
+        Dim om1 As New omap(Of String, Int32)()
+        om1("a") = 1
+        om1("b") = 2
+        Dim om2 As omap(Of String, Int32) = om1.clone()
+        om2("a") = 99
+        assertion.equal(om1("a"), 1)
+        assertion.equal(om2("a"), 99)
+
+        Dim sm1 As New smap(Of String, Int32)()
+        sm1("a") = 1
+        sm1("b") = 2
+        Dim sm2 As smap(Of String, Int32) = sm1.clone()
+        sm2("a") = 99
+        assertion.equal(sm1("a"), 1)
+        assertion.equal(sm2("a"), 99)
+
+        Dim nested1 As New map(Of String, vector(Of Int32))()
+        nested1("v").emplace_back(1)
+        Dim nested2 As map(Of String, vector(Of Int32)) = nested1.clone()
+        nested2("v").emplace_back(2)
+        assertion.equal(nested1("v").size(), 1UI)
+        assertion.equal(nested2("v").size(), 2UI)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
