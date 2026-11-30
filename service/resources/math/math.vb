@@ -12,11 +12,11 @@ Public NotInheritable Class math
     End Function
 
     Public Shared Function pi_1m() As lazier(Of String)
-        Return file_resource.text("resources\math\pi-1m.txt")
+        Return file_resource.text(IO.Path.Combine("resources", "math", "pi-1m.txt"))
     End Function
 
     Public Shared Function pi_10m() As lazier(Of String)
-        Return file_resource.text("resources\math\pi-10m.txt")
+        Return file_resource.text(IO.Path.Combine("resources", "math", "pi-10m.txt"))
     End Function
 
     Public Shared Function e_1k() As String
@@ -24,11 +24,11 @@ Public NotInheritable Class math
     End Function
 
     Public Shared Function e_1m() As lazier(Of String)
-        Return file_resource.text("resources\math\e-1m.txt")
+        Return file_resource.text(IO.Path.Combine("resources", "math", "e-1m.txt"))
     End Function
 
     Public Shared Function e_2m() As lazier(Of String)
-        Return file_resource.text("resources\math\e-2m.txt")
+        Return file_resource.text(IO.Path.Combine("resources", "math", "e-2m.txt"))
     End Function
 
     Private NotInheritable Class pi_1k_holder

@@ -60,6 +60,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="data.do_not_parse_as_vb" />
+    <Compile Include="file_resource_test.vb" />
     <Compile Include="tar_gen.vb" />
     <Compile Include="tar_manual_test.vb" />
     <Compile Include="tar_test.vb" />
