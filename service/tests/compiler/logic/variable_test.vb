@@ -31,7 +31,7 @@ Namespace logic
         <test>
         Private Shared Sub heap_ptr()
             Using s As New scope()
-                assertion.is_true(s.variables().define("abc", scope.type_t.variable_type))
+                assertion.is_true(s.variables().define("abc", scope.type_t.ptr_type))
                 Dim v As New vector(Of String)()
                 Dim o As variable = Nothing
                 assertion.is_true(variable.of("abc", v, o))
@@ -39,8 +39,25 @@ Namespace logic
                 assertion.is_true(v.empty())
                 assertion.equal(o.name, "abc")
                 assertions.of(o.index).is_empty()
-                assertions.of(o.size).equal(scope.current().types()(scope.type_t.variable_type))
-                assertion.equal(o.type, scope.type_t.variable_type)
+                assertions.of(o.size).equal(sizeof_uint64)
+                assertion.equal(o.type, scope.type_t.ptr_type)
+            End Using
+        End Sub
+
+        <test>
+        Private Shared Sub invalid_cases()
+            Using s As New scope()
+                assertion.is_true(s.variables().define("abc", scope.type_t.variable_type))
+                assertion.is_true(s.variables().define("i", scope.type_t.ptr_type))
+                Dim v As New vector(Of String)()
+                Dim o As variable = Nothing
+                assertion.is_false(variable.of("missing", v, o))
+                assertion.is_false(variable.of("abc]", v, o))
+                assertion.is_false(variable.of("abc[i]x", v, o))
+                assertion.is_false(variable.of("abc]d[i]", v, o))
+                assertion.is_false(variable.of("abc[]", v, o))
+                assertion.is_false(variable.of("abc[missing]", v, o))
+                assertion.is_false(variable.of("missing[i]", v, o))
             End Using
         End Sub
 
