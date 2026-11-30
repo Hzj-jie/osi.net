@@ -115,12 +115,39 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function self_mov_case() As Boolean
+            Dim sim1 As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "cpc abs0 i42", Environment.NewLine,
+                                             "mov abs0 abs0"),
+                                      sim1))
+            assertion.equal(sim1.access_as_uint32(data_ref.abs(0)), CUInt(42))
+
+            Dim sim2 As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "cpc abs0 i99", Environment.NewLine,
+                                             "mov abs0 rel0"),
+                                      sim2))
+            assertion.equal(sim2.access_as_uint32(data_ref.abs(0)), CUInt(99))
+
+            Dim sim3 As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs0 i7", Environment.NewLine,
+                                             "mov abs1 abs0"),
+                                      sim3))
+            assertion.equal(sim3.access_as_uint32(data_ref.abs(1)), CUInt(7))
+            assertion.is_true(isemptyarray(+sim3.access(data_ref.abs(0))))
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
                    access_heap_case() AndAlso
                    dealloc_case() AndAlso
-                   instruction_ref_overflow_case()
+                   instruction_ref_overflow_case() AndAlso
+                   self_mov_case()
         End Function
     End Class
 End Namespace

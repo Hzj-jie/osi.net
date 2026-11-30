@@ -81,8 +81,12 @@ Namespace primitive
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 assert(Not imi Is Nothing)
-                p0(imi).set(+p1(imi))
-                p1(imi).clear()
+                Dim dst As ref(Of Byte()) = p0(imi)
+                Dim src As ref(Of Byte()) = p1(imi)
+                If object_compare(dst, src) <> 0 Then
+                    dst.set(+src)
+                    src.clear()
+                End If
             End Sub
         End Class
 
