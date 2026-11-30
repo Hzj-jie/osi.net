@@ -224,6 +224,9 @@ Public NotInheritable Class vector(Of T)
                                ByVal n As UInt32,
                                ByVal need_copy As Boolean) As Boolean
         If n = max_uint32 Then
+            If array_size(vs) < start Then
+                Return False
+            End If
             n = array_size(vs) - start
         End If
         If n = 0 Then
@@ -232,7 +235,7 @@ Public NotInheritable Class vector(Of T)
         If array_size(vs) <= start Then
             Return False
         End If
-        If start + n > array_size(vs) Then
+        If n > array_size(vs) - start Then
             Return False
         End If
 

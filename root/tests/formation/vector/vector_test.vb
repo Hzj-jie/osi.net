@@ -4,8 +4,36 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
+Imports osi.root.utt.attributes
+
+<test>
+Public NotInheritable Class vector_push_back_bounds_test
+    <test>
+    Private Shared Sub out_of_range_and_overflow_bounds()
+        Dim v As New vector(Of Int32)()
+        Dim src() As Int32 = {1, 2, 3}
+        assertion.is_false(v.push_back(src, 4))
+        assertion.is_false(v.emplace_back(src, 4))
+        assertion.is_false(v.push_back(src, 1, max_uint32 - uint32_1))
+        assertion.is_false(v.emplace_back(src, 2, max_uint32 - uint32_1))
+        assertion.is_true(v.empty())
+
+        assertion.is_true(v.push_back(src, 3))
+        assertion.is_true(v.push_back(DirectCast(Nothing, Int32())))
+        assertion.is_true(v.empty())
+
+        assertion.is_true(v.push_back(src, 1, 2))
+        assertion.equal(v.size(), uint32_2)
+        assertion.equal(v(0), 2)
+        assertion.equal(v(1), 3)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
 
 Partial Public NotInheritable Class vector_test
     Inherits repeat_case_wrapper
