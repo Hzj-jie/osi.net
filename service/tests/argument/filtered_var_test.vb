@@ -70,6 +70,22 @@ Public NotInheritable Class filtered_var_test
         assertion.equal(v2, v2)
     End Sub
 
+    <test>
+    Private Shared Sub case_insensitive_and_skip_exact_prefix_match()
+        Dim c As config = config.default()
+        c.case_sensitive = False
+        Dim v As New var("--Filtered.A=1 ~FILTERED.flag --other=2", c)
+        Dim f As var = filtered_var.[New](v, "Filtered.")
+        assertion.equal(f("a"), "1")
+        assertion.equal(f("A"), "1")
+        assertion.is_true(f.switch("flag"))
+        assertion.is_false(f.value("other", ""))
+
+        Dim exact As New var("--filtered.=x ~filtered.")
+        Dim f_exact As var = filtered_var.[New](exact, "filtered.")
+        assertion.equal(f_exact, New var())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

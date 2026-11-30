@@ -18,13 +18,13 @@ Public NotInheritable Class filtered_var
 End Class
 
 Partial Public Class var
-    Private Shared Function filtered(ByVal m As map(Of String, vector(Of String)),
-                                     ByVal filter As String) As map(Of String, vector(Of String))
+    Private Function filtered(ByVal m As map(Of String, vector(Of String)),
+                              ByVal filter As String) As map(Of String, vector(Of String))
         assert(Not m Is Nothing)
         Dim r As New map(Of String, vector(Of String))()
         Dim it As map(Of String, vector(Of String)).iterator = m.begin()
         While it <> m.end()
-            If strstartwith((+it).first, filter) Then
+            If strlen((+it).first) > strlen(filter) AndAlso strstartwith((+it).first, filter, c.case_sensitive) Then
                 r.insert(strmid((+it).first, strlen(filter)), (+it).second)
             End If
             it += 1
