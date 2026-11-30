@@ -52,11 +52,11 @@ Partial Public NotInheritable Class type_info(Of T)
             GetType(T) Is GetType(UInt64) OrElse
             GetType(T) Is GetType(Int64))
     Public Shared ReadOnly is_number As Boolean =
-        is_integral OrElse (
+        is_integral OrElse
+        GetType(T) Is GetType(Decimal) OrElse (
             is_primitive AndAlso (
                 GetType(T) Is GetType(Single) OrElse
-                GetType(T) Is GetType(Double) OrElse
-                GetType(T) Is GetType(Decimal)))
+                GetType(T) Is GetType(Double)))
     Public Shared ReadOnly is_enum As Boolean = GetType(T).IsEnum()
     Public Shared ReadOnly is_array As Boolean = GetType(T).IsArray()
     Public Shared ReadOnly is_array_type As Boolean = GetType(T) Is GetType(Array)

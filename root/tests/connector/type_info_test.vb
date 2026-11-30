@@ -88,4 +88,42 @@ Public NotInheritable Class type_info_test
         assertion.is_true(enum_def(Of e1).underlying_type() Is GetType(Int32))
         assertion.is_true(enum_def(Of e2).underlying_type() Is GetType(SByte))
     End Sub
+
+    <test>
+    Private Shared Sub is_number_case()
+        assertion.is_true(type_info(Of SByte).is_integral)
+        assertion.is_true(type_info(Of Byte).is_integral)
+        assertion.is_true(type_info(Of Int16).is_integral)
+        assertion.is_true(type_info(Of UInt16).is_integral)
+        assertion.is_true(type_info(Of Int32).is_integral)
+        assertion.is_true(type_info(Of UInt32).is_integral)
+        assertion.is_true(type_info(Of Int64).is_integral)
+        assertion.is_true(type_info(Of UInt64).is_integral)
+        assertion.is_false(type_info(Of Single).is_integral)
+        assertion.is_false(type_info(Of Double).is_integral)
+        assertion.is_false(type_info(Of Decimal).is_integral)
+        assertion.is_false(type_info(Of Char).is_integral)
+        assertion.is_false(type_info(Of Boolean).is_integral)
+        assertion.is_false(type_info(Of String).is_integral)
+
+        assertion.is_true(type_info(Of SByte).is_number)
+        assertion.is_true(type_info(Of Byte).is_number)
+        assertion.is_true(type_info(Of Int16).is_number)
+        assertion.is_true(type_info(Of UInt16).is_number)
+        assertion.is_true(type_info(Of Int32).is_number)
+        assertion.is_true(type_info(Of UInt32).is_number)
+        assertion.is_true(type_info(Of Int64).is_number)
+        assertion.is_true(type_info(Of UInt64).is_number)
+        assertion.is_true(type_info(Of Single).is_number)
+        assertion.is_true(type_info(Of Double).is_number)
+        assertion.is_true(type_info(Of Decimal).is_number)
+
+        assertion.is_false(type_info(Of Char).is_number)
+        assertion.is_false(type_info(Of Boolean).is_number)
+        assertion.is_false(type_info(Of String).is_number)
+        assertion.is_false(type_info(Of Object).is_number)
+        assertion.is_false(type_info(Of e1).is_number)
+        assertion.is_false(type_info(Of IntPtr).is_number)
+        assertion.is_false(type_info(Of DateTime).is_number)
+    End Sub
 End Class
