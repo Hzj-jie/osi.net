@@ -64,6 +64,27 @@ Public Class byte_test
             b = hex_bytes_failure_cases(i).hex_bytes_buff()
             assertion.is_false(hex_bytes_failure_cases(i).hex_bytes(b))
         Next
+
+        Dim ob As Byte = 0
+        assertion.is_false("0A".hex_byte(max_int32, ob))
+        assertion.is_false("0A".hex_byte(max_int32 - 1, ob))
+        Dim sample() As Byte = {&HA, &HB}
+        assertion.is_null(sample.hex_str(1, max_int32))
+        assertion.is_null(sample.hex_str(min_int32))
+        Dim dst(1) As Byte
+        assertion.is_false("0A0B".hex_bytes(1, max_int32, dst, 0, 2))
+        assertion.is_false("0A0B".hex_bytes(0, 2, dst, 1, max_int32))
+        assertion.is_false("0A0B".hex_bytes(0, 2, dst, min_int32))
+        assertion.is_false("0A0B".hex_bytes(min_int32, dst, 0, 2))
+        assertion.is_false("0A0B".hex_bytes(min_int32, dst, min_int32))
+        assertion.is_false("0A0B".hex_bytes(min_int32, dst))
+        assertion.is_false("0A0B".hex_bytes(dst, min_int32))
+        assertion.equal("0A0B".hex_bytes_len(1, max_int32), npos)
+        assertion.equal("0A0B".hex_bytes_len(min_int32), npos)
+        assertion.is_null("0A0B".hex_bytes_buff(min_int32))
+        assertion.is_true(assertion.death(Sub()
+                                              hex_bytes("a")
+                                          End Sub))
         Return True
     End Function
 

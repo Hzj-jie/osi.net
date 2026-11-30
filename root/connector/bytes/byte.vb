@@ -31,7 +31,8 @@ Public Module _byte
                                            ByVal start As Int32,
                                            ByRef o As Byte) As Boolean
         If start < 0 OrElse
-           strlen(i) < start + expected_hex_byte_length OrElse
+           strlen_i(i) < expected_hex_byte_length OrElse
+           start > strlen_i(i) - expected_hex_byte_length OrElse
            Not i(start).hex() OrElse
            Not i(start + 1).hex() Then
             Return False
@@ -60,7 +61,7 @@ Public Module _byte
     <Extension()> Public Function hex_str(ByVal i() As Byte,
                                           ByVal start As Int32,
                                           ByVal len As Int32) As String
-        If len < 0 OrElse start < 0 OrElse array_size(i) < start + len Then
+        If len < 0 OrElse start < 0 OrElse start > array_size_i(i) OrElse len > array_size_i(i) - start Then
             Return Nothing
         End If
         If len = 0 Then
@@ -75,6 +76,9 @@ Public Module _byte
 
     <Extension()> Public Function hex_str(ByVal i() As Byte,
                                           ByVal start As Int32) As String
+        If start < 0 OrElse start > array_size_i(i) Then
+            Return Nothing
+        End If
         Return hex_str(i, start, array_size_i(i) - start)
     End Function
 
@@ -113,8 +117,10 @@ Public Module _byte
         If str_len = 0 Then
             Return True
         End If
-        If strlen(s) < str_start + str_len OrElse
-           array_size(buff) < buff_start + buff_len Then
+        If str_start > strlen_i(s) OrElse
+           str_len > strlen_i(s) - str_start OrElse
+           buff_start > array_size_i(buff) OrElse
+           buff_len > array_size_i(buff) - buff_start Then
             Return False
         End If
         If str_len Mod expected_hex_byte_length <> 0 Then
@@ -136,6 +142,9 @@ Public Module _byte
                                             ByVal str_len As Int32,
                                             ByVal buff() As Byte,
                                             ByVal buff_start As Int32) As Boolean
+        If buff_start < 0 OrElse buff_start > array_size_i(buff) Then
+            Return False
+        End If
         Return hex_bytes(s, str_start, str_len, buff, buff_start, array_size_i(buff) - buff_start)
     End Function
 
@@ -144,6 +153,9 @@ Public Module _byte
                                             ByVal buff() As Byte,
                                             ByVal buff_start As Int32,
                                             ByVal buff_len As Int32) As Boolean
+        If str_start < 0 OrElse str_start > strlen_i(s) Then
+            Return False
+        End If
         Return hex_bytes(s, str_start, strlen_i(s) - str_start, buff, buff_start, buff_len)
     End Function
 
@@ -151,6 +163,12 @@ Public Module _byte
                                             ByVal str_start As Int32,
                                             ByVal buff() As Byte,
                                             ByVal buff_start As Int32) As Boolean
+        If str_start < 0 OrElse
+           str_start > strlen_i(s) OrElse
+           buff_start < 0 OrElse
+           buff_start > array_size_i(buff) Then
+            Return False
+        End If
         Return hex_bytes(s, str_start, strlen_i(s) - str_start, buff, buff_start, array_size_i(buff) - buff_start)
     End Function
 
@@ -171,12 +189,18 @@ Public Module _byte
     <Extension()> Public Function hex_bytes(ByVal s As String,
                                             ByVal str_start As Int32,
                                             ByVal buff() As Byte) As Boolean
+        If str_start < 0 OrElse str_start > strlen_i(s) Then
+            Return False
+        End If
         Return hex_bytes(s, str_start, strlen_i(s) - str_start, buff, 0, array_size_i(buff))
     End Function
 
     <Extension()> Public Function hex_bytes(ByVal s As String,
                                             ByVal buff() As Byte,
                                             ByVal buff_start As Int32) As Boolean
+        If buff_start < 0 OrElse buff_start > array_size_i(buff) Then
+            Return False
+        End If
         Return hex_bytes(s, 0, strlen_i(s), buff, buff_start, array_size_i(buff) - buff_start)
     End Function
 
@@ -186,8 +210,9 @@ Public Module _byte
     End Function
 
     <Extension()> Public Function hex_bytes(ByVal s As String) As Byte()
-        Dim r() As Byte = Nothing
-        ReDim r(hex_bytes_len(s) - 1)
+        Dim l As Int32 = hex_bytes_len(s)
+        assert(l >= 0)
+        Dim r(l - 1) As Byte
         assert(hex_bytes(s, r))
         Return r
     End Function
@@ -198,7 +223,7 @@ Public Module _byte
         If start < 0 OrElse len < 0 Then
             Return npos
         End If
-        If strlen(s) < start + len Then
+        If start > strlen_i(s) OrElse len > strlen_i(s) - start Then
             Return npos
         End If
         If len Mod expected_hex_byte_length <> 0 Then
@@ -209,6 +234,9 @@ Public Module _byte
 
     <Extension()> Public Function hex_bytes_len(ByVal s As String,
                                                 ByVal start As Int32) As Int32
+        If start < 0 OrElse start > strlen_i(s) Then
+            Return npos
+        End If
         Return hex_bytes_len(s, start, strlen_i(s) - start)
     End Function
 
@@ -233,6 +261,9 @@ Public Module _byte
 
     <Extension()> Public Function hex_bytes_buff(ByVal s As String,
                                                  ByVal start As Int32) As Byte()
+        If start < 0 OrElse start > strlen_i(s) Then
+            Return Nothing
+        End If
         Return hex_bytes_buff(s, start, strlen_i(s) - start)
     End Function
 
