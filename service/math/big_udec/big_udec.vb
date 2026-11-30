@@ -149,8 +149,12 @@ Partial Public NotInheritable Class big_udec
         If Not p.consume(l, d) Then
             Return False
         End If
+        Dim bd As New big_uint(d.export())
+        If bd.is_zero() Then
+            Return False
+        End If
         Me.n.replace_by(n.export())
-        Me.d.replace_by(d.export())
+        assert(Me.d.replace_by(bd))
         Return True
     End Function
 

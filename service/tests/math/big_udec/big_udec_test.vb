@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.math
@@ -42,6 +43,20 @@ Public NotInheritable Class big_udec_test
         dec.add(big_udec.fraction(1, 5))
         assertion.equal(orig, big_udec.fraction(7, 4))
         assertion.equal(dec, big_udec.fraction(19, 20))
+    End Sub
+
+    <test>
+    Private Shared Sub replace_by_bytes_rejects_zero_denominator()
+        Dim target As big_udec = big_udec.fraction(3, 4)
+        Dim empty_den() As Byte = array_concat(uint32_bytes(CUInt(4)), uint32_bytes(CUInt(5)))
+        assertion.is_false(target.replace_by(empty_den))
+        assertion.equal(target, big_udec.fraction(3, 4))
+
+        Dim zero_den() As Byte = array_concat(uint32_bytes(CUInt(4)),
+                                              uint32_bytes(CUInt(5)),
+                                              New Byte() {0, 0, 0, 0})
+        assertion.is_false(target.replace_by(zero_den))
+        assertion.equal(target, big_udec.fraction(3, 4))
     End Sub
 
     Private Sub New()
