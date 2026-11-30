@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -45,6 +46,27 @@ Public NotInheritable Class b3style_test
         assertion.is_not_null(e)
         e.assert_execute_without_errors()
         assertion.equal(io.output(), String.Concat("create", "construct", "finish", "destruct"))
+    End Sub
+
+    <test>
+    Private Shared Sub plain_struct_declaration_emits_no_user_error()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "struct S {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  S s;", character.newline,
+                                   "  s.x = 7;", character.newline,
+                                   "}", character.newline)
+        Dim e As executor = Nothing
+        Dim err_log As String = error_event.capture_log(
+                                    error_type.user,
+                                    Sub()
+                                        assertion.is_true(b3style.with_default_functions().compile(src, e))
+                                    End Sub)
+        assertion.is_not_null(e)
+        assertion.equal(err_log, "")
+        e.assert_execute_without_errors()
     End Sub
 
     Private Sub New()

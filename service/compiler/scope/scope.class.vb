@@ -41,7 +41,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                                define(name_with_namespace.of(name), def)
         End Function
 
-        Public Function resolve(ByVal name As String, ByRef o As class_def) As Boolean
+        Private Function try_resolve(ByVal name As String, ByRef o As class_def) As Boolean
             Dim s As scope(Of WRITER, __BUILDER, __CODE_GENS, T) = scope(Of T).current()
             While Not s Is Nothing
                 If s.myself().classes().resolve(name, o) Then
@@ -49,6 +49,13 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                 End If
                 s = s.parent
             End While
+            Return False
+        End Function
+
+        Public Function resolve(ByVal name As String, ByRef o As class_def) As Boolean
+            If try_resolve(name, o) Then
+                Return True
+            End If
             raise_error(error_type.user, "Class ", name, " has not been defined.")
             Return False
         End Function
@@ -56,7 +63,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         Public Function is_defined(ByVal name As String) As Boolean
             ' It's not very relevant, but b3style can serve as bstyle without namespace and class supported.
             Return scope(Of T).current().features().with_namespace() AndAlso
-                   resolve(name, Nothing)
+                   try_resolve(name, Nothing)
         End Function
     End Structure
 End Class
