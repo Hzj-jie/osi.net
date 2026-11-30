@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.delegates
@@ -25,9 +29,10 @@ Public Module _secondary_resolve
         If Not type_name Is Nothing Then
             v.bind(type_name)
         End If
+        Dim r As RT = Nothing
         Return constructor(Of PT).resolve(type_name, v, p) AndAlso
-               f(p, o) AndAlso
-               wrapper(Of T).wrap(type_name, v, o, o)
+               f(p, r) AndAlso
+               wrapper(Of T).wrap(type_name, v, r, o)
     End Function
 
     Public Function secondary_resolve_cast(Of T, PT, RT As T) _
@@ -35,6 +40,7 @@ Public Module _secondary_resolve
                                            ByVal type_name As String,
                                            ByVal f As Func(Of PT, RT),
                                            ByRef o As T) As Boolean
+        assert(Not f Is Nothing)
         Return secondary_resolve_cast(v,
                                       type_name,
                                       Function(i As PT, ByRef r As RT) As Boolean

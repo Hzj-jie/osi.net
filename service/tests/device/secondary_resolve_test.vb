@@ -43,6 +43,14 @@ Public Class secondary_resolve_test
         End Function
     End Class
 
+    Private Class c4
+        Implements i2
+
+        Public Function i1() As i1 Implements i2.i1
+            Return Nothing
+        End Function
+    End Class
+
     Public Overrides Function prepare() As Boolean
         Return MyBase.prepare() AndAlso
                assertion.is_true(constructor.register(c1_name,
@@ -86,6 +94,31 @@ Public Class secondary_resolve_test
             assertion.is_true(TypeOf o.i1 Is c2)
         End If
         assertion.is_false(constructor.resolve(New var(), o))
+
+        o = New c4()
+        assertion.is_true(secondary_resolve_cast(Of i2, i1, c3)(
+                          New var({strcat("--", secondary_type_name, "=", c1_name)}),
+                          secondary_type_name,
+                          Function(i As i1, ByRef r As c3) As Boolean
+                              r = New c3(i)
+                              Return True
+                          End Function,
+                          o))
+        If assertion.is_not_null(o) AndAlso assertion.is_true(TypeOf o Is c3) Then
+            assertion.is_true(TypeOf o.i1 Is c1)
+        End If
+
+        o = New c4()
+        assertion.is_true(secondary_resolve_cast(Of i2, i1, c3)(
+                          New var({strcat("--", secondary_type_name, "=", c2_name)}),
+                          secondary_type_name,
+                          Function(i As i1) As c3
+                              Return New c3(i)
+                          End Function,
+                          o))
+        If assertion.is_not_null(o) AndAlso assertion.is_true(TypeOf o Is c3) Then
+            assertion.is_true(TypeOf o.i1 Is c2)
+        End If
         Return True
     End Function
 
