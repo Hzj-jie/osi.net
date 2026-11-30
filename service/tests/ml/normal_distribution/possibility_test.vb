@@ -18,6 +18,17 @@ Namespace normal_distribution
             assertions.of(n.cumulative_distribute(-1)).in_range(0.159, 0.001)
         End Sub
 
+        <test>
+        Private Shared Sub significant_range_uses_stddev()
+            Dim wide As New nd(10, 4)
+            assertion.near_match(wide.significant_range().first(), 4, 0.000001)
+            assertion.near_match(wide.significant_range().second(), 16, 0.000001)
+
+            Dim narrow As New nd(1, 0.25)
+            assertion.near_match(narrow.significant_range().first(), -0.5, 0.000001)
+            assertion.near_match(narrow.significant_range().second(), 2.5, 0.000001)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

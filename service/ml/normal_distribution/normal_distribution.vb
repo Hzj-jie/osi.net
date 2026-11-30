@@ -63,7 +63,8 @@ Partial Public NotInheritable Class normal_distribution
 
     ' phi(3) ~= 0.9987, extremely significant already.
     Public Function significant_range() As tuple(Of Double, Double) Implements distribution.significant_range
-        Return tuple.of(mean - variance * 3, mean + variance * 3)
+        Dim sigma As Double = SysMath.Sqrt(variance)
+        Return tuple.of(mean - sigma * 3, mean + sigma * 3)
     End Function
 
     Public Function near_match(ByVal other As normal_distribution, ByVal diff As Double) As Boolean
