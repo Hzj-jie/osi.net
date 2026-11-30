@@ -315,4 +315,18 @@ Public NotInheritable Class cluster_data_test
         assertion.is_true(async_sync((+fc).append(+id, New Byte() {}, r)))
         assertion.is_false(+r)
     End Sub
+
+    <test>
+    Private Shared Sub chain_links_free_clusters()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim h As New ref(Of cluster)()
+        Dim c1 As New ref(Of cluster)()
+        assertion.is_true(async_sync(cluster.ctor(vd, 1, 64, h)))
+        assertion.is_true(async_sync(cluster.ctor(vd, 2, 64, c1)))
+        assertion.is_true(async_sync(cluster.chain(+h, {+c1})))
+        assertion.is_true((+h).has_next_id())
+        assertion.equal((+h).next_id(), (+c1).id())
+        assertion.is_true((+c1).has_prev_id())
+        assertion.equal((+c1).prev_id(), (+h).id())
+    End Sub
 End Class
