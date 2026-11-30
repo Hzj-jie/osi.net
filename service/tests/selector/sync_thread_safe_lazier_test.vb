@@ -1,6 +1,7 @@
 
 Imports System.Threading
 Imports osi.root.connector
+Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.utils
 Imports osi.root.utt
@@ -35,6 +36,7 @@ Public Class sync_thread_safe_lazier_test
         Public Overrides Function run() As Boolean
             assert(Not l Is Nothing)
             Dim s As String = l.get()
+            assertion.equal(l.alive(), ternary.true)
             lock.locked(Sub()
                             If f Is Nothing Then
                                 f = s

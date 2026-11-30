@@ -113,8 +113,8 @@ Public Class sync_thread_safe_lazier(Of T)
                 Catch ex As Exception
                     assert(False, ex)
                 End Try
-                assert(finish_get.Set())
                 state = Not v Is Nothing
+                assert(finish_get.Set())
             Else
                 assert(finish_get.WaitOne())
             End If
