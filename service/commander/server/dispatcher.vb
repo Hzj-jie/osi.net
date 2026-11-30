@@ -49,8 +49,11 @@ Public NotInheritable Class dispatcher
                l.writer_locked(Function() As Boolean
                                    Dim ap As array_ref(Of Byte) = array_ref.of(action)
                                    Dim it As action_map.iterator = m.find(ap)
-                                   If it = m.end() OrElse replace Then
-                                       m(ap) = act
+                                   If it = m.end() Then
+                                       m(array_ref.of(copy(action))) = act
+                                       Return True
+                                   ElseIf replace Then
+                                       it.value().second = act
                                        Return True
                                    End If
                                    Return False
