@@ -62,7 +62,9 @@ Namespace uri
                     End If
 
                     For i As Int32 = 0 To strlen_i(s) - 1
-                        assert(s(i) <> separator)
+                        If s(i) = separator Then
+                            Return False
+                        End If
                         If s(i) = escape Then
                             Dim b As Byte = 0
                             If hex_byte(strmid(s, CUInt(i + 1), expected_hex_byte_length), b) Then

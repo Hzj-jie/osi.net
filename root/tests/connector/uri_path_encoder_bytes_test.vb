@@ -32,6 +32,16 @@ Public NotInheritable Class uri_path_encoder_bytes_test
     End Sub
 
     <test>
+    Private Shared Sub shorten_rejects_malformed_input()
+        Dim bad() As String = {".", "a.b", "$Z0", "$2", "$", "%Z0", "%2", "a/b", "a b"}
+        For Each s As String In bad
+            Using ms As New MemoryStream()
+                assertion.is_false(uri.path_encoder.bytes.shorten.decode(s, ms), s)
+            End Using
+        Next
+    End Sub
+
+    <test>
     <repeat(10000)>
     Private Shared Sub base64_case()
         run_case(AddressOf uri.path_encoder.bytes.base64.encode, AddressOf uri.path_encoder.bytes.base64.decode)
