@@ -2,11 +2,29 @@
 Imports System.Net
 Imports System.Net.Sockets
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.transmitter
 Imports osi.service.udp
 Imports osi.tests.service.transmitter
+
+<test>
+Public NotInheritable Class delegator_dispose_test
+    <test>
+    Private Shared Sub dispose_closes_udp_client()
+        Dim port As UInt16 = rnd_port()
+        Dim c As New UdpClient(port)
+        Dim d As New delegator(Nothing, c)
+        assertion.equal(d.buffered_bytes(), 0)
+        d.dispose()
+        assertion.equal(d.buffered_bytes(), npos)
+        Using c2 As New UdpClient(port)
+            assertion.equal(c2.buffered_bytes(), 0)
+        End Using
+    End Sub
+End Class
 
 Public Class delegator_datagram_adapter_fix_source_test
     Inherits delegator_datagram_adapter_test

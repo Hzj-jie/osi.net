@@ -39,11 +39,11 @@ Public NotInheritable Class delegator
     End Sub
 
     Public Sub New(ByVal sources() As IPEndPoint, ByVal c As UdpClient, ByVal p As powerpoint)
-        MyBase.New(Sub(ByVal x As UdpClient)
-                       If Not x Is Nothing Then
-                           x.Close()
-                       End If
-                   End Sub)
+        MyBase.New(c, Sub(ByVal x As UdpClient)
+                          If Not x Is Nothing Then
+                              x.Close()
+                          End If
+                      End Sub)
         assert(Not c Is Nothing)
         Me.c = c
         Me.sources = sources
