@@ -54,10 +54,15 @@ Partial Public NotInheritable Class b3style
                         raise_error(error_type.user, "Cannot find class instance ", struct_func.first())
                         Return False
                     End If
+                    Dim this_names As vector(Of String) = Nothing
+                    Using target As read_scoped(Of scope.value_target_t.target).ref =
+                            scope.current().value_target().value()
+                        this_names = (+target).names
+                    End Using
                     ' Note, class functions shouldn't use the current namespace, i.e.
                     ' scope.fully_qualified_function_name.of().
                     Return build_function_caller(scope.namespace_t.fully_qualified_name(struct_func.second()),
-                                                 (+scope.current().value_target().value()).names + parameters,
+                                                 this_names + parameters,
                                                  build_caller)
                 End If
                 If scope.current().variables().defined(raw_function_name) Then

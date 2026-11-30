@@ -786,6 +786,40 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "ok1ok2")
     End Sub
 
+    <test>
+    Private Sub braceless_if_else_class_method_calls()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "class C {", character.newline,
+                                   "  int v;", character.newline,
+                                   "  void f() {", character.newline,
+                                   "    b2style::std_out(""f"");", character.newline,
+                                   "  }", character.newline,
+                                   "  void g() {", character.newline,
+                                   "    b2style::std_out(""g"");", character.newline,
+                                   "  }", character.newline,
+                                   "  int get() {", character.newline,
+                                   "    return this.v;", character.newline,
+                                   "  }", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  C a;", character.newline,
+                                   "  a.v = 42;", character.newline,
+                                   "  int x = 0;", character.newline,
+                                   "  if (true) a.f();", character.newline,
+                                   "  if (true) x = a.get();", character.newline,
+                                   "  b2style::std_out(x);", character.newline,
+                                   "  if (false) a.f();", character.newline,
+                                   "  else a.g();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "f42g")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
