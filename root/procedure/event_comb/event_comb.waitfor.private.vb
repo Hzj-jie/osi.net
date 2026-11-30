@@ -321,6 +321,9 @@ Partial Public Class event_comb
         If i Is Nothing Then
             Return False
         End If
+        If timeout_ms < 0 Then
+            Return _waitfor(i)
+        End If
         If i.marked() Then
             Return True
         End If

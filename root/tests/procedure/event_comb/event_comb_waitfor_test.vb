@@ -150,6 +150,29 @@ Public NotInheritable Class event_comb_waitfor_test
         Return True
     End Function
 
+    Private Shared Function waitfor_signal_event_negative_timeout() As Boolean
+        Dim se As New signal_event()
+        Dim [step] As Int32 = -1
+        Dim ec As event_comb = New event_comb(Function() As Boolean
+                                                  [step] = 0
+                                                  Return waitfor(se, npos) AndAlso
+                                                         goto_next()
+                                              End Function,
+                                              Function() As Boolean
+                                                  [step] = 1
+                                                  Return goto_end()
+                                              End Function)
+        assert_begin(ec)
+        assertion.is_true(timeslice_sleep_wait_until(Function() [step] = 0, seconds_to_milliseconds(1)))
+        assertion.is_false(timeslice_sleep_wait_when(Function() [step] = 0, 200))
+        assertion.is_false(ec.end())
+        se.mark()
+        assertion.is_true(timeslice_sleep_wait_until(Function() ec.end(), seconds_to_milliseconds(1)))
+        assertion.is_true(ec.end_result())
+        assertion.equal([step], 1)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return waitfor_time_ms() AndAlso
                waitfor_try() AndAlso
@@ -157,6 +180,7 @@ Public NotInheritable Class event_comb_waitfor_test
                waitfor_void() AndAlso
                waitfor_do() AndAlso
                waitfor_event_comb() AndAlso
-               waitfor_signal_event()
+               waitfor_signal_event() AndAlso
+               waitfor_signal_event_negative_timeout()
     End Function
 End Class
