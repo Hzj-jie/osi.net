@@ -126,4 +126,63 @@ Public NotInheritable Class type_info_test
         assertion.is_false(type_info(Of IntPtr).is_number)
         assertion.is_false(type_info(Of DateTime).is_number)
     End Sub
+
+    Private NotInheritable Class cloneable_box
+        Implements ICloneable
+
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Function Clone() As Object Implements ICloneable.Clone
+            Return New cloneable_box(v)
+        End Function
+    End Class
+
+    Private Interface icloneable_self
+        Inherits ICloneable(Of icloneable_self)
+
+        Function value() As Int32
+    End Interface
+
+    Private NotInheritable Class cloneable_self_box
+        Implements icloneable_self
+
+        Private ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Function value() As Int32 Implements icloneable_self.value
+            Return v
+        End Function
+
+        Public Function Clone() As icloneable_self Implements ICloneable(Of icloneable_self).Clone
+            Return New cloneable_self_box(v)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub icloneable_interface_is_cloneable_and_copies_by_clone()
+        assertion.is_true(type_info(Of ICloneable).is_cloneable)
+        assertion.is_not_null(type_info(Of ICloneable).new_object_clone())
+
+        Dim src As ICloneable = New cloneable_box(42)
+        Dim dst As ICloneable = Nothing
+        assertion.is_true(copy(dst, src))
+        assertion.is_not_null(dst)
+        assertion.not_reference_equal(dst, src)
+        assertion.equal(direct_cast(Of cloneable_box)(dst).v, 42)
+
+        assertion.is_true(type_info(Of icloneable_self).is_cloneable_T)
+        Dim src2 As icloneable_self = New cloneable_self_box(99)
+        Dim dst2 As icloneable_self = Nothing
+        assertion.is_true(copy(dst2, src2))
+        assertion.is_not_null(dst2)
+        assertion.not_reference_equal(dst2, src2)
+        assertion.equal(dst2.value(), 99)
+    End Sub
 End Class

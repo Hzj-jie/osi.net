@@ -28,12 +28,8 @@ Partial Public NotInheritable Class type_info(Of T)
     Public Shared ReadOnly is_valuetype As Boolean = GetType(T).IsValueType()
     ' => GetType(T).IsInterface
     Public Shared ReadOnly is_interface As Boolean = GetType(T).IsInterface()
-    Public Shared ReadOnly is_cloneable As Boolean =
-        If(is_interface, type_info(Of T, type_info_operators.interface_inherit, ICloneable).v,
-                         type_info(Of T, type_info_operators.implement, ICloneable).v)
-    Public Shared ReadOnly is_cloneable_T As Boolean =
-        If(is_interface, type_info(Of T, type_info_operators.interface_inherit, ICloneable(Of T)).v,
-                         type_info(Of T, type_info_operators.implement, ICloneable(Of T)).v)
+    Public Shared ReadOnly is_cloneable As Boolean = type_info(Of T, type_info_operators.[is], ICloneable).v
+    Public Shared ReadOnly is_cloneable_T As Boolean = type_info(Of T, type_info_operators.[is], ICloneable(Of T)).v
     Public Shared ReadOnly is_delegate As Boolean = type_info(Of T, type_info_operators.inherit, [Delegate]).v
     ' => GetType(T).IsPrimitive
     Public Shared ReadOnly is_primitive As Boolean = GetType(T).IsPrimitive()
