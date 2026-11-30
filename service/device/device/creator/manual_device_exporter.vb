@@ -13,6 +13,7 @@ Public NotInheritable Class manual_device_exporter(Of T)
     Inherits device_exporter(Of T)
     Implements imanual_device_exporter(Of T)
 
+    Private ReadOnly l As Object
     Private ReadOnly sc As atomic_int
 
     Public Sub New()
@@ -21,15 +22,18 @@ Public NotInheritable Class manual_device_exporter(Of T)
 
     Public Sub New(ByVal id As String)
         MyBase.New(id)
+        l = New Object()
         sc = New atomic_int()
     End Sub
 
     Public Overrides Function start() As Boolean
-        If sc.increment() = 1 Then
-            Return assert(MyBase.start())
-        Else
-            Return False
-        End If
+        SyncLock l
+            If sc.increment() = 1 Then
+                Return assert(MyBase.start())
+            Else
+                Return False
+            End If
+        End SyncLock
     End Function
 
     Public Overrides Function started() As Boolean
@@ -37,11 +41,16 @@ Public NotInheritable Class manual_device_exporter(Of T)
     End Function
 
     Public Overrides Function [stop]() As Boolean
-        If sc.decrement() = 0 Then
-            Return assert(MyBase.[stop]())
-        Else
-            Return False
-        End If
+        SyncLock l
+            If sc.get() = 0 Then
+                Return False
+            End If
+            If sc.decrement() = 0 Then
+                Return assert(MyBase.[stop]())
+            Else
+                Return False
+            End If
+        End SyncLock
     End Function
 
     Public Overrides Function stopped() As Boolean
