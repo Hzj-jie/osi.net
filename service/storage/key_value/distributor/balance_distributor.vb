@@ -32,6 +32,11 @@ Public Class balance_distributor
         Me.container = c
         Me.capacities = New vector(Of Int64)()
         Me.capacities.resize(Me.container.size())
+        Dim i As UInt32 = 0
+        While i < Me.capacities.size()
+            Me.capacities(i) = npos
+            i += uint32_1
+        End While
         Me.expired = New ref(Of singleentry)()
         If update_frequency <= 0 Then
             raise_error(error_type.user,
@@ -69,7 +74,7 @@ Public Class balance_distributor
                                              goto_next()
                                   End Function,
                                   Function() As Boolean
-                                      If ec.end_result() AndAlso (+p) >= 0 Then
+                                      If ec.end_result() AndAlso ((+p) >= 0 OrElse (+p) = npos) Then
                                           assert(capacities.size() = container.size())
                                           capacities(i) = (+p)
                                       Else
@@ -169,11 +174,22 @@ Public Class balance_distributor
         assert(capacities.size() = container.size())
         Dim max As Int64 = 0
         Dim max_id As Int32 = npos
+        Dim tie_count As Int32 = 0
         Dim i As UInt32 = 0
         While i < capacities.size()
-            If capacities(CUInt(i)) > max Then
-                max = capacities(CUInt(i))
+            Dim c As Int64 = capacities(i)
+            If c = npos Then
+                c = max_int64
+            End If
+            If c > max Then
+                max = c
                 max_id = CInt(i)
+                tie_count = 1
+            ElseIf max_id >= 0 AndAlso c = max Then
+                tie_count += 1
+                If rnd_int(0, tie_count) = 0 Then
+                    max_id = CInt(i)
+                End If
             End If
             i += uint32_1
         End While
@@ -277,7 +293,14 @@ Public Class balance_distributor
     Public Function read(ByVal key As String,
                          ByVal result As ref(Of Byte()),
                          ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
-        Return select_by_key(key, Function(x) x.read(key, result, ts))
+        Return select_by_key(key,
+                             Function(x As istrkeyvt) As event_comb
+                                 Return x.read(key, result, ts)
+                             End Function,
+                             Sub()
+                                 eva(result, direct_cast(Of Byte())(Nothing))
+                                 eva(ts, npos)
+                             End Sub)
     End Function
 
     Public Function retire() As event_comb Implements istrkeyvt.retire
@@ -298,7 +321,13 @@ Public Class balance_distributor
 
     Public Function sizeof(ByVal key As String,
                            ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
-        Return select_by_key(key, Function(x) x.sizeof(key, result))
+        Return select_by_key(key,
+                             Function(x As istrkeyvt) As event_comb
+                                 Return x.sizeof(key, result)
+                             End Function,
+                             Sub()
+                                 eva(result, npos)
+                             End Sub)
     End Function
 
     Public Function [stop]() As event_comb Implements istrkeyvt.stop
