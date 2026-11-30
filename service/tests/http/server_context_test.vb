@@ -85,6 +85,82 @@ Public NotInheritable Class server_context_test
             End Function)
     End Sub
 
+    <test>
+    Private Shared Sub non_form_body_returns_non_null_www_form_urlencoded()
+        run_request(
+            Function(ByVal ctx As server.context) As event_comb
+                Dim ec1 As event_comb = Nothing
+                Dim ec2 As event_comb = Nothing
+                Dim r1 As New ref(Of server.context.www_form_urlencoded)()
+                Dim r2 As New ref(Of server.context.www_form_urlencoded)()
+                Return New event_comb(Function() As Boolean
+                                          ec1 = ctx.parse_www_form_encoded_body(r1)
+                                          Return waitfor(ec1) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          assertion.is_true(ec1.end_result())
+                                          assertion.is_not_null(+r1)
+                                          assertion.is_false((+r1).is_www_form_urlencoded)
+                                          assertion.is_not_null((+r1).encoder)
+                                          assertion.is_not_null((+r1).query)
+                                          assertion.is_true((+r1).query.empty())
+                                          ec2 = ctx.parse_www_form_encoded_body(r2)
+                                          Return waitfor(ec2) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          assertion.is_true(ec2.end_result())
+                                          assertion.reference_equal(+r2, +r1)
+                                          Return goto_end()
+                                      End Function)
+            End Function,
+            Function(ByVal port As UInt16) As request_builder
+                Return request_builder.[New]().
+                    with_url(strcat("http://localhost:", port, "/")).
+                    with_header("Content-Type", "text/plain; charset=utf-8").
+                    with_body("plain text", Encoding.UTF8())
+            End Function)
+
+        run_request(
+            Function(ByVal ctx As server.context) As event_comb
+                Dim ec1 As event_comb = Nothing
+                Dim ec2 As event_comb = Nothing
+                Dim ec3 As event_comb = Nothing
+                Dim r1 As New ref(Of server.context.www_form_urlencoded)()
+                Dim r2 As New ref(Of server.context.www_form_urlencoded)()
+                Dim pq As New ref(Of map(Of String, vector(Of String)))()
+                Return New event_comb(Function() As Boolean
+                                          ec1 = ctx.parse_www_form_encoded_body(r1)
+                                          Return waitfor(ec1) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          assertion.is_true(ec1.end_result())
+                                          assertion.is_not_null(+r1)
+                                          assertion.is_false((+r1).is_www_form_urlencoded)
+                                          assertion.is_not_null((+r1).encoder)
+                                          assertion.is_not_null((+r1).query)
+                                          assertion.is_true((+r1).query.empty())
+                                          ec2 = ctx.parse_www_form_encoded_body(r2)
+                                          Return waitfor(ec2) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          assertion.is_true(ec2.end_result())
+                                          assertion.reference_equal(+r2, +r1)
+                                          ec3 = ctx.parse_post_query(pq)
+                                          Return waitfor(ec3) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          assertion.is_true(ec3.end_result())
+                                          assertion.is_not_null(+pq)
+                                          assertion.equal((+pq)("k"), vector.of("v"))
+                                          Return goto_end()
+                                      End Function)
+            End Function,
+            Function(ByVal port As UInt16) As request_builder
+                Return request_builder.[New]().
+                    with_url(strcat("http://localhost:", port, "/?k=v"))
+            End Function)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

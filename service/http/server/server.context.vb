@@ -223,6 +223,12 @@ Partial Public NotInheritable Class server
                                           If Not is_www_form_urlencoded Then
                                               raise_error(error_type.user,
                                                           "Failed to parse www-form-urlencoded request body.")
+                                              If encoder Is Nothing Then
+                                                  encoder = Me.encoder
+                                              End If
+                                              If m Is Nothing Then
+                                                  m = New map(Of String, vector(Of String))()
+                                              End If
                                           End If
                                           www_form_urlencoded_body = New ref(Of www_form_urlencoded)(New www_form_urlencoded(
                                                                       Me, is_www_form_urlencoded, charset, encoder, m))
