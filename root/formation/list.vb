@@ -315,25 +315,25 @@ Partial Public NotInheritable Class list(Of T)
         If it Is Nothing Then
             Return [end]()
         End If
-        Dim del As node = it
+        Dim n As node = it.next
         If Not it.last Is Nothing Then
-            it.last.appendnext(it.next)
-        ElseIf Not it.next Is Nothing Then
-            it.next.appendlast(it.last)
+            it.last.appendnext(n)
+        ElseIf Not n Is Nothing Then
+            n.appendlast(it.last)
         End If
         If Object.ReferenceEquals(it, _front) Then
-            _front = it.next
+            _front = n
         End If
         If Object.ReferenceEquals(it, _back) Then
             _back = it.last
         End If
         _size -= uint32_1
-        del.appendlast(Nothing)
-        del.appendnext(Nothing)
-        If it.next Is Nothing Then
+        it.appendlast(Nothing)
+        it.appendnext(Nothing)
+        If n Is Nothing Then
             Return [end]()
         End If
-        Return New iterator(it.next)
+        Return New iterator(n)
     End Function
 
     Public Function [erase](ByVal it As iterator) As iterator
@@ -378,7 +378,11 @@ Partial Public NotInheritable Class list(Of T)
     End Function
 
     Public Function CompareTo(ByVal that As list(Of T)) As Int32 Implements IComparable(Of list(Of T)).CompareTo
-        assert(Not that Is Nothing, "that should not be nothing after inherits from IComparable2.")
+        Dim c As Int32 = object_compare(Me, that)
+        If c <> object_compare_undetermined Then
+            Return c
+        End If
+        assert(Not that Is Nothing)
 
         Dim i As iterator = Nothing
         Dim j As iterator = Nothing
@@ -426,15 +430,14 @@ Partial Public NotInheritable Class list(Of T)
     End Operator
 
     Public Overloads Function ToString(ByVal seperator As String) As String
-        Dim it As iterator = Nothing
+        Dim it As iterator = begin()
         Dim r As New StringBuilder()
-        it = begin()
         While it <> [end]()
             r.Append(+it)
+            it += 1
             If it <> [end]() Then
                 r.Append(seperator)
             End If
-            it += 1
         End While
         Return Convert.ToString(r)
     End Function
