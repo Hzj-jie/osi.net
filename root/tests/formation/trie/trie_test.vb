@@ -58,6 +58,20 @@ Public NotInheritable Class trie_unit_test
         assertion.equal((+t.find("")).value, 8)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub chartrie_first_returns_key_string()
+        Dim t As New chartrie(Of Int32)()
+        assertion.is_true(t.emplace("", 1).second)
+        assertion.is_true(t.emplace("hello", 2).second)
+        Dim high As String = ChrW(65535) + "z"
+        assertion.is_true(t.emplace(high, 3).second)
+
+        assertion.equal(chartrie(Of Int32).first(t.find("")), "")
+        assertion.equal(chartrie(Of Int32).first(t.find("hello")), "hello")
+        assertion.equal(chartrie(Of Int32).first(t.find(high)), high)
+        assertion.is_null(chartrie(Of Int32).first(t.end()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

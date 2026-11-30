@@ -49,7 +49,7 @@ Partial Public Class trie(Of KEY_T, VALUE_T, _CHILD_COUNT As _int64, _KEY_TO_IND
         End Sub
 
         Public Function first() As KEY_T()
-            Dim rtn(CInt(length() - uint32_1)) As KEY_T
+            Dim rtn(CInt(length()) - 1) As KEY_T
             Dim w As node = Me
             For i As Int64 = length() - 1 To 0 Step -1
                 rtn(CInt(i)) = key_to_index.reverse(CUInt(w.father_index()))
@@ -367,7 +367,7 @@ Public Class chartrie(Of VALUE_T)
         If it.is_end() Then
             Return Nothing
         End If
-        Return Convert.ToString(it.get().first())
+        Return New String(it.get().first())
     End Function
 End Class
 
