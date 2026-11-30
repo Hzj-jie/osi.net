@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.Net
+Imports System.Net.Sockets
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.service.argument
@@ -131,13 +132,20 @@ Partial Public Class powerpoint
 
         Public Function with_endpoint(ByVal ep As IPEndPoint) As creator
             If ep Is Nothing Then
-                Return without_host_or_ip().without_port()
+                Return without_host_or_ip().without_port().without_ipv4()
             Else
                 If ep.Address().Equals(IPAddress.Any) OrElse
                    ep.Address().Equals(IPAddress.IPv6Any) Then
                     without_host_or_ip()
                 Else
                     with_host_or_ip(Convert.ToString(ep.Address()))
+                End If
+                If ep.AddressFamily() = AddressFamily.InterNetwork Then
+                    with_ipv4()
+                ElseIf ep.AddressFamily() = AddressFamily.InterNetworkV6 Then
+                    with_ipv6()
+                Else
+                    assert(False)
                 End If
                 Return with_port(CUShort(ep.Port()))
             End If

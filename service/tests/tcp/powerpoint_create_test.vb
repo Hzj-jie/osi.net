@@ -3,6 +3,8 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Net
+Imports System.Net.Sockets
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.utt
@@ -95,6 +97,96 @@ Public NotInheritable Class powerpoint_create_test
         assertion.is_null(p)
         assertion.is_false(powerpoint.create(DirectCast(Nothing, var), p))
         assertion.is_null(p)
+    End Sub
+
+    <test>
+    Private Shared Sub with_endpoint_sets_address_family_for_ipv4_and_ipv6()
+        Dim p1 As powerpoint = Nothing
+        Dim p2 As powerpoint = Nothing
+        Dim p3 As powerpoint = Nothing
+        Dim p4 As powerpoint = Nothing
+        Dim p5 As powerpoint = Nothing
+        Try
+            Dim port1 As UInt16 = rnd_port()
+            assertion.is_true(powerpoint.creator.[New]().
+                                  with_ipv6().
+                                  with_endpoint(New IPEndPoint(IPAddress.Any, port1)).
+                                  create(p1))
+            If assertion.is_not_null(p1) Then
+                assertion.is_true(p1.ipv4)
+                assertion.equal(p1.address_family, AddressFamily.InterNetwork)
+                assertion.is_false(p1.is_outgoing)
+                assertion.equal(p1.port, port1)
+            End If
+
+            Dim port2 As UInt16 = rnd_port()
+            assertion.is_true(powerpoint.creator.[New]().
+                                  with_ipv6().
+                                  with_endpoint(New IPEndPoint(IPAddress.Loopback, port2)).
+                                  create(p2))
+            If assertion.is_not_null(p2) Then
+                assertion.is_true(p2.ipv4)
+                assertion.equal(p2.address_family, AddressFamily.InterNetwork)
+                assertion.is_true(p2.is_outgoing)
+                assertion.equal(p2.host_or_ip, Convert.ToString(IPAddress.Loopback))
+                assertion.equal(p2.port, port2)
+            End If
+
+            Dim port3 As UInt16 = rnd_port()
+            assertion.is_true(powerpoint.creator.[New]().
+                                  with_endpoint(New IPEndPoint(IPAddress.IPv6Any, port3)).
+                                  create(p3))
+            If assertion.is_not_null(p3) Then
+                assertion.is_false(p3.ipv4)
+                assertion.equal(p3.address_family, AddressFamily.InterNetworkV6)
+                assertion.is_false(p3.is_outgoing)
+                assertion.equal(p3.port, port3)
+            End If
+
+            Dim port4 As UInt16 = rnd_port()
+            assertion.is_true(powerpoint.creator.[New]().
+                                  with_endpoint(New IPEndPoint(IPAddress.IPv6Loopback, port4)).
+                                  create(p4))
+            If assertion.is_not_null(p4) Then
+                assertion.is_false(p4.ipv4)
+                assertion.equal(p4.address_family, AddressFamily.InterNetworkV6)
+                assertion.is_true(p4.is_outgoing)
+                assertion.equal(p4.host_or_ip, Convert.ToString(IPAddress.IPv6Loopback))
+                assertion.equal(p4.port, port4)
+            End If
+
+            Dim port5 As UInt16 = rnd_port()
+            assertion.is_true(powerpoint.creator.[New]().
+                                  with_endpoint(New IPEndPoint(IPAddress.IPv6Loopback, port4)).
+                                  with_endpoint(Nothing).
+                                  with_port(port5).
+                                  create(p5))
+            If assertion.is_not_null(p5) Then
+                assertion.equal(p5.ipv4, constants.default_value.ipv4)
+                assertion.equal(p5.address_family,
+                                If(constants.default_value.ipv4,
+                                   AddressFamily.InterNetwork,
+                                   AddressFamily.InterNetworkV6))
+                assertion.is_false(p5.is_outgoing)
+                assertion.equal(p5.port, port5)
+            End If
+        Finally
+            If Not p1 Is Nothing Then
+                p1.close()
+            End If
+            If Not p2 Is Nothing Then
+                p2.close()
+            End If
+            If Not p3 Is Nothing Then
+                p3.close()
+            End If
+            If Not p4 Is Nothing Then
+                p4.close()
+            End If
+            If Not p5 Is Nothing Then
+                p5.close()
+            End If
+        End Try
     End Sub
 
     Private Sub New()
