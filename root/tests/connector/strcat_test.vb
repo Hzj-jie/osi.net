@@ -49,6 +49,25 @@ Public NotInheritable Class strcat_test
         assertion.is_null(strjoin(",", vs, 0, -1))
     End Sub
 
+    <test>
+    Private Shared Sub str_repeat_updates_byref_for_zero_count()
+        Dim s As String = "abc"
+        assertion.equal(s.str_repeat(0UI), "")
+        assertion.equal(s, "")
+
+        Dim n As String = Nothing
+        assertion.equal(n.str_repeat(0UI), "")
+        assertion.equal(n, "")
+
+        Dim one As String = "abc"
+        assertion.equal(one.str_repeat(1UI), "abc")
+        assertion.equal(one, "abc")
+
+        Dim many As String = "ab"
+        assertion.equal(many.str_repeat(3UI), "ababab")
+        assertion.equal(many, "ababab")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
