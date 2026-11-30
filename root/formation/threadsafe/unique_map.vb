@@ -77,9 +77,9 @@ Public MustInherit Class unique_map(Of KEY_T As IComparable(Of KEY_T), STORE_T, 
         If it = m.end() Then
             Return False
         End If
-        store_value((+it).second, v)
+        Dim r As Boolean = store_value((+it).second, v)
         m.erase(it)
-        Return True
+        Return r
     End Function
 
     Public Function [erase](ByVal key As KEY_T, Optional ByRef v As VALUE_T = Nothing) As Boolean
@@ -190,7 +190,7 @@ Public MustInherit Class unique_map(Of KEY_T As IComparable(Of KEY_T), STORE_T, 
                                                   Dim r As VALUE_T = Nothing
                                                   Dim it As unordered_map(Of KEY_T, STORE_T).iterator = m.find(k)
                                                   If it = m.end() OrElse Not store_value((+it).second, r) Then
-                                                      m.insert(k, value_store(o))
+                                                      m(k) = value_store(o)
                                                       Return True
                                                   End If
                                                   o = r
