@@ -52,7 +52,7 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
         Else
             Dim attached As Boolean = False
             l.wait()
-            If marked() Then
+            If unlocked_marked() Then
                 attached = False
             Else
                 attached = True
@@ -66,8 +66,15 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
         End If
     End Function
 
-    Public Function marked() As Boolean Implements attachable_event.marked
+    Private Function unlocked_marked() As Boolean
         Return s = uint32_0
+    End Function
+
+    Public Function marked() As Boolean Implements attachable_event.marked
+        l.wait()
+        Dim r As Boolean = unlocked_marked()
+        l.release()
+        Return r
     End Function
 
     Public Function attached() As Boolean
@@ -87,10 +94,18 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
         Return r
     End Function
 
+    Public Sub set_if_zero(ByVal v As UInt32)
+        l.wait()
+        If unlocked_marked() Then
+            s = v
+        End If
+        l.release()
+    End Sub
+
     Public Function try_decrement(Optional ByRef decremented_value As UInt32 = uint32_0) As Boolean
         Dim r As Boolean = False
         l.wait()
-        If marked() Then
+        If unlocked_marked() Then
             r = False
         Else
             r = True

@@ -66,9 +66,7 @@ Public Class signal_event(Of EVENT_TYPE As {action_event(Of _true), New})
     End Sub
 
     Public Sub unmark()
-        If c.increment() > uint32_1 Then
-            c.try_decrement()
-        End If
+        c.set_if_zero(uint32_1)
     End Sub
 
     Public Function wait(Optional ByVal ms As Int64 = npos) As Boolean
