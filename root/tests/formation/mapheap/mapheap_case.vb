@@ -182,8 +182,8 @@ Friend NotInheritable Class mapheap_case
         assertion.equal(m.size(), i.size())
         Dim it As map(Of String, Int64).iterator = m.begin()
         While it <> m.end()
-            Dim it2 As mapheap(Of String, Int64).iterator = mh.find((+it).first)
-            assertion.not_equal(it2, mh.end())
+            Dim it2 As mapheap(Of String, Int64).iterator = i.find((+it).first)
+            assertion.not_equal(it2, i.end())
             assertion.equal((+it2).first, (+it).second)
             it += 1
         End While
@@ -207,5 +207,14 @@ Friend NotInheritable Class mapheap_case
         assertion.equal(object_compare(o, mh), object_compare_undetermined)
         foreach(o)
         foreach(mh)
+        If validation() Then
+            Dim k As String = guid_str()
+            o.emplace(k, rnd_int64())
+            o.erase(k)
+            If Not o.empty() Then
+                o.erase((+o.begin()).second)
+            End If
+            foreach(mh)
+        End If
     End Sub
 End Class

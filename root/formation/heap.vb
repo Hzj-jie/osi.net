@@ -159,7 +159,7 @@ Public Class heap(Of T As IComparable(Of T))
     End Sub
 
     Protected Sub New(ByVal v As heap(Of T))
-        Me.New(assert_which.of(v).is_not_null().d)
+        Me.New(copy_no_error(assert_which.of(v).is_not_null().d))
     End Sub
 
     Public Overridable Sub clear()
@@ -218,7 +218,7 @@ Public Class heap(Of T As IComparable(Of T))
         End If
         assert(Not other Is Nothing)
         If size() <> other.size() Then
-            Return CInt(size()) - CInt(other.size())
+            Return compare(size(), other.size())
         End If
         Return compare(d, other.d)
     End Function
