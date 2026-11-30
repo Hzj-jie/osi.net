@@ -42,6 +42,7 @@ Partial Public NotInheritable Class logic
         End Sub
 
         Protected MustOverride Function compare() As command
+        Protected MustOverride Function equal() As command
 
         Private Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
             Dim result_var As variable = Nothing
@@ -59,7 +60,7 @@ Partial Public NotInheritable Class logic
             End If
             o.emplace_back(instruction_builder.str(compare(), result_var, left_var, right_var))
             o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(2), result_var))
-            o.emplace_back(instruction_builder.str(command.equal, result_var, left_var, right_var))
+            o.emplace_back(instruction_builder.str(equal(), result_var, left_var, right_var))
             Return True
         End Function
     End Class

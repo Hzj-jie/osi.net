@@ -121,6 +121,42 @@ Namespace logic
             Return True
         End Function
 
+        <test>
+        Private Shared Sub float_compare_or_equal_uses_fequal()
+            Dim code As String = make_case(
+                "type bool 1",
+                "define uninit type*",
+                "define zero type*",
+                strcat("copy_const zero ", (New data_block(big_udec.parse("0.0").as_bytes())).ToString()),
+                "define one_half type*",
+                strcat("copy_const one_half ", (New data_block(big_udec.parse("1.5").as_bytes())).ToString()),
+                "define le bool",
+                "define ge bool",
+                "define le_rev bool",
+                "define ge_rev bool",
+                "define le_gt bool",
+                "define ge_gt bool",
+                "float_less_or_equal le uninit zero",
+                "float_more_or_equal ge uninit zero",
+                "float_less_or_equal le_rev zero uninit",
+                "float_more_or_equal ge_rev zero uninit",
+                "float_less_or_equal le_gt one_half zero",
+                "float_more_or_equal ge_gt one_half zero")
+            Dim e As executor = Nothing
+            If Not assertion.is_true(New importer().import(code, e)) OrElse
+               Not assertion.is_not_null(e) Then
+                Return
+            End If
+            e.execute()
+            assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+            assertion.is_true(e.access_as_bool(data_ref.abs(3)))
+            assertion.is_true(e.access_as_bool(data_ref.abs(4)))
+            assertion.is_true(e.access_as_bool(data_ref.abs(5)))
+            assertion.is_true(e.access_as_bool(data_ref.abs(6)))
+            assertion.is_false(e.access_as_bool(data_ref.abs(7)))
+            assertion.is_true(e.access_as_bool(data_ref.abs(8)))
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

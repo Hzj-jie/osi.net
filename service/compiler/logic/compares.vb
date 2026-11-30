@@ -54,6 +54,10 @@ Partial Public NotInheritable Class logic
         Protected Overrides Function compare() As command
             Return command.less
         End Function
+
+        Protected Overrides Function equal() As command
+            Return command.equal
+        End Function
     End Class
 
     Private NotInheritable Class _more_or_equal
@@ -65,6 +69,10 @@ Partial Public NotInheritable Class logic
 
         Protected Overrides Function compare() As command
             Return command.less
+        End Function
+
+        Protected Overrides Function equal() As command
+            Return command.equal
         End Function
     End Class
 
@@ -114,6 +122,10 @@ Partial Public NotInheritable Class logic
         Protected Overrides Function compare() As command
             Return command.fless
         End Function
+
+        Protected Overrides Function equal() As command
+            Return command.fequal
+        End Function
     End Class
 
     Private NotInheritable Class _float_more_or_equal
@@ -125,6 +137,10 @@ Partial Public NotInheritable Class logic
 
         Protected Overrides Function compare() As command
             Return command.fless
+        End Function
+
+        Protected Overrides Function equal() As command
+            Return command.fequal
         End Function
     End Class
 End Class
