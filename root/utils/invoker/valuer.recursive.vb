@@ -14,7 +14,7 @@ Partial Public NotInheritable Class valuer
                                                         ByRef o As valuer(Of VT)) As Boolean
         Using scoped.atomic_bool(suppress.valuer_error)
             Dim type As Type = get_type(Of T)(obj)
-            While Not type Is GetType(Object)
+            While Not type Is Nothing AndAlso Not type Is GetType(Object)
                 o = New valuer(Of VT)(type, bindingflags, obj, name)
                 If o.valid() Then
                     Return True
@@ -153,7 +153,7 @@ Partial Public NotInheritable Class valuer
     End Sub
 
     Public Shared Function try_set_recursively(Of T, VT)(ByVal name As String, ByVal i As VT) As Boolean
-        Return try_set_recursively(Of T, VT)(binding_flags.instance_public, name, i)
+        Return try_set_recursively(Of T, VT)(binding_flags.static_public, name, i)
     End Function
 
     Public Shared Sub set_recursively(Of T, VT)(ByVal name As String, ByVal i As VT)
@@ -161,7 +161,7 @@ Partial Public NotInheritable Class valuer
     End Sub
 
     Public Shared Function try_get_recursively(Of T, VT)(ByVal name As String, ByRef o As VT) As Boolean
-        Return try_get_recursively(Of T, VT)(binding_flags.instance_public, name, o)
+        Return try_get_recursively(Of T, VT)(binding_flags.static_public, name, o)
     End Function
 
     Public Shared Function get_recursively(Of T, VT)(ByVal name As String) As VT
