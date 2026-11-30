@@ -23,8 +23,10 @@ Partial Public NotInheritable Class bstyle
             assert(Not type Is Nothing)
             assert(Not name Is Nothing)
             assert(Not length Is Nothing)
-            Return struct.define_in_heap(type, name, length, o) OrElse
-                   heap_name.build(length,
+            If scope.current().structs().types().defined(scope.type_name.of(type)) Then
+                Return struct.define_in_heap(type, name, length, o)
+            End If
+            Return heap_name.build(length,
                                    o,
                                    Function(ByVal len_name As String) As Boolean
                                        Return declare_primitive_type(scope.normalized_type.of(type),

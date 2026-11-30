@@ -99,6 +99,32 @@ Public MustInherit Class b2style_compile_error_test_runner
         run(_b2style_test_data.errors_duplicate_template_type_parameters, "T, T")
     End Sub
 
+    <test>
+    Private Sub duplicate_struct_heap_declaration()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "struct S {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  S dup_arr[2];", character.newline,
+                                   "  S dup_arr[2];", character.newline,
+                                   "}", character.newline)
+        run(str_bytes(src), "dup_arr")
+    End Sub
+
+    <test>
+    Private Sub struct_heap_declaration_with_struct_length()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "struct S {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  S bad_len;", character.newline,
+                                   "  S arr[bad_len];", character.newline,
+                                   "}", character.newline)
+        run(str_bytes(src), "bad_len")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
