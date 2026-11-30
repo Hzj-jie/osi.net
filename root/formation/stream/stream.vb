@@ -113,10 +113,13 @@ Partial Public Class stream(Of T)
     End Function
 
     Public Function sort() As stream(Of T)
-        Return collect_by(collectors.sorted_frequency()).
+        Return collect_by(Of map(Of T, vector(Of T)))(
+                   Sub(ByVal m As map(Of T, vector(Of T)), ByVal i As T)
+                       m(i).emplace_back(i)
+                   End Sub).
                stream().
-               flat_map(Function(ByVal i As first_const_pair(Of T, UInt32)) As stream(Of T)
-                            Return streams.repeat(i.first, i.second)
+               flat_map(Function(ByVal i As first_const_pair(Of T, vector(Of T))) As stream(Of T)
+                            Return i.second.stream()
                         End Function)
     End Function
 
