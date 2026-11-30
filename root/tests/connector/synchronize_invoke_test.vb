@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -13,15 +14,21 @@ Public NotInheritable Class synchronize_invoke_test
         Inherits synchronize_invoke
 
         Private ReadOnly sync As Func(Of Boolean)
+        Private ReadOnly push_action As Action(Of Action)
 
-        Public Sub New(ByVal sync As Func(Of Boolean))
+        Public Sub New(ByVal sync As Func(Of Boolean), Optional ByVal push_action As Action(Of Action) = Nothing)
             assert(Not sync Is Nothing)
             Me.sync = sync
+            Me.push_action = push_action
         End Sub
 
         Protected Overrides Sub push(ByVal v As Action)
             assert(Not v Is Nothing)
-            v()
+            If Not push_action Is Nothing Then
+                push_action(v)
+            Else
+                v()
+            End If
         End Sub
 
         Protected Overrides Function synchronously() As Boolean
@@ -53,6 +60,55 @@ Public NotInheritable Class synchronize_invoke_test
         assertion.is_true(s.InvokeRequired())
 
         assertion.is_true((New default_synchronize_invoke()).InvokeRequired())
+    End Sub
+
+    <test>
+    Private Shared Sub end_invoke_disposes_async_result_without_disposing_null_wait_handle()
+        Dim is_sync As Boolean = True
+        Dim s As New test_synchronize_invoke(Function() As Boolean
+                                                 Return is_sync
+                                             End Function,
+                                             Sub(ByVal v As Action)
+                                                 Dim th As New Thread(Sub() v())
+                                                 th.Start()
+                                             End Sub)
+        For i As Int32 = 0 To 9
+            Dim expected As New Object()
+            Dim ar As IAsyncResult = s.BeginInvoke(Function() As Object
+                                                       Return expected
+                                                   End Function,
+                                                   Nothing)
+            If assertion.is_not_null(ar) Then
+                assertion.is_true(ar.CompletedSynchronously())
+                assertion.is_true(ar.IsCompleted())
+                assertion.reference_equal(ar.AsyncWaitHandle(), null_wait_handle.instance)
+                assertion.reference_equal(s.EndInvoke(ar), expected)
+            End If
+            assertion.is_true(null_wait_handle.instance.wait())
+            assertion.is_true(null_wait_handle.instance.WaitOne(0))
+        Next
+
+        is_sync = False
+        For i As Int32 = 0 To 4
+            Dim expected As New Object()
+            Dim ar As IAsyncResult = s.BeginInvoke(Function() As Object
+                                                       Return expected
+                                                   End Function,
+                                                   Nothing)
+            If assertion.is_not_null(ar) Then
+                assertion.is_false(ar.CompletedSynchronously())
+                Dim wh As WaitHandle = ar.AsyncWaitHandle()
+                assertion.is_not_null(wh)
+                assertion.is_false(Object.ReferenceEquals(wh, null_wait_handle.instance))
+                assertion.reference_equal(s.EndInvoke(ar), expected)
+                assertion.thrown(Of ObjectDisposedException)(Sub() wh.WaitOne(0))
+            End If
+            assertion.is_true(null_wait_handle.instance.wait())
+        Next
+
+        GC.Collect()
+        GC.WaitForPendingFinalizers()
+        assertion.is_true(null_wait_handle.instance.wait())
     End Sub
 
     Private Sub New()

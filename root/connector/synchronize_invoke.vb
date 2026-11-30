@@ -109,7 +109,7 @@ Public MustInherit Class synchronize_invoke
         Dim r As async_result = direct_cast(Of async_result)(result)
         assert(Not r Is Nothing)
         assert(r.AsyncWaitHandle().wait())
-        r.AsyncWaitHandle().Dispose()
+        r.Dispose()
         Return r.result()
     End Function
 
