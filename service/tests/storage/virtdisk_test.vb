@@ -34,6 +34,25 @@ Public NotInheritable Class virtdisk_bounds_test
         assertion.is_null(+out_ref)
     End Sub
 
+    <test>
+    Private Shared Sub close_is_idempotent_and_invalidates_shrink_to_fit()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        assertion.is_true(vd.valid())
+        Dim data() As Byte = {1, 2, 3, 4}
+        assertion.is_true(async_sync(vd.write(uint64_0, CUInt(4), data)))
+        assertion.is_true(async_sync(vd.shrink_to_fit()))
+
+        vd.close()
+        assertion.is_false(vd.valid())
+        assertion.equal(vd.size(), uint64_0)
+        assertion.is_false(async_sync(vd.shrink_to_fit()))
+
+        vd.Dispose()
+        vd.close()
+        assertion.is_false(vd.valid())
+        assertion.is_false(async_sync(vd.shrink_to_fit()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

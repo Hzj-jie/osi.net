@@ -288,6 +288,9 @@ Partial Public Class virtdisk
     End Function
 
     Private Function unlocked_shrink_to_fit() As Boolean
+        If Not valid() Then
+            Return False
+        End If
         Dim ms As MemoryStream = Nothing
         If direct_cast(stream(), ms) Then
             assert(ms.Length() <= max_int32)
@@ -374,7 +377,10 @@ Partial Public Class virtdisk
     End Sub
 
     Public Sub Dispose() Implements IDisposable.Dispose
-        s.Dispose()
+        If closed.mark_in_use() Then
+            s.Dispose()
+            GC.SuppressFinalize(Me)
+        End If
     End Sub
 
     Protected NotOverridable Overrides Sub Finalize()
