@@ -71,6 +71,7 @@ Public NotInheritable Class process_io_test
         If Not os.is_windows Then
             Return True
         End If
+        received_times = 0
         from_err.mark_not_in_use()
         If Not run_case() Then
             Return False
@@ -102,7 +103,7 @@ Public NotInheritable Class process_io_test
 
     Public Overrides Function finish() As Boolean
         If Not os.is_windows Then
-            Return True
+            Return MyBase.finish()
         End If
         'both from_err and from_out
         assertion.equal(received_times, output_times << 1)
