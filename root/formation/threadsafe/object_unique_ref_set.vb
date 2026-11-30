@@ -11,10 +11,16 @@ Public Class object_unique_ref_set(Of T As Class, threadsafe As _boolean)
     End Function
 
     Public Overloads Function insert(ByVal i As T) As Boolean
+        If i Is Nothing Then
+            Return False
+        End If
         Return MyBase.insert(New ref(Of T)(i))
     End Function
 
     Public Overloads Function [erase](ByVal i As T) As Boolean
+        If i Is Nothing Then
+            Return False
+        End If
         Return MyBase.erase(New ref(Of T)(i))
     End Function
 End Class

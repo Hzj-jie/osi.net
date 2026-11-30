@@ -1,5 +1,6 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
 
@@ -58,4 +59,35 @@ Public Class object_unique_set_test
             Return MyBase.finish()
         End Function
     End Class
+End Class
+
+<attributes.test>
+Public NotInheritable Class object_unique_ref_set_test
+    <attributes.test>
+    Private Shared Sub rejects_nothing_and_tracks_unique_references()
+        Dim s As New object_unique_ref_set(Of Object)()
+        assertion.is_false(s.insert(Nothing))
+        assertion.equal(s.size(), uint32_0)
+        assertion.is_false(s.erase(Nothing))
+        assertion.equal(s.size(), uint32_0)
+
+        Dim a As New Object()
+        Dim b As New Object()
+        assertion.is_true(s.insert(a))
+        assertion.equal(s.size(), uint32_1)
+        assertion.is_false(s.insert(a))
+        assertion.equal(s.size(), uint32_1)
+        assertion.is_true(s.insert(b))
+        assertion.equal(s.size(), uint32_2)
+
+        assertion.is_true(s.erase(a))
+        assertion.equal(s.size(), uint32_1)
+        assertion.is_false(s.erase(a))
+        assertion.equal(s.size(), uint32_1)
+        assertion.is_true(s.erase(b))
+        assertion.equal(s.size(), uint32_0)
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
