@@ -77,6 +77,26 @@ Public Class bytes_transformer_collection_test
             Next
         End If
 
+        Dim atomic As New bytes_transformer_collection()
+        assertion.is_true(atomic.empty())
+        assertion.equal(atomic.size(), CUInt(0))
+        assertion.is_false(atomic.chain(New bytes_transformer_wrapper(AddressOf trans0), Nothing))
+        assertion.is_true(atomic.empty())
+        assertion.equal(atomic.size(), CUInt(0))
+        assertion.is_true(atomic.transform_forward(i, o))
+        assertion.array_equal(o, i)
+
+        assertion.is_true(atomic.chain(New bytes_transformer_wrapper(AddressOf trans1)))
+        assertion.equal(atomic.size(), CUInt(1))
+        assertion.is_false(atomic.chain(New bytes_transformer_wrapper(AddressOf trans2),
+                                        Nothing,
+                                        New bytes_transformer_wrapper(AddressOf trans3)))
+        assertion.equal(atomic.size(), CUInt(1))
+        assertion.is_true(atomic.transform_forward(i, o))
+        If assertion.equal(array_size(o), array_size(i) + 1) Then
+            assertion.equal(o(array_size(i)), CByte(1))
+        End If
+
         Return True
     End Function
 End Class

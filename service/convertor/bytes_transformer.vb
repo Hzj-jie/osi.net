@@ -190,9 +190,10 @@ Public Class bytes_transformer_collection
         For i As Int32 = 0 To array_size_i(v) - 1
             If v(i) Is Nothing Then
                 Return False
-            Else
-                trans.emplace_back(v(i))
             End If
+        Next
+        For i As Int32 = 0 To array_size_i(v) - 1
+            trans.emplace_back(v(i))
         Next
         Return True
     End Function
