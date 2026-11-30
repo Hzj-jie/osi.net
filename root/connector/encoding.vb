@@ -39,7 +39,8 @@ Public Module _encoding
            buff Is Nothing OrElse
            offset < 0 OrElse
            count < 0 OrElse
-           array_size(buff) < offset + count Then
+           offset > array_size_i(buff) OrElse
+           count > array_size_i(buff) - offset Then
             Return False
         End If
         Try

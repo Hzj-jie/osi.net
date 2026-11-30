@@ -50,9 +50,19 @@ Public NotInheritable Class encoding_test
         Next
     End Sub
 
+    Private Shared Sub try_get_string_test()
+        Dim s As String = Nothing
+        Dim b() As Byte = {65, 66}
+        assertion.is_true(Encoding.UTF8.try_get_string(b, 1, 1, s))
+        assertion.equal(s, "B")
+        assertion.is_false(Encoding.UTF8.try_get_string(b, 1, max_int32, s))
+        assertion.is_false(Encoding.UTF8.try_get_string(b, max_int32, 1, s))
+    End Sub
+
     Public Overrides Function run() As Boolean
         try_get_encoding_test()
         guess_encoding_test()
+        try_get_string_test()
         Return True
     End Function
 End Class
