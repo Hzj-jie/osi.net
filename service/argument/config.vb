@@ -108,6 +108,9 @@ Public NotInheritable Class config
             k = i
             v = Nothing
         End If
+        If k.null_or_empty() Then
+            Return False
+        End If
         If Not case_sensitive Then
             strtolower(k)
         End If

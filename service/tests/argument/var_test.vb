@@ -155,6 +155,21 @@ Public Class var_test
         assertion.array_equal(+(v2.other_values()), {"some", "other", "values"})
     End Sub
 
+    <test>
+    Private Shared Sub empty_key_arg_goes_to_other_values_and_bare_arg_works()
+        Dim v As New var("--=val --=")
+        assertion.array_equal(+(v.other_values()), {"--=val", "--="})
+        assertion.is_false(v.value("", ""))
+        assertion.is_false(v.defined(""))
+
+        Dim v2 As New var("--name")
+        Dim s As String = "stale"
+        assertion.is_true(v2.value("name", s))
+        assertion.equal(s, "")
+        assertion.is_true(v2.switch("name"))
+        assertion.is_true(v2.other_values().empty())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
