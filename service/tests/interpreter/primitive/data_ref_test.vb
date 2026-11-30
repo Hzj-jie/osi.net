@@ -105,5 +105,27 @@ Namespace primitive
                 assertion.equal(tests(i).relative, r.relative())
             Next
         End Sub
+
+        <test>
+        Private Shared Sub rejects_out_of_range_offsets()
+            Dim invalid() As String = {
+                "abs-1",
+                "habs-1",
+                strcat("abs", data_ref.max_value + 1),
+                strcat("habs", data_ref.max_value + 1),
+                strcat("rel", data_ref.max_value + 1),
+                strcat("hrel", data_ref.max_value + 1),
+                strcat("rel", data_ref.rel_min_value - 1),
+                strcat("hrel", data_ref.rel_min_value - 1),
+                "rel9223372036854775807"
+            }
+            For Each s As String In invalid
+                Dim r As data_ref = data_ref.abs(5)
+                Dim p As UInt32 = uint32_0
+                assertion.is_false(r.import(vector.of(s), p), s)
+                assertion.equal(p, uint32_0, s)
+                assertion.equal(r, data_ref.abs(5), s)
+            Next
+        End Sub
     End Class
 End Namespace

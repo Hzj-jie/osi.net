@@ -100,17 +100,18 @@ Namespace primitive
             Return o
         End Function
 
+        Private Shared Function valid_offset(ByVal r As ref_types, ByVal o As Int64) As Boolean
+            If r = ref_types.rel OrElse r = ref_types.hrel Then
+                Return o >= rel_min_value AndAlso o <= max_value
+            End If
+            Return o >= abs_min_value AndAlso o <= max_value
+        End Function
+
         Private Function [set](ByVal i As Int64) As Boolean
             Dim r As ref_types = enum_def(Of ref_types)().from(i And 3)
             Dim o As Int64 = (i >> 2)
-            If r = ref_types.rel OrElse r = ref_types.hrel Then
-                If o < rel_min_value OrElse o > max_value Then
-                    Return False
-                End If
-            Else
-                If o < abs_min_value OrElse o > max_value Then
-                    Return False
-                End If
+            If Not valid_offset(r, o) Then
+                Return False
             End If
             Me.r = r
             Me.o = o
@@ -217,9 +218,14 @@ Namespace primitive
                 Return False
             End If
 
-            If Not enum_def(Of ref_types)().from(ref_type, r) Then
+            Dim parsed_type As ref_types = ref_types.abs
+            If Not enum_def(Of ref_types)().from(ref_type, parsed_type) Then
                 Return False
             End If
+            If Not valid_offset(parsed_type, offset) Then
+                Return False
+            End If
+            r = parsed_type
             o = offset
             p += uint32_1
             Return True
