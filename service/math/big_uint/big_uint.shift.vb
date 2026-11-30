@@ -116,7 +116,7 @@ Partial Public NotInheritable Class big_uint
     <MethodImpl(math_debug.aggressive_inlining)>
     Public Function left_shift(ByVal size As Int32) As big_uint
         If size < 0 Then
-            Return right_shift(CULng(-size))
+            Return right_shift(CULng(-CLng(size)))
         End If
         Return left_shift(CULng(size))
     End Function
@@ -154,7 +154,7 @@ Partial Public NotInheritable Class big_uint
     <MethodImpl(math_debug.aggressive_inlining)>
     Public Function right_shift(ByVal size As Int32) As big_uint
         If size < 0 Then
-            Return left_shift(CULng(-size))
+            Return left_shift(CULng(-CLng(size)))
         End If
         Return right_shift(CULng(size))
     End Function

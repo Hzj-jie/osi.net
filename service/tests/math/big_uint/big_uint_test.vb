@@ -232,6 +232,25 @@ Public NotInheritable Class big_uint_cast_test
         assertion.is_true(overflow)
     End Sub
 
+    <test>
+    Private Shared Sub shift_min_int32_does_not_overflow()
+        Dim a As New big_uint(12345)
+        a.left_shift(min_int32)
+        assertion.is_true(a.is_zero())
+
+        Dim b As New big_uint(0)
+        b.right_shift(min_int32)
+        assertion.is_true(b.is_zero())
+
+        Dim c As New big_int(12345)
+        c.left_shift(min_int32)
+        assertion.is_true(c.is_zero())
+
+        Dim d As New big_int(0)
+        d.right_shift(min_int32)
+        assertion.is_true(d.is_zero())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
