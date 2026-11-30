@@ -20,7 +20,7 @@ Public Module _qless2_stream
         Return New event_comb(Function() As Boolean
                                   If i Is Nothing OrElse
                                      isemptyarray(d) OrElse
-                                     array_size(d) > qless2_stream(Of T, MAX_COUNT).max_size Then
+                                     array_size(d) >= qless2_stream(Of T, MAX_COUNT).max_size Then
                                       Return False
                                   Else
                                       ec = lifetime_event_comb(timeout_ms,

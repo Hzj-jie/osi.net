@@ -15,6 +15,7 @@ Friend Class qless2_stream_case
     Private ReadOnly s As qless2_bytes_stream
     Private ReadOnly popped() As Boolean
     Private pushed As Int32
+    Private popped_count As Int32
     Private pop_tid As Int32
 
     Public Sub New(ByVal verify As Boolean)
@@ -28,15 +29,22 @@ Friend Class qless2_stream_case
         s.clear()
         arrays.clear(popped)
         pushed = 0
+        popped_count = 0
         pop_tid = 0
         Return MyBase.finish()
     End Function
 
     Public Overrides Function run() As Boolean
         If Interlocked.CompareExchange(pop_tid, current_thread_id(), 0) = 0 Then
-            While pushed < max_size OrElse Not s.empty()
+            While popped_count < max_size
                 pop()
             End While
+            assertion.is_true(s.empty())
+            If verify() Then
+                For i As Int32 = 0 To max_size - 1
+                    assertion.is_true(popped(i), i)
+                Next
+            End If
         Else
             While push()
             End While
@@ -89,8 +97,11 @@ Friend Class qless2_stream_case
         ReDim b((rnd_int(7, 16) + 1) * sizeof_int32 - 1)
         Dim p As Int64 = s.pop(b)
         assertion.equal(p Mod sizeof_int32, 0)
-        If verify() AndAlso p < array_size(b) AndAlso p > 0 Then
-            ReDim Preserve b(p - 1)
+        popped_count += CInt(p \ sizeof_int32)
+        If verify() AndAlso p > 0 Then
+            If p < array_size(b) Then
+                ReDim Preserve b(CInt(p) - 1)
+            End If
             not_popped(b)
         End If
     End Sub

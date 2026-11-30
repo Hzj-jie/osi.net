@@ -38,7 +38,7 @@ Public Class qless2_stream(Of T, MAX_COUNT As _int64)
     End Sub
 
     Public Function size() As UInt64
-        Dim r As Int64 = len
+        Dim r As Int64 = Interlocked.Read(len)
         Return If(r < 0, uint64_0, CULng(r))
     End Function
 
@@ -47,7 +47,10 @@ Public Class qless2_stream(Of T, MAX_COUNT As _int64)
     End Function
 
     Public Function pop(ByVal r() As T, ByVal offset As Int64, ByVal count As Int64) As Int64
-        If offset < 0 OrElse count <= 0 OrElse array_size(r) < offset + count Then
+        If offset < 0 OrElse
+           count <= 0 OrElse
+           offset > array_size(r) OrElse
+           count > array_size(r) - offset Then
             Return 0
         End If
         If last Is Nothing Then
@@ -61,7 +64,7 @@ Public Class qless2_stream(Of T, MAX_COUNT As _int64)
         End If
 
         assert(last_index < array_size(last))
-        Dim l As Int64 = min(array_size(last) - last_index, count - offset)
+        Dim l As Int64 = min(array_size(last) - last_index, count)
         arrays.copy(r, CUInt(offset), last, CUInt(last_index), CUInt(l))
         last_index += l
         If array_size(last) = last_index Then
@@ -91,7 +94,7 @@ Public Class qless2_stream(Of T, MAX_COUNT As _int64)
 
     Public Function push(ByVal d() As T) As Boolean
         If isemptyarray(d) OrElse
-           len + array_size(d) >= max_size Then
+           Interlocked.Read(len) + array_size(d) >= max_size Then
             Return False
         End If
         Interlocked.Add(len, array_size(d))
