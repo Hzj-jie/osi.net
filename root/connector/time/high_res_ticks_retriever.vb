@@ -28,7 +28,7 @@ Public NotInheritable Class high_res_ticks_retriever
 
     'force revise the distance during next high_res_ticks() call.
     Public Shared Sub force_revise()
-        distance = 0
+        Interlocked.Exchange(distance, 0)
     End Sub
 
     Public Shared Function ticks() As Int64
@@ -36,22 +36,25 @@ Public NotInheritable Class high_res_ticks_retriever
             Return Now().Ticks()
         End If
         Dim c As Int64 = qpc()
+        Dim d As Int64 = Interlocked.Read(distance)
         'looks like the QueryPerformanceCounter is not consistent with Now().Ticks()
-        If distance = 0 OrElse c - last_revise_ticks >= revise_interval_ticks Then
+        If d = 0 OrElse c - Interlocked.Read(last_revise_ticks) >= revise_interval_ticks Then
+            Dim best As Int64 = 0
             For i As Int32 = 0 To 1
                 Dim this As Int64 = (((Now().Ticks() - qpc()) -
                              (qpc() - Now().Ticks())) >> 1)
                 assert(this > 0)
-                If i = 0 OrElse this < distance Then
-                    'for 32 bit processors
-                    Interlocked.Exchange(distance, this)
+                If i = 0 OrElse this < best Then
+                    best = this
                 End If
             Next
+            Interlocked.Exchange(distance, best)
+            d = best
             c = qpc()
-            last_revise_ticks = c
+            Interlocked.Exchange(last_revise_ticks, c)
         End If
-        assert(distance > 0)
-        Return c + distance
+        assert(d > 0)
+        Return c + d
     End Function
 
     Public Shared Function query_performance_count() As Int64

@@ -3,10 +3,36 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.envs
 Imports osi.root.utt
+
+<attributes.test>
+Public NotInheritable Class high_res_ticks_retriever_concurrency_test
+    <attributes.test>
+    Private Shared Sub force_revise_concurrent_with_ticks()
+        Dim done As Int32 = 0
+        Dim reviser As New Thread(Sub()
+                                      While Interlocked.CompareExchange(done, 0, 0) = 0
+                                          high_res_ticks_retriever.force_revise()
+                                      End While
+                                  End Sub)
+        reviser.Start()
+        Try
+            For i As Int32 = 0 To 10000 - 1
+                assertion.more(high_res_ticks_retriever.ticks(), 0L)
+            Next
+        Finally
+            Interlocked.Exchange(done, 1)
+            assertion.is_true(reviser.Join(5000))
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
 
 Friend Class nowadays_case
     Inherits [case]
