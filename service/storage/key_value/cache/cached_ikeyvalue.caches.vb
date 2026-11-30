@@ -90,6 +90,8 @@ Partial Friend Class cached_ikeyvalue
         Public Sub read_set(ByVal key() As Byte, ByVal result() As Byte)
             If result Is Nothing OrElse array_size(result) < max_value_size Then
                 v.set(array_ref.of(key), result)
+            Else
+                v.erase(array_ref.of(key))
             End If
             h.set(array_ref.of(key), Not result Is Nothing)
             s.set(array_ref.of(key), If(result Is Nothing, npos, array_size(result)))
