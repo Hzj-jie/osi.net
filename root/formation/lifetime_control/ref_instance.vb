@@ -31,8 +31,9 @@ Public NotInheritable Class ref_instance(Of T)
     <Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Design", "CA1009:DeclareEventHandlersCorrectly")>
     Public Event disposed()
     Private ReadOnly [New] As Func(Of T)
-    Private ReadOnly p As disposer(Of T)
+    Private ReadOnly disposer As Action(Of T)
     Private ReadOnly create_stack_trace As String
+    Private p As disposer(Of T)
     Private r As Int32
     Private l As lock_t
 
@@ -48,12 +49,12 @@ Public NotInheritable Class ref_instance(Of T)
         Else
             Me.[New] = [New]
         End If
-        Me.p = New disposer(Of T)(disposer:=disposer)
+        Me.disposer = disposer
         Me.create_stack_trace = build_create_stack_trace()
         assert(ref <= max_int32)
         Me.r = CInt(ref)
         If Me.r > 0 Then
-            Me.p.set(Me.[New]())
+            Me.p = New disposer(Of T)(Me.[New](), Me.disposer)
         End If
     End Sub
 
@@ -69,7 +70,8 @@ Public NotInheritable Class ref_instance(Of T)
         assert(r > 0)
         v = CUInt(r)
         If r = 1 Then
-            p.set([New]())
+            assert(p Is Nothing)
+            p = New disposer(Of T)([New](), disposer)
             RaiseEvent created()
         End If
         l.release()
@@ -83,8 +85,9 @@ Public NotInheritable Class ref_instance(Of T)
         r -= 1
         v = CUInt(r)
         If v = 0 Then
+            assert(Not p Is Nothing)
             p.dispose()
-            p.clear()
+            p = Nothing
             RaiseEvent disposed()
         End If
         l.release()
@@ -94,7 +97,9 @@ Public NotInheritable Class ref_instance(Of T)
     Public Function [get]() As T
         Dim r As T = Nothing
         l.wait()
-        r = p.get()
+        If Not p Is Nothing Then
+            r = p.get()
+        End If
         l.release()
         Return r
     End Function
