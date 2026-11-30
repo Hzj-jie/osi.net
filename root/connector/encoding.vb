@@ -113,12 +113,13 @@ Public Module _encoding
     <Extension()> Public Function encoding_possibility(ByVal this As Stream, ByVal e As Encoding) As Double
         assert(Not this Is Nothing)
         assert(Not e Is Nothing)
-        If this.Length() < e.GetPreamble().array_size_i() Then
+        If this.Length() = 0 OrElse this.Length() < e.GetPreamble().array_size_i() Then
             Return 0
         End If
 
         Dim p As Int64 = this.Position()
         Try
+            this.Position() = 0
             Dim m(CInt(min(5120, this.Length())) - 1) As Byte
             assert(this.Read(m, 0, m.array_size_i()) = m.array_size_i())
             Dim s As String = Nothing
@@ -128,13 +129,17 @@ Public Module _encoding
                 s = e.GetString(m, e.GetPreamble().array_size_i(), m.array_size_i() - e.GetPreamble().array_size_i())
             End If
             Dim d() As Byte = e.GetPreamble().concat(e.GetBytes(s))
+            Dim l As Int32 = min(m.array_size_i(), d.array_size_i())
+            If l = 0 Then
+                Return 0
+            End If
             Dim equals As UInt32 = 0
-            For i As Int32 = 0 To min(m.array_size_i(), d.array_size_i()) - 1
+            For i As Int32 = 0 To l - 1
                 If m(i) = d(i) Then
                     equals += uint32_1
                 End If
             Next
-            Return equals / min(m.array_size_i(), d.array_size_i())
+            Return equals / l
         Finally
             this.Position() = p
         End Try
