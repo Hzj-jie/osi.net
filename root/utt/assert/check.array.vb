@@ -29,7 +29,7 @@ Partial Public Class check(Of IS_TRUE_FUNC As __void(Of Boolean, Object()))
             Return True
         End If
         For k As Int32 = 0 To array_size_i(i) - 1
-            If compare(i(k), j(k)) <> 0 Then
+            If Not connector.equal(i(k), j(k)) Then
                 Return True
             End If
         Next
