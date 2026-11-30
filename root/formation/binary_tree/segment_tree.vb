@@ -19,7 +19,8 @@ Public Class accumulate_segment_tree(Of T As IComparable(Of T))
     End Sub
 
     Public Shared Shadows Function move(ByVal v As accumulate_segment_tree(Of T)) As accumulate_segment_tree(Of T)
-        Dim r As New accumulate_segment_tree(Of T)()
+        assert(Not v Is Nothing)
+        Dim r As New accumulate_segment_tree(Of T)(v.root_range_min, v.root_range_max)
         move_to(v, r)
         Return r
     End Function
@@ -46,7 +47,8 @@ Public Class segment_tree(Of T As IComparable(Of T))
     End Sub
 
     Public Shared Shadows Function move(ByVal v As segment_tree(Of T)) As segment_tree(Of T)
-        Dim r As New segment_tree(Of T)()
+        assert(Not v Is Nothing)
+        Dim r As New segment_tree(Of T)(v.root_range_min, v.root_range_max)
         move_to(v, r)
         Return r
     End Function
@@ -54,17 +56,13 @@ Public Class segment_tree(Of T As IComparable(Of T))
     Public Shadows Function find(ByVal min As Int64,
                                  ByVal max As Int64) As vector(Of pair(Of iterator, pair(Of Int64, Int64)))
         If min > max OrElse
-           root Is Nothing Then
+           root Is Nothing OrElse
+           max < root_range_min OrElse
+           min > root_range_max Then
             Return Nothing
         Else
             If min < root_range_min Then
                 min = root_range_min
-            End If
-            If max < root_range_min Then
-                max = root_range_min
-            End If
-            If min > root_range_max Then
-                min = root_range_max
             End If
             If max > root_range_max Then
                 max = root_range_max
@@ -172,7 +170,8 @@ Public Class segment_tree(Of T As IComparable(Of T), is_acc As _boolean)
     End Class
 
     Public Shared Shadows Function move(ByVal v As segment_tree(Of T, is_acc)) As segment_tree(Of T, is_acc)
-        Dim r As New segment_tree(Of T, is_acc)()
+        assert(Not v Is Nothing)
+        Dim r As New segment_tree(Of T, is_acc)(v.root_range_min, v.root_range_max)
         move_to(v, r)
         Return r
     End Function

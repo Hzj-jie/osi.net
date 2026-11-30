@@ -8,6 +8,37 @@ Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
 
+<attributes.test>
+Public NotInheritable Class segment_tree_bounds_and_move_test
+    <attributes.test>
+    Private Shared Sub disjoint_find_returns_nothing_and_move_preserves_bounds()
+        Dim t As New segment_tree(Of Int64)(10, 20)
+        assertion.is_true(t.emplace(10, 20, 42))
+        assertion.is_null(t.find(0, 5))
+        assertion.is_null(t.find(25, 30))
+
+        Dim moved As segment_tree(Of Int64) = segment_tree(Of Int64).move(t)
+        assertion.is_null(moved.find(0, 5))
+        assertion.is_null(moved.find(25, 30))
+        Dim hit As vector(Of pair(Of segment_tree(Of Int64).iterator, pair(Of Int64, Int64))) = moved.find(5, 15)
+        assertion.is_not_null(hit)
+        assertion.is_false(hit.empty())
+        assertion.equal((+hit(0).first).value(), 42)
+        assertion.equal(hit(0).second.first, 10)
+
+        Dim acc As New accumulate_segment_tree(Of Int64)(10, 20)
+        assertion.is_true(acc.emplace(10, 20, 7))
+        Dim acc_moved As accumulate_segment_tree(Of Int64) = accumulate_segment_tree(Of Int64).move(acc)
+        Dim v As Int64 = 0
+        assertion.is_false(acc_moved.accumulate(5, v))
+        assertion.is_true(acc_moved.accumulate(15, v))
+        assertion.equal(v, 7)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
 Friend Class segment_tree_case2
     Inherits [case]
 
@@ -106,12 +137,16 @@ Friend Class segment_tree_case2
     End Function
 
     Private Function range_find_case(ByVal t As segment_tree(Of Int64),
+                                     ByVal tree_min As Int64,
+                                     ByVal tree_max As Int64,
                                      ByVal segments As vector(Of pair(Of Int64, pair(Of Int64, Int64)))) As Boolean
         assert(Not t Is Nothing)
         For i As Int32 = 0 To 16 * If(isreleasebuild(), 8, 1) - 1
             Dim r As pair(Of Int64, Int64) = rnd_small_segment()
             Dim its As vector(Of pair(Of segment_tree(Of Int64).iterator, pair(Of Int64, Int64))) = t.find(r.first, r.second)
-            If assertion.is_not_null(its) Then
+            If r.second < tree_min OrElse r.first > tree_max Then
+                assertion.is_null(its)
+            ElseIf assertion.is_not_null(its) Then
                 Dim v1() As pair(Of Boolean, Int64) = Nothing
                 ReDim v1(CInt(r.second - r.first))
                 For j As Int32 = 0 To array_size_i(v1) - 1
@@ -120,6 +155,8 @@ Friend Class segment_tree_case2
                 assert(Not its.empty())
                 For j As UInt32 = 0 To its.size() - uint32_1
                     If assertion.is_not_null(its(j)) Then
+                        assertion.less_or_equal(its(j).second.first, r.second)
+                        assertion.more_or_equal(its(j).second.second, r.first)
                         If Not its(j).first.is_end() AndAlso
                            (+its(j).first).has_value() Then
                             For k As Int64 = max(its(j).second.first, r.first) To min(its(j).second.second, r.second)
@@ -160,7 +197,7 @@ Friend Class segment_tree_case2
         Next
         Return Not verify OrElse
                (single_find_case(t, s) AndAlso
-                range_find_case(t, s))
+                range_find_case(t, min, max, s))
     End Function
 End Class
 
