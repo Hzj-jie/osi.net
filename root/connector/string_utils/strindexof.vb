@@ -29,7 +29,7 @@ Public Module _strindexof
             If rtn < strlen(search) Then
                 start = max_uint32
             Else
-                start = CUInt(rtn) - strlen(search)
+                start = CUInt(rtn) - uint32_1
             End If
         End If
 

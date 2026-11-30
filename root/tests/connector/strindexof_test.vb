@@ -1,5 +1,6 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt
 
 Public Class strindexof_test
@@ -17,7 +18,28 @@ Public Class strindexof_test
         Return True
     End Function
 
+    Private Shared Function strindexof_and_strlastindexof_case() As Boolean
+        assertion.equal("abab".strindexof("ab", 1UI), 0)
+        assertion.equal("abab".strindexof("ab", 2UI), 2)
+        assertion.equal("abab".strindexof("ab", 3UI), npos)
+        assertion.equal("aaa".strindexof("aa", 2UI), npos)
+        assertion.equal("aaaa".strindexof("aa", 2UI), 2)
+        assertion.equal("AbAB".strindexof("ab", 2UI, False), 2)
+
+        assertion.equal("abab".strlastindexof("ab", 1UI), 2)
+        assertion.equal("abab".strlastindexof("ab", 2UI), 0)
+        assertion.equal("abab".strlastindexof("ab", 3UI), npos)
+        assertion.equal("ababab".strlastindexof("ab", 3UI), 0)
+        assertion.equal("xxabab".strlastindexof("ab", 2UI), 2)
+        assertion.equal("ab".strlastindexof("ab", 2UI), npos)
+        assertion.equal("aaa".strlastindexof("aa", 2UI), npos)
+        assertion.equal("aaaa".strlastindexof("aa", 2UI), 0)
+        assertion.equal("xxAbAB".strlastindexof("ab", 2UI, False), 2)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
-        Return contains_any_test()
+        Return contains_any_test() AndAlso
+               strindexof_and_strlastindexof_case()
     End Function
 End Class
