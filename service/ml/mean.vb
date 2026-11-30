@@ -22,23 +22,31 @@ Public NotInheritable Class mean
     End Function
 
     Public Shared Function geometric(ByVal ParamArray inputs() As Double) As Double
-        Dim r As Double = 1
+        assert(Not inputs.isemptyarray())
+        If inputs.array_size() = 1 Then
+            assert(inputs(0) > 0)
+            Return inputs(0)
+        End If
+        Dim s As Double = 0
         For Each i As Double In inputs
             assert(i > 0)
-            r *= i
+            s += SysMath.Log(i)
         Next
-        Return SysMath.Pow(r, 1 / inputs.array_size())
+        Return SysMath.Exp(s / inputs.array_size())
     End Function
 
     Public Shared Function harmonic(ByVal ParamArray inputs() As Double) As Double
-        Dim product As Double = streams.of(inputs).aggregate(double_stream.aggregators.product)
-        Dim denominator As Double = streams.of(inputs).
-                                            map(Function(ByVal i As Double) As Double
-                                                    assert(i > 0)
-                                                    Return product / i
-                                                End Function).
-                                            aggregate(stream(Of Double).aggregators.sum)
-        Return product * inputs.array_size() / denominator
+        assert(Not inputs.isemptyarray())
+        If inputs.array_size() = 1 Then
+            assert(inputs(0) > 0)
+            Return inputs(0)
+        End If
+        Dim denominator As Double = 0
+        For Each i As Double In inputs
+            assert(i > 0)
+            denominator += 1 / i
+        Next
+        Return inputs.array_size() / denominator
     End Function
 
     Private Sub New()

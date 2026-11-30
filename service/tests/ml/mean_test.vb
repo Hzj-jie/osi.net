@@ -82,6 +82,17 @@ Public NotInheritable Class mean_test
         assertion.near_match(mean.arithmetic(v), mean.quadratic(v), 0.0000001)
     End Sub
 
+    <test>
+    Private Shared Sub large_array_does_not_overflow()
+        Dim v10 As const_array(Of Double) = const_array.repeat_of(10.0, CUInt(400))
+        assertion.near_match(mean.harmonic(v10), 10.0, 0.000001)
+        assertion.near_match(mean.geometric(v10), 10.0, 0.000001)
+
+        Dim v100 As const_array(Of Double) = const_array.repeat_of(100.0, CUInt(400))
+        assertion.near_match(mean.harmonic(v100), 100.0, 0.000001)
+        assertion.near_match(mean.geometric(v100), 100.0, 0.000001)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
