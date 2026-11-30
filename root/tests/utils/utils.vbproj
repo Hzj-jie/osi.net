@@ -97,6 +97,7 @@
     <Compile Include="pattern_match_test.vb" />
     <Compile Include="reference_count_runner_test2.vb" />
     <Compile Include="reference_count_runner_test.vb" />
+    <Compile Include="samples_test.vb" />
     <Compile Include="shell_less_process_test.vb" />
     <Compile Include="shell_less_process_test_exe.vb" />
     <Compile Include="socket_keepalive_test.vb" />

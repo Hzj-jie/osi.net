@@ -48,8 +48,9 @@ Public NotInheritable Class samples(Of T)
 
     Public Function [next]() As T
         tc.assert()
+        Dim r As T = v.modget(index)
         index = unchecked_inc(index)
-        Return v.modget(index)
+        Return r
     End Function
 
     Public Sub reset()
