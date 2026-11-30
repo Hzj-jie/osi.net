@@ -70,4 +70,33 @@ Public NotInheritable Class localfile_test
             End If
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub file_key_seek_checks_existing_and_missing()
+        Dim tmp_dir As String = Path.Combine(osi.root.utils.deploys.temp_folder, guid_str())
+        Directory.CreateDirectory(tmp_dir)
+        Try
+            Dim fk As istrkeyvt = file_key.ctor(tmp_dir)
+            Dim exists As New ref(Of Boolean)()
+            assertion.is_true(async_sync(fk.seek("k1", exists)))
+            assertion.is_false(+exists)
+
+            Dim ok As New ref(Of Boolean)()
+            assertion.is_true(async_sync(fk.unique_write("k1", New Byte() {1, 2, 3}, 100, ok)))
+            assertion.is_true(+ok)
+
+            assertion.is_true(async_sync(fk.seek("k1", exists)))
+            assertion.is_true(+exists)
+
+            assertion.is_true(async_sync(fk.delete("k1", ok)))
+            assertion.is_true(+ok)
+
+            assertion.is_true(async_sync(fk.seek("k1", exists)))
+            assertion.is_false(+exists)
+        Finally
+            If Directory.Exists(tmp_dir) Then
+                Directory.Delete(tmp_dir, True)
+            End If
+        End Try
+    End Sub
 End Class

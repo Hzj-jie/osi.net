@@ -150,7 +150,8 @@ Partial Public Class file_key
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  Return eva(r, f) AndAlso
+                                  Return ec.end_result() AndAlso
+                                         eva(r, f) AndAlso
                                          goto_end()
                               End Function)
     End Function
