@@ -161,7 +161,7 @@ Public NotInheritable Class async_thread_safe_lazier_behavior_test
                                             assert(go.WaitOne())
                                             Dim p As payload = Nothing
                                             While Not l.get(p)
-                                                Thread.SpinWait(1)
+                                                sleep(0)
                                             End While
                                             assertion.is_not_null(p)
                                             assertion.equal(p.a, expected)
@@ -176,6 +176,40 @@ Public NotInheritable Class async_thread_safe_lazier_behavior_test
             Next
             go.Close()
         Next
+    End Sub
+
+    <test>
+    Private Shared Sub repeated_get_while_initializing_starts_single_initialization()
+        Dim gate As New signal_event()
+        Dim started As New signal_event()
+        Dim init_calls As New atomic_int()
+        Dim l As New async_thread_safe_lazier(Of String)(
+            Function(ByVal r As ref(Of String)) As event_comb
+                Return New event_comb(Function() As Boolean
+                                          init_calls.increment()
+                                          started.mark()
+                                          Return waitfor(gate) AndAlso
+                                                 goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          assert(Not r Is Nothing)
+                                          r.set("initialized")
+                                          Return goto_end()
+                                      End Function)
+            End Function)
+        Dim v As String = Nothing
+        assertion.is_false(l.get(v))
+        assertion.is_true(started.wait(seconds_to_milliseconds(10)))
+        For i As Int32 = 0 To 1999
+            assertion.is_false(l.get(v))
+            assertion.is_not_null(l.initialized_wait_handle())
+        Next
+        assertion.equal(+init_calls, 1)
+        gate.mark()
+        l.wait_until_initialized()
+        assertion.is_true(l.get(v))
+        assertion.equal(v, "initialized")
+        assertion.equal(+init_calls, 1)
     End Sub
 
     Private Sub New()

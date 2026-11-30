@@ -94,7 +94,7 @@ Public NotInheritable Class async_preparer_publication_test
                                             assert(go.WaitOne())
                                             Dim p As payload = Nothing
                                             While Not l.get(p)
-                                                Thread.SpinWait(1)
+                                                sleep(0)
                                             End While
                                             assertion.is_not_null(p)
                                             assertion.equal(p.a, expected)

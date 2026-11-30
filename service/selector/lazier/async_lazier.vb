@@ -243,9 +243,33 @@ Public Class async_thread_safe_lazier(Of T)
         Me.v = Nothing
     End Sub
 
+    Private Function do_initialize(ByVal r As ref(Of T)) As event_comb
+        assert(begin_get.in_use())
+        assert(not_initialized())
+        assert(v Is Nothing OrElse type_info(Of T).is_valuetype)
+        Dim ec As event_comb = Nothing
+        Return New event_comb(Function() As Boolean
+                                  r.renew()
+                                  ec = prepare(r)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  If ec.end_result() Then
+                                      v = (+r)
+                                  End If
+                                  Thread.MemoryBarrier()
+                                  state = ec.end_result()
+                                  finish_get.mark()
+                                  assert(inited.Set())
+                                  Return ec.end_result() AndAlso
+                                         goto_end()
+                              End Function)
+    End Function
+
     Private Sub start_initialization()
-        If Not initialized() Then
-            assert_begin([get](DirectCast(Nothing, ref(Of T))))
+        If Not initialized() AndAlso begin_get.mark_in_use() Then
+            assert_begin(do_initialize(Nothing))
         End If
     End Sub
 
@@ -284,9 +308,7 @@ Public Class async_thread_safe_lazier(Of T)
         Return New event_comb(Function() As Boolean
                                   If Not initialized() Then
                                       If begin_get.mark_in_use() Then
-                                          assert(v Is Nothing OrElse type_info(Of T).is_valuetype)
-                                          r.renew()
-                                          ec = prepare(r)
+                                          ec = do_initialize(r)
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
@@ -301,18 +323,11 @@ Public Class async_thread_safe_lazier(Of T)
                               End Function,
                               Function() As Boolean
                                   If ec Is Nothing Then
-                                      assert(initialized)
+                                      assert(initialized())
                                       Return initialization_succeeded() AndAlso
                                              eva(r, v) AndAlso
                                              goto_end()
                                   Else
-                                      If ec.end_result() Then
-                                          v = (+r)
-                                      End If
-                                      Thread.MemoryBarrier()
-                                      state = ec.end_result()
-                                      finish_get.mark()
-                                      assert(inited.Set())
                                       Return ec.end_result() AndAlso
                                              goto_end()
                                   End If
