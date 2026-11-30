@@ -59,6 +59,33 @@ Public NotInheritable Class big_udec_test
         assertion.equal(target, big_udec.fraction(3, 4))
     End Sub
 
+    <test>
+    Private Shared Sub move_preserves_valid_zero_denominator()
+        assertion.is_null(big_udec.move(Nothing))
+        assertion.is_null(big_dec.move(Nothing))
+
+        Dim u As big_udec = big_udec.fraction(3, 4)
+        Dim moved_u As big_udec = big_udec.move(u)
+        assertion.equal(moved_u, big_udec.fraction(3, 4))
+        assertion.is_true(u.is_zero())
+        assertion.equal(u.str(), "0")
+        assertion.equal(u.compare(big_udec.zero()), 0)
+        assertion.equal(u, big_udec.zero())
+        u.add(big_udec.one())
+        assertion.equal(u, big_udec.one())
+
+        Dim s As big_dec = big_dec.parse("-0.75")
+        Dim moved_s As big_dec = big_dec.move(s)
+        assertion.equal(moved_s, big_dec.parse("-0.75"))
+        assertion.is_true(s.is_zero())
+        assertion.is_true(s.not_negative())
+        assertion.equal(s.str(), "0")
+        assertion.equal(s.compare(big_dec.zero()), 0)
+        assertion.equal(s, big_dec.zero())
+        s.add(big_dec.one())
+        assertion.equal(s, big_dec.one())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

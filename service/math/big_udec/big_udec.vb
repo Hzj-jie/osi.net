@@ -172,7 +172,9 @@ Partial Public NotInheritable Class big_udec
         If i Is Nothing Then
             Return Nothing
         End If
-        Return New big_udec(big_uint.move(i.n), big_uint.move(i.d))
+        Dim r As New big_udec(big_uint.move(i.n), big_uint.move(i.d))
+        i.d.set_one()
+        Return r
     End Function
 
     Public Shared Function swap(ByVal this As big_udec, ByVal that As big_udec) As Boolean
