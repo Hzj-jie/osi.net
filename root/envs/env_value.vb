@@ -86,34 +86,41 @@ Public NotInheritable Class scoped_environments
     Implements IDisposable
 
     Private ReadOnly envs() As String
+    Private ReadOnly old_values() As String
 
     Public Sub New(ByVal envs(,) As String)
         assert(envs.GetLength(1) >= 2)
         ReDim Me.envs(array_size_i(envs) - 1)
+        ReDim Me.old_values(array_size_i(envs) - 1)
         For i As Int32 = 0 To array_size_i(envs) - 1
             Me.envs(i) = envs(i, 0)
+            env_value(envs(i, 0), Me.old_values(i))
             assert(set_env(envs(i, 0), envs(i, 1)))
         Next
     End Sub
 
     Public Sub New(ByVal envs()() As String)
         ReDim Me.envs(array_size_i(envs) - 1)
+        ReDim Me.old_values(array_size_i(envs) - 1)
         For i As Int32 = 0 To array_size_i(envs) - 1
             assert(array_size(envs(i)) >= 2)
             Me.envs(i) = envs(i)(0)
+            env_value(envs(i)(0), Me.old_values(i))
             assert(set_env(envs(i)(0), envs(i)(1)))
         Next
     End Sub
 
     Public Sub New(ByVal name As String, ByVal value As String)
         ReDim Me.envs(0)
+        ReDim Me.old_values(0)
         Me.envs(0) = name
+        env_value(name, Me.old_values(0))
         assert(set_env(name, value))
     End Sub
 
     Public Sub Dispose() Implements IDisposable.Dispose
-        For i As Int32 = 0 To array_size_i(envs) - 1
-            assert(set_env(envs(i), Nothing))
+        For i As Int32 = array_size_i(envs) - 1 To 0 Step -1
+            assert(set_env(envs(i), old_values(i)))
         Next
         GC.SuppressFinalize(Me)
     End Sub

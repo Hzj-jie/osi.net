@@ -72,9 +72,95 @@ Public Class scoped_environments_test
         Return True
     End Function
 
+    Private Shared Function nested_restore_case() As Boolean
+        Dim key As String = guid_str()
+        Dim outer_val As String = guid_str()
+        Dim inner_val As String = guid_str()
+        assertion.is_false(env_bool(key))
+        Using New scoped_environments(key, outer_val)
+            Dim o As String = Nothing
+            assertion.is_true(env_value(key, o))
+            assertion.equal(o, outer_val)
+
+            Using New scoped_environments(key, inner_val)
+                assertion.is_true(env_value(key, o))
+                assertion.equal(o, inner_val)
+            End Using
+            assertion.is_true(env_value(key, o))
+            assertion.equal(o, outer_val)
+
+            Using New scoped_environments(key, Nothing)
+                assertion.is_false(env_bool(key))
+            End Using
+            assertion.is_true(env_value(key, o))
+            assertion.equal(o, outer_val)
+
+            Dim kv2d(,) As String = {{key, inner_val}}
+            Using New scoped_environments(kv2d)
+                assertion.is_true(env_value(key, o))
+                assertion.equal(o, inner_val)
+            End Using
+            assertion.is_true(env_value(key, o))
+            assertion.equal(o, outer_val)
+
+            Dim kvjagged()() As String = {New String() {key, inner_val}}
+            Using New scoped_environments(kvjagged)
+                assertion.is_true(env_value(key, o))
+                assertion.equal(o, inner_val)
+            End Using
+            assertion.is_true(env_value(key, o))
+            assertion.equal(o, outer_val)
+        End Using
+        assertion.is_false(env_bool(key))
+        Return True
+    End Function
+
+    Private Shared Function duplicate_keys_restore_case() As Boolean
+        Dim key1 As String = guid_str()
+        Dim key2 As String = guid_str()
+        Dim orig As String = guid_str()
+        Dim v1 As String = guid_str()
+        Dim v2 As String = guid_str()
+        assertion.is_false(env_bool(key1))
+        assertion.is_false(env_bool(key2))
+
+        Using New scoped_environments(key1, orig)
+            Dim o As String = Nothing
+            Dim kv2d(,) As String = {{key1, v1}, {key1, v2}, {key2, v1}, {key2, v2}}
+            Using New scoped_environments(kv2d)
+                assertion.is_true(env_value(key1, o))
+                assertion.equal(o, v2)
+                assertion.is_true(env_value(key2, o))
+                assertion.equal(o, v2)
+            End Using
+            assertion.is_true(env_value(key1, o))
+            assertion.equal(o, orig)
+            assertion.is_false(env_bool(key2))
+
+            Dim kvjagged()() As String = {New String() {key1, v1},
+                                          New String() {key1, v2},
+                                          New String() {key2, v1},
+                                          New String() {key2, v2}}
+            Using New scoped_environments(kvjagged)
+                assertion.is_true(env_value(key1, o))
+                assertion.equal(o, v2)
+                assertion.is_true(env_value(key2, o))
+                assertion.equal(o, v2)
+            End Using
+            assertion.is_true(env_value(key1, o))
+            assertion.equal(o, orig)
+            assertion.is_false(env_bool(key2))
+        End Using
+        assertion.is_false(env_bool(key1))
+        assertion.is_false(env_bool(key2))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return case1() AndAlso
                case2() AndAlso
-               case3()
+               case3() AndAlso
+               nested_restore_case() AndAlso
+               duplicate_keys_restore_case()
     End Function
 End Class
