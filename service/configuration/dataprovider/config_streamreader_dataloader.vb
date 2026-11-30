@@ -103,13 +103,12 @@ Friend NotInheritable Class config_streamreader_dataloader
                 raise_error(error_type.warning,
                             "a line with only section begin and section end, ignore")
                 Return
-
-                l = l.Trim()
-                If l.null_or_empty() Then
-                    raise_error(error_type.warning,
-                                "a line with only section begin, section end and blanks, ignore")
-                    Return
-                End If
+            End If
+            l = l.Trim()
+            If l.null_or_empty() Then
+                raise_error(error_type.warning,
+                            "a line with only section begin, section end and blanks, ignore")
+                Return
             End If
         Else
             If s.ignore_section Then
