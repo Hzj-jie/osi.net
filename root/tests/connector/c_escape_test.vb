@@ -75,6 +75,14 @@ Public NotInheritable Class c_escape_test
             assertion.is_false("xx".c_unescape(CUInt(3), sb))
             Dim buff_start As UInt32 = CUInt(5)
             assertion.is_false("xx".c_escape(CUInt(0), sb, buff_start))
+            Dim out_s As String = Nothing
+            assertion.is_false("xx".c_escape(uint32_1, max_uint32, out_s))
+            assertion.is_false("xx".c_unescape(uint32_1, max_uint32, out_s))
+            buff_start = uint32_1
+            assertion.is_false("xx".c_escape(uint32_1, max_uint32, sb, buff_start, uint32_2))
+            assertion.is_false("xx".c_escape(uint32_0, uint32_1, sb, buff_start, max_uint32))
+            assertion.is_false("xx".c_unescape(uint32_1, max_uint32, sb, buff_start, uint32_2))
+            assertion.is_false("xx".c_unescape(uint32_0, uint32_1, sb, buff_start, max_uint32))
             Return True
         End Function
     End Class

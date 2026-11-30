@@ -39,6 +39,9 @@ Public Module _c_escape
                                            ByVal str_start As UInt32,
                                            ByVal str_len As UInt32,
                                            ByRef o As String) As Boolean
+        If str_start > strlen(s) OrElse str_len > strlen(s) - str_start Then
+            Return False
+        End If
         Dim buff_size As UInt32 = (str_len << 1)
         Dim b As New StringBuilder(CInt(buff_size))
         b.Length() = b.Capacity()
@@ -73,8 +76,10 @@ Public Module _c_escape
         If str_len = 0 Then
             Return True
         End If
-        If strlen(s) < str_start + str_len OrElse
-               strlen(buff) < buff_start + buff_len Then
+        If str_start > strlen(s) OrElse
+           str_len > strlen(s) - str_start OrElse
+           buff_start > strlen(buff) OrElse
+           buff_len > strlen(buff) - buff_start Then
             Return False
         End If
         Dim buff_end As UInt32 = buff_start + buff_len
@@ -200,6 +205,9 @@ Public Module _c_escape
                                              ByVal str_start As UInt32,
                                              ByVal str_len As UInt32,
                                              ByRef o As String) As Boolean
+        If str_start > strlen(s) OrElse str_len > strlen(s) - str_start Then
+            Return False
+        End If
         Dim buff_size As UInt32 = str_len
         Dim b As New StringBuilder(CInt(buff_size))
         b.Length() = b.Capacity()
@@ -252,8 +260,10 @@ Public Module _c_escape
         If str_len = 0 Then
             Return True
         End If
-        If strlen(s) < str_start + str_len OrElse
-               strlen(buff) < buff_start + buff_len Then
+        If str_start > strlen(s) OrElse
+           str_len > strlen(s) - str_start OrElse
+           buff_start > strlen(buff) OrElse
+           buff_len > strlen(buff) - buff_start Then
             Return False
         End If
         Dim buff_end As UInt32 = buff_start + buff_len
