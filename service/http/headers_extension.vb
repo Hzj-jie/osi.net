@@ -132,7 +132,7 @@ Public Module _headers_extension
     End Function
 
     <Extension()> Public Function referer(ByVal i As HttpListenerRequest) As String
-        If i Is Nothing Then
+        If i Is Nothing OrElse i.UrlReferrer() Is Nothing Then
             Return Nothing
         End If
         Return i.UrlReferrer().AbsoluteUri()
