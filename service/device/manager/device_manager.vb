@@ -19,8 +19,12 @@ Public Class device_manager(Of T)
     End Function
 
     Public Shared Function retire(Of OT As idevice(Of T))(ByVal key As String, ByRef o As OT) As Boolean
-        Dim p As idevice(Of T) = Nothing
-        Return retire(key, p) AndAlso
-               cast(p, o)
+        If [erase](Of OT)(key, o) Then
+            assert(Not o Is Nothing)
+            o.close()
+            Return True
+        Else
+            Return False
+        End If
     End Function
 End Class

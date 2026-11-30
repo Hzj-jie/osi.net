@@ -24,9 +24,13 @@ Public Class device_pool_manager(Of T)
     End Function
 
     Public Shared Function retire(Of OT As idevice_pool(Of T))(ByVal key As String, ByRef o As OT) As Boolean
-        Dim p As idevice_pool(Of T) = Nothing
-        Return retire(key, p) AndAlso
-               cast(p, o)
+        If [erase](Of OT)(key, o) Then
+            assert(Not o Is Nothing)
+            o.close()
+            Return True
+        Else
+            Return False
+        End If
     End Function
 
     Public Shared Function expired(ByVal key As String, Optional ByRef o As idevice_pool(Of T) = Nothing) As Boolean

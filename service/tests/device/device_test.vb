@@ -145,6 +145,64 @@ Public NotInheritable Class device_manager_erase_test
         End Try
     End Sub
 
+    <attributes.test>
+    Private Shared Sub device_manager_typed_retire_keeps_entry_on_type_mismatch()
+        Dim key As String = guid_str()
+        Dim base_dev As idevice(Of base_item) = (New base_item()).make_device()
+        Dim a As device_adapter(Of base_item, base_item) = device_adapter.[New](base_dev, base_dev.get())
+        assertion.is_true(device_manager(Of base_item).register(key, a))
+        Try
+            Dim wrong As delegate_device(Of base_item) = Nothing
+            assertion.is_false(device_manager(Of base_item).retire(Of delegate_device(Of base_item))(key, wrong))
+            assertion.is_null(wrong)
+            assertion.is_false(a.closed())
+            assertion.is_true(a.idevice_is_valid())
+
+            Dim cur As idevice(Of base_item) = Nothing
+            assertion.is_true(device_manager(Of base_item).get(key, cur))
+            assertion.reference_equal(cur, a)
+
+            Dim matched As device_adapter(Of base_item, base_item) = Nothing
+            assertion.is_true(device_manager(Of base_item).retire(Of device_adapter(Of base_item, base_item))(key, matched))
+            assertion.reference_equal(matched, a)
+            assertion.is_true(a.closed())
+            assertion.is_false(a.idevice_is_valid())
+            assertion.is_false(device_manager(Of base_item).get(key, cur))
+        Finally
+            device_manager(Of base_item).retire(key)
+        End Try
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub device_pool_manager_typed_retire_keeps_entry_on_type_mismatch()
+        Dim key As String = guid_str()
+        Dim d As idevice(Of base_item) = (New base_item()).make_device()
+        Dim p As singleton_device_pool(Of base_item) = singleton_device_pool.[New](d)
+        assertion.is_true(device_pool_manager(Of base_item).register(key, p))
+        Try
+            Dim wrong As manual_pre_generated_device_pool(Of base_item) = Nothing
+            assertion.is_false(
+                device_pool_manager(Of base_item).retire(Of manual_pre_generated_device_pool(Of base_item))(key, wrong))
+            assertion.is_null(wrong)
+            assertion.is_false(p.expired())
+            assertion.is_true(d.is_valid())
+
+            Dim cur As idevice_pool(Of base_item) = Nothing
+            assertion.is_true(device_pool_manager(Of base_item).get(key, cur))
+            assertion.reference_equal(cur, p)
+
+            Dim matched As singleton_device_pool(Of base_item) = Nothing
+            assertion.is_true(
+                device_pool_manager(Of base_item).retire(Of singleton_device_pool(Of base_item))(key, matched))
+            assertion.reference_equal(matched, p)
+            assertion.is_true(p.expired())
+            assertion.is_true(d.closed())
+            assertion.is_false(device_pool_manager(Of base_item).get(key, cur))
+        Finally
+            device_pool_manager(Of base_item).retire(key)
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
