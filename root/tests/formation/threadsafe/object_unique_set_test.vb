@@ -75,10 +75,13 @@ Public NotInheritable Class object_unique_ref_set_test
         Dim b As New Object()
         assertion.is_true(s.insert(a))
         assertion.equal(s.size(), uint32_1)
+        assertion.reference_equal(+s(uint32_0), a)
         assertion.is_false(s.insert(a))
         assertion.equal(s.size(), uint32_1)
         assertion.is_true(s.insert(b))
         assertion.equal(s.size(), uint32_2)
+        assertion.reference_equal(+s(uint32_0), a)
+        assertion.reference_equal(+s(uint32_1), b)
 
         assertion.is_true(s.erase(a))
         assertion.equal(s.size(), uint32_1)
@@ -86,6 +89,18 @@ Public NotInheritable Class object_unique_ref_set_test
         assertion.equal(s.size(), uint32_1)
         assertion.is_true(s.erase(b))
         assertion.equal(s.size(), uint32_0)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub at_property_is_read_only()
+        assertion.is_false(GetType(object_unique_set(Of Object)).GetProperty("at").CanWrite)
+        Dim s As New object_unique_set(Of Object)()
+        Dim a As New Object()
+        Dim b As New Object()
+        assertion.is_true(s.insert(a))
+        assertion.is_true(s.insert(b))
+        assertion.reference_equal(s(uint32_0), a)
+        assertion.reference_equal(s(uint32_1), b)
     End Sub
 
     Private Sub New()

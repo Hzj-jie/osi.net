@@ -78,20 +78,13 @@ Public Class object_unique_set(Of T As Class, THREADSAFE As _boolean)
         Return unlock_erase(w)
     End Function
 
-    Default Public Property at(ByVal i As UInt32) As T
+    Default Public ReadOnly Property at(ByVal i As UInt32) As T
         Get
             If thread_safe Then
                 Return l.reader_locked(Function() v(i))
             End If
             Return v(i)
         End Get
-        Set(ByVal value As T)
-            If thread_safe Then
-                l.writer_locked(Sub() v(i) = value)
-            Else
-                v(i) = value
-            End If
-        End Set
     End Property
 
     Private Function unlocked_get(ByVal i As UInt32, ByRef o As T) As Boolean
