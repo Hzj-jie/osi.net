@@ -46,10 +46,11 @@ Partial Public NotInheritable Class var
         Return compare(Me, other)
     End Function
 
-    Public Overrides Function ToString() As String
-        Dim s As New StringBuilder()
-        Dim it As map(Of String, vector(Of String)).iterator = raw.begin()
-        While it <> raw.end()
+    Private Sub append_map(ByVal m As map(Of String, vector(Of String)), ByVal s As StringBuilder)
+        assert(Not m Is Nothing)
+        assert(Not s Is Nothing)
+        Dim it As map(Of String, vector(Of String)).iterator = m.begin()
+        While it <> m.end()
             If (+it).second Is Nothing Then
                 s.Append(c.create_full_switcher((+it).first))
                 s.Append(c.argument_separator)
@@ -63,6 +64,12 @@ Partial Public NotInheritable Class var
             End If
             it += 1
         End While
+    End Sub
+
+    Public Overrides Function ToString() As String
+        Dim s As New StringBuilder()
+        append_map(raw, s)
+        append_map(binded, s)
 
         If Not other_values().empty() Then
             Dim i As UInt32 = 0

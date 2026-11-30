@@ -98,6 +98,24 @@ Public Class var_test
     End Sub
 
     <test>
+    Private Shared Sub to_string_includes_binded()
+        Dim v As New var("--f=second ~t --u=unbound ~s extra1 extra2")
+        assertion.is_true(v.bind("first", "third"))
+
+        Dim str As String = v.ToString()
+        Dim round_trip As New var(str)
+        assertion.equal(round_trip("first"), "second")
+        assertion.is_true(round_trip.switch("third"))
+        assertion.is_null(round_trip("third"))
+        assertion.equal(round_trip("u"), "unbound")
+        assertion.is_true(round_trip.switch("s"))
+        assertion.is_null(round_trip("s"))
+        assertion.is_false(round_trip.value("f", ""))
+        assertion.is_false(round_trip.switch("t"))
+        assertion.array_equal(+(round_trip.other_values()), {"extra1", "extra2"})
+    End Sub
+
+    <test>
     Private Shared Sub cloneable()
         Dim v As New var("--f=second ~t -case some other values")
         assertion.equal(v("f"), "second")
