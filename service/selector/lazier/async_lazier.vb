@@ -255,7 +255,9 @@ Public Class async_thread_safe_lazier(Of T)
     End Function
 
     Public Function alive() As ternary Implements async_getter(Of T).alive
-        Return state
+        Dim r As ternary = state
+        Thread.MemoryBarrier()
+        Return r
     End Function
 
     Public Function [get](ByRef r As T) As Boolean Implements async_getter(Of T).get
@@ -307,6 +309,7 @@ Public Class async_thread_safe_lazier(Of T)
                                       If ec.end_result() Then
                                           v = (+r)
                                       End If
+                                      Thread.MemoryBarrier()
                                       state = ec.end_result()
                                       finish_get.mark()
                                       assert(inited.Set())

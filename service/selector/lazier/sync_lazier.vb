@@ -101,11 +101,13 @@ Public Class sync_thread_safe_lazier(Of T)
     End Function
 
     Public Function alive() As ternary
-        Return state
+        Dim r As ternary = state
+        Thread.MemoryBarrier()
+        Return r
     End Function
 
     Public Function [get]() As T
-        If state.unknown_() Then
+        If alive().unknown_() Then
             If begin_get.mark_in_use() Then
                 assert(v Is Nothing OrElse type_info(Of T).is_valuetype)
                 Try
@@ -113,6 +115,7 @@ Public Class sync_thread_safe_lazier(Of T)
                 Catch ex As Exception
                     assert(False, ex)
                 End Try
+                Thread.MemoryBarrier()
                 state = Not v Is Nothing
                 assert(finish_get.Set())
             Else

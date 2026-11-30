@@ -1,4 +1,5 @@
 
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.event
@@ -129,6 +130,52 @@ Public NotInheritable Class async_thread_safe_lazier_behavior_test
         Dim r As New ref(Of String)()
         assertion.is_true(async_sync(l.get(r)))
         assertion.equal(+r, "from-prepare")
+    End Sub
+
+    Private NotInheritable Class payload
+        Public a As Int32
+        Public b As Int32
+        Public c As Int32
+
+        Public Sub New(ByVal base_value As Int32)
+            a = base_value
+            b = base_value + 1
+            c = base_value + 2
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub concurrent_fast_path_publication_observes_initialized_payload()
+        For iter As Int32 = 1 To 200
+            Dim expected As Int32 = iter
+            Dim l As New async_thread_safe_lazier(Of payload)(
+                Function(ByVal r As ref(Of payload)) As event_comb
+                    Return sync_async(Sub()
+                                          eva(r, New payload(expected))
+                                      End Sub)
+                End Function)
+            Dim go As New ManualResetEvent(False)
+            Dim threads(3) As Thread
+            For t As Int32 = 0 To threads.Length - 1
+                threads(t) = New Thread(Sub()
+                                            assert(go.WaitOne())
+                                            Dim p As payload = Nothing
+                                            While Not l.get(p)
+                                                Thread.SpinWait(1)
+                                            End While
+                                            assertion.is_not_null(p)
+                                            assertion.equal(p.a, expected)
+                                            assertion.equal(p.b, expected + 1)
+                                            assertion.equal(p.c, expected + 2)
+                                        End Sub)
+                threads(t).Start()
+            Next
+            assert(go.Set())
+            For t As Int32 = 0 To threads.Length - 1
+                threads(t).Join()
+            Next
+            go.Close()
+        Next
     End Sub
 
     Private Sub New()

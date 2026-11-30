@@ -47,3 +47,50 @@ Public Class sync_thread_safe_lazier_test
         End Function
     End Class
 End Class
+
+<attributes.test>
+Public NotInheritable Class sync_thread_safe_lazier_publication_test
+    Private NotInheritable Class payload
+        Public a As Int32
+        Public b As Int32
+        Public c As Int32
+
+        Public Sub New(ByVal base_value As Int32)
+            a = base_value
+            b = base_value + 1
+            c = base_value + 2
+        End Sub
+    End Class
+
+    <attributes.test>
+    Private Shared Sub concurrent_fast_path_publication_observes_initialized_payload()
+        For iter As Int32 = 1 To 200
+            Dim expected As Int32 = iter
+            Dim l As New sync_thread_safe_lazier(Of payload)(Function() As payload
+                                                                 Return New payload(expected)
+                                                             End Function)
+            Dim go As New ManualResetEvent(False)
+            Dim threads(3) As Thread
+            For t As Int32 = 0 To threads.Length - 1
+                threads(t) = New Thread(Sub()
+                                            assert(go.WaitOne())
+                                            Dim p As payload = l.get()
+                                            assertion.is_not_null(p)
+                                            assertion.equal(l.alive(), ternary.true)
+                                            assertion.equal(p.a, expected)
+                                            assertion.equal(p.b, expected + 1)
+                                            assertion.equal(p.c, expected + 2)
+                                        End Sub)
+                threads(t).Start()
+            Next
+            assert(go.Set())
+            For t As Int32 = 0 To threads.Length - 1
+                threads(t).Join()
+            Next
+            go.Close()
+        Next
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
