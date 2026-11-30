@@ -43,7 +43,7 @@ Public Module _type
             Return False
         End If
 
-        If Not strcontains(type_name, character.comma) Then
+        If assembly Is Nothing AndAlso Not strcontains(type_name, character.comma) Then
             Dim index As Int32 = type_name.LastIndexOf(character.dot)
             If index <> npos Then
                 Dim assembly_name As String = strleft(type_name, CUInt(index))
@@ -77,7 +77,11 @@ Public Module _type
             full_type_name = type_name
         End If
 
-        Return create(merge_type_name_with_assembly(full_type_name, assembly_name), assembly, o)
+        If assembly Is Nothing Then
+            full_type_name = merge_type_name_with_assembly(full_type_name, assembly_name)
+        End If
+
+        Return create(full_type_name, assembly, o)
     End Function
 
     <Extension()> Public Function [New](ByRef o As Type,

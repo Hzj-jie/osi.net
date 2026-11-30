@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Reflection
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.utt
@@ -91,6 +92,51 @@ Public NotInheritable Class type_test
         assertion.equal(t, GetType(c))
         assertion.is_true(t.[New](".type_test+c", GetType(type_test).Assembly().GetName().FullName()))
         assertion.equal(t, GetType(c))
+    End Sub
+
+    <test>
+    Private Shared Sub assembly_overload_new_tests()
+        Dim asm As Assembly = GetType(type_test).Assembly()
+        Dim t As Type = Nothing
+
+        assertion.is_true(t.[New](asm, GetType(type_test).full_name()))
+        assertion.equal(t, GetType(type_test))
+
+        t = Nothing
+        assertion.is_true(t.[New](asm, GetType(c).full_name()))
+        assertion.equal(t, GetType(c))
+
+        t = Nothing
+        assertion.is_false(t.[New](asm, "nonexistent.type"))
+        assertion.is_null(t)
+
+        t = Nothing
+        assertion.is_true(t.[New](asm, GetType(type_test).full_name(), asm.GetName().Name()))
+        assertion.equal(t, GetType(type_test))
+
+        t = Nothing
+        assertion.is_true(t.[New](asm, GetType(type_test).full_name(), asm.GetName().FullName()))
+        assertion.equal(t, GetType(type_test))
+
+        t = Nothing
+        assertion.is_true(t.[New](asm, ".type_test", asm.GetName().Name()))
+        assertion.equal(t, GetType(type_test))
+
+        t = Nothing
+        assertion.is_true(t.[New](asm, ".type_test", asm.GetName().FullName()))
+        assertion.equal(t, GetType(type_test))
+
+        t = Nothing
+        assertion.is_true(t.[New](asm, ".type_test+c", asm.GetName().FullName()))
+        assertion.equal(t, GetType(c))
+
+        t = Nothing
+        assertion.is_true(t.[New](asm, GetType(type_test).full_name(), default_str))
+        assertion.equal(t, GetType(type_test))
+
+        t = Nothing
+        assertion.is_false(t.[New](asm, "type_test", asm.GetName().Name()))
+        assertion.is_null(t)
     End Sub
 
     Private Interface i1(Of T)
