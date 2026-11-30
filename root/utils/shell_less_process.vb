@@ -169,10 +169,12 @@ Public NotInheritable Class shell_less_process
             raise_error("start process ", start_info().FileName(), " ", start_info().Arguments())
             Try
                 If Not proc().Start() Then
+                    proc_started.release()
                     Return False
                 End If
             Catch e As Exception
                 ex = e
+                proc_started.release()
                 Return False
             End Try
             If enable_raise_event Then

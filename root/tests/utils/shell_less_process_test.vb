@@ -11,6 +11,27 @@ Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.threadpool
 Imports osi.root.utt
+Imports osi.root.utt.attributes
+
+<test>
+Public NotInheritable Class shell_less_process_start_failure_test
+    <test>
+    Private Shared Sub start_failure_releases_started_state_for_retry()
+        Using p As New shell_less_process(False)
+            p.start_info().FileName() = strcat("/nonexistent-osi-executable-", guid_str())
+            Dim ex1 As Exception = Nothing
+            assertion.is_false(p.start(ex1))
+            assertion.is_not_null(ex1)
+
+            Dim ex2 As Exception = Nothing
+            assertion.is_false(p.start(ex2))
+            assertion.is_not_null(ex2)
+        End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
 
 Public NotInheritable Class shell_less_process_test
     Inherits [case]
