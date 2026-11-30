@@ -1,5 +1,10 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.procedure
 Imports osi.root.formation
 Imports osi.root.utils
@@ -59,9 +64,11 @@ Friend Class ikeyvt_true_istrkeyvt
                               Function() As Boolean
                                   If ec.end_result() Then
                                       Dim rs As New vector(Of String)()
-                                      For i As Int64 = 0 To (+r).size() - 1
-                                          rs.emplace_back(bytes_str((+r)(i)))
-                                      Next
+                                      If Not r.empty() AndAlso Not (+r).empty() Then
+                                          For i As UInt32 = 0 To (+r).size() - uint32_1
+                                              rs.emplace_back(bytes_str((+r)(i)))
+                                          Next
+                                      End If
                                       Return eva(result, rs) AndAlso
                                              goto_end()
                                   Else

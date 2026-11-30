@@ -264,3 +264,127 @@ Public NotInheritable Class memory_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class ikeyvt_true_istrkeyvt_test
+    Private NotInheritable Class list_mock_ikeyvt
+        Implements ikeyvt(Of _true)
+
+        Public leave_empty As Boolean
+        Public list_result As vector(Of Byte())
+
+        Public Function append(ByVal key() As Byte,
+                               ByVal value() As Byte,
+                               ByVal ts As Int64,
+                               ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).append
+            Return event_comb.failed()
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).capacity
+            Return event_comb.failed()
+        End Function
+
+        Public Function delete(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb _
+                              Implements ikeyvt(Of _true).delete
+            Return event_comb.failed()
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).empty
+            Return event_comb.failed()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).full
+            Return event_comb.failed()
+        End Function
+
+        Public Function heartbeat() As event_comb Implements ikeyvt(Of _true).heartbeat
+            Return event_comb.failed()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).keycount
+            Return event_comb.failed()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvt(Of _true).list
+            If leave_empty Then
+                Return event_comb.succeeded()
+            End If
+            Return sync_async(Sub()
+                                  result.set(list_result)
+                              End Sub)
+        End Function
+
+        Public Function modify(ByVal key() As Byte,
+                               ByVal value() As Byte,
+                               ByVal ts As Int64,
+                               ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).modify
+            Return event_comb.failed()
+        End Function
+
+        Public Function read(ByVal key() As Byte,
+                             ByVal result As ref(Of Byte()),
+                             ByVal ts As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).read
+            Return event_comb.failed()
+        End Function
+
+        Public Function retire() As event_comb Implements ikeyvt(Of _true).retire
+            Return event_comb.failed()
+        End Function
+
+        Public Function seek(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb _
+                            Implements ikeyvt(Of _true).seek
+            Return event_comb.failed()
+        End Function
+
+        Public Function sizeof(ByVal key() As Byte, ByVal result As ref(Of Int64)) As event_comb _
+                              Implements ikeyvt(Of _true).sizeof
+            Return event_comb.failed()
+        End Function
+
+        Public Function [stop]() As event_comb Implements ikeyvt(Of _true).stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function unique_write(ByVal key() As Byte,
+                                     ByVal value() As Byte,
+                                     ByVal ts As Int64,
+                                     ByVal result As ref(Of Boolean)) As event_comb _
+                                    Implements ikeyvt(Of _true).unique_write
+            Return event_comb.failed()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).valuesize
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub list_handles_empty_ref_and_empty_vector()
+        Dim mock As New list_mock_ikeyvt()
+        Dim kv As istrkeyvt = adapt(DirectCast(mock, ikeyvt(Of _true)))
+        Dim res As New ref(Of vector(Of String))()
+
+        mock.leave_empty = True
+        assertion.is_true(async_sync(kv.list(res)))
+        assertion.is_not_null(+res)
+        assertion.is_true((+res).empty())
+
+        mock.leave_empty = False
+        mock.list_result = New vector(Of Byte())()
+        res.clear()
+        assertion.is_true(async_sync(kv.list(res)))
+        assertion.is_not_null(+res)
+        assertion.is_true((+res).empty())
+
+        mock.list_result = vector.emplace_of(str_bytes("alpha"), str_bytes("beta"))
+        res.clear()
+        assertion.is_true(async_sync(kv.list(res)))
+        assertion.is_not_null(+res)
+        assertion.equal((+res).size(), uint32_2)
+        assertion.equal((+res)(uint32_0), "alpha")
+        assertion.equal((+res)(uint32_1), "beta")
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
