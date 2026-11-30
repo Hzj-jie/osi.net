@@ -108,7 +108,7 @@ Public Class http_server_test
                                       Else
                                           Dim wr As HttpWebResponse = Nothing
                                           assertion.is_true(direct_cast(+resp, wr))
-                                          assertion.is_not_null(Not wr Is Nothing)
+                                          assertion.is_not_null(wr)
                                           wr.GetResponseStream().Close()
                                           wr.GetResponseStream().Dispose()
                                           wr.Close()
