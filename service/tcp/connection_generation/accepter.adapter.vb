@@ -52,6 +52,7 @@ Partial Public NotInheritable Class accepter
             Dim ec As event_comb = Nothing
             assert_begin(New event_comb(Function() As Boolean
                                             If d.empty() Then
+                                                c.shutdown()
                                                 Return False
                                             Else
                                                 c.set_no_delay(True)
