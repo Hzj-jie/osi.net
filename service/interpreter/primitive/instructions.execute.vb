@@ -536,6 +536,11 @@ Namespace primitive
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 Dim s As Int64 = imi.access_as_int64(d0)
+                If imi.carry_over() Then
+                    executor_stop_error.throw(executor.error_type.instruction_ref_overflow)
+                    assert(False)
+                    Return
+                End If
                 imi.instruction_ref(s)
                 imi.do_not_advance_instruction_ref()
             End Sub
