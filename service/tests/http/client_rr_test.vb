@@ -4,7 +4,9 @@ Option Infer Off
 Option Strict On
 
 Imports System.IO
+Imports System.IO.Compression
 Imports System.Net
+Imports System.Text
 Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
@@ -301,6 +303,31 @@ Public NotInheritable Class client_rr_behavior_test
                                                          End Function)))
         End Using
         assertion.equal(+result, uint64_0)
+    End Sub
+
+    <test>
+    Private Shared Sub parse_response_body_handles_malformed_and_valid_gzip()
+        Dim h As New WebHeaderCollection()
+        h.Add(HttpResponseHeader.ContentEncoding, "gzip")
+        h.Add(HttpResponseHeader.ContentType, "text/plain; charset=utf-8")
+
+        Using malformed As New MemoryStream(New Byte() {1, 2, 3, 4, 5})
+            Dim decoded As String = Nothing
+            assertion.is_false(parse_response_body(h, malformed, decoded))
+            assertion.is_null(decoded)
+        End Using
+
+        Const expected As String = "hello gzip world"
+        Using compressed As New MemoryStream()
+            Using gz As New GZipStream(compressed, CompressionMode.Compress, True)
+                Dim raw() As Byte = Encoding.UTF8.GetBytes(expected)
+                gz.Write(raw, 0, raw.Length())
+            End Using
+            compressed.Position() = 0
+            Dim decoded As String = Nothing
+            assertion.is_true(parse_response_body(h, compressed, decoded))
+            assertion.equal(decoded, expected)
+        End Using
     End Sub
 
     Private Sub New()

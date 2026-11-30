@@ -400,12 +400,16 @@ Public Module _client_rr
         End If
 
         If gzip Then
-            Using s As New GZipStream(i, CompressionMode.Decompress, True)
-                Using ms As New MemoryStream()
-                    s.CopyTo(ms)
-                    o = e.GetString(ms.ToArray())
+            Try
+                Using s As New GZipStream(i, CompressionMode.Decompress, True)
+                    Using ms As New MemoryStream()
+                        s.CopyTo(ms)
+                        o = e.GetString(ms.ToArray())
+                    End Using
                 End Using
-            End Using
+            Catch ex As InvalidDataException
+                Return False
+            End Try
         Else
             o = e.GetString(i.ToArray())
         End If
