@@ -1,7 +1,9 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.zip
 
 Public Class zip_test
@@ -41,8 +43,27 @@ Public Class zip_test
         Public Overrides Function run() As Boolean
             Return run_case("bypass") AndAlso
                    run_case("bypass2") AndAlso
-                   run_case("deflate") AndAlso
-                   run_case("gzip")
+                    run_case("deflate") AndAlso
+                    run_case("gzip")
         End Function
     End Class
+End Class
+
+<test>
+Public NotInheritable Class zip_bounds_test
+    <test>
+    Private Shared Sub string_zip_overflow_and_empty()
+        Dim z As zipper = Nothing
+        assertion.is_true(osi.service.zip.create("gzip", z))
+        Dim o() As Byte = Nothing
+        assertion.is_false(z.zip("abc", max_uint32, CUInt(2), o))
+        assertion.is_false(z.zip("abc", CUInt(2), max_uint32, o))
+        assertion.is_true(z.zip("", uint32_0, uint32_0, o))
+        Dim u As String = Nothing
+        assertion.is_true(z.unzip(o, u))
+        assertion.equal(u, "")
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

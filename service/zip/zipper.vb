@@ -131,7 +131,8 @@ Public Module _zipper
                                       ByVal count As UInt32,
                                       ByRef o() As Byte) As Boolean
         If z Is Nothing OrElse
-           strlen(i) < offset + count Then
+           offset > strlen(i) OrElse
+           count > strlen(i) - offset Then
             Return False
         Else
             Return z.zip(str_bytes(i, offset, count), o)
