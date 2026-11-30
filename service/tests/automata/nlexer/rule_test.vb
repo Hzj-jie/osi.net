@@ -100,6 +100,17 @@ Namespace nlexer
             assertion.is_null(r)
         End Sub
 
+        <test>
+        Private Shared Sub empty_or_comment_only_nlexer_rules_return_false()
+            Dim o As osi.service.automata.nlexer = Nothing
+            assertion.is_false(osi.service.automata.nlexer.of("", o))
+            assertion.is_null(o)
+            assertion.is_false(osi.service.automata.nlexer.of(New String() {}, o))
+            assertion.is_null(o)
+            assertion.is_false(osi.service.automata.nlexer.of("# comment", o))
+            assertion.is_null(o)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

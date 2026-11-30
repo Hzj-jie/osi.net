@@ -33,6 +33,10 @@ Partial Public NotInheritable Class nlexer
             Return True
         End Function
 
+        Protected Overrides Function finish() As Boolean
+            Return Not rules.empty()
+        End Function
+
         Public Function export() As nlexer
             Return New nlexer(rules)
         End Function
