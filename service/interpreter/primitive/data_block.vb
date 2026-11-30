@@ -261,10 +261,11 @@ Namespace primitive
             Dim raw As String = strmid(s(p), uint32_1)
             Select Case s(p)(0)
                 Case prefix.array
-                    buff = raw.hex_bytes_buff()
-                    If Not raw.hex_bytes(buff) Then
+                    Dim b() As Byte = raw.hex_bytes_buff()
+                    If Not raw.hex_bytes(b) Then
                         Return False
                     End If
+                    buff = b
                 Case prefix.boolean
                     buff = bool_bytes(raw.true())
                 Case prefix.double

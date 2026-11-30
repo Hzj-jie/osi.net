@@ -68,6 +68,18 @@ Namespace primitive
             Next
         End Sub
 
+        <test>
+        Private Shared Sub failed_array_import_preserves_previous_bytes_and_pos()
+            Dim original() As Byte = {1, 2, 3, 4}
+            Dim d As New data_block(original)
+            For Each bad As String In {"aZZ", "a0G", "a1"}
+                Dim p As UInt32 = uint32_0
+                assertion.is_false(d.import(vector.of(bad), p), bad)
+                assertion.equal(p, uint32_0, bad)
+                assertion.array_equal(d.as_bytes(), original, bad)
+            Next
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
