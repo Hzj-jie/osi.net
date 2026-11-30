@@ -73,7 +73,14 @@ Partial Public NotInheritable Class code_gens(Of WRITER As New)
         Protected NotOverridable Overrides Function dump(ByVal n As typed_node, ByRef o As String) As Boolean
             assert(Not n Is Nothing)
             assert(n.child_count() = 2)
-            Return include_file(n.child(1).word().str().Trim(character.quote).c_unescape(), o)
+            Dim s As String = n.child(1).word().str()
+            assert(s.Length() >= 2 AndAlso s(0) = character.quote AndAlso s(s.Length() - 1) = character.quote)
+            Dim unescaped As String = Nothing
+            If Not s.c_unescape(uint32_1, CUInt(s.Length() - 2), unescaped) Then
+                raise_error(error_type.user, "Invalid escape sequence in include path ", s)
+                Return False
+            End If
+            Return include_file(unescaped, o)
         End Function
     End Class
 

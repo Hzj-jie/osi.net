@@ -16,7 +16,9 @@ Partial Public NotInheritable Class bstyle
             assert(Not n Is Nothing)
             assert(Not o Is Nothing)
             assert(n.child_count() = 2)
-            o.append(n.child(1).word().str().Trim(character.quote))
+            Dim s As String = n.child(1).word().str()
+            assert(s.Length() >= 2 AndAlso s(0) = character.quote AndAlso s(s.Length() - 1) = character.quote)
+            o.append(s.Substring(1, s.Length() - 2))
             o.append(newline.incode())
             Return True
         End Function

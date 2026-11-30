@@ -15,7 +15,14 @@ Partial Public NotInheritable Class bstyle
                                ByVal o As logic_writer) As Boolean Implements code_gen(Of logic_writer).build
             assert(Not n Is Nothing)
             assert(Not o Is Nothing)
-            Return assert(o.append(n.word().str().Trim(character.quote).c_unescape()))
+            Dim s As String = n.word().str()
+            assert(s.Length() >= 2 AndAlso s(0) = character.quote AndAlso s(s.Length() - 1) = character.quote)
+            Dim unescaped As String = Nothing
+            If Not s.c_unescape(uint32_1, CUInt(s.Length() - 2), unescaped) Then
+                raise_error(error_type.user, "Invalid escape sequence in typedef type string ", s)
+                Return False
+            End If
+            Return assert(o.append(unescaped))
         End Function
     End Class
 End Class

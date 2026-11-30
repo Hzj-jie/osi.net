@@ -303,6 +303,30 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "ABA")
     End Sub
 
+    <test>
+    Private Sub string_literal_escaped_trailing_quotes()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "void print(string i) {", character.newline,
+                                   "  string temp;", character.newline,
+                                   "  logic ""interrupt stdout i temp"";", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  print(""\"""");", character.newline,
+                                   "  print(""|"");", character.newline,
+                                   "  print(""\""hello\"""");", character.newline,
+                                   "  print(""|"");", character.newline,
+                                   "  print("""");", character.newline,
+                                   "  print(""|"");", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(),
+                        strcat(character.quote, "|", character.quote, "hello", character.quote, "||"))
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

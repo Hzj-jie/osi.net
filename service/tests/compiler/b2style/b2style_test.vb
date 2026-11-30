@@ -852,6 +852,27 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "abxyabcd")
     End Sub
 
+    <test>
+    Private Sub string_literal_escaped_trailing_quotes()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "void main() {", character.newline,
+                                   "  ::b2style::std_out(""\"""");", character.newline,
+                                   "  ::b2style::std_out(""|"");", character.newline,
+                                   "  ::b2style::std_out(""\""hello\"""");", character.newline,
+                                   "  ::b2style::std_out(""|"");", character.newline,
+                                   "  ::b2style::std_out("""");", character.newline,
+                                   "  ::b2style::std_out(""|"");", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(),
+                        strcat(character.quote, "|", character.quote, "hello", character.quote, "||"))
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

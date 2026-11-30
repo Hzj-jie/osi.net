@@ -31,7 +31,14 @@ Partial Public NotInheritable Class b3style
         End Function
 
         Protected Overrides Function parse(ByVal n As typed_node, ByRef o As data_block) As Boolean
-            o = New data_block(n.word().str().Trim(character.quote).c_unescape())
+            Dim s As String = n.word().str()
+            assert(s.Length() >= 2 AndAlso s(0) = character.quote AndAlso s(s.Length() - 1) = character.quote)
+            Dim unescaped As String = Nothing
+            If Not s.c_unescape(uint32_1, CUInt(s.Length() - 2), unescaped) Then
+                raise_error(error_type.user, "Invalid escape sequence in string literal ", s)
+                Return False
+            End If
+            o = New data_block(unescaped)
             Return True
         End Function
     End Class

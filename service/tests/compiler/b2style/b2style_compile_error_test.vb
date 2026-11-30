@@ -125,6 +125,16 @@ Public MustInherit Class b2style_compile_error_test_runner
         run(str_bytes(src), "bad_len")
     End Sub
 
+    <test>
+    Private Sub invalid_string_escape()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "void main() {", character.newline,
+                                   "  ::b2style::std_out(""\q"");", character.newline,
+                                   "}", character.newline)
+        run(str_bytes(src), "\q")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
