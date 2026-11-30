@@ -3,8 +3,10 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.lock
 Imports osi.root.utt
 Imports osi.service.argument
 Imports osi.service.device
@@ -48,7 +50,64 @@ Public Class constructor_test
                MyBase.prepare()
     End Function
 
+    Private Class default_item
+    End Class
+
+    Private Shared Sub null_var_case()
+        Dim r As mock_dev_interface = Nothing
+        assertion.is_false(constructor(Of mock_dev_interface).resolve(DirectCast(Nothing, var), r))
+        assertion.is_null(r)
+        assertion.is_false(constructor(Of mock_dev_interface).resolve("type", DirectCast(Nothing, var), r))
+        assertion.is_null(r)
+    End Sub
+
+    Private Shared Sub concurrent_default_register_erase_resolve_case()
+        constructor(Of default_item).clear()
+        Try
+            Const thread_count As Int32 = 4
+            Const iterations As Int32 = 2000
+            Dim registered_count As New atomic_int()
+            Dim erased_count As New atomic_int()
+            Dim allocator As osi.service.selector.allocator(Of default_item, var) =
+                osi.service.selector.make_allocator(Function(s As var) As default_item
+                                                        Return New default_item()
+                                                    End Function)
+            Dim threads(thread_count - 1) As Thread
+            For i As Int32 = 0 To thread_count - 1
+                threads(i) = New Thread(Sub()
+                                            Dim empty_var As New var()
+                                            For j As Int32 = 0 To iterations - 1
+                                                If constructor(Of default_item).register(allocator) Then
+                                                    registered_count.increment()
+                                                End If
+                                                Dim item As default_item = Nothing
+                                                If constructor(Of default_item).resolve(empty_var, item) Then
+                                                    assertion.is_not_null(item)
+                                                End If
+                                                If constructor(Of default_item).erase() Then
+                                                    erased_count.increment()
+                                                End If
+                                            Next
+                                        End Sub)
+                threads(i).Start()
+            Next
+            For i As Int32 = 0 To thread_count - 1
+                threads(i).Join()
+            Next
+            If constructor(Of default_item).erase() Then
+                erased_count.increment()
+            End If
+            assertion.is_true(constructor(Of default_item).empty())
+            assertion.more(+registered_count, 0)
+            assertion.equal(+registered_count, +erased_count)
+        Finally
+            constructor(Of default_item).clear()
+        End Try
+    End Sub
+
     Public Overrides Function run() As Boolean
+        null_var_case()
+        concurrent_default_register_erase_resolve_case()
         Dim r As mock_dev_interface = Nothing
         assertion.is_true(constructor(Of mock_dev_interface).resolve(New var({strcat("--type=", t1)}), r))
         assertion.is_not_null(r)

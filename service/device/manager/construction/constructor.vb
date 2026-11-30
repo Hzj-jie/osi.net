@@ -2,6 +2,7 @@
 Imports osi.root.constants
 Imports osi.root.delegates
 Imports osi.root.connector
+Imports osi.root.lock
 Imports osi.root.utils
 Imports osi.service.argument
 Imports osi.service.configuration
@@ -20,25 +21,18 @@ Partial Public Class constructor(Of T)
     End Sub
 
     Public Shared Function empty() As Boolean
-        Return lt.empty() AndAlso l Is Nothing
+        Return lt.empty() AndAlso atomic.read(l) Is Nothing
     End Function
 
     Public Shared Function register(ByVal allocator As allocator(Of T, var)) As Boolean
-        If allocator Is Nothing OrElse Not l Is Nothing Then
+        If allocator Is Nothing Then
             Return False
-        Else
-            l = New lazier(Of T, var)(allocator)
-            Return True
         End If
+        Return atomic.set_if_nothing(l, New lazier(Of T, var)(allocator))
     End Function
 
     Public Shared Function [erase]() As Boolean
-        If l Is Nothing Then
-            Return False
-        Else
-            l = Nothing
-            Return True
-        End If
+        Return atomic.clear_if_not_nothing(l)
     End Function
 
     Public Shared Function register(ByVal type As String,
@@ -63,21 +57,30 @@ Partial Public Class constructor(Of T)
             If Not lt.select(type, v, o) Then
                 Return False
             End If
-        ElseIf Not l Is Nothing Then
-            If Not l.select(v, o) Then
+        Else
+            Dim default_l As lazier(Of T, var) = atomic.read(l)
+            If Not default_l Is Nothing Then
+                If Not default_l.select(v, o) Then
+                    Return False
+                End If
+            Else
                 Return False
             End If
-        Else
-            Return False
         End If
         Return wrapper(Of T).wrap(type_key, v, o, o)
     End Function
 
     Public Shared Function resolve(ByVal type_key As String, ByVal v As var, ByRef o As T) As Boolean
+        If v Is Nothing Then
+            Return False
+        End If
         Return resolve(type_key, v(type_key), v, o)
     End Function
 
     Public Shared Function resolve(ByVal v As var, ByRef o As T) As Boolean
+        If v Is Nothing Then
+            Return False
+        End If
         Return resolve(default_string, v("type"), v, o)
     End Function
 
