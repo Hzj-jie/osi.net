@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.constants.counter
 Imports c = osi.root.utils.counter
 
 Namespace counter
@@ -16,7 +17,7 @@ Namespace counter
         Private last_rate As Boolean
         Private last_rate_length As Int64
         Private interval_scale As Int64
-        Private sample_rate As Double
+        Private sample_rate As Double = default_sample_rate
 
         Public Shared Function [New]() As builder
             Return New builder()
