@@ -324,6 +324,19 @@ Public NotInheritable Class split_from_test
         assertion.array_equal(+ok_i, {1, 2, 3})
     End Sub
 
+    <test>
+    Private Shared Sub typed_split_from_preserves_output_on_mid_list_parse_failure()
+        Dim orig As vector(Of Int32) = vector.emplace_of(10, 20)
+        Dim out As vector(Of Int32) = orig
+        assertion.is_false(out.split_from("1 2 bad"))
+        assertion.reference_equal(out, orig)
+        assertion.array_equal(+out, {10, 20})
+
+        Dim empty_out As vector(Of Int32) = Nothing
+        assertion.is_false(empty_out.split_from("1 2 bad"))
+        assertion.is_null(empty_out)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

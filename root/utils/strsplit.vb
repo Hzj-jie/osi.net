@@ -471,16 +471,17 @@ Public Module _strsplit
         If Not split_from(r, s) Then
             Return False
         End If
-        o.renew()
+        Dim res As New vector(Of T)()
         Dim i As UInt32 = 0
         While i < r.size()
             Dim v As T = Nothing
             If Not string_serializer.from_str(r(i), v) Then
                 Return False
             End If
-            o.emplace_back(v)
+            res.emplace_back(v)
             i += uint32_1
         End While
+        o = res
         Return True
     End Function
 
