@@ -14,10 +14,12 @@ Public NotInheritable Class wrapper(Of T)
     Private Shared ReadOnly wt As unique_strong_map(Of String,
                                                        collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)))
     Private Shared ReadOnly w As collectionless(Of _do_val_val_ref(Of var, T, T, Boolean))
+    Private Shared ReadOnly l As Object
 
     Shared Sub New()
         wt = New unique_strong_map(Of String, collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)))()
         w = New collectionless(Of _do_val_val_ref(Of var, T, T, Boolean))()
+        l = New Object()
     End Sub
 
     Public Shared Function register(ByVal v As _do_val_val_ref(Of var, T, T, Boolean),
@@ -25,7 +27,9 @@ Public NotInheritable Class wrapper(Of T)
         If v Is Nothing Then
             Return False
         Else
-            index = w.emplace(v)
+            SyncLock l
+                index = w.emplace(v)
+            End SyncLock
             Return True
         End If
     End Function
@@ -37,52 +41,66 @@ Public NotInheritable Class wrapper(Of T)
            v Is Nothing Then
             Return False
         Else
-            index = wt.generate(Of collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)))(type).emplace(v)
+            SyncLock l
+                index = wt.generate(Of collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)))(type).emplace(v)
+            End SyncLock
             Return True
         End If
     End Function
 
     Public Shared Function [erase](ByVal type As String, ByVal index As UInt32) As Boolean
-        Dim x As collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)) = Nothing
-        If Not wt.get(type, x) OrElse Not x.has(index) Then
-            Return False
-        End If
-        x.erase(index)
-        If x.empty() Then
-            wt.erase(type)
-        End If
-        Return True
+        SyncLock l
+            Dim x As collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)) = Nothing
+            If Not wt.get(type, x) OrElse Not x.has(index) Then
+                Return False
+            End If
+            x.erase(index)
+            If x.empty() Then
+                assert(wt.erase(type))
+            End If
+            Return True
+        End SyncLock
     End Function
 
     Public Shared Function [erase](ByVal type As String) As Boolean
-        Return wt.erase(type)
+        SyncLock l
+            Return wt.erase(type)
+        End SyncLock
     End Function
 
     Public Shared Function [erase](ByVal index As UInt32) As Boolean
-        If Not w.has(index) Then
-            Return False
-        End If
-        w.erase(index)
-        Return True
+        SyncLock l
+            If Not w.has(index) Then
+                Return False
+            End If
+            w.erase(index)
+            Return True
+        End SyncLock
     End Function
 
     Public Shared Function [erase]() As Boolean
-        If w.empty() Then
-            Return False
-        Else
-            w.clear()
-            Return True
-        End If
+        SyncLock l
+            If w.empty() Then
+                Return False
+            Else
+                w.clear()
+                Return True
+            End If
+        End SyncLock
     End Function
 
     Public Shared Function empty() As Boolean
-        Return w.empty() AndAlso
-               wt.empty()
+        SyncLock l
+            Return w.empty() AndAlso
+                   wt.empty()
+        End SyncLock
     End Function
 
     Public Shared Sub clear()
-        w.clear()
-        wt.clear()
+        SyncLock l
+            w.clear()
+            wt.clear()
+        End SyncLock
     End Sub
 
     Private Shared Function wrap(ByVal vs As collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)),
@@ -115,7 +133,11 @@ Public NotInheritable Class wrapper(Of T)
             Dim j As UInt32 = uint32_0
             While j < ss.size()
                 Dim vs As collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)) = Nothing
-                If wt.get(ss(j), vs) AndAlso wrap(vs, v, i, o) Then
+                Dim found As Boolean = False
+                SyncLock l
+                    found = wt.get(ss(j), vs)
+                End SyncLock
+                If found AndAlso wrap(vs, v, i, o) Then
                     i = o
                 Else
                     Return False

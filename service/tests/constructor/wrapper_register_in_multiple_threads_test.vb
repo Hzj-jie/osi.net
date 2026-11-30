@@ -72,6 +72,7 @@ Partial Public Class wrapper_test
                 assertion.is_true(wrapper(Of test_class).erase(strcat(type_base, i)))
             Next
             assertion.is_true(wrapper(Of test_class).erase())
+            assertion.is_true(wrapper(Of test_class).empty())
         End Sub
 
         Private Sub New()
