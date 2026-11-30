@@ -92,9 +92,11 @@ Public Class udp_dev
 
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Byte()) = Nothing
         Return New event_comb(Function() As Boolean
                                   If valid() Then
-                                      ec = receiver.receive(result)
+                                      r = New ref(Of Byte())()
+                                      ec = receiver.receive(r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -102,8 +104,13 @@ Public Class udp_dev
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
+                                  If ec.end_result() Then
+                                      assert(Me.buff_size.add(-array_size_i(+r)) >= 0)
+                                      Return eva(result, +r) AndAlso
+                                             goto_end()
+                                  Else
+                                      Return False
+                                  End If
                               End Function)
     End Function
 

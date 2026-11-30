@@ -4,8 +4,79 @@ Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.transmitter
 Imports osi.service.udp
+
+<test>
+Public NotInheritable Class udp_dev_receive_buffer_accounting_test
+    <test>
+    Private Shared Sub receive_decrements_buff_size_across_cumulative_packets()
+        Dim p1 As powerpoint = powerpoint.creator.[New]().
+            with_host_or_ip(Convert.ToString(IPAddress.Loopback)).
+            with_local_port(rnd_port()).
+            with_remote_port(rnd_port()).
+            with_max_receive_buffer_size(1).
+            with_accept_new_connection(False).create()
+        Dim p2 As powerpoint = powerpoint.creator.[New]().
+            with_host_or_ip(Convert.ToString(IPAddress.Loopback)).
+            with_local_port(p1.remote_port).
+            with_remote_port(p1.local_port).
+            with_max_receive_buffer_size(1).
+            with_accept_new_connection(False).create()
+        Try
+            Dim u1 As New ref(Of udp_dev)()
+            Dim u2 As New ref(Of udp_dev)()
+            assertion.is_true(async_sync(p1.udp_dev_device().get().get(u1)))
+            assertion.is_true(async_sync(p2.udp_dev_device().get().get(u2)))
+            assertion.is_false(u1.empty())
+            assertion.is_false(u2.empty())
+
+            Dim packet_len As UInt32 = 10000
+            Dim packets_to_exceed_limit As Int32 = CInt(p2.max_receive_buffer_size \ packet_len) + 2
+            For i As Int32 = 0 To packets_to_exceed_limit - 1
+                Dim sent() As Byte = rnd_bytes(packet_len)
+                assertion.is_true(async_sync((+u1).send(sent)))
+                Dim pending As New ref(Of Boolean)()
+                assertion.is_true(async_sync((+u2).sense(pending, seconds_to_milliseconds(1))))
+                assertion.is_true(+pending)
+                If i = packets_to_exceed_limit - 1 Then
+                    assertion.is_true(async_sync((+u2).receive(Nothing)))
+                Else
+                    Dim received As New ref(Of Byte())()
+                    assertion.is_true(async_sync((+u2).receive(received)))
+                    assertion.array_equal(+received, sent)
+                End If
+            Next
+
+            Dim b1() As Byte = rnd_bytes(packet_len)
+            Dim b2() As Byte = rnd_bytes(packet_len)
+            assertion.is_true(async_sync((+u1).send(b1)))
+            Dim p_first As New ref(Of Boolean)()
+            assertion.is_true(async_sync((+u2).sense(p_first, seconds_to_milliseconds(1))))
+            assertion.is_true(+p_first)
+            assertion.is_true(async_sync((+u1).send(b2)))
+            sleep(50)
+
+            Dim r1 As New ref(Of Byte())()
+            assertion.is_true(async_sync((+u2).receive(r1)))
+            assertion.array_equal(+r1, b1)
+
+            Dim p_second As New ref(Of Boolean)()
+            assertion.is_true(async_sync((+u2).sense(p_second, seconds_to_milliseconds(1))))
+            assertion.is_true(+p_second)
+            Dim r2 As New ref(Of Byte())()
+            assertion.is_true(async_sync((+u2).receive(r2)))
+            assertion.array_equal(+r2, b2)
+        Finally
+            p1.udp_dev_device().close()
+            p2.udp_dev_device().close()
+            assertion.is_true(listeners.[New](p1).wait_for_stop(seconds_to_milliseconds(1)))
+            assertion.is_true(listeners.[New](p2).wait_for_stop(seconds_to_milliseconds(1)))
+            sleep(osi.service.selector.constants.default_sense_timeout_ms)
+        End Try
+    End Sub
+End Class
 
 Public Class udp_dev_test
     Inherits event_comb_case
