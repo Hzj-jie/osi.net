@@ -163,9 +163,120 @@ Public Class wrapper_test
         Return True
     End Function
 
+    Private Interface slot_int
+    End Interface
+
+    Private Class slot_impl
+        Implements slot_int
+    End Class
+
+    Private Class slot_wrap
+        Implements slot_int
+
+        Public ReadOnly tag As String
+        Public ReadOnly inner As slot_int
+
+        Public Sub New(ByVal tag As String, ByVal inner As slot_int)
+            Me.tag = tag
+            Me.inner = inner
+        End Sub
+    End Class
+
+    Private Shared Function erased_slot_case() As Boolean
+        osi.service.device.wrapper(Of slot_int).clear()
+        Try
+            Dim g1 As UInt32 = uint32_0
+            Dim g2 As UInt32 = uint32_0
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              Function(v As var, i As slot_int) As slot_int
+                                  Return New slot_wrap("g1", i)
+                              End Function,
+                              g1))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              Function(v As var, i As slot_int) As slot_int
+                                  Return New slot_wrap("g2", i)
+                              End Function,
+                              g2))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).erase(g1))
+
+            Dim t As String = guid_str()
+            Dim t1 As UInt32 = uint32_0
+            Dim t2 As UInt32 = uint32_0
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              t,
+                              Function(v As var, i As slot_int) As slot_int
+                                  Return New slot_wrap("t1", i)
+                              End Function,
+                              t1))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              t,
+                              Function(v As var, i As slot_int) As slot_int
+                                  Return New slot_wrap("t2", i)
+                              End Function,
+                              t2))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).erase(t, t1))
+
+            Dim base_obj As slot_int = New slot_impl()
+            Dim o As slot_int = Nothing
+            If assertion.is_true(osi.service.device.wrapper(Of slot_int).wrap(New var(), base_obj, o)) Then
+                Dim w As slot_wrap = Nothing
+                If assertion.is_true(cast(o, w)) AndAlso assertion.is_not_null(w) Then
+                    assertion.equal(w.tag, "g2")
+                    assertion.reference_equal(w.inner, base_obj)
+                End If
+            End If
+
+            o = Nothing
+            If assertion.is_true(osi.service.device.wrapper(Of slot_int).wrap(
+                                 New var(strcat("--wrapper=", t)), base_obj, o)) Then
+                Dim outer_w As slot_wrap = Nothing
+                Dim inner_w As slot_wrap = Nothing
+                If assertion.is_true(cast(o, outer_w)) AndAlso
+                   assertion.is_not_null(outer_w) AndAlso
+                   assertion.is_true(cast(outer_w.inner, inner_w)) AndAlso
+                   assertion.is_not_null(inner_w) Then
+                    assertion.equal(outer_w.tag, "g2")
+                    assertion.equal(inner_w.tag, "t2")
+                    assertion.reference_equal(inner_w.inner, base_obj)
+                End If
+            End If
+        Finally
+            osi.service.device.wrapper(Of slot_int).clear()
+        End Try
+        Return True
+    End Function
+
+    Private Shared Function typed_wrapper_failure_case() As Boolean
+        osi.service.device.wrapper(Of slot_int).clear()
+        Try
+            Dim global_called As Boolean = False
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              Function(v As var, i As slot_int) As slot_int
+                                  global_called = True
+                                  Return New slot_wrap("g", i)
+                              End Function))
+            Dim fail_type As String = guid_str()
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              fail_type,
+                              Function(v As var, i As slot_int, ByRef r As slot_int) As Boolean
+                                  Return False
+                              End Function))
+            Dim base_obj As slot_int = New slot_impl()
+            Dim o As slot_int = Nothing
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).wrap(
+                               New var(strcat("--wrapper=", fail_type)), base_obj, o))
+            assertion.is_false(global_called)
+        Finally
+            osi.service.device.wrapper(Of slot_int).clear()
+        End Try
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return global_wrap_case() AndAlso
-               typed_wrap_case()
+               typed_wrap_case() AndAlso
+               erased_slot_case() AndAlso
+               typed_wrapper_failure_case()
     End Function
 
     Public Overrides Function finish() As Boolean
