@@ -69,8 +69,7 @@ Partial Public Class string_serializer(Of T, PROTECTOR)
         Dim f2 As Func(Of T, StringWriter, Boolean) = uri_serializer(Of T).r.to_str()
         assert(object_compare(f, f2) <> 0)
         assert(Not f2 Is Nothing)
-        f2(i, o)
-        Return True
+        Return f2(i, o)
     End Function
 
     Protected Overridable Function from_str() As _do_val_ref(Of StringReader, T, Boolean)

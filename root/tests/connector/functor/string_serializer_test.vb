@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.utt
@@ -41,6 +42,85 @@ Public NotInheritable Class string_serializer_test
         Dim m2 As map(Of String, Int32) = Nothing
         assertion.is_true(string_serializer.from_str(s, m2))
         assertion.equal(m2, m)
+    End Sub
+
+    Private NotInheritable Class custom_uri_type
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            uri_serializer.register(Of custom_uri_type)(Sub(ByVal i As custom_uri_type, ByVal o As StringWriter)
+                                                            o.Write("custom:")
+                                                            o.Write(i.v)
+                                                        End Sub)
+            uri_serializer.register(Of custom_uri_type)(Function(ByVal i As StringReader,
+                                                                 ByRef o As custom_uri_type) As Boolean
+                                                            Dim s As String = i.ReadToEnd()
+                                                            If Not s.StartsWith("custom:") Then
+                                                                Return False
+                                                            End If
+                                                            Dim parsed As Int32 = 0
+                                                            If Not Int32.TryParse(s.Substring("custom:".Length), parsed) Then
+                                                                Return False
+                                                            End If
+                                                            o = New custom_uri_type(parsed)
+                                                            Return True
+                                                        End Function)
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private NotInheritable Class failing_bytes_type
+        Shared Sub New()
+            bytes_serializer.fixed.register(Of failing_bytes_type)(
+                Function(ByVal i As failing_bytes_type, ByVal o As MemoryStream) As Boolean
+                    Return False
+                End Function,
+                Function(ByVal i As MemoryStream, ByRef o As failing_bytes_type) As Boolean
+                    Return False
+                End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class failing_uri_type
+        Shared Sub New()
+            uri_serializer(Of failing_uri_type).register(
+                Function(ByVal i As failing_uri_type, ByVal o As StringWriter) As Boolean
+                    Return False
+                End Function)
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub uri_serializer_register_and_fallback_failure_propagation()
+        Dim s As String = Nothing
+        assertion.equal(uri_serializer.to_str(New custom_uri_type(123)), "custom:123")
+        Dim u As custom_uri_type = Nothing
+        assertion.is_true(uri_serializer.from_str("custom:123", u))
+        assertion.is_not_null(u)
+        assertion.equal(u.v, 123)
+
+        assertion.is_true(string_serializer.to_str(New custom_uri_type(456), s))
+        assertion.equal(s, "custom:456")
+        Dim u2 As custom_uri_type = Nothing
+        assertion.is_true(string_serializer.from_str("custom:456", u2))
+        assertion.is_not_null(u2)
+        assertion.equal(u2.v, 456)
+
+        Using sw As New StringWriter()
+            assertion.is_false(uri_serializer.to_str(New failing_bytes_type(), sw))
+        End Using
+        assertion.is_false(string_serializer.to_str(New failing_bytes_type(), s))
+        assertion.is_false(string_serializer.to_str(New failing_uri_type(), s))
+
+        Using sw As New StringWriter()
+            assertion.is_true(uri_serializer.to_str(DirectCast(Nothing, String), sw))
+            Dim decoded As String = "non-null"
+            assertion.is_true(uri_serializer.from_str(sw.ToString(), decoded))
+            assertion.equal(decoded, "")
+        End Using
     End Sub
 
     Private Sub New()

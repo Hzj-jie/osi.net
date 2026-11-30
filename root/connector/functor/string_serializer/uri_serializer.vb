@@ -42,20 +42,29 @@ Public NotInheritable Class uri_serializer(Of T)
 
     Public Shared ReadOnly r As uri_serializer(Of T) = New uri_serializer(Of T)()
 
-    ' TODO: Test
     Protected Overrides Function to_str() As Func(Of T, StringWriter, Boolean)
+        Dim f As Func(Of T, StringWriter, Boolean) = MyBase.to_str()
+        If Not f Is Nothing Then
+            Return f
+        End If
         Return Function(ByVal i As T, ByVal o As StringWriter) As Boolean
-                   assert(Not i Is Nothing)
                    assert(Not o Is Nothing)
-                   Dim b() As Byte = Nothing
-                   b = bytes_serializer.to_bytes(i)
-                   o.Write(constants.uri.path_separator)
-                   o.Write(uri.path_encoder.encode(b))
-                   Return True
+                   Using ms As New MemoryStream()
+                       If Not bytes_serializer.write_to(i, ms) Then
+                           Return False
+                       End If
+                       o.Write(constants.uri.path_separator)
+                       o.Write(uri.path_encoder.encode(ms.ToArray()))
+                       Return True
+                   End Using
                End Function
     End Function
 
     Protected Overrides Function from_str() As _do_val_ref(Of StringReader, T, Boolean)
+        Dim f As _do_val_ref(Of StringReader, T, Boolean) = MyBase.from_str()
+        If Not f Is Nothing Then
+            Return f
+        End If
         Return Function(ByVal i As StringReader, ByRef o As T) As Boolean
                    assert(Not i Is Nothing)
                    If i.Read() <> Convert.ToInt32(constants.uri.path_separator) Then
