@@ -3,7 +3,10 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.constants
 Imports osi.root.utt
+Imports osi.root.utt.attributes
+Imports osi.service.math
 
 Public NotInheritable Class big_uint_test
     Inherits chained_case_wrapper
@@ -181,5 +184,54 @@ Public NotInheritable Class big_uint_factorial_divide_specific_test
 
     Public Sub New()
         MyBase.New(big_uint_factorial_divide_case.create_case(100))
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class big_uint_cast_test
+    <test>
+    Private Shared Sub fit_and_as_int64()
+        Dim overflow As Boolean = False
+
+        Dim z As big_uint = big_uint.zero()
+        assertion.is_true(z.fit_int64())
+        assertion.equal(z.as_int64(overflow), 0L)
+        assertion.is_false(overflow)
+
+        Dim one_limb As New big_uint(max_uint32)
+        assertion.is_true(one_limb.fit_int64())
+        assertion.equal(one_limb.as_int64(overflow), CLng(max_uint32))
+        assertion.is_false(overflow)
+
+        Dim shrunk As New big_uint(CULng(max_int64) + 2UL)
+        assertion.is_false(shrunk.fit_int64())
+        shrunk.sub(New big_uint(CULng(max_int64) + 1UL))
+        assertion.is_true(shrunk.fit_int64())
+        assertion.equal(shrunk.as_int64(overflow), 1L)
+        assertion.is_false(overflow)
+
+        Dim max_i64 As New big_uint(CULng(max_int64))
+        assertion.is_true(max_i64.fit_int64())
+        assertion.equal(max_i64.as_int64(overflow), max_int64)
+        assertion.is_false(overflow)
+
+        Dim over_i64 As New big_uint(CULng(max_int64) + 1UL)
+        assertion.is_false(over_i64.fit_int64())
+        over_i64.as_int64(overflow)
+        assertion.is_true(overflow)
+
+        Dim max_u64 As New big_uint(max_uint64)
+        assertion.is_false(max_u64.fit_int64())
+        max_u64.as_int64(overflow)
+        assertion.is_true(overflow)
+
+        Dim three_limbs As New big_uint(max_uint64)
+        three_limbs.add(uint32_1)
+        assertion.is_false(three_limbs.fit_int64())
+        three_limbs.as_int64(overflow)
+        assertion.is_true(overflow)
+    End Sub
+
+    Private Sub New()
     End Sub
 End Class

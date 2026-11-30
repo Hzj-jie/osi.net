@@ -32,7 +32,8 @@ Partial Public NotInheritable Class big_uint
     'End Operator
 
     Public Function fit_int64() As Boolean
-        Return v.size() <= 2 AndAlso v.get(1) <= max_int32
+        Return v.size() <= 1 OrElse
+               (v.size() = 2 AndAlso v.get(1) <= max_int32)
     End Function
 
     Public Function as_int64(ByRef overflow As Boolean) As Int64
