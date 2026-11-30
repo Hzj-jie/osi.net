@@ -53,26 +53,33 @@ Partial Public NotInheritable Class streams
 
             Private ReadOnly i As container_operator(Of T).enumerator
             Private ReadOnly f As Func(Of T, Boolean)
+            Private positioned As Boolean
 
             Public Sub New(ByVal i As container_operator(Of T).enumerator, ByVal f As Func(Of T, Boolean))
                 assert(Not i Is Nothing)
                 assert(Not f Is Nothing)
                 Me.i = i
                 Me.f = f
+                Me.positioned = False
             End Sub
 
             Private Sub ignore_filtered()
+                If positioned Then
+                    Return
+                End If
                 While Not i.end()
                     If f(i.current()) Then
-                        Return
+                        Exit While
                     End If
                     i.next()
                 End While
+                positioned = True
             End Sub
 
             Public Sub [next]() Implements container_operator(Of T).enumerator.next
-                i.next()
                 ignore_filtered()
+                i.next()
+                positioned = False
             End Sub
 
             Public Function current() As T Implements container_operator(Of T).enumerator.current

@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -53,6 +54,68 @@ Public NotInheritable Class stream_filter_test
                             r.emplace_back(i)
                         End Sub)
         assertion.equal(r, vector.of("aa", "ab", "ad"))
+    End Sub
+
+    <test>
+    Private Shared Sub predicate_evaluated_once_per_element()
+        Dim calls As Int32 = 0
+        Dim seen As New unordered_set(Of Int32)()
+        assertion.array_equal(streams.of(1, 2, 3, 4, 5, 6).
+                                      filter(Function(ByVal i As Int32) As Boolean
+                                                 calls += 1
+                                                 Return seen.emplace(i).second() AndAlso (i Mod 2) = 0
+                                             End Function).
+                                      to_array(),
+                              {2, 4, 6})
+        assertion.equal(calls, 6)
+
+        calls = 0
+        Dim e As container_operator(Of Int32).enumerator =
+            streams.enumerators.filter(streams.enumerators.from_array({1, 2, 3, 4}),
+                                       Function(ByVal i As Int32) As Boolean
+                                           calls += 1
+                                           Return (i Mod 2) = 0
+                                       End Function)
+        assertion.is_false(e.end())
+        assertion.is_false(e.end())
+        assertion.equal(e.current(), 2)
+        assertion.equal(e.current(), 2)
+        assertion.equal(calls, 2)
+        e.next()
+        assertion.is_false(e.end())
+        assertion.equal(e.current(), 4)
+        assertion.equal(calls, 4)
+        e.next()
+        assertion.is_true(e.end())
+        assertion.equal(calls, 4)
+    End Sub
+
+    <test>
+    Private Shared Sub skip_and_next_before_end_or_current()
+        Dim calls As Int32 = 0
+        assertion.array_equal(streams.of(1, 2, 3, 4, 5, 6).
+                                      filter(Function(ByVal i As Int32) As Boolean
+                                                 calls += 1
+                                                 Return (i Mod 2) = 0
+                                             End Function).
+                                      skip(1).
+                                      to_array(),
+                              {4, 6})
+        assertion.equal(calls, 6)
+
+        Dim e As container_operator(Of Int32).enumerator =
+            streams.enumerators.filter(streams.enumerators.from_array({1, 2, 3, 4, 5, 6}),
+                                       Function(ByVal i As Int32) As Boolean
+                                           Return (i Mod 2) = 0
+                                       End Function)
+        e.next()
+        assertion.is_false(e.end())
+        assertion.equal(e.current(), 4)
+        e.next()
+        assertion.is_false(e.end())
+        assertion.equal(e.current(), 6)
+        e.next()
+        assertion.is_true(e.end())
     End Sub
 
     Private Sub New()
