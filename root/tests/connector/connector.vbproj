@@ -202,6 +202,7 @@
     <Compile Include="struct\struct_compare_test.vb" />
     <Compile Include="struct\struct_reflector_test.vb" />
     <Compile Include="str_bool_test.vb" />
+    <Compile Include="synchronize_invoke_test.vb" />
     <Compile Include="template\to_uint32_test.vb" />
     <Compile Include="thread_static_resolver_test.vb" />
     <Compile Include="tick_clock_test.vb" />

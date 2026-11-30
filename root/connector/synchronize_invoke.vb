@@ -85,7 +85,7 @@ Public MustInherit Class synchronize_invoke
 
     Public ReadOnly Property InvokeRequired() As Boolean Implements ISynchronizeInvoke.InvokeRequired
         Get
-            Return False
+            Return Not synchronously()
         End Get
     End Property
 

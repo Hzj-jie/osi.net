@@ -18,6 +18,7 @@ Public Class slimqless2_runner_synchronize_invoke_test
     Private Shared Function invoke_asynchronously_case() As Boolean
         Dim t As New slimqless2_runner()
         Dim s As New slimqless2_runner_synchronize_invoke(t)
+        assertion.is_true(s.InvokeRequired())
         For i As Int32 = 0 To 100
             Dim result As Object = Nothing
             Dim args() As Object = Nothing
@@ -46,7 +47,9 @@ Public Class slimqless2_runner_synchronize_invoke_test
     Private Shared Function invoke_synchronously_case() As Boolean
         Dim t As New slimqless2_runner()
         Dim s As New slimqless2_runner_synchronize_invoke(t)
+        assertion.is_true(s.InvokeRequired())
         assert(t.push(Sub()
+                          assertion.is_false(s.InvokeRequired())
                           For i As Int32 = 0 To 100
                               Dim result As Object = Nothing
                               Dim args() As Object = Nothing
@@ -81,6 +84,7 @@ Public Class slimqless2_runner_synchronize_invoke_test
         Dim s2 As New slimqless2_runner_synchronize_invoke(r2)
         Dim expected As New Object()
         assert(r1.push(Sub()
+                           assertion.is_true(s2.InvokeRequired())
                            Dim ran_on_r2 As Boolean = False
                            Dim exec As Func(Of Object) = Function() As Object
                                                              ran_on_r2 = r2.running_in_current_thread()
