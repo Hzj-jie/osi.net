@@ -1,5 +1,6 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt
 
 Public Class strrplc_test
@@ -19,6 +20,8 @@ Public Class strrplc_test
         assertion.equal(o, "axyde")
         assertion.is_true(strrplc("abcde", 1, 2, "xy", o))
         assertion.equal(o, "axyde")
+        assertion.is_false(strrplc("abc", uint32_1, max_uint32, "x", o))
+        assertion.is_false(strrplc("abc", max_uint32, uint32_1, "x", o))
         Return True
     End Function
 End Class

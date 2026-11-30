@@ -11,7 +11,7 @@ Public Module _strrplc
                                           ByVal len As UInt32,
                                           ByVal s As String,
                                           ByRef o As String) As Boolean
-        If index + len > strlen(str) Then
+        If index > strlen(str) OrElse len > strlen(str) - index Then
             Return False
         End If
         If index + len = strlen(str) Then
