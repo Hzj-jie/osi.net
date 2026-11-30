@@ -19,6 +19,9 @@ Partial Public NotInheritable Class rlexer
         If start = [end] Then
             Return True
         End If
+        If rs.empty() Then
+            Return False
+        End If
         If o Is Nothing Then
             o = New vector(Of typed_word)()
         End If

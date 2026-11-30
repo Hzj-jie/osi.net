@@ -65,7 +65,18 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function empty_rlexer_case() As Boolean
+            Dim l As New lexer()
+            Dim v As vector(Of typed_word) = Nothing
+            assertion.is_false(l.match("abc", v))
+            assertion.is_true(l.match("", v))
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
+            If Not empty_rlexer_case() Then
+                Return False
+            End If
             Dim r As New rule()
             assertion.is_true(r.parse_file(rlexer_test_rule_files.rule1))
             If Not run_case(r) Then
