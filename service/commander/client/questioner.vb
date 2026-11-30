@@ -37,6 +37,9 @@ Public NotInheritable Class questioner
         Dim timeout_ms As Int64 = v("timeout-ms").to(Of Int64)(npos)
         Dim name As String = Nothing
         If v.value("name", name) Then
+            If name.null_or_empty() Then
+                Return False
+            End If
             o = New questioner(name, timeout_ms)
             Return True
         Else

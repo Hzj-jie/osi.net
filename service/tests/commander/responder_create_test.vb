@@ -132,6 +132,21 @@ Public NotInheritable Class responder_create_test
         assertion.is_null(q2)
     End Sub
 
+    <test>
+    Private Shared Sub questioner_create_rejects_empty_name()
+        Dim q As questioner = Nothing
+        assertion.is_false(questioner.create(New var("~name"), q))
+        assertion.is_null(q)
+        assertion.is_false(questioner.create(New var("--name="), q))
+        assertion.is_null(q)
+
+        Dim q2 As questioner(Of _true) = Nothing
+        assertion.is_false(questioner.create(New var("~name"), q2))
+        assertion.is_null(q2)
+        assertion.is_false(questioner.create(New var("--name="), q2))
+        assertion.is_null(q2)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
