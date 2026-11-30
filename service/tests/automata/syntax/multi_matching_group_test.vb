@@ -25,7 +25,12 @@ Namespace syntaxer
                     New matching_case(New multi_matching_group(c, {0, 1, 2}), True, 4, {2, 0, 1, 2}),
                     New matching_case(New multi_matching_group(c, {0, 1, 2}), True, 4, {0, 1, 2, 0, 3}),
                     New matching_case(New multi_matching_group(c, {0, 1, 2}), True, 4, {1, 2, 0, 1, 3}),
-                    New matching_case(New multi_matching_group(c, {0, 1, 2}), True, 4, {2, 0, 1, 2, 3})}
+                    New matching_case(New multi_matching_group(c, {0, 1, 2}), True, 4, {2, 0, 1, 2, 3}),
+                    New matching_case(New multi_matching_group(c, New optional_matching_group(c, 0)), True, 0, {1}),
+                    New matching_case(New multi_matching_group(c, New optional_matching_group(c, 0)), True, 2, {0, 0, 1}),
+                    New matching_case(New multi_matching_group(c, New optional_matching_group(c, 0)), True, 2, {0, 0}),
+                    New matching_case(New multi_matching_group(c, New empty_matching(c)), True, 0, {0}),
+                    New matching_case(New multi_matching_group(c, New empty_matching(c)), False, 0, New UInt32() {})}
         End Function
     End Class
 End Namespace

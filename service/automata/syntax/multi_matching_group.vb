@@ -28,16 +28,21 @@ Partial Public NotInheritable Class syntaxer
         Public Overrides Function match(ByVal v As vector(Of typed_word), ByVal p As UInt32) As result
             Dim nodes As New vector(Of typed_node)()
             Dim r As result = result.failure(p)
+            Dim matched As Boolean = False
             While True
                 Dim c As result = MyBase.match(v, p)
                 r = r Or c
                 If c.failed() Then
                     Exit While
                 End If
-                p = c.suc.pos
+                matched = True
                 nodes.emplace_back(c.suc.nodes)
+                If c.suc.pos <= p Then
+                    Exit While
+                End If
+                p = c.suc.pos
             End While
-            If nodes.empty() Then
+            If Not matched Then
                 assert(r.failed())
                 Return r
             End If
