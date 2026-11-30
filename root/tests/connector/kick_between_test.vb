@@ -25,6 +25,10 @@ Public Class kick_between_test
                      "ABCBCDdef")
 
         assertion.equal(kick_between("abc{{{{{d}efg", "{", "}", recursive:=False), "abcefg")
+        assertion.equal(kick_between("a""b""c", """", """", recursive:=False), "ac")
+        assertion.equal(kick_between("a""b""c""d""e", """", """", recursive:=False), "ace")
+        assertion.equal(kick_between("a**b**c", "**", "**", recursive:=False), "ac")
+        assertion.equal(kick_between("aXXbxxc", "XX", "XX", case_sensitive:=False, recursive:=False), "ac")
         Return True
     End Function
 End Class

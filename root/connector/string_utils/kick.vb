@@ -33,7 +33,12 @@ Public Module _kick
             rightlen = strlen(right)
             rtn = New StringBuilder(CInt(strlen(content)))
             For i As UInt32 = 0 To l - uint32_1
-                If strsame(content, i, left, uint32_0, leftlen, case_sensitive) Then
+                If Not recursive AndAlso
+                   bracket > 0 AndAlso
+                   strsame(content, i, right, uint32_0, rightlen, case_sensitive) Then
+                    bracket -= 1
+                    i += rightlen - uint32_1
+                ElseIf strsame(content, i, left, uint32_0, leftlen, case_sensitive) Then
                     If recursive Then
                         bracket += 1
                     Else
