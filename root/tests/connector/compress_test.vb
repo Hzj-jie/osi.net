@@ -1,8 +1,10 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.delegates
 Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 
 Public Class compress_test
     Inherits repeat_case_wrapper
@@ -36,4 +38,20 @@ Public Class compress_test
                    run_case(AddressOf deflate, AddressOf undeflate)
         End Function
     End Class
+End Class
+
+<test>
+Public NotInheritable Class compress_bounds_test
+    <test>
+    Private Shared Sub offset_count_overflow()
+        Dim b() As Byte = {1, 2, 3}
+        Dim o() As Byte = Nothing
+        assertion.is_false(b.gzip(max_uint32, CUInt(2), o))
+        assertion.is_false(b.gzip(CUInt(2), max_uint32, o))
+        assertion.is_false(b.deflate(max_uint32, CUInt(2), o))
+        assertion.is_false(b.deflate(CUInt(2), max_uint32, o))
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

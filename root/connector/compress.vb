@@ -11,7 +11,8 @@ Public Module _compress
                               ByVal count As UInt32,
                               ByVal ctor As Func(Of MemoryStream, Stream)) As Boolean
         assert(Not ctor Is Nothing)
-        If array_size(i) < offset + count Then
+        If offset > array_size(i) OrElse
+           count > array_size(i) - offset Then
             Return False
         Else
             Using os As MemoryStream = New MemoryStream()
