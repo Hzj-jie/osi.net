@@ -44,7 +44,9 @@ Public NotInheritable Class url_query
                     k = ss(i)
                     v = Nothing
                 End If
-                assert(Not k.null_or_empty())
+                If k.null_or_empty() Then
+                    Return False
+                End If
                 k = HttpUtility.UrlDecode(k, e)
                 result(k).emplace_back(v)
             End If

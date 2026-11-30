@@ -80,6 +80,7 @@
       <DesignTimeSharedInput>True</DesignTimeSharedInput>
     </Compile>
     <Compile Include="url_path_test.vb" />
+    <Compile Include="url_query_test.vb" />
     <Compile Include="web_extension_test.vb" />
   </ItemGroup>
   <ItemGroup>
