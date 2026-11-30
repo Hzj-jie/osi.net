@@ -25,7 +25,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             ' the scope where the struct_t instance is being defined.
             type = normalized_type.parameter_type_of(type).full_type()
             Dim sub_type As struct_def = Nothing
-            If Not s.find(type, sub_type) Then
+            If Not scope(Of T).current().structs().resolve(type, Nothing, sub_type) Then
                 d.with_primitive(type, name)
                 Return True
             End If

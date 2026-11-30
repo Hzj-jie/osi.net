@@ -137,6 +137,7 @@
     <Compile Include="dotnet\dotnet_test_data.vb" />
     <Compile Include="dotnet\source_executor_test.vb" />
     <Compile Include="executor.ext.vb" />
+    <Compile Include="scope_struct_test.vb" />
     <Compile Include="logic\caller_test.vb" />
     <Compile Include="logic\condition_test.vb" />
     <Compile Include="logic\executor_case.vb" />
