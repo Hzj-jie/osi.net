@@ -276,3 +276,41 @@ Public NotInheritable Class module_handles_test
         response_count = New atomic_int()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class module_handle_factory_test
+    Private Shared Function handle_ping(ByVal ctx As server.context, ByRef ec As event_comb) As Boolean
+        ec = ctx.respond("pong")
+        Return True
+    End Function
+
+    <test>
+    Private Shared Sub new_factory_returns_attached_module_handle()
+        Dim port As UInt16 = rnd_port()
+        Dim s As New server(New server.configuration() With {.ls = New link_status(seconds_to_milliseconds(15))})
+        Dim h As module_handle = module_handle.[New](s)
+        assertion.is_not_null(h)
+        assertion.is_true(h.add("osi.tests.service.http.module_handle_factory_test",
+                                default_str,
+                                binding_flags.static_private_method,
+                                "handle_ping"))
+        assertion.equal(h.module_count(), CUInt(1))
+        If assertion.is_true(s.add_port(port)) AndAlso
+           assertion.is_true(s.start()) Then
+            Try
+                Dim resp As New client.string_response()
+                assertion.is_true(async_sync(request_builder.[New]().
+                                                 with_url(generate_url("localhost", port, "/ping")).
+                                                 request(resp)))
+                assertion.equal(resp.status(), Net.HttpStatusCode.OK)
+                assertion.equal(resp.result(), "pong")
+            Finally
+                s.stop(CUInt(seconds_to_milliseconds(30)))
+            End Try
+            assertion.equal(s.connection_count(), 0)
+        End If
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

@@ -25,8 +25,8 @@ Partial Public NotInheritable Class module_handle
         attach(server)
     End Sub
 
-    Public Shared Function [New](ByVal server As server) As http_listener_context_handle
-        Return New http_listener_context_handle(server)
+    Public Shared Function [New](ByVal server As server) As module_handle
+        Return New module_handle(server)
     End Function
 
     Public Sub attach(ByVal server As server)
