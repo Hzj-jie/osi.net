@@ -137,6 +137,7 @@ Partial Public NotInheritable Class big_uint
         End If
         assert((l Mod byte_count_in_uint32) = 0)
         v.resize(l \ byte_count_in_uint32)
+        v.set(v.size() - uint32_1, uint32_0)
         arrays.memcpy(v.data(), a, a.array_size())
         remove_extra_blank()
     End Sub

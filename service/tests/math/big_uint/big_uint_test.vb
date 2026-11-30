@@ -332,6 +332,29 @@ Public NotInheritable Class big_uint_cast_test
         assertion.equal(i4, New big_int(0))
     End Sub
 
+    <test>
+    Private Shared Sub replace_by_bytes_clears_last_limb()
+        Dim check As Action(Of big_uint, Byte(), UInt64) =
+            Sub(ByVal initial As big_uint, ByVal bytes() As Byte, ByVal expected As UInt64)
+                Dim x As big_uint = initial.CloneT()
+                x.replace_by(bytes)
+                assertion.equal(x, New big_uint(expected))
+            End Sub
+
+        Dim single_limb As New big_uint(&H12345678UI)
+        Dim multi_limb As New big_uint(&H123456789ABCDEF0UL)
+
+        For Each initial As big_uint In {single_limb, multi_limb}
+            check(initial, {&H0}, 0UL)
+            check(initial, {&H1}, &H1UL)
+            check(initial, {&H1, &H2}, &H201UL)
+            check(initial, {&H1, &H2, &H3}, &H30201UL)
+            check(initial, {&H1, &H2, &H3, &H4, &H5}, &H504030201UL)
+            check(initial, {&H1, &H2, &H3, &H4, &H5, &H6}, &H60504030201UL)
+            check(initial, {&H1, &H2, &H3, &H4, &H5, &H6, &H7}, &H7060504030201UL)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
