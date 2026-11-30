@@ -31,7 +31,7 @@ Public NotInheritable Class qless_runner_synchronize_invoke
     End Sub
 
     Protected Overrides Function synchronously() As Boolean
-        Return qless_runner.current_thread_is_managed()
+        Return r.running_in_current_thread()
     End Function
 End Class
 'finish slimqless2_runner_synchronize_invoke.vbp --------

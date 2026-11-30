@@ -67,8 +67,34 @@ Public Class ##TYPE##_synchronize_invoke_test
         Return True
     End Function
 
+    Private Shared Function invoke_cross_runner_asynchronously_case() As Boolean
+        Dim r1 As New ##TYPE##()
+        Dim r2 As New ##TYPE##()
+        Dim s2 As New ##TYPE##_synchronize_invoke(r2)
+        Dim expected As New Object()
+        assert(r1.push(Sub()
+                           Dim ran_on_r2 As Boolean = False
+                           Dim exec As Func(Of Object) = Function() As Object
+                                                             ran_on_r2 = r2.running_in_current_thread()
+                                                             assertion.is_false(r1.running_in_current_thread())
+                                                             Return expected
+                                                         End Function
+                           Dim ar As IAsyncResult = s2.BeginInvoke(exec, Nothing)
+                           If assertion.is_not_null(ar) Then
+                               assertion.is_false(ar.CompletedSynchronously())
+                               assertion.reference_equal(s2.EndInvoke(ar), expected)
+                           End If
+                           assertion.is_true(ran_on_r2)
+                           r1.stop()
+                       End Sub))
+        r1.join()
+        assert(r2.stop())
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return invoke_asynchronously_case() AndAlso
-               invoke_synchronously_case()
+               invoke_synchronously_case() AndAlso
+               invoke_cross_runner_asynchronously_case()
     End Function
 End Class
