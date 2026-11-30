@@ -210,10 +210,6 @@ Partial Public NotInheritable Class onebound(Of K)
                                        End Function))
         End Function
 
-        Public Function flat_to_str() As String
-            Return json_serializer.to_str(flat_map().collect_to(Of vector(Of const_pair(Of K, K)))())
-        End Function
-
         Public Function map(Of R)(ByVal f As Func(Of K, R)) As onebound(Of R).model
             assert(Not f Is Nothing)
             Return New onebound(Of R).model(m.stream().
