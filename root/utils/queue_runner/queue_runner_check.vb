@@ -30,10 +30,10 @@ Partial Public NotInheritable Class queue_runner
         ElseIf c Is Nothing Then
             Return False
         Else
-            Dim till As Int64 = nowadays.milliseconds() + timeout_ms
+            Dim start_ms As Int64 = nowadays.milliseconds()
             Return check(Function() As Boolean
                              Return c() OrElse
-                                    (nowadays.milliseconds() >= till)
+                                    (nowadays.milliseconds() - start_ms >= timeout_ms)
                          End Function,
                          cb,
                          f)
