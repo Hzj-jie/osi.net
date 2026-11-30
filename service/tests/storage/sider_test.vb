@@ -34,15 +34,24 @@ Public Class sider_test
         End Sub
 
         Protected Overrides Function create_istrkeyvt(ByVal p As ref(Of istrkeyvt)) As event_comb
-            Return sync_async(Function() As Boolean
-                                  Dim r As istrkeyvt_questioner = Nothing
-                                  Dim v As New var(Console.ReadLine())
-                                  Return constructor.resolve(v, r) AndAlso
-                                         assertion.is_not_null(r) AndAlso
-                                         eva(p, r) AndAlso
-                                         If(strsame(v("herald"), "tcp"), waitfor(milliseconds_to_seconds(5)), True)
-                                  ' wait for TCP connections to be generated
-                              End Function)
+            Return New event_comb(Function() As Boolean
+                                      Dim r As istrkeyvt_questioner = Nothing
+                                      Dim v As New var(Console.ReadLine())
+                                      If Not constructor.resolve(v, r) OrElse
+                                         Not assertion.is_not_null(r) OrElse
+                                         Not eva(p, r) Then
+                                          Return False
+                                      End If
+                                      If strsame(v("herald"), "tcp") Then
+                                          ' wait for TCP connections to be generated
+                                          Return waitfor(seconds_to_milliseconds(5)) AndAlso
+                                                 goto_next()
+                                      End If
+                                      Return goto_end()
+                                  End Function,
+                                  Function() As Boolean
+                                      Return goto_end()
+                                  End Function)
         End Function
     End Class
 End Class
