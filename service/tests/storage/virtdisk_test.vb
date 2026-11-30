@@ -88,6 +88,35 @@ Public NotInheritable Class virtdisk_bounds_test
         vd.Dispose()
     End Sub
 
+    <test>
+    Private Shared Sub concurrent_close_with_write_fill_drop_does_not_throw_or_leak_lock()
+        Dim data(4095) As Byte
+        For iter As Int32 = 0 To 63
+            Dim vd As virtdisk = virtdisk.memory_virtdisk()
+            assertion.is_true(async_sync(vd.write(uint64_0, CUInt(data.Length), data)))
+            Dim ec_write As event_comb = vd.write(CUInt(1024), CUInt(data.Length), data)
+            Dim ec_fill As event_comb = vd.fill(CUInt(8192))
+            Dim ec_drop As event_comb = vd.drop(CUInt(512))
+            assert_begin(ec_write)
+            assert_begin(ec_fill)
+            assert_begin(ec_drop)
+            vd.close()
+            assertion.is_true(sleep_wait_until(Function() ec_write.end_result_raw().notunknown() AndAlso
+                                                          ec_fill.end_result_raw().notunknown() AndAlso
+                                                          ec_drop.end_result_raw().notunknown(),
+                                               1,
+                                               seconds_to_milliseconds(5)))
+
+            Dim ec_after As event_comb = vd.clear()
+            assert_begin(ec_after)
+            assertion.is_true(sleep_wait_until(Function() ec_after.end_result_raw().notunknown(),
+                                               1,
+                                               seconds_to_milliseconds(5)))
+            assertion.is_false(ec_after.end_result())
+            vd.Dispose()
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

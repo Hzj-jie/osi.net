@@ -106,6 +106,8 @@ Partial Public Class virtdisk
             'do not support windows 98 or earlier, so use fill function before
             raise_error(error_type.warning, "failed to set position of the stream, ex ", ex.details())
             Return False
+        Catch ex As ObjectDisposedException
+            Return False
         Catch
             'other exception should be caught by valid check
             Return assert(False)
@@ -128,17 +130,29 @@ Partial Public Class virtdisk
                stream().CanSeek()
     End Function
 
+    Private Function try_stream_length(ByRef o As UInt64) As Boolean
+        If Not valid() Then
+            Return False
+        End If
+        Try
+            Dim r As Int64 = stream().Length()
+            If r < 0 Then
+                Return False
+            End If
+            o = CULng(r)
+            Return True
+        Catch ex As ObjectDisposedException
+            Return False
+        End Try
+    End Function
+
     ' Return 0 if this instance is not valid.
     Public Function size() As UInt64
-        If Not valid() Then
-            Return 0
+        Dim r As UInt64 = 0
+        If try_stream_length(r) Then
+            Return r
         End If
-        Dim r As Int64 = stream().Length()
-        If r < 0 Then
-            Return 0
-        Else
-            Return CULng(r)
-        End If
+        Return 0
     End Function
 
     Public Function read(ByVal start As UInt64,
@@ -239,19 +253,18 @@ Partial Public Class virtdisk
         If valid() Then
             Try
                 stream().SetLength(CLng(l))
+                If stream().Length() = CLng(l) Then
+                    Return True
+                End If
             Catch ex As Exception
                 raise_error(error_type.warning,
                             "failed to set the length of virtdisk to ", l, ", ex ",
                             ex.Message())
                 Return False
             End Try
-            If stream().Length() = l Then
-                Return True
-            Else
-                raise_error(error_type.warning,
-                            "failed to set the length of virtdisk to ", l, ", undefined error")
-                Return False
-            End If
+            raise_error(error_type.warning,
+                        "failed to set the length of virtdisk to ", l, ", undefined error")
+            Return False
         Else
             Return False
         End If
@@ -265,7 +278,8 @@ Partial Public Class virtdisk
     End Function
 
     Private Function unlocked_fill(ByVal l As UInt64) As Boolean
-        Return valid() AndAlso (stream().Length() >= l OrElse len(l))
+        Dim cur As UInt64 = 0
+        Return try_stream_length(cur) AndAlso (cur >= l OrElse len(l))
     End Function
 
     'drop the following data after l as the position, so l is the new length of the stream
@@ -277,7 +291,8 @@ Partial Public Class virtdisk
     End Function
 
     Private Function unlocked_drop(ByVal l As UInt64) As Boolean
-        Return valid() AndAlso (stream().Length() >= l AndAlso len(l))
+        Dim cur As UInt64 = 0
+        Return try_stream_length(cur) AndAlso (cur >= l AndAlso len(l))
     End Function
 
     ' clear entire virtdisk, i.e. drop(0)
@@ -292,14 +307,19 @@ Partial Public Class virtdisk
     End Function
 
     Private Function unlocked_shrink_to_fit() As Boolean
-        If Not valid() Then
+        Dim cur As UInt64 = 0
+        If Not try_stream_length(cur) Then
             Return False
         End If
         Dim ms As MemoryStream = Nothing
         If direct_cast(stream(), ms) Then
-            assert(ms.Length() <= max_int32)
-            ms.Capacity() = CInt(ms.Length())
-            Return True
+            assert(cur <= max_int32)
+            Try
+                ms.Capacity() = CInt(cur)
+                Return True
+            Catch ex As ObjectDisposedException
+                Return False
+            End Try
         End If
         Return False
     End Function
