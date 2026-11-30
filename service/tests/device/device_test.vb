@@ -1,6 +1,9 @@
 
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.utt
 Imports osi.service.device
 
@@ -201,6 +204,100 @@ Public NotInheritable Class device_manager_erase_test
         Finally
             device_pool_manager(Of base_item).retire(key)
         End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<attributes.test>
+Public NotInheritable Class device_exporter_exported_count_test
+    Private NotInheritable Class item
+    End Class
+
+    <attributes.test>
+    Private Shared Sub manual_exporter_rejected_inject_closes_and_does_not_increment_exported()
+        Dim m As New manual_device_exporter(Of item)()
+        Dim d1 As idevice(Of item) = (New item()).make_device()
+        assertion.is_false(m.inject(d1))
+        assertion.is_true(d1.closed())
+        assertion.equal(m.exported(), uint32_0)
+
+        AddHandler m.new_device_exported, Sub(d As idevice(Of item), ByRef export_result As Boolean)
+                                              export_result = False
+                                          End Sub
+        Dim d2 As idevice(Of item) = (New item()).make_device()
+        assertion.is_false(m.inject(d2))
+        assertion.is_true(d2.closed())
+        assertion.equal(m.exported(), uint32_0)
+
+        Dim m2 As New manual_device_exporter(Of item)()
+        AddHandler m2.new_device_exported, Sub(d As idevice(Of item), ByRef export_result As Boolean)
+                                               export_result = True
+                                           End Sub
+        Dim d3 As idevice(Of item) = (New item()).make_device()
+        assertion.is_true(m2.inject(d3))
+        assertion.is_false(d3.closed())
+        assertion.equal(m2.exported(), uint32_1)
+        d3.close()
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub auto_exporter_retries_after_rejected_exports()
+        Dim creator As idevice_creator(Of item) =
+            delegate_device_creator.[New](Function() As item
+                                              Return New item()
+                                          End Function)
+        Dim e As auto_device_exporter(Of item) =
+            auto_device_exporter.[New](creator,
+                                       check_interval_ms:=10,
+                                       failure_wait_ms:=10,
+                                       max_concurrent_generations:=1)
+        Dim attempts As New atomic_int()
+        Dim accepted As New atomic_int()
+        Dim rejected As New qless2(Of idevice(Of item))()
+        Dim accepted_devs As New qless2(Of idevice(Of item))()
+        AddHandler e.new_device_exported, Sub(d As idevice(Of item), ByRef export_result As Boolean)
+                                              If attempts.increment() <= 2 Then
+                                                  rejected.emplace(d)
+                                                  export_result = False
+                                              Else
+                                                  accepted_devs.emplace(d)
+                                                  accepted.increment()
+                                                  export_result = True
+                                              End If
+                                          End Sub
+        assertion.is_true(e.start())
+        Try
+            e.require(CUInt(2))
+            Dim deadline As Int64 = nowadays.milliseconds() + seconds_to_milliseconds(5)
+            While e.exported() < CUInt(2) AndAlso nowadays.milliseconds() < deadline
+                Thread.Yield()
+            End While
+        Finally
+            assertion.is_true(e.stop())
+            e.wait_for_stop()
+        End Try
+
+        assertion.equal(+attempts, 4)
+        assertion.equal(+accepted, 2)
+        assertion.equal(e.exported(), CUInt(2))
+
+        Dim dev As idevice(Of item) = Nothing
+        Dim rejected_count As Int32 = 0
+        While rejected.pop(dev)
+            assertion.is_true(dev.closed())
+            rejected_count += 1
+        End While
+        assertion.equal(rejected_count, 2)
+
+        Dim accepted_count As Int32 = 0
+        While accepted_devs.pop(dev)
+            assertion.is_false(dev.closed())
+            dev.close()
+            accepted_count += 1
+        End While
+        assertion.equal(accepted_count, 2)
     End Sub
 
     Private Sub New()
