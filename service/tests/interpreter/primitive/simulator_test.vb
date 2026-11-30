@@ -169,6 +169,19 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function int_overflow_case() As Boolean
+            Dim sim As New simulator()
+            assertion.is_true(sim.import(strcat("push", Environment.NewLine,
+                                                "push", Environment.NewLine,
+                                                "push", Environment.NewLine,
+                                                "cpc abs0 a0000000001", Environment.NewLine,
+                                                "int abs0 abs1 abs2")))
+            sim.execute()
+            assertion.is_true(sim.halt())
+            assertion.equal(sim.halt_error(), executor.error_type.undefined_interrupt)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
@@ -177,7 +190,8 @@ Namespace primitive
                    instruction_ref_overflow_case() AndAlso
                    self_mov_case() AndAlso
                    heap_pointer_overflow_case() AndAlso
-                   jmpr_overflow_case()
+                   jmpr_overflow_case() AndAlso
+                   int_overflow_case()
         End Function
     End Class
 End Namespace

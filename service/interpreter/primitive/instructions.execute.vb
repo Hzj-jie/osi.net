@@ -296,7 +296,13 @@ Namespace primitive
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 assert(Not imi Is Nothing)
-                p2(imi).set(imi.interrupts().invoke(imi.access_as_uint32(d0), +p1(imi)))
+                Dim id As UInt32 = imi.access_as_uint32(d0)
+                If imi.carry_over() Then
+                    executor_stop_error.throw(executor.error_type.undefined_interrupt)
+                    assert(False)
+                    Return
+                End If
+                p2(imi).set(imi.interrupts().invoke(id, +p1(imi)))
             End Sub
         End Class
 
