@@ -70,6 +70,44 @@ Public NotInheritable Class json_serializer_test
         assertion.equal(json_serializer.to_str(DirectCast(Nothing, map(Of String, Int32))), "{}")
     End Sub
 
+    Private NotInheritable Class registered_struct_class
+        Public ReadOnly a As String
+        Public ReadOnly b As Int32
+        Public ReadOnly c As Boolean
+
+        Shared Sub New()
+            struct(Of registered_struct_class).register()
+        End Sub
+
+        Public Sub New(ByVal a As String, ByVal b As Int32, ByVal c As Boolean)
+            Me.a = a
+            Me.b = b
+            Me.c = c
+        End Sub
+    End Class
+
+    Private Structure registered_struct_value
+        Public ReadOnly x As Int32
+        Public ReadOnly y As String
+
+        Shared Sub New()
+            struct(Of registered_struct_value).register()
+        End Sub
+
+        Public Sub New(ByVal x As Int32, ByVal y As String)
+            Me.x = x
+            Me.y = y
+        End Sub
+    End Structure
+
+    <test>
+    Private Shared Sub registered_struct_includes_field_names()
+        assertion.equal(json_serializer.to_str(New registered_struct_class("hello", 42, True)),
+                        "{""a"":""hello"",""b"":42,""c"":True}")
+        assertion.equal(json_serializer.to_str(New registered_struct_value(7, "ok")),
+                        "{""x"":7,""y"":""ok""}")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
