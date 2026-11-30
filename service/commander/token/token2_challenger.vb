@@ -7,17 +7,8 @@ Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utils
-Imports osi.service.secure
 
 Public NotInheritable Class token2_challenger
-    Public Shared Function [New](Of COLLECTION, CONNECTION) _
-                            (ByVal info As token_info(Of COLLECTION, CONNECTION),
-                             ByVal p As COLLECTION,
-                             ByVal c As CONNECTION,
-                             ByVal s As signer) As token2_challenger(Of COLLECTION, CONNECTION)
-        Return New token2_challenger(Of COLLECTION, CONNECTION)(info, p, c, s)
-    End Function
-
     Public Shared Function [New](Of COLLECTION, CONNECTION) _
                                 (ByVal info As token_info(Of COLLECTION, CONNECTION),
                                  ByVal p As COLLECTION,
@@ -32,19 +23,8 @@ End Class
 Public NotInheritable Class token2_challenger(Of COLLECTION, CONNECTION)
     Inherits itoken_challenger(Of COLLECTION, CONNECTION)
 
-    Private ReadOnly s As signer
-
     Public Sub New(ByVal info As token_info(Of COLLECTION, CONNECTION), ByVal p As COLLECTION, ByVal c As CONNECTION)
-        Me.New(info, p, c, constants.default_signer)
-    End Sub
-
-    Public Sub New(ByVal info As token_info(Of COLLECTION, CONNECTION),
-                   ByVal p As COLLECTION,
-                   ByVal c As CONNECTION,
-                   ByVal s As signer)
         MyBase.New(info, p, c)
-        assert(Not s Is Nothing)
-        Me.s = s
     End Sub
 
     Protected Overrides Function question(ByVal h As herald, ByVal accepted As ref(Of Boolean)) As event_comb

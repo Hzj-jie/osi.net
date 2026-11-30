@@ -1,7 +1,6 @@
 
 Imports osi.root.constants
 Imports osi.root.connector
-Imports osi.service.secure
 
 Namespace constants
     Public Module _constants
@@ -24,7 +23,6 @@ Namespace constants
         Public ReadOnly token1_prefix_len As UInt32 = array_size(token1_prefix)
         Public ReadOnly token2_prefix() As Byte = str_bytes("token2")
         Public ReadOnly token2_prefix_len As UInt32 = array_size(token2_prefix)
-        Public ReadOnly default_signer As signer = sign.md5_merge_hasher.ring
     End Module
 
     Public Enum action As SByte
