@@ -55,7 +55,7 @@ Public NotInheritable Class integralor
         For i As Double = s + inc / 2 To e Step inc
             r += inc * f(i)
         Next
-        If ([end] - start) * incremental > 0 Then
+        If [end] > start Then
             Return r
         End If
         Return -r
