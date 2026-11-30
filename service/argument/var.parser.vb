@@ -37,6 +37,7 @@ Partial Public NotInheritable Class var
     'param array for test only
     Public Sub parse(ByVal ParamArray args() As String)
         raw.clear()
+        binded.clear()
         others.clear()
         For i As Int32 = 0 To array_size_i(args) - 1
             parse_one(args(i))
@@ -45,6 +46,7 @@ Partial Public NotInheritable Class var
 
     Public Sub parse(ByVal args As vector(Of pair(Of String, String)))
         raw.clear()
+        binded.clear()
         others.clear()
         If Not args.null_or_empty() Then
             For i As UInt32 = uint32_0 To args.size() - uint32_1
@@ -65,6 +67,7 @@ Partial Public NotInheritable Class var
     Public Sub parse(ByVal i As String)
         If i.null_or_empty() Then
             raw.clear()
+            binded.clear()
             others.clear()
         Else
             parse(i.Split({c.argument_separator}, StringSplitOptions.RemoveEmptyEntries))

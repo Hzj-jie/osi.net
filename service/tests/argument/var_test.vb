@@ -35,6 +35,29 @@ Public Class var_test
     End Sub
 
     <test>
+    Private Shared Sub parse_clears_binded()
+        Dim v As New var("--f=1")
+        assertion.is_true(v.bind("first"))
+        assertion.equal(v("first"), "1")
+
+        v.parse("")
+        assertion.is_false(v.value("first", ""))
+
+        v.parse("--f=1")
+        assertion.is_true(v.bind("first"))
+        assertion.equal(v("first"), "1")
+        v.parse(New vector(Of pair(Of String, String))())
+        assertion.is_false(v.value("first", ""))
+
+        v.parse("--f=1")
+        assertion.is_true(v.bind("first"))
+        assertion.equal(v("first"), "1")
+        v.parse("--other=2")
+        assertion.is_false(v.value("first", ""))
+        assertion.equal(v("other"), "2")
+    End Sub
+
+    <test>
     Private Shared Sub cloneable()
         Dim v As New var("--f=second ~t -case some other values")
         assertion.equal(v("f"), "second")
