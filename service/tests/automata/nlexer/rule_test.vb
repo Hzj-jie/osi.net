@@ -87,7 +87,7 @@ Namespace nlexer
 
             assertions.of(r.match("a")).is_empty()
             assertions.of(r.match("b")).is_empty()
-            assertions.of(r.match("b")).is_empty()
+            assertions.of(r.match("c")).is_empty()
             assertions.of(r.match("d")).has_value(0)
         End Sub
 
