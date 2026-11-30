@@ -46,12 +46,14 @@ Partial Public Class ##BASE_TYPE##
 #End If
     End Sub
 
+#If GENERIC_TYPE Then
     Public Sub modify(ByVal d As void(Of ##TYPE##))
         assert(Not d Is Nothing)
         If Not d Is Nothing Then
             l.locked(Sub() d(p))
         End If
     End Sub
+#End If
 
     Public Function exchange(ByVal value As ##TYPE##) As ##TYPE##
 #If GENERIC_TYPE Then

@@ -65,12 +65,14 @@ Partial Public Class atomic_int64(Of LOCK_T As {islimlock, Structure})
 #End If
     End Sub
 
+#If GENERIC_TYPE Then
     Public Sub modify(ByVal d As void(Of Int64))
         assert(Not d Is Nothing)
         If Not d Is Nothing Then
             l.locked(Sub() d(p))
         End If
     End Sub
+#End If
 
     Public Function exchange(ByVal value As Int64) As Int64
 #If GENERIC_TYPE Then

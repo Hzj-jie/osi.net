@@ -4,7 +4,6 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
-Imports osi.root.delegates
 
 Public NotInheritable Class atomic_ref(Of T)
     Private ReadOnly r As atomic_ref
@@ -25,14 +24,6 @@ Public NotInheritable Class atomic_ref(Of T)
     Public Function [get]() As T
         Return direct_cast(Of T)(r.get())
     End Function
-
-    Public Sub modify(ByVal d As void(Of T))
-        r.modify(Sub(ByRef i As Object)
-                     Dim v As T = direct_cast(Of T)(i)
-                     d(v)
-                     i = v
-                 End Sub)
-    End Sub
 
     Public Function exchange(ByVal value As T) As T
         Dim v As Object = r.exchange(value)
