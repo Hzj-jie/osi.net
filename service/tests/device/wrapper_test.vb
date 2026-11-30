@@ -125,7 +125,7 @@ Public Class wrapper_test
                assertion.is_true(cast(Of T)(i, x)) AndAlso
                assertion.is_not_null(x) AndAlso
                assertion.is_not_null(x.impl()) AndAlso
-               cast(Of T2)(x.impl(), o) AndAlso
+               assertion.is_true(cast(Of T2)(x.impl(), o)) AndAlso
                assertion.is_not_null(o)
     End Function
 
@@ -136,8 +136,8 @@ Public Class wrapper_test
         If assertion.is_true(wrapper.wrap(v, i, o)) Then
             Dim w1 As wrap1 = Nothing
             Dim impl As impl = Nothing
-            If assert_wrapped_by(Of wrap3, wrap1)(o, w1) AndAlso
-               assert_wrapped_by(Of wrap1, impl)(w1, impl) Then
+            If assertion.is_true(assert_wrapped_by(Of wrap3, wrap1)(o, w1)) AndAlso
+               assertion.is_true(assert_wrapped_by(Of wrap1, impl)(w1, impl)) Then
                 assertion.reference_equal(impl, i)
             End If
         End If
@@ -145,7 +145,7 @@ Public Class wrapper_test
     End Function
 
     Private Function typed_wrap_case() As Boolean
-        Dim v As New var(strcat("--", magic_key, "=", magic_value, " ", "--type=", type_def))
+        Dim v As New var(strcat("--", magic_key, "=", magic_value, " ", "--wrapper=", type_def))
         Dim i As int = New impl()
         Dim o As int = Nothing
         If assertion.is_true(wrapper.wrap(v, i, o)) Then
@@ -153,10 +153,10 @@ Public Class wrapper_test
             Dim w4 As wrap4 = Nothing
             Dim w2 As wrap2 = Nothing
             Dim impl As impl = Nothing
-            If assert_wrapped_by(Of wrap3, wrap1)(o, w1) AndAlso
-               assert_wrapped_by(Of wrap1, wrap4)(w1, w4) AndAlso
-               assert_wrapped_by(Of wrap4, wrap2)(w4, w2) AndAlso
-               assert_wrapped_by(Of wrap2, impl)(w2, impl) Then
+            If assertion.is_true(assert_wrapped_by(Of wrap3, wrap1)(o, w1)) AndAlso
+               assertion.is_true(assert_wrapped_by(Of wrap1, wrap4)(w1, w4)) AndAlso
+               assertion.is_true(assert_wrapped_by(Of wrap4, wrap2)(w4, w2)) AndAlso
+               assertion.is_true(assert_wrapped_by(Of wrap2, impl)(w2, impl)) Then
                 assertion.reference_equal(impl, i)
             End If
         End If
