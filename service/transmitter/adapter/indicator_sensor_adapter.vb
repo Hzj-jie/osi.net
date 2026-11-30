@@ -26,10 +26,11 @@ Public Class indicator_sensor_adapter
                                   If i Is Nothing Then
                                       Return False
                                   Else
-                                      If timeout_ms < 0 Then
+                                      Dim now_ms As Int64 = nowadays.milliseconds()
+                                      If timeout_ms < 0 OrElse timeout_ms > max_int64 - now_ms Then
                                           end_ms = max_int64
                                       Else
-                                          end_ms = nowadays.milliseconds() + timeout_ms
+                                          end_ms = now_ms + timeout_ms
                                       End If
                                       pending.renew()
                                       pending_counter = New pending_io_punishment()
@@ -43,13 +44,14 @@ Public Class indicator_sensor_adapter
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      If nowadays.milliseconds() >= end_ms Then
+                                      Dim now_ms As Int64 = nowadays.milliseconds()
+                                      If now_ms >= end_ms Then
                                           Return goto_end()
                                       Else
                                           Dim pending_time_ms As Int64 = 0
                                           If pending_counter.record((+pending),
                                                                     pending_time_ms) Then
-                                              Return waitfor(pending_time_ms) AndAlso
+                                              Return waitfor(min(pending_time_ms, end_ms - now_ms)) AndAlso
                                                      goto_prev()
                                           Else
                                               assert(+pending)

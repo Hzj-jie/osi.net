@@ -67,6 +67,7 @@
     <Compile Include="mock\mock_block.vb" />
     <Compile Include="mock\mock_datagram_dev.vb" />
     <Compile Include="mock\mock_dev_int.vb" />
+    <Compile Include="indicator_sensor_adapter_test.vb" />
     <Compile Include="mock\mock_dev_T.vb" />
     <Compile Include="mock\mock_flow_dev.vb" />
     <Compile Include="mock\mock_stream.vb" />
