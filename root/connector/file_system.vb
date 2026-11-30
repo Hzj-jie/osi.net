@@ -58,7 +58,7 @@ Public Module _file_system
     End Function
 
     <Extension()> Public Sub path_compare(ByVal this As String,
-                                          ByRef that As String,
+                                          ByVal that As String,
                                           ByRef o As path_compare_result)
         Dim ls As Boolean = False
         Dim rs As Boolean = False
