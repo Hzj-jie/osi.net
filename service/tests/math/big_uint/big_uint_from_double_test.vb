@@ -52,6 +52,34 @@ Public NotInheritable Class big_uint_from_double_test
         assertion.equal(b.ToString(), "79228162514264337597838917631")
     End Sub
 
+    <test>
+    Private Shared Sub fractional_less_than_one_and_non_finite()
+        assertion.equal(New big_uint(0.5).ToString(), "0")
+        assertion.equal(New big_uint(0.5D).ToString(), "0")
+        assertion.equal(New big_uint(0.9999999999999999999999999999D).ToString(), "0")
+
+        Dim b As New big_uint(42)
+        assertion.is_false(b.replace_by(Double.NaN))
+        assertion.is_false(b.replace_by(Double.PositiveInfinity))
+        assertion.is_false(b.replace_by(Double.NegativeInfinity))
+        assertion.is_false(b.replace_by(-0.5D))
+        assertion.equal(b.ToString(), "42")
+    End Sub
+
+    <test>
+    Private Shared Sub endian_limb_order_and_zero_trimming()
+        Dim b As New big_uint()
+        assertion.is_true(b.replace_by_big_endian(New UInt32() {0, 1, 2}))
+        assertion.equal(b, New big_uint((CULng(1) << 32) Or CULng(2)))
+        assertion.is_true(b.replace_by_big_endian(New UInt32() {0, 0}))
+        assertion.is_true(b.is_zero())
+
+        assertion.is_true(b.replace_by_little_endian(New UInt32() {2, 1, 0}))
+        assertion.equal(b, New big_uint((CULng(1) << 32) Or CULng(2)))
+        assertion.is_true(b.replace_by_little_endian(New UInt32() {0, 0}))
+        assertion.is_true(b.is_zero())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

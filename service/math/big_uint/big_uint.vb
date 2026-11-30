@@ -146,9 +146,10 @@ Partial Public NotInheritable Class big_uint
             Return False
         End If
         set_zero()
-        For i As Int32 = 0 To array_size_i(d) - 1
+        For i As Int32 = array_size_i(d) - 1 To 0 Step -1
             v.push_back(d(i))
         Next
+        remove_extra_blank()
         Return True
     End Function
 
@@ -157,21 +158,11 @@ Partial Public NotInheritable Class big_uint
             Return False
         End If
         set_zero()
-        For i As Int32 = array_size_i(d) - 1 To 0 Step -1
+        For i As Int32 = 0 To array_size_i(d) - 1
             v.push_back(d(i))
         Next
+        remove_extra_blank()
         Return True
-    End Function
-
-    Private Function replace_by_negative_or_zero(ByVal d As Double) As ternary
-        If d < 0 Then
-            Return ternary.false
-        End If
-        If d = 0 Then
-            set_zero()
-            Return ternary.true
-        End If
-        Return ternary.unknown
     End Function
 
     <MethodImpl(math_debug.aggressive_inlining)>
@@ -180,9 +171,12 @@ Partial Public NotInheritable Class big_uint
     End Function
 
     Public Function replace_by(ByVal d As Double) As Boolean
-        Dim t As ternary = replace_by_negative_or_zero(d)
-        If t.notunknown() Then
-            Return t.true_()
+        If Double.IsNaN(d) OrElse Double.IsInfinity(d) OrElse d < 0 Then
+            Return False
+        End If
+        If d < 1 Then
+            set_zero()
+            Return True
         End If
         Dim v As New vector(Of UInt32)()
         While d >= 1
@@ -190,14 +184,17 @@ Partial Public NotInheritable Class big_uint
             d /= max_uint32_plus_1
             d = System.Math.Truncate(d)
         End While
-        assert(replace_by_big_endian(+v))
+        assert(replace_by_little_endian(+v))
         Return True
     End Function
 
     Public Function replace_by(ByVal d As Decimal) As Boolean
-        Dim t As ternary = replace_by_negative_or_zero(d)
-        If t.notunknown() Then
-            Return t.true_()
+        If d < 0 Then
+            Return False
+        End If
+        If d < 1 Then
+            set_zero()
+            Return True
         End If
         Dim v As New vector(Of UInt32)()
         While d >= 1
@@ -205,7 +202,7 @@ Partial Public NotInheritable Class big_uint
             d /= max_uint32_plus_1
             d = System.Math.Truncate(d)
         End While
-        assert(replace_by_big_endian(+v))
+        assert(replace_by_little_endian(+v))
         Return True
     End Function
 
