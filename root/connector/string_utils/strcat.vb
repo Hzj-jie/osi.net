@@ -16,6 +16,9 @@ Public Module _strcat
                              ByVal count As Int64,
                              ByVal impl As _do_ref_val(Of String, String, String)) As String
         Dim len As Int64 = strlen(src)
+        If len = 0 OrElse count <= 0 Then
+            Return dest
+        End If
         If len > 1 Then
             While count > 0
                 impl(dest, src)
