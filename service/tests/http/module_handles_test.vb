@@ -29,7 +29,7 @@ Public NotInheritable Class module_handles_test
     Private ReadOnly response_count As atomic_int
 
     Private Shared Function create_answer(ByVal path As String) As String
-        Return strcat(question_path, "-answer")
+        Return strcat(path, "-answer")
     End Function
 
     Private NotInheritable Class instance_async_exec_question
