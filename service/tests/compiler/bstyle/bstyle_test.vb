@@ -381,6 +381,41 @@ Public NotInheritable Class bstyle_test
         assertion.equal(Convert.ToInt32(io.output()(1)), 2)
     End Sub
 
+    <test>
+    Private Sub delegate_assignment_heap_and_non_function_rvalues()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "delegate void func();", character.newline,
+                                   "void fa() { putchar(65); }", character.newline,
+                                   "void fb() { putchar(66); }", character.newline,
+                                   "func get_fb() {", character.newline,
+                                   "  func r;", character.newline,
+                                   "  r = fb;", character.newline,
+                                   "  return r;", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  func d1;", character.newline,
+                                   "  func d2;", character.newline,
+                                   "  func ds[2];", character.newline,
+                                   "  d2 = fa;", character.newline,
+                                   "  ds[0] = fa;", character.newline,
+                                   "  ds[1] = d2;", character.newline,
+                                   "  d1 = get_fb();", character.newline,
+                                   "  d1();", character.newline,
+                                   "  d1 = ds[0];", character.newline,
+                                   "  d1();", character.newline,
+                                   "  ds[1] = get_fb();", character.newline,
+                                   "  d1 = ds[1];", character.newline,
+                                   "  d1();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "BAB")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

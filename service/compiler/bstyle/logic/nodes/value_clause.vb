@@ -17,11 +17,13 @@ Partial Public NotInheritable Class bstyle
                                       ByVal value As typed_node,
                                       ByVal struct_copy As Func(Of String, vector(Of String), Boolean),
                                       ByVal primitive_copy As Func(Of String, String, Boolean),
+                                      ByVal address_of As Func(Of String, String, Boolean),
                                       ByVal o As logic_writer) As Boolean
             assert(Not name.null_or_whitespace())
             assert(Not value Is Nothing)
             assert(Not struct_copy Is Nothing)
             assert(Not primitive_copy Is Nothing)
+            assert(Not address_of Is Nothing)
             assert(Not o Is Nothing)
             Dim p As builders.parameter = Nothing
             Dim delegate_definition As New ref(Of function_signature)()
@@ -39,9 +41,8 @@ Partial Public NotInheritable Class bstyle
                     ' Use address-of to copy a function address to the target.
                     ' TODO: Need to use logic_name here.
                     scope.current().call_hierarchy().to(target_function_name)
-                    Return builders.of_address_of(name, target_function_name).to(o)
+                    Return address_of(p.name, target_function_name)
                 End If
-                Return builders.of_copy(name, scope.function_name.of(value)).to(o)
             End If
             If Not code_gen_of(value).build(o) Then
                 Return False
@@ -79,8 +80,14 @@ Partial Public NotInheritable Class bstyle
                                       ByVal value As typed_node,
                                       ByVal struct_copy As Func(Of String, vector(Of String), Boolean),
                                       ByVal primitive_copy As Func(Of String, String, Boolean),
+                                      ByVal address_of As Func(Of String, String, Boolean),
                                       ByVal o As logic_writer) As Boolean
-            Return build(scope.fully_qualified_variable_name.of(name_node), value, struct_copy, primitive_copy, o)
+            Return build(scope.fully_qualified_variable_name.of(name_node),
+                         value,
+                         struct_copy,
+                         primitive_copy,
+                         address_of,
+                         o)
         End Function
 
         Public Shared Function stack_name_build(ByVal name As typed_node,
@@ -96,6 +103,9 @@ Partial Public NotInheritable Class bstyle
                          End Function,
                          Function(ByVal n As String, ByVal r As String) As Boolean
                              Return builders.of_copy(n, r).to(o)
+                         End Function,
+                         Function(ByVal n As String, ByVal t As String) As Boolean
+                             Return builders.of_address_of(n, t).to(o)
                          End Function,
                          o)
         End Function
@@ -121,6 +131,11 @@ Partial Public NotInheritable Class bstyle
                                                     Function(ByVal n2 As String, ByVal r As String) As Boolean
                                                         Return builders.of_copy(
                                                                    variable.name_of(n2, indexstr), r).
+                                                                   to(o)
+                                                    End Function,
+                                                    Function(ByVal n2 As String, ByVal t As String) As Boolean
+                                                        Return builders.of_address_of(
+                                                                   variable.name_of(n2, indexstr), t).
                                                                    to(o)
                                                     End Function,
                                                     o)

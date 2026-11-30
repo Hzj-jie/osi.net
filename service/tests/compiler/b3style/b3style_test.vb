@@ -106,6 +106,46 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "11223344")
     End Sub
 
+    <test>
+    Private Shared Sub delegate_assignment_global_heap_and_rvalues()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "delegate void func();", character.newline,
+                                   "func global_d;", character.newline,
+                                   "void fa() { b2style::std_out(""A""); }", character.newline,
+                                   "void fb() { b2style::std_out(""B""); }", character.newline,
+                                   "func get_fb() {", character.newline,
+                                   "  func r;", character.newline,
+                                   "  r = fb;", character.newline,
+                                   "  return r;", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  global_d = fa;", character.newline,
+                                   "  func d1;", character.newline,
+                                   "  d1 = global_d;", character.newline,
+                                   "  d1();", character.newline,
+                                   "  d1 = get_fb();", character.newline,
+                                   "  d1();", character.newline,
+                                   "  func ds[2];", character.newline,
+                                   "  ds[0] = fa;", character.newline,
+                                   "  ds[1] = d1;", character.newline,
+                                   "  func x;", character.newline,
+                                   "  x = ds[0];", character.newline,
+                                   "  x();", character.newline,
+                                   "  x = ds[1];", character.newline,
+                                   "  x();", character.newline,
+                                   "  global_d = get_fb();", character.newline,
+                                   "  x = global_d;", character.newline,
+                                   "  x();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABABB")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
