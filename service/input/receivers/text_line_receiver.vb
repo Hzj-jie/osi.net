@@ -40,7 +40,9 @@ Public Class text_line_receiver
                 RaiseEvent line(to_line(), ec)
                 Return True
             ElseIf kc = ConsoleKey.Backspace Then
-                q.pop_back()
+                If Not q.empty() Then
+                    q.pop_back()
+                End If
                 Return True
             Else
                 Dim c As Char = character.null
