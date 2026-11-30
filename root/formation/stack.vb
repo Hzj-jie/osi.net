@@ -64,7 +64,7 @@ Public NotInheritable Class stack(Of T)
 
     Public Function CompareTo(ByVal other As stack(Of T)) As Int32 Implements IComparable(Of stack(Of T)).CompareTo
         Dim cmp As Int32 = object_compare(Me, other)
-        If cmp <> 0 Then
+        If cmp <> object_compare_undetermined Then
             Return cmp
         End If
         assert(Not other Is Nothing)

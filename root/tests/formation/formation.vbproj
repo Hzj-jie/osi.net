@@ -95,6 +95,7 @@
     <Compile Include="comparable_type_test.vb" />
     <Compile Include="fixed_queue_test.vb" />
     <Compile Include="fixed_stack_test.vb" />
+    <Compile Include="stack_test.vb" />
     <Compile Include="formation.vb" />
     <Compile Include="heap\heap_case.vb" />
     <Compile Include="heap\heap_perf.vb" />
