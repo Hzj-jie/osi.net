@@ -27,6 +27,10 @@ Public NotInheritable Class singleton_device_pool(Of T)
         assert(Not d Is Nothing)
         Me.d = d
         assert(increase_total_count())
+        AddHandler d.closing, AddressOf zero_total_count
+        If Not d.is_valid() Then
+            zero_total_count()
+        End If
     End Sub
 
     Public Sub New(ByVal d As idevice(Of T))
@@ -51,20 +55,22 @@ Public NotInheritable Class singleton_device_pool(Of T)
             r = d
             Return True
         Else
-            Return False
-        End If
-    End Function
-
-    Protected Overrides Function release_device(ByVal c As idevice(Of T)) As Boolean
-        If object_compare(c, d) = 0 AndAlso d.is_valid() Then
-            Return True
-        Else
             zero_total_count()
             Return False
         End If
     End Function
 
+    Protected Overrides Function release_device(ByVal c As idevice(Of T)) As Boolean
+        If Not d.is_valid() Then
+            zero_total_count()
+            Return False
+        End If
+        Return object_compare(c, d) = 0
+    End Function
+
     Protected Overrides Sub close_devices()
+        RemoveHandler d.closing, AddressOf zero_total_count
         d.close()
+        zero_total_count()
     End Sub
 End Class

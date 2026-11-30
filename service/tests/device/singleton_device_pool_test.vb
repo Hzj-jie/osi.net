@@ -30,12 +30,13 @@ Public Class singleton_device_pool_test
         assertion.equal(p.limited_max_count(), False)
 
         d.close()
+        assertion.equal(p.total_count(), uint32_0)
         For i As Int32 = 0 To 4096 - 1
             Dim v As idevice(Of mock_dev(Of singleton_device_pool_test)) = Nothing
             assertion.is_false(p.get(v))
         Next
-        assertion.equal(p.free_count(), uint32_0)
         assertion.equal(p.total_count(), uint32_0)
+        assertion.equal(p.free_count(), uint32_0)
         assertion.equal(p.limited_max_count(), False)
 
         If attach Then
@@ -74,8 +75,41 @@ Public Class singleton_device_pool_test
         Return True
     End Function
 
+    Private Shared Function total_count_accounting_case() As Boolean
+        mock_dev(Of singleton_device_pool_test).reset()
+        Dim d As idevice(Of mock_dev(Of singleton_device_pool_test)) = mock_dev(Of singleton_device_pool_test).create(True)
+        Dim other As idevice(Of mock_dev(Of singleton_device_pool_test)) = mock_dev(Of singleton_device_pool_test).create(True)
+        Dim p As New singleton_device_pool(Of mock_dev(Of singleton_device_pool_test))(d)
+        assertion.equal(p.total_count(), uint32_1)
+        assertion.is_false(p.release(other))
+        assertion.equal(p.total_count(), uint32_1)
+        assertion.equal(p.free_count(), uint32_1)
+        assertion.is_true(d.is_valid())
+        other.close()
+
+        d.close()
+        assertion.equal(p.total_count(), uint32_0)
+        assertion.equal(p.free_count(), uint32_0)
+        p.close()
+
+        Dim d2 As idevice(Of mock_dev(Of singleton_device_pool_test)) = mock_dev(Of singleton_device_pool_test).create(True)
+        Dim p2 As New singleton_device_pool(Of mock_dev(Of singleton_device_pool_test))(d2)
+        assertion.equal(p2.total_count(), uint32_1)
+        p2.close()
+        assertion.equal(p2.total_count(), uint32_0)
+        assertion.equal(p2.free_count(), uint32_0)
+
+        Dim d3 As idevice(Of mock_dev(Of singleton_device_pool_test)) = mock_dev(Of singleton_device_pool_test).create(True)
+        d3.close()
+        Dim p3 As New singleton_device_pool(Of mock_dev(Of singleton_device_pool_test))(d3)
+        assertion.equal(p3.total_count(), uint32_0)
+        p3.close()
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return run_case(True) AndAlso
-               run_case(False)
+               run_case(False) AndAlso
+               total_count_accounting_case()
     End Function
 End Class
