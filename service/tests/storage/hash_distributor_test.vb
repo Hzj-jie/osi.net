@@ -5,9 +5,11 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.device
 Imports osi.service.storage
 
@@ -62,4 +64,31 @@ Public NotInheritable Class hash_distributor_test
                               Next
                           End Sub)
     End Function
+End Class
+
+<test>
+Public NotInheritable Class hash_distributor_capacity_test
+    <test>
+    Private Shared Sub capacity_saturates_at_max_int64_and_sums_bounded_shards()
+        Dim unbounded As New hash_distributor(
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(memory.ctor(), "u1"),
+                                  pair.emplace_of(memory.ctor(), "u2"))))
+        Dim cap As New ref(Of Int64)()
+        assertion.is_true(async_sync(unbounded.capacity(cap)))
+        assertion.equal(+cap, max_int64)
+        assertion.is_true(async_sync(unbounded.stop()))
+
+        Dim bounded As New hash_distributor(
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(memory.ctor(100), "b1"),
+                                  pair.emplace_of(memory.ctor(250), "b2"))))
+        cap.clear()
+        assertion.is_true(async_sync(bounded.capacity(cap)))
+        assertion.equal(+cap, 350L)
+        assertion.is_true(async_sync(bounded.stop()))
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

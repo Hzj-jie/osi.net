@@ -90,6 +90,8 @@ Public Module _distributor
                               For i As Int32 = 0 To array_size(rs) - 1
                                   If (+rs(i)) < 0 Then
                                       Return npos
+                                  ElseIf (+rs(i)) > max_int64 - r Then
+                                      r = max_int64
                                   Else
                                       r += (+rs(i))
                                   End If
