@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.math
@@ -84,6 +85,41 @@ Public NotInheritable Class big_udec_test
         assertion.equal(s, big_dec.zero())
         s.add(big_dec.one())
         assertion.equal(s, big_dec.one())
+    End Sub
+
+    <test>
+    Private Shared Sub get_hash_code_reduces_fraction()
+        Dim a As big_udec = big_udec.parse("1.5")
+        Dim b As New big_udec(1.5)
+        Dim c As big_udec = big_udec.fraction(6, 4)
+        Dim d As big_udec = big_udec.fraction(9, 6)
+        Dim e As big_udec = big_udec.fraction(3, 2)
+        assertion.equal(a, b)
+        assertion.equal(a.GetHashCode(), b.GetHashCode())
+        assertion.equal(c.GetHashCode(), e.GetHashCode())
+        assertion.equal(d.GetHashCode(), e.GetHashCode())
+
+        Dim um As New unordered_map(Of big_udec, Int32)()
+        um.emplace(big_udec.parse("1.5"), 42)
+        assertion.is_true(um.find(New big_udec(1.5)) <> um.end())
+        assertion.equal(um(New big_udec(1.5)), 42)
+        assertion.is_true(um.find(big_udec.fraction(9, 6)) <> um.end())
+        assertion.equal(um(big_udec.fraction(9, 6)), 42)
+        assertion.is_true(um.find(big_udec.fraction(6, 4)) <> um.end())
+        assertion.equal(um(big_udec.fraction(6, 4)), 42)
+
+        Dim da As big_dec = big_dec.parse("-1.5")
+        Dim db As big_dec = (New big_dec(big_udec.fraction(9, 6))).set_negative()
+        assertion.equal(da, db)
+        assertion.equal(da.GetHashCode(), db.GetHashCode())
+
+        Dim dm As New unordered_map(Of big_dec, Int32)()
+        dm.emplace(big_dec.parse("-1.5"), 7)
+        assertion.is_true(dm.find((New big_dec(big_udec.fraction(9, 6))).set_negative()) <> dm.end())
+        assertion.equal(dm((New big_dec(big_udec.fraction(9, 6))).set_negative()), 7)
+        dm.emplace(big_dec.parse("1.5"), 9)
+        assertion.is_true(dm.find(New big_dec(New big_udec(1.5))) <> dm.end())
+        assertion.equal(dm(New big_dec(New big_udec(1.5))), 9)
     End Sub
 
     Private Sub New()

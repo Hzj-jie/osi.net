@@ -14,7 +14,8 @@ Partial Public NotInheritable Class big_udec
         If is_zero() Then
             Return 0
         End If
-        Return n.GetHashCode() Or d.GetHashCode()
+        reduce_fraction()
+        Return n.GetHashCode() Xor d.GetHashCode()
     End Function
 
     Public Overrides Function ToString() As String
