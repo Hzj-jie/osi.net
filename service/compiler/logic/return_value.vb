@@ -9,8 +9,10 @@ Imports osi.root.formation
 Partial Public NotInheritable Class logic
     ' Shared between callee, caller and return.
     Private NotInheritable Class return_value
-        Public Shared Function define(ByVal name As String, ByVal type As String) As Boolean
-            Return scope.current().variables().define(variable_name(name), type)
+        Public Shared Function define(ByVal name As String,
+                                      ByVal type As String,
+                                      ByVal o As vector(Of String)) As Boolean
+            Return logic._define.forward(variable_name(name), type, o)
         End Function
 
         Public Shared Function export(ByVal name As String,
