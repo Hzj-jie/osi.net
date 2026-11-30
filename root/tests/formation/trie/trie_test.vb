@@ -45,6 +45,19 @@ Public NotInheritable Class trie_unit_test
         assertion.equal(t.find("xyz"), t.end())
     End Sub
 
+    <attributes.test>
+    Private Shared Sub clear_clears_root_empty_key()
+        Dim t As New stringtrie(Of Int32)()
+        assertion.is_true(t.emplace("", 7).second)
+        assertion.is_true((+t.find("")).has_value)
+        assertion.equal((+t.find("")).value, 7)
+
+        t.clear()
+        assertion.is_false((+t.find("")).has_value)
+        assertion.is_true(t.emplace("", 8).second)
+        assertion.equal((+t.find("")).value, 8)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

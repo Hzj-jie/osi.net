@@ -44,6 +44,8 @@ Partial Public Class trie(Of KEY_T, VALUE_T, _CHILD_COUNT As _int64, _KEY_TO_IND
 
         Public Sub clear()
             arrays.clear(child)
+            has_value = False
+            value = Nothing
         End Sub
 
         Public Function first() As KEY_T()
