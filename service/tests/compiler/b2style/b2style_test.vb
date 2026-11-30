@@ -628,6 +628,51 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "012345_done")
     End Sub
 
+    <test>
+    Private Sub heap_element_loop_condition()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "void loop_ref(bool& flag) {", character.newline,
+                                   "  while (flag) {", character.newline,
+                                   "    b2style::std_out(""r"");", character.newline,
+                                   "    flag = false;", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  bool a[4];", character.newline,
+                                   "  a[0] = true;", character.newline,
+                                   "  a[1] = true;", character.newline,
+                                   "  a[2] = true;", character.newline,
+                                   "  a[3] = false;", character.newline,
+                                   "  int i = 0;", character.newline,
+                                   "  while (a[i]) {", character.newline,
+                                   "    b2style::std_out(i);", character.newline,
+                                   "    i++;", character.newline,
+                                   "  }", character.newline,
+                                   "  b2style::std_out(""_"");", character.newline,
+                                   "  int b[4];", character.newline,
+                                   "  b[0] = 3;", character.newline,
+                                   "  b[1] = 2;", character.newline,
+                                   "  b[2] = 0;", character.newline,
+                                   "  b[3] = 1;", character.newline,
+                                   "  for (int j = 0; b[j]; j++) {", character.newline,
+                                   "    b2style::std_out(b[j]);", character.newline,
+                                   "  }", character.newline,
+                                   "  if (a[0]) {", character.newline,
+                                   "    b2style::std_out(""_"");", character.newline,
+                                   "  }", character.newline,
+                                   "  b2style::std_out(b[0]);", character.newline,
+                                   "  bool f = true;", character.newline,
+                                   "  loop_ref(f);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "012_32_3r")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

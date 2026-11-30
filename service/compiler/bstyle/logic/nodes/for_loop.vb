@@ -45,7 +45,10 @@ Partial Public NotInheritable Class bstyle
             End Sub
         End Class
 
-        Private Function condition_value(ByVal n As ref, ByVal o As logic_writer, ByRef condition As String) As Boolean
+        Private Function condition_value(ByVal n As ref,
+                                         ByVal o As logic_writer,
+                                         ByRef condition As String,
+                                         Optional ByRef condition_type As String = Nothing) As Boolean
             If n.second Is Nothing Then
                 If Not builders.of_copy_const(
                            scope.current().value_target().with_temp_target(
@@ -57,13 +60,16 @@ Partial Public NotInheritable Class bstyle
             ElseIf Not code_gen_of(n.second).build(o) Then
                 Return False
             End If
-            Using read_target As read_scoped(Of scope.value_target_t.target).ref(Of String) =
-                    scope.current().value_target().primitive_type()
+            Using read_target As read_scoped(Of scope.value_target_t.target).ref =
+                    scope.current().value_target().value()
+                Dim t As scope.value_target_t.target = Nothing
                 ' TODO: May want to restrict the type of condition.
-                If Not read_target.retrieve(condition) Then
+                If Not read_target.retrieve(t) OrElse t.names.size() <> 1 Then
                     raise_error(error_type.user, "Condition of for-loop cannot be a struct.")
                     Return False
                 End If
+                condition = t.names(0)
+                condition_type = builders.parameter_type.of(t.type).non_ref_type()
                 Return True
             End Using
         End Function
@@ -75,10 +81,26 @@ Partial Public NotInheritable Class bstyle
                        Function() As Boolean
                            Using scope.current().start_scope()
                                Dim ref As New ref(n)
-                               Dim condition As String = Nothing
-                               Return (ref.first Is Nothing OrElse code_gen_of(ref.first).build(o)) AndAlso
-                                      condition_value(ref, o, condition) AndAlso
-                                      builders.of_while_then(
+                               If Not ref.first Is Nothing AndAlso Not code_gen_of(ref.first).build(o) Then
+                                   Return False
+                               End If
+                               Dim raw_condition As String = Nothing
+                               Dim condition_type As String = Nothing
+                               If Not condition_value(ref, o, raw_condition, condition_type) Then
+                                   Return False
+                               End If
+                               Dim condition As String = raw_condition
+                               If Not ref.second Is Nothing Then
+                                   scope.current().value_target().with_temp_target(condition_type, o)
+                                   Using temp_target As read_scoped(Of scope.value_target_t.target).ref(Of String) =
+                                           scope.current().value_target().primitive_type()
+                                       assert(temp_target.retrieve(condition))
+                                   End Using
+                                   If Not builders.of_copy(condition, raw_condition).to(o) Then
+                                       Return False
+                                   End If
+                               End If
+                               Return builders.of_while_then(
                                           condition,
                                           Function() As Boolean
                                               If Not code_gen_of(ref.paragraph).build(o) OrElse

@@ -189,6 +189,45 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "AAAAAdB")
     End Sub
 
+    <test>
+    Private Sub heap_element_loop_condition()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "void inc(int& x) {", character.newline,
+                                   "  int one = 1;", character.newline,
+                                   "  logic ""add x x one"";", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  bool a[4];", character.newline,
+                                   "  a[0] = true;", character.newline,
+                                   "  a[1] = true;", character.newline,
+                                   "  a[2] = true;", character.newline,
+                                   "  a[3] = false;", character.newline,
+                                   "  int i = 0;", character.newline,
+                                   "  while (a[i]) {", character.newline,
+                                   "    putchar(65);", character.newline,
+                                   "    inc(i);", character.newline,
+                                   "  }", character.newline,
+                                   "  int b[4];", character.newline,
+                                   "  b[0] = 2;", character.newline,
+                                   "  b[1] = 1;", character.newline,
+                                   "  b[2] = 0;", character.newline,
+                                   "  b[3] = 5;", character.newline,
+                                   "  for (int j = 0; b[j]; inc(j)) {", character.newline,
+                                   "    putchar(66);", character.newline,
+                                   "  }", character.newline,
+                                   "  if (a[0]) {", character.newline,
+                                   "    putchar(67);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "AAABBC")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
