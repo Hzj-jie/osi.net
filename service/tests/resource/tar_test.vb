@@ -102,6 +102,56 @@ Public NotInheritable Class tar_test
                                 collect_to(Of vector(Of String))())
     End Sub
 
+    <test>
+    Private Shared Sub fs_wrapper_exists_delegates_to_write_fs()
+        Dim v1 As vector(Of String) = vector.of("in_a")
+        Dim v2 As vector(Of String) = vector.of("in_b")
+        Dim read_fs As tar.testing_fs = New tar.testing_fs().with(v1, v2)
+        Dim write_fs As New tar.testing_fs()
+        Dim wrapper As New tar.fs_wrapper(read_fs, write_fs)
+
+        assertion.is_false(wrapper.exists("in_a"))
+        assertion.is_false(wrapper.exists("testing_output_0"))
+
+        assertion.is_true(tar.writer.of_testing(wrapper, 100, v1).append())
+        assertion.is_true(wrapper.exists("testing_output_0"))
+        assertion.is_false(read_fs.exists("testing_output_0"))
+
+        assertion.is_true(tar.writer.of_testing(wrapper, 100, v2).append())
+        assertion.is_true(wrapper.exists("testing_output_1"))
+        assertion.equal(write_fs.list_files().size(), CUInt(2))
+
+        Dim dumped As vector(Of tuple(Of String, MemoryStream)) = tar.reader.of_testing(write_fs).dump()
+        assertion.equal(dumped.stream().
+                               map(Function(ByVal t As tuple(Of String, MemoryStream)) As String
+                                       assertion.equal(read_fs.stream_of(t.first()).content_compare_to(t.second()), 0)
+                                       Return t.first()
+                                   End Function).
+                               collect_to(Of vector(Of String))(),
+                        vector.of("in_a", "in_b"))
+    End Sub
+
+    <test>
+    Private Shared Sub in_mem_writer_and_reader()
+        Dim tmp As String = Path.Combine(Path.GetTempPath(), strcat("tar_in_mem_test_", guid_str(), ".txt"))
+        Try
+            Dim payload() As Byte = str_bytes("tar in_mem payload")
+            File.WriteAllBytes(tmp, payload)
+            Using ms As New MemoryStream()
+                assertion.is_true(tar.writer.in_mem(max_uint32, vector.of(tmp), ms).dump())
+                Dim dumped As vector(Of tuple(Of String, MemoryStream)) = tar.reader.in_mem(ms).dump()
+                If assertion.equal(dumped.size(), uint32_1) Then
+                    assertion.equal(dumped(0).first(), tmp)
+                    assertion.array_equal(dumped(0).second().ToArray(), payload)
+                End If
+            End Using
+        Finally
+            If File.Exists(tmp) Then
+                File.Delete(tmp)
+            End If
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

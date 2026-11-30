@@ -245,7 +245,7 @@ Partial Public NotInheritable Class tar
         End Sub
 
         Public Function exists(ByVal file As String) As Boolean Implements fs.exists
-            Return read_fs.exists(file)
+            Return write_fs.exists(file)
         End Function
 
         Public Function read(ByVal file As String, ByVal o As MemoryStream) As Boolean Implements fs.read
