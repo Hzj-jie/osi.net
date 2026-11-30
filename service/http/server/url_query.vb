@@ -61,6 +61,9 @@ Public NotInheritable Class url_query
             Return False
         End If
         If request.Url().Query().null_or_empty() Then
+            If result Is Nothing Then
+                result = New map(Of String, vector(Of String))()
+            End If
             Return True
         End If
         Return parse(strmid(request.Url().Query(), strlen(constants.uri.query_mark)), result, e)
