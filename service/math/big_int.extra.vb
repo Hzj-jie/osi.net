@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 
 Partial Public NotInheritable Class big_int
@@ -63,6 +64,12 @@ Partial Public NotInheritable Class big_int
     End Function
 
     Public Function as_int32(ByRef overflow As Boolean) As Int32
+        If negative() Then
+            Dim u As UInt32 = d.as_uint32(overflow)
+            If Not overflow AndAlso u = CUInt(max_int32) + uint32_1 Then
+                Return min_int32
+            End If
+        End If
         Dim v As Int32 = d.as_int32(overflow)
         Return If(negative(), -v, v)
     End Function

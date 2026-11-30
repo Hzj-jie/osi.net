@@ -136,6 +136,39 @@ Public NotInheritable Class big_int_other_tests
         assertion.equal(a Mod b, New big_int(1).multiply(New big_uint(max_uint32)))
     End Sub
 
+    <test>
+    Private Shared Sub as_int32_boundaries()
+        Dim overflow As Boolean = False
+
+        Dim min_i32 As New big_int(min_int32)
+        assertion.equal(min_i32.as_int32(overflow), min_int32)
+        assertion.is_false(overflow)
+
+        Dim below_min As big_int = New big_int(min_int32) - New big_int(1)
+        below_min.as_int32(overflow)
+        assertion.is_true(overflow)
+
+        Dim min_plus_one As New big_int(min_int32 + 1)
+        assertion.equal(min_plus_one.as_int32(overflow), min_int32 + 1)
+        assertion.is_false(overflow)
+
+        Dim zero_val As New big_int(0)
+        assertion.equal(zero_val.as_int32(overflow), 0)
+        assertion.is_false(overflow)
+
+        Dim max_i32 As New big_int(max_int32)
+        assertion.equal(max_i32.as_int32(overflow), max_int32)
+        assertion.is_false(overflow)
+
+        Dim above_max As big_int = New big_int(max_int32) + New big_int(1)
+        above_max.as_int32(overflow)
+        assertion.is_true(overflow)
+
+        Dim large_neg As New big_int(min_int64)
+        large_neg.as_int32(overflow)
+        assertion.is_true(overflow)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
