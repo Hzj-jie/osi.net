@@ -55,6 +55,7 @@
     <Import Include="System" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="affinity_test.vb" />
     <Compile Include="binding_flags_test.vb" />
     <Compile Include="cancellation_controller_test.vb" />
     <Compile Include="chmod_test.vb" />
