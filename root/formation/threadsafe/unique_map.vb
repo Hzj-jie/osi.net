@@ -69,7 +69,9 @@ Public MustInherit Class unique_map(Of KEY_T As IComparable(Of KEY_T), STORE_T, 
         writer_locked(AddressOf m.clear)
     End Sub
 
-    Private Function unlocked_erase(ByVal key As KEY_T, ByRef v As VALUE_T) As Boolean
+    Private Function unlocked_erase(ByVal key As KEY_T,
+                                    ByVal predicate As Func(Of VALUE_T, Boolean),
+                                    ByRef v As VALUE_T) As Boolean
         If key Is Nothing Then
             Return False
         End If
@@ -77,15 +79,35 @@ Public MustInherit Class unique_map(Of KEY_T As IComparable(Of KEY_T), STORE_T, 
         If it = m.end() Then
             Return False
         End If
-        Dim r As Boolean = store_value((+it).second, v)
+        If Not store_value((+it).second, v) Then
+            m.erase(it)
+            Return False
+        End If
+        If Not predicate Is Nothing AndAlso Not predicate(v) Then
+            Return False
+        End If
         m.erase(it)
-        Return r
+        Return True
     End Function
 
     Public Function [erase](ByVal key As KEY_T, Optional ByRef v As VALUE_T = Nothing) As Boolean
         Dim t As VALUE_T = Nothing
         If writer_locked(Function() As Boolean
-                             Return unlocked_erase(key, t)
+                             Return unlocked_erase(key, Nothing, t)
+                         End Function) Then
+            v = t
+            Return True
+        End If
+        Return False
+    End Function
+
+    Public Function erase_if(ByVal key As KEY_T,
+                             ByVal predicate As Func(Of VALUE_T, Boolean),
+                             Optional ByRef v As VALUE_T = Nothing) As Boolean
+        assert(Not predicate Is Nothing)
+        Dim t As VALUE_T = Nothing
+        If writer_locked(Function() As Boolean
+                             Return unlocked_erase(key, predicate, t)
                          End Function) Then
             v = t
             Return True
@@ -105,7 +127,7 @@ Public MustInherit Class unique_map(Of KEY_T As IComparable(Of KEY_T), STORE_T, 
                                  Dim r As UInt32 = 0
                                  For i As UInt32 = uint32_0 To keys.size() - uint32_1
                                      Dim v As VALUE_T = Nothing
-                                     If unlocked_erase(keys(i), v) Then
+                                     If unlocked_erase(keys(i), Nothing, v) Then
                                          If Not vs Is Nothing Then
                                              vs.emplace_back(v)
                                          End If

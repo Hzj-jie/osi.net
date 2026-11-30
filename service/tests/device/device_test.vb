@@ -1,4 +1,5 @@
 
+Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.utt
 Imports osi.service.device
@@ -106,4 +107,44 @@ Public Class device_test
                unattach_case() AndAlso
                unattach_case2()
     End Function
+End Class
+
+<attributes.test>
+Public NotInheritable Class device_manager_erase_test
+    Private Class base_item
+    End Class
+
+    Private NotInheritable Class sub_a
+        Inherits base_item
+    End Class
+
+    Private NotInheritable Class sub_b
+        Inherits base_item
+    End Class
+
+    <attributes.test>
+    Private Shared Sub typed_erase_keeps_entry_on_type_mismatch()
+        Dim key As String = guid_str()
+        Dim a As New sub_a()
+        assertion.is_true(manager(Of base_item).register(key, a))
+        Try
+            Dim wrong As sub_b = Nothing
+            assertion.is_false(manager(Of base_item).erase(Of sub_b)(key, wrong))
+            assertion.is_null(wrong)
+
+            Dim cur As base_item = Nothing
+            assertion.is_true(manager(Of base_item).get(key, cur))
+            assertion.reference_equal(cur, a)
+
+            Dim matched As sub_a = Nothing
+            assertion.is_true(manager(Of base_item).erase(Of sub_a)(key, matched))
+            assertion.reference_equal(matched, a)
+            assertion.is_false(manager(Of base_item).get(key, cur))
+        Finally
+            manager(Of base_item).erase(key)
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

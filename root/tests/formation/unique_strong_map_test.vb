@@ -132,3 +132,30 @@ Public Class unique_strong_map_test
         End Sub
     End Class
 End Class
+
+<attributes.test>
+Public NotInheritable Class unique_strong_map_erase_if_test
+    <attributes.test>
+    Private Shared Sub erase_if_keeps_entry_when_predicate_fails()
+        Dim m As New unique_strong_map(Of String, Int32)()
+        assertion.is_true(m.set("k", 42))
+
+        Dim v As Int32 = -1
+        assertion.is_false(m.erase_if("k", Function(ByVal x As Int32) x = 0, v))
+        assertion.equal(v, -1)
+
+        Dim cur As Int32 = 0
+        assertion.is_true(m.get("k", cur))
+        assertion.equal(cur, 42)
+
+        assertion.is_false(m.erase_if("missing", Function(ByVal x As Int32) True, v))
+        assertion.is_false(m.erase_if(Nothing, Function(ByVal x As Int32) True, v))
+
+        assertion.is_true(m.erase_if("k", Function(ByVal x As Int32) x = 42, v))
+        assertion.equal(v, 42)
+        assertion.is_false(m.exist("k"))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

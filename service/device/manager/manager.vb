@@ -54,9 +54,18 @@ Public Class manager(Of T)
     End Function
 
     Public Shared Function [erase](Of OT As T)(ByVal key As String, ByRef o As OT) As Boolean
-        Dim p As T = Nothing
-        Return [erase](key, p) AndAlso
-               cast(p, o)
+        If key.null_or_empty() Then
+            Return False
+        End If
+        Dim r As OT = Nothing
+        If Not m.erase_if(key,
+                          Function(ByVal x As T) As Boolean
+                              Return cast(x, r)
+                          End Function) Then
+            Return False
+        End If
+        o = r
+        Return True
     End Function
 
     Public Shared Function register(ByVal key As String, ByVal p As T) As Boolean
