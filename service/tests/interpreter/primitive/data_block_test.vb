@@ -5,6 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.interpreter.primitive
@@ -26,6 +27,17 @@ Namespace primitive
             p = uint32_2
             assertion.is_false(d.import(truncated_bytes, p))
             assertion.equal(p, uint32_2)
+        End Sub
+
+        <test>
+        Private Shared Sub rejects_empty_and_null_string_tokens()
+            Dim d As New data_block()
+            Dim p As UInt32 = uint32_0
+            assertion.is_false(d.import(vector.of(""), p))
+            assertion.equal(p, uint32_0)
+
+            assertion.is_false(d.import(vector.of(DirectCast(Nothing, String)), p))
+            assertion.equal(p, uint32_0)
         End Sub
 
         Private Sub New()

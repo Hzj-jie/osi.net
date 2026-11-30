@@ -255,7 +255,7 @@ Namespace primitive
         End Function
 
         Public Function import(ByVal s As vector(Of String), ByRef p As UInt32) As Boolean Implements exportable.import
-            If s.null_or_empty() OrElse s.size() <= p Then
+            If s.null_or_empty() OrElse s.size() <= p OrElse s(p).null_or_empty() Then
                 Return False
             End If
             Dim raw As String = strmid(s(p), uint32_1)
