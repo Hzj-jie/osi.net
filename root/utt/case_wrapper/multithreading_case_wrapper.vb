@@ -51,7 +51,7 @@ Public Class multithreading_case_wrapper
         multithreading_case_wrapper.id = id
         this = Me
         Using defer.to(Sub()
-                           id = npos
+                           multithreading_case_wrapper.id = npos
                            this = Nothing
                            Interlocked.Decrement(running_thread)
                            assert(finish_are.Set())
