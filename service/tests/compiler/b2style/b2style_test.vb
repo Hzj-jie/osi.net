@@ -711,6 +711,28 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "123412")
     End Sub
 
+    <test>
+    Private Sub undefine_and_redeclare_variable()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int x = 1;", character.newline,
+                                   "  b2style::std_out(x);", character.newline,
+                                   "  undefine(x);", character.newline,
+                                   "  int x = 2;", character.newline,
+                                   "  b2style::std_out(x);", character.newline,
+                                   "  undefine(x);", character.newline,
+                                   "  string x = ""ok"";", character.newline,
+                                   "  b2style::std_out(x);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "12ok")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

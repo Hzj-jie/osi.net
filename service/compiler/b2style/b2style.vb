@@ -133,6 +133,18 @@ Partial Public NotInheritable Class b2style
                                              Return assert(
                                                  o.append("""" + compile_wrapper.current_file().c_escape() + """"))
                                          End Function).
+                           with_delegate("undefine",
+                                         Function(ByVal n As typed_node, ByVal o As typed_node_writer) As Boolean
+                                             assert(Not n Is Nothing)
+                                             assert(Not o Is Nothing)
+                                             assert(n.child_count() = 4)
+                                             Dim name As String = scope.variable_name.of(n.child(2))
+                                             If Not logic.variable.is_heap_name(name) AndAlso
+                                                scope.current().variables().defined(name) Then
+                                                 assert(scope.current().variables().undefine(name))
+                                             End If
+                                             Return code_gens().of_all_children(n).build(o)
+                                         End Function).
                            with(code_gen.of_input(Of typed_node_writer)("kw-func")).
                            with(code_gen.of_input(Of typed_node_writer)("kw-line")).
                            with_of_only_childs(
@@ -212,7 +224,6 @@ Partial Public NotInheritable Class b2style
                                "paramtypelist",
                                "paramtype",
                                "struct-body",
-                               "undefine",
                                "dealloc",
                                "static-cast")
         End Function
