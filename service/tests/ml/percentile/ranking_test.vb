@@ -32,27 +32,27 @@ Public NotInheritable Class ranking_test
     Private Shared Sub large_range_case()
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000).collect_to(Of vector(Of Int32))(),
                                               9000),
-                             0.91,
+                             0.9001,
                              0.05)
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000).collect_to(Of vector(Of Int32))(),
                                               5000),
-                             0.51,
+                             0.5001,
                              0.05)
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000).collect_to(Of vector(Of Int32))(),
                                               1000),
-                             0.11,
+                             0.1001,
                              0.05)
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000).collect_to(Of vector(Of Int32))(),
                                               8000),
-                             0.81,
+                             0.8001,
                              0.05)
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000).collect_to(Of vector(Of Int32))(),
                                               4000),
-                             0.41,
+                             0.4001,
                              0.05)
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000).collect_to(Of vector(Of Int32))(),
                                               2000),
-                             0.21,
+                             0.2001,
                              0.05)
     End Sub
 
@@ -60,27 +60,27 @@ Public NotInheritable Class ranking_test
     Private Shared Sub large_range_case2()
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000000).collect_to(Of vector(Of Int32))(),
                                               9123456),
-                             0.92,
+                             0.9123457,
                              0.05)
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000000).collect_to(Of vector(Of Int32))(),
                                               4987654),
-                             0.5,
+                             0.4987655,
                              0.05)
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000000).collect_to(Of vector(Of Int32))(),
                                               1234567),
-                             0.13,
+                             0.1234568,
                              0.05)
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000000).collect_to(Of vector(Of Int32))(),
                                               7543210),
-                             0.76,
+                             0.7543211,
                              0.05)
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000000).collect_to(Of vector(Of Int32))(),
                                               5432109),
-                             0.55,
+                             0.543211,
                              0.05)
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000000).collect_to(Of vector(Of Int32))(),
                                               987654),
-                             0.1,
+                             0.0987655,
                              0.05)
     End Sub
 
