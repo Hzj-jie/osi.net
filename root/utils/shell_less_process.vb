@@ -211,7 +211,7 @@ Public NotInheritable Class shell_less_process
     End Function
 
     Public Function wait_for_exit(ByVal wait_ms As Int64) As Boolean
-        Return wait_for_exit(If(wait_ms >= max_int32, max_int32, CInt(wait_ms)))
+        Return wait_for_exit(If(wait_ms < 0 OrElse wait_ms >= max_int32, max_int32, CInt(wait_ms)))
     End Function
 
     Public Sub wait_for_exit()

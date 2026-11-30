@@ -29,6 +29,35 @@ Public NotInheritable Class shell_less_process_start_failure_test
         End Using
     End Sub
 
+    Private Shared Sub configure_fast_exit(ByVal p As shell_less_process)
+        If osi.root.envs.os.is_windows Then
+            p.start_info().FileName() = "cmd.exe"
+            p.start_info().Arguments() = "/c exit 0"
+        Else
+            p.start_info().FileName() = "/bin/sh"
+            p.start_info().Arguments() = "-c ""exit 0"""
+        End If
+    End Sub
+
+    <test>
+    Private Shared Sub wait_for_exit_int64_handles_extreme_negative_and_positive_timeouts()
+        Using p1 As New shell_less_process(False)
+            configure_fast_exit(p1)
+            assertion.is_true(p1.start())
+            assertion.is_true(p1.wait_for_exit(min_int64))
+        End Using
+        Using p2 As New shell_less_process(False)
+            configure_fast_exit(p2)
+            assertion.is_true(p2.start())
+            assertion.is_true(p2.wait_for_exit(CLng(min_int32) - 1))
+        End Using
+        Using p3 As New shell_less_process(False)
+            configure_fast_exit(p3)
+            assertion.is_true(p3.start())
+            assertion.is_true(p3.wait_for_exit(max_int64))
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
