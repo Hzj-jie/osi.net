@@ -26,6 +26,9 @@ Partial Public NotInheritable Class bernoulli_distribution
     End Sub
 
     Public Function cumulative_distribute(ByVal v As Double) As Double Implements distribution.cumulative_distribute
+        If v < 0 Then
+            Return 0
+        End If
         If v < 1 Then
             Return 1 - p
         End If
@@ -33,7 +36,13 @@ Partial Public NotInheritable Class bernoulli_distribution
     End Function
 
     Public Function possibility(ByVal v As Double) As Double Implements distribution.possibility
-        Return If(v = 1, p, 1 - p)
+        If v = 0 Then
+            Return 1 - p
+        End If
+        If v = 1 Then
+            Return p
+        End If
+        Return 0
     End Function
 
     Public Function range_possibility(ByVal min As Double,
