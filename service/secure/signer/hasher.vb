@@ -17,7 +17,8 @@ Namespace sign
                              ByVal count As UInt32,
                              ByRef o() As Byte) As Boolean Implements signer.sign
             If isemptyarray(key) OrElse
-               array_size(i) < offset + count Then
+               offset > array_size(i) OrElse
+               count > array_size(i) - offset Then
                 Return False
             ElseIf count = uint32_0 Then
                 ReDim o(npos)

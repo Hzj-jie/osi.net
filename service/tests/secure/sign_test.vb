@@ -94,3 +94,21 @@ Public NotInheritable Class merge_hasher_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class hasher_bounds_test
+    <attributes.test>
+    Private Shared Sub offset_count_overflow_and_empty()
+        Dim k() As Byte = {1, 2, 3}
+        Dim d() As Byte = {4, 5, 6}
+        Dim o() As Byte = Nothing
+        assertion.is_false(md5_merge_hasher.concat.sign(k, d, max_uint32, CUInt(2), o))
+        assertion.is_false(md5_merge_hasher.concat.sign(k, d, CUInt(2), max_uint32, o))
+        assertion.is_false(md5_merge_hasher.concat.sign(Nothing, d, uint32_0, CUInt(2), o))
+        assertion.is_true(md5_merge_hasher.concat.sign(k, d, uint32_0, uint32_0, o))
+        assertion.is_true(isemptyarray(o))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
