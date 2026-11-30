@@ -45,23 +45,30 @@ Partial Public NotInheritable Class logic
         Protected MustOverride Function equal() As command
 
         Private Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
-            Dim result_var As variable = Nothing
-            If Not variable.of(result, o, result_var) OrElse
-               Not result_var.is_assignable_from_bool() Then
-                Return False
-            End If
-            Dim left_var As variable = Nothing
-            If Not variable.of(left, o, left_var) Then
-                Return False
-            End If
-            Dim right_var As variable = Nothing
-            If Not variable.of(right, o, right_var) Then
-                Return False
-            End If
-            o.emplace_back(instruction_builder.str(compare(), result_var, left_var, right_var))
-            o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(2), result_var))
-            o.emplace_back(instruction_builder.str(equal(), result_var, left_var, right_var))
-            Return True
+            Using scope.current().start_scope()
+                Dim result_var As variable = Nothing
+                If Not variable.of(result, o, result_var) OrElse
+                   Not result_var.is_assignable_from_bool() Then
+                    Return False
+                End If
+                Dim left_var As variable = Nothing
+                If Not variable.of(left, o, left_var) Then
+                    Return False
+                End If
+                Dim right_var As variable = Nothing
+                If Not variable.of(right, o, right_var) Then
+                    Return False
+                End If
+                Dim temp_name As String = scope.current().variables().unique_name()
+                assert(_define.export(temp_name, scope.type_t.variable_type, o))
+                Dim temp_var As variable = Nothing
+                assert(variable.of(temp_name, o, temp_var))
+                o.emplace_back(instruction_builder.str(compare(), temp_var, left_var, right_var))
+                o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(2), temp_var))
+                o.emplace_back(instruction_builder.str(equal(), temp_var, left_var, right_var))
+                o.emplace_back(instruction_builder.str(command.mov, result_var, temp_var))
+                Return True
+            End Using
         End Function
     End Class
 End Class

@@ -157,6 +157,60 @@ Namespace logic
             assertion.is_true(e.access_as_bool(data_ref.abs(8)))
         End Sub
 
+        <test>
+        Private Shared Sub compare_or_equal_with_aliased_result()
+            Dim one_half As String = (New data_block(big_udec.parse("1.5").as_bytes())).ToString()
+            Dim code As String = make_case(
+                "type int 4",
+                "define a int",
+                "define b int",
+                "copy_const a i1",
+                "copy_const b i1",
+                "less_or_equal a a b",
+                "define c int",
+                "define d int",
+                "copy_const c i1",
+                "copy_const d i1",
+                "more_or_equal c d c",
+                "define e int",
+                "copy_const e i1",
+                "less_or_equal e e e",
+                "define f1 type*",
+                "define f2 type*",
+                strcat("copy_const f1 ", one_half),
+                strcat("copy_const f2 ", one_half),
+                "float_less_or_equal f1 f1 f2",
+                "define f3 type*",
+                "define f4 type*",
+                strcat("copy_const f3 ", one_half),
+                strcat("copy_const f4 ", one_half),
+                "float_more_or_equal f4 f3 f4",
+                "define g int",
+                "define h int",
+                "copy_const g i2",
+                "copy_const h i1",
+                "less_or_equal g g h",
+                "define m int",
+                "define n int",
+                "copy_const m i1",
+                "copy_const n i2",
+                "less_or_equal m m n")
+            Dim e As executor = Nothing
+            If Not assertion.is_true(New importer().import(code, e)) OrElse
+               Not assertion.is_not_null(e) Then
+                Return
+            End If
+            e.execute()
+            assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+            assertion.is_true(e.access_as_bool(data_ref.abs(0)))
+            assertion.is_true(e.access_as_bool(data_ref.abs(2)))
+            assertion.is_true(e.access_as_bool(data_ref.abs(4)))
+            assertion.is_true(e.access_as_bool(data_ref.abs(5)))
+            assertion.is_true(e.access_as_bool(data_ref.abs(8)))
+            assertion.is_false(e.access_as_bool(data_ref.abs(9)))
+            assertion.is_true(e.access_as_bool(data_ref.abs(11)))
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
