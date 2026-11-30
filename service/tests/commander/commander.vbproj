@@ -59,6 +59,7 @@
     <Compile Include="commander_manual_test.vb" />
     <Compile Include="commander_test.vb" />
     <Compile Include="command_test.vb" />
+    <Compile Include="responder_create_test.vb" />
     <Compile Include="mock\forward_questioner_responder.vb" />
     <Compile Include="mock\mock_herald.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />

@@ -95,8 +95,7 @@ Public Class responder
         Dim name As String = Nothing
         If v.value("name", name) Then
             Return eva(o,
-                       New responder(name, pending_request_timeout_ms, e, s)) AndAlso
-                   goto_end()
+                       New responder(name, pending_request_timeout_ms, e, s))
         Else
             Return secondary_resolve(v,
                                      constants.herald_secondary_type_name,
