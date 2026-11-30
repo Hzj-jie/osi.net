@@ -46,7 +46,10 @@ Namespace syntaxer
 
         Shared Sub New()
             c = New syntax_collection()
-            cases = {New syntax_case("[abc"),
+            cases = {New syntax_case(""),
+                     New syntax_case(Nothing),
+                     New syntax_case("   "),
+                     New syntax_case("[abc"),
                      New syntax_case("a,b,c d-e-f"),
                      New syntax_case("a-b d-f", {"a-b", "d-f"},
                                      {},
@@ -101,6 +104,15 @@ Namespace syntaxer
                 Else
                     assertion.is_false(syntax.create(cases(i).str, New syntax_collection(), Nothing))
                 End If
+            Next
+
+            For Each empty_body As String In {"", Nothing, "   "}
+                Dim col As New syntax_collection()
+                Dim o As syntax = Nothing
+                assertion.is_false(syntax.create("foo", empty_body, col, o))
+                assertion.is_null(o)
+                Dim id As UInt32 = 0
+                assertion.is_false(col.syntax_type("foo", id))
             Next
             Return True
         End Function

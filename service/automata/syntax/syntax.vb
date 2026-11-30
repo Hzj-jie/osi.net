@@ -30,6 +30,9 @@ Partial Public NotInheritable Class syntaxer
                                        ByVal s As String,
                                        ByVal collection As syntax_collection,
                                        Optional ByRef o As syntax = Nothing) As Boolean
+            If s.null_or_whitespace() Then
+                Return False
+            End If
             Dim ms As New vector(Of matching)()
             Dim m As matching = Nothing
             Dim pos As UInt32 = 0
@@ -39,6 +42,9 @@ Partial Public NotInheritable Class syntaxer
                 End If
                 ms.emplace_back(m)
             End While
+            If ms.empty() Then
+                Return False
+            End If
             o = New syntax(collection, type, +ms)
             Return collection.set(o)
         End Function
@@ -47,6 +53,9 @@ Partial Public NotInheritable Class syntaxer
                                       ByVal s As String,
                                       ByVal collection As syntax_collection,
                                       Optional ByRef o As syntax = Nothing) As Boolean
+            If s.null_or_whitespace() Then
+                Return False
+            End If
             Dim i As UInt32 = 0
             Return collection.define(type, i) AndAlso
                    create(i, s, collection, o)
