@@ -29,7 +29,7 @@ Partial Public Class stream(Of T)
                            v.emplace_back(last)
                        End If
                        v.emplace_back(current)
-                       Dim index As UInt32 = CUInt(p * v.size())
+                       Dim index As UInt32 = CUInt(Math.Floor(p * v.size()))
                        If index = v.size() Then
                            index -= uint32_1
                        End If
