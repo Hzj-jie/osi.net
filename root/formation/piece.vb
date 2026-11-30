@@ -125,7 +125,7 @@ Public NotInheritable Class piece
                             ByVal count As UInt32,
                             ByRef o As piece,
                             Optional ByRef consumed As UInt32 = uint32_0) As Boolean
-        If array_size(buff) < offset + count Then
+        If Not valid(buff, offset, count) Then
             Return False
         End If
         consumed = min(Me.count, count)

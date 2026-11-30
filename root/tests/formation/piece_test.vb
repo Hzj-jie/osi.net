@@ -82,6 +82,19 @@ Public NotInheritable Class piece_test
         assertion.is_true(piece.valid(b, CUInt(1), CUInt(2)))
     End Sub
 
+    <test>
+    Private Shared Sub consume_overflow()
+        Dim p As New piece({1, 2, 3})
+        Dim dst(2) As Byte
+        Dim o As piece = Nothing
+        assertion.is_false(p.consume(dst, max_uint32, CUInt(2), o))
+        assertion.is_false(p.consume(dst, CUInt(2), max_uint32, o))
+        Dim consumed As UInt32 = uint32_0
+        assertion.is_true(p.consume(dst, CUInt(1), CUInt(2), o, consumed))
+        assertion.equal(consumed, CUInt(2))
+        assertion.array_equal(dst, {0, 1, 2})
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
