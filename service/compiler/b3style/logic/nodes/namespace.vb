@@ -16,7 +16,8 @@ Partial Public NotInheritable Class b3style
             assert(Not n Is Nothing)
             assert(n.child_count() >= 4)
             assert(Not _disable_namespace)
-            Using scope.current().current_namespace().define(scope.current_namespace_t.of(n.child(1).word().str()))
+            Using scope.current().current_namespace().define(
+                    scope.current_namespace_t.of(n.child(1).input_without_ignored()))
                 For i As UInt32 = 3 To n.child_count() - uint32_2
                     If Not code_gen_of(n.child(i)).build(o) Then
                         Return False

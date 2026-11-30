@@ -820,6 +820,38 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "f42g")
     End Sub
 
+    <test>
+    Private Sub qualified_namespace_declarations()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "namespace a::b {", character.newline,
+                                   "  ::void f() {", character.newline,
+                                   "    ::b2style::std_out(""ab"");", character.newline,
+                                   "  }", character.newline,
+                                   "  namespace ::x::y {", character.newline,
+                                   "    ::void g() {", character.newline,
+                                   "      ::b2style::std_out(""xy"");", character.newline,
+                                   "    }", character.newline,
+                                   "  }", character.newline,
+                                   "  namespace c::d {", character.newline,
+                                   "    ::void h() {", character.newline,
+                                   "      ::b2style::std_out(""abcd"");", character.newline,
+                                   "    }", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  a::b::f();", character.newline,
+                                   "  x::y::g();", character.newline,
+                                   "  a::b::c::d::h();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "abxyabcd")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
