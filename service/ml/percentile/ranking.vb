@@ -14,9 +14,11 @@ Partial Public NotInheritable Class percentile
 
         Public Sub New(ByVal v As vector(Of T), ByVal sample_count As UInt32, ByVal cmp As Func(Of T, T, Int32))
             assert(Not v Is Nothing)
+            assert(Not v.empty())
             assert(Not cmp Is Nothing)
             assert(sample_count > 0)
             samples = +(v.stream().collect_by(stream(Of T).collectors.samples(sample_count)))
+            assert(Not samples.isemptyarray())
             SysArray.Sort(samples, icomparer_delegator.of(cmp))
             Me.cmp = cmp
         End Sub
@@ -25,6 +27,9 @@ Partial Public NotInheritable Class percentile
             Get
                 Dim index As Int32 = SysArray.BinarySearch(samples, i, icomparer_delegator.of(cmp))
                 If index >= 0 Then
+                    While index + 1 < samples.array_size_i() AndAlso cmp(samples(index + 1), i) = 0
+                        index += 1
+                    End While
                     Return (index + 1) / samples.array_size()
                 End If
                 Return (Not index) / samples.array_size()

@@ -29,6 +29,25 @@ Public NotInheritable Class ranking_test
     End Sub
 
     <test>
+    Private Shared Sub duplicate_values_use_upper_bound()
+        Dim all_ones As vector(Of Int32) = vector.of(1, 1, 1, 1, 1)
+        assertion.near_match(p.ascent.ranking(all_ones, 1), 1.0, 0.00001)
+        assertion.near_match(p.ascent.ranking(all_ones, 0), 0.0, 0.00001)
+        assertion.near_match(p.descent.ranking(all_ones, 1), 1.0, 0.00001)
+
+        Dim dups As vector(Of Int32) = vector.of(1, 2, 2, 2, 3)
+        assertion.near_match(p.ascent.ranking(dups, 2), 0.8, 0.00001)
+        assertion.near_match(p.descent.ranking(dups, 2), 0.8, 0.00001)
+    End Sub
+
+    <test>
+    Private Shared Sub empty_vector_asserts()
+        assertion.death(Sub()
+                            p.ascent.ranking(New vector(Of Int32)(), 1)
+                        End Sub)
+    End Sub
+
+    <test>
     Private Shared Sub large_range_case()
         assertion.near_match(p.ascent.ranking(streams.range(0, 10000).collect_to(Of vector(Of Int32))(),
                                               9000),
