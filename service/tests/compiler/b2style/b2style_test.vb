@@ -733,6 +733,59 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "12ok")
     End Sub
 
+    <test>
+    Private Sub empty_ifdef_ifndef_branches()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "#define DEFINED_FLAG", character.newline,
+                                   "#ifdef DEFINED_FLAG", character.newline,
+                                   "#endif", character.newline,
+                                   "#ifdef UNDEFINED_FLAG", character.newline,
+                                   "#endif", character.newline,
+                                   "#ifndef UNDEFINED_FLAG", character.newline,
+                                   "#endif", character.newline,
+                                   "#ifndef DEFINED_FLAG", character.newline,
+                                   "#endif", character.newline,
+                                   "#ifdef DEFINED_FLAG", character.newline,
+                                   "#else", character.newline,
+                                   "#endif", character.newline,
+                                   "#ifdef UNDEFINED_FLAG", character.newline,
+                                   "#else", character.newline,
+                                   "#endif", character.newline,
+                                   "void main() {", character.newline,
+                                   "  #ifdef DEFINED_FLAG", character.newline,
+                                   "  #endif", character.newline,
+                                   "  #ifdef UNDEFINED_FLAG", character.newline,
+                                   "  #endif", character.newline,
+                                   "  #ifndef UNDEFINED_FLAG", character.newline,
+                                   "  #endif", character.newline,
+                                   "  #ifndef DEFINED_FLAG", character.newline,
+                                   "  #endif", character.newline,
+                                   "  #ifdef DEFINED_FLAG", character.newline,
+                                   "  #else", character.newline,
+                                   "    b2style::std_out(""bad1"");", character.newline,
+                                   "  #endif", character.newline,
+                                   "  #ifdef UNDEFINED_FLAG", character.newline,
+                                   "    b2style::std_out(""bad2"");", character.newline,
+                                   "  #else", character.newline,
+                                   "  #endif", character.newline,
+                                   "  #ifdef DEFINED_FLAG", character.newline,
+                                   "    b2style::std_out(""ok1"");", character.newline,
+                                   "  #else", character.newline,
+                                   "  #endif", character.newline,
+                                   "  #ifdef UNDEFINED_FLAG", character.newline,
+                                   "  #else", character.newline,
+                                   "    b2style::std_out(""ok2"");", character.newline,
+                                   "  #endif", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ok1ok2")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
