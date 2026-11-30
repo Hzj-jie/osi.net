@@ -277,4 +277,35 @@ Namespace logic
             assertion.equal(Convert.ToInt32(io.output()(3)), 0)
         End Sub
     End Class
+
+    Public NotInheritable Class import_executor_do_until_non_idempotent_prefix
+        Inherits import_executor_case
+
+        Public Sub New()
+            MyBase.New(
+                "type uint 4" + character.newline +
+                "type bool 1" + character.newline +
+                "define 1 uint" + character.newline +
+                "copy_const 1 i1" + character.newline +
+                "define 3 uint" + character.newline +
+                "copy_const 3 i3" + character.newline +
+                "define prefix_runs uint" + character.newline +
+                "copy_const prefix_runs i0" + character.newline +
+                "define i uint" + character.newline +
+                "copy_const i i0" + character.newline +
+                "define done bool" + character.newline +
+                "add prefix_runs prefix_runs 1" + character.newline +
+                "do_until done {" + character.newline +
+                "  add i i 1" + character.newline +
+                "  equal done i 3" + character.newline +
+                "}" + character.newline)
+        End Sub
+
+        Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
+            MyBase.check_result(e)
+            assertion.equal(e.get().access_as_uint32(data_ref.abs(2)), 1UI)
+            assertion.equal(e.get().access_as_uint32(data_ref.abs(3)), 3UI)
+            assertion.equal(e.get().access_as_bool(data_ref.abs(4)), True)
+        End Sub
+    End Class
 End Namespace
