@@ -37,6 +37,17 @@ Public NotInheritable Class strcmp_test
         assertion.equal(strcmp("zzabww", 2, 2, New StringBuilder("xxAByy"), 2, 2, False), 0)
     End Sub
 
+    <test>
+    Private Shared Sub strchrcount_handles_nothing_empty_and_matches()
+        assertion.equal(direct_cast(Of String)(Nothing).strchrcount("a"c), 0L)
+        assertion.equal("".strchrcount("a"c), 0L)
+        assertion.equal("xyz".strchrcount("a"c), 0L)
+        assertion.equal("a".strchrcount("a"c), 1L)
+        assertion.equal("xay".strchrcount("a"c), 1L)
+        assertion.equal("aaa".strchrcount("a"c), 3L)
+        assertion.equal("aba".strchrcount("a"c), 2L)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
