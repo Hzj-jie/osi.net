@@ -38,14 +38,16 @@ Public Class repeat_case_wrapper
     End Function
 
     Public NotOverridable Overrides Function run() As Boolean
+        Dim prev_this As repeat_case_wrapper = this
+        Dim prev_round As Func(Of UInt64) = this_round
         Dim i As UInt64 = 0
         this = Me
         this_round = Function() As UInt64
                          Return i
                      End Function
         Using defer.to(Sub()
-                           this = Nothing
-                           this_round = Nothing
+                           this = prev_this
+                           this_round = prev_round
                        End Sub)
             assert(test_size() > 0)
             For i = 0 To test_size() - uint64_1

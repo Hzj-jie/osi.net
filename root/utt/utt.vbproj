@@ -148,6 +148,7 @@
     <Compile Include="selfhealth\memory_usage_limited_test.vb" />
     <Compile Include="selfhealth\mock_tick_clock_test.vb" />
     <Compile Include="selfhealth\random_run_test.vb" />
+    <Compile Include="selfhealth\repeat_case_wrapper_test.vb" />
     <Compile Include="selfhealth\running_myself_test.vb" />
     <Compile Include="selfhealth\selfhealth.vb" />
     <Compile Include="selfhealth\utt_diff.vb" />
