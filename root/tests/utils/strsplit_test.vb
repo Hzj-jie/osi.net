@@ -85,6 +85,22 @@ Public NotInheritable Class strsplit_test
                                                  True,
                                                  True,
                                                  {"", "a", "", "b", "", "c", "", "d", ""}))
+        predefined_cases.emplace_back(New case_t("   ",
+                                                 {" "},
+                                                 {},
+                                                 True,
+                                                 True,
+                                                 True,
+                                                 True,
+                                                 {}))
+        predefined_cases.emplace_back(New case_t("aSEPbcsepde",
+                                                 {"sep"},
+                                                 {},
+                                                 True,
+                                                 True,
+                                                 False,
+                                                 True,
+                                                 {"a", "bc", "de"}))
     End Sub
 
     Private Shared Function run_case(ByVal c As case_t) As Boolean

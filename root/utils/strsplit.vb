@@ -260,14 +260,12 @@ Public NotInheritable Class strsplitter
             Return True
         End If
 
-        If isemptyarray(surround_strs) Then
-            Dim ss() As String = Nothing
-            ss = s.Split(separators,
-                         If(ignore_empty_entity,
-                            StringSplitOptions.RemoveEmptyEntries,
-                            StringSplitOptions.None))
-            'should have at least one entity, so false should not be returned
-            Return assert(result.emplace_back(ss))
+        If isemptyarray(surround_strs) AndAlso case_sensitive Then
+            result.emplace_back(s.Split(separators,
+                                        If(ignore_empty_entity,
+                                           StringSplitOptions.RemoveEmptyEntries,
+                                           StringSplitOptions.None)))
+            Return True
         End If
 
         Dim surrounded As Int32 = npos
