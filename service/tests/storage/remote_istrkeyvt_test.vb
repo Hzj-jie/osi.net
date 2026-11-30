@@ -75,7 +75,7 @@ Public Class remote_istrkeyvt_test
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
                                   assertion.is_true(dispatcher.ignore())
-                                  s.stop(30)
+                                  s.stop(CUInt(seconds_to_milliseconds(30)))
                                   assertion.is_true(manager.erase(istrkeyvt_name, [default](Of istrkeyvt).null))
                                   ec = MyBase.clean_up()
                                   Return waitfor(ec) AndAlso

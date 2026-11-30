@@ -255,7 +255,7 @@ Public NotInheritable Class module_handles_test
                                                         Return waitfor(+ecs) AndAlso
                                                                goto_end()
                                                     End Function)))
-        s.stop(30)
+        s.stop(CUInt(seconds_to_milliseconds(30)))
         assertion.equal(s.connection_count(), 0)
         assertion.more_or_equal_and_less_or_equal(+response_count, (+request_count) * 0.999, (+request_count))
         For i As UInt32 = 0 To m.module_count() - uint32_1

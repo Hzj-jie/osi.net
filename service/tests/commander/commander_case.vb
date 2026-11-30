@@ -147,7 +147,7 @@ Public Class commander_case(Of _ENABLE_TCP As _boolean,
             tcp.powerpoint.waitfor_stop()
         End If
         If enable_http Then
-            s.stop(30)
+            s.stop(CUInt(seconds_to_milliseconds(30)))
         End If
         If enable_udp Then
             commander_case.udp_sender.get().close()

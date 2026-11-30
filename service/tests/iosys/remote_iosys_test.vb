@@ -69,7 +69,7 @@ Public NotInheritable Class remote_iosys_test
         End Function
 
         Public Overrides Function finish() As Boolean
-            s.stop(30)
+            s.stop(CUInt(seconds_to_milliseconds(30)))
             Return assertion.is_true(device_pool_manager.erase(
                    ra_name, [default](Of singleton_device_pool(Of command_ragent(Of iosys_test_case))).null)) And
                ra.ignore() And

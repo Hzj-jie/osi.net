@@ -140,7 +140,7 @@ Public Class http_server_test
                                                    Next
                                                    Return True
                                                End Function)
-                    s.stop(30)
+                    s.stop(CUInt(seconds_to_milliseconds(30)))
                     assertion.equal(s.connection_count(), 0)
                 End If
             Next
@@ -230,7 +230,7 @@ Public NotInheritable Class http_server_max_connection_count_test
                                            End Function,
                                            seconds_to_milliseconds(10))
             Finally
-                s.stop(30)
+                s.stop(CUInt(seconds_to_milliseconds(30)))
             End Try
             assertion.equal(s.connection_count(), 0)
             assertion.more(+handled, 0)
