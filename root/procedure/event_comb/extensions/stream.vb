@@ -21,7 +21,9 @@ Public Module _stream
                                   If Not s.can_write() Then
                                       Return False
                                   End If
-                                  If array_size(buff) < offset + count Then
+                                  If buff Is Nothing OrElse
+                                     offset > array_size(buff) OrElse
+                                     count > array_size(buff) - offset Then
                                       Return False
                                   End If
                                   ec = New event_comb_async_operation(
@@ -66,7 +68,9 @@ Public Module _stream
                                   If Not s.can_read() Then
                                       Return False
                                   End If
-                                  If array_size(buff) < offset + count Then
+                                  If buff Is Nothing OrElse
+                                     offset > array_size(buff) OrElse
+                                     count > array_size(buff) - offset Then
                                       Return False
                                   End If
                                   ec = event_comb_async_operation.ctor(

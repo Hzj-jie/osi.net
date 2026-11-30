@@ -3,6 +3,9 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
+Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.template
@@ -47,6 +50,18 @@ Public NotInheritable Class event_comb_predefined_test
         End Using
         assertion.is_true(async_sync(s.push(New Byte(6) {}, 1000)))
         assertion.equal(s.size(), CULng(7))
+    End Sub
+
+    <test>
+    Private Shared Sub stream_send_and_receive_reject_null_and_overflow_bounds()
+        Using ms As New MemoryStream()
+            Dim b() As Byte = {1, 2}
+            Dim r As New ref(Of UInt32)()
+            assertion.is_false(async_sync(ms.send(Nothing, uint32_0, uint32_0, close_when_fail:=False)))
+            assertion.is_false(async_sync(ms.send(b, uint32_1, max_uint32, close_when_fail:=False)))
+            assertion.is_false(async_sync(ms.receive(Nothing, uint32_0, uint32_0, r, close_when_fail:=False)))
+            assertion.is_false(async_sync(ms.receive(b, uint32_1, max_uint32, r, close_when_fail:=False)))
+        End Using
     End Sub
 
     Private Sub New()
