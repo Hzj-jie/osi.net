@@ -54,7 +54,12 @@ Partial Public NotInheritable Class json_serializer(Of T)
                            If j > 0 Then
                                o.Write(",")
                            End If
-                           o.Write(type_json_serializer.r.to_str_or_null(a.GetValue(j)))
+                           Dim v As Object = a.GetValue(j)
+                           If v Is Nothing Then
+                               o.Write("null")
+                           ElseIf Not type_json_serializer.r.to_str(v.GetType(), False, v, o) Then
+                               Return False
+                           End If
                        Next
                        o.Write("]")
                        Return True

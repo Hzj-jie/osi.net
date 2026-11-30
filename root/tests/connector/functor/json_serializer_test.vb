@@ -108,6 +108,27 @@ Public NotInheritable Class json_serializer_test
                         "{""x"":7,""y"":""ok""}")
     End Sub
 
+    Private NotInheritable Class unserializable_type
+    End Class
+
+    <test>
+    Private Shared Sub arrays_with_null_elements()
+        assertion.equal(json_serializer.to_str(New Object() {"ABC", Nothing, 100}),
+                        "[""ABC"",null,100]")
+        assertion.equal(json_serializer.to_str(New String() {"A", Nothing, "B"}),
+                        "[""A"",null,""B""]")
+        assertion.equal(json_serializer.to_str(New Object() {Nothing}), "[null]")
+        assertion.equal(json_serializer.to_str(New String() {Nothing}), "[null]")
+        assertion.equal(type_json_serializer.r.to_str(New Object() {"ABC", Nothing, 100}),
+                        "[""ABC"",null,100]")
+        assertion.equal(type_json_serializer.r.to_str(New String() {"A", Nothing, "B"}),
+                        "[""A"",null,""B""]")
+
+        Using w As New StringWriter()
+            assertion.is_false(json_serializer.to_str(New Object() {New unserializable_type()}, w))
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
