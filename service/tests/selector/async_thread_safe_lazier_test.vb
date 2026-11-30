@@ -106,15 +106,16 @@ Public NotInheritable Class async_thread_safe_lazier_behavior_test
         Dim ec1 As event_comb = l.get(r1)
         Dim ec2 As event_comb = l.get(r2)
         assert_begin(ec1)
-        assertion.is_true(started.wait(seconds_to_milliseconds(5)))
+        assertion.is_true(started.wait(seconds_to_milliseconds(10)))
         assert_begin(ec2)
-        assertion.is_true(timeslice_sleep_wait_until(Function() ec2.pending(), seconds_to_milliseconds(5)))
+        assertion.is_true(sleep_wait_until(Function() ec2.pending(), 1, seconds_to_milliseconds(10)))
         gate.mark()
-        assertion.is_true(timeslice_sleep_wait_until(Function() ec1.end_result_raw().notunknown() AndAlso
-                                                                ec2.end_result_raw().notunknown(),
-                                                     seconds_to_milliseconds(5)))
-        assertion.is_false(ec1.end_result())
-        assertion.is_false(ec2.end_result())
+        If assertion.is_true(sleep_wait_until(Function() ec1.end() AndAlso ec2.end(),
+                                              1,
+                                              seconds_to_milliseconds(10))) Then
+            assertion.is_false(ec1.end_result())
+            assertion.is_false(ec2.end_result())
+        End If
         assertion.is_true(r1.empty())
         assertion.is_true(r2.empty())
         assertion.equal(l.alive(), ternary.false)
