@@ -163,14 +163,18 @@ Partial Public Class virtdisk
                                   End If
                               End Function,
                               Function() As Boolean
-                                  If pos(start) Then
-                                      ec = s.receive(buff, offset, len)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      l.release()
-                                      Return False
+                                  If valid() Then
+                                      Dim current_size As UInt64 = size()
+                                      If start <= current_size AndAlso
+                                         len <= current_size - start AndAlso
+                                         pos(start) Then
+                                          ec = s.receive(buff, offset, len)
+                                          Return waitfor(ec) AndAlso
+                                                 goto_next()
+                                      End If
                                   End If
+                                  l.release()
+                                  Return False
                               End Function,
                               Function() As Boolean
                                   l.release()

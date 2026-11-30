@@ -2,6 +2,7 @@
 Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.lock
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.root.procedure
@@ -51,6 +52,40 @@ Public NotInheritable Class virtdisk_bounds_test
         vd.close()
         assertion.is_false(vd.valid())
         assertion.is_false(async_sync(vd.shrink_to_fit()))
+    End Sub
+
+    <test>
+    Private Shared Sub read_queued_behind_drop_or_clear_returns_false()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim big_buf(4095) As Byte
+        Dim hold_buf(4095) As Byte
+        Dim read_buf(63) As Byte
+        For iter As Int32 = 0 To 9
+            assertion.is_true(async_sync(vd.write(uint64_0, CUInt(big_buf.Length), big_buf)))
+            Dim ec_hold As event_comb = vd.read(uint64_0, CUInt(hold_buf.Length), hold_buf)
+            Dim ec_trunc As event_comb = If((iter And 1) = 0, vd.clear(), vd.drop(CUInt(16)))
+            Dim ec_read As event_comb = vd.read(CUInt(32), CUInt(64), read_buf)
+            assert_begin(ec_hold)
+            assertion.is_true(sleep_wait_until(Function() ec_hold.pending() OrElse
+                                                          ec_hold.end_result_raw().notunknown(),
+                                               1,
+                                               seconds_to_milliseconds(5)))
+            assert_begin(ec_trunc)
+            assertion.is_true(sleep_wait_until(Function() ec_trunc.pending() OrElse
+                                                          ec_trunc.end_result_raw().notunknown(),
+                                               1,
+                                               seconds_to_milliseconds(5)))
+            assert_begin(ec_read)
+            assertion.is_true(sleep_wait_until(Function() ec_hold.end_result_raw().notunknown() AndAlso
+                                                          ec_trunc.end_result_raw().notunknown() AndAlso
+                                                          ec_read.end_result_raw().notunknown(),
+                                               1,
+                                               seconds_to_milliseconds(5)))
+            assertion.is_true(ec_hold.end_result())
+            assertion.is_true(ec_trunc.end_result())
+            assertion.is_false(ec_read.end_result())
+        Next
+        vd.Dispose()
     End Sub
 
     Private Sub New()
