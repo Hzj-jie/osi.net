@@ -15,22 +15,28 @@ Public NotInheritable Class delegate_info(Of T)
             Return invoke
         End Function()
 
+    Private Shared Function compatible(ByVal src As Type, ByVal dst As Type) As Boolean
+        Return (src Is dst) OrElse (Not src.IsValueType() AndAlso Not dst.IsValueType() AndAlso src.is(dst))
+    End Function
+
     ' Return true if one delegate of T can be created from mi.
     Public Shared Function match(ByVal mi As MethodInfo) As Boolean
-        If mi Is Nothing Then
+        If mi Is Nothing OrElse mi.ContainsGenericParameters() Then
             Return False
         End If
 
-        If array_size(invoke.GetParameters()) <> array_size(mi.GetParameters()) Then
+        Dim invoke_params() As ParameterInfo = invoke.GetParameters()
+        Dim mi_params() As ParameterInfo = mi.GetParameters()
+        If array_size(invoke_params) <> array_size(mi_params) Then
             Return False
         End If
 
-        If Not mi.ReturnType().is(invoke.ReturnType()) Then
+        If Not compatible(mi.ReturnType(), invoke.ReturnType()) Then
             Return False
         End If
 
-        For i As Int32 = 0 To array_size_i(invoke.GetParameters()) - 1
-            If Not invoke.GetParameters()(i).ParameterType().is(mi.GetParameters()(i).ParameterType()) Then
+        For i As Int32 = 0 To array_size_i(invoke_params) - 1
+            If Not compatible(invoke_params(i).ParameterType(), mi_params(i).ParameterType()) Then
                 Return False
             End If
         Next
