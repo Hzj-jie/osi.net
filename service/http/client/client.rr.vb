@@ -399,22 +399,16 @@ Public Module _client_rr
             assert(i.Seek(0, SeekOrigin.Begin) = 0)
         End If
 
-        Dim s As Stream = Nothing
         If gzip Then
-            s = New GZipStream(i, CompressionMode.Decompress, True)
-        Else
-            s = i
-        End If
-        Try
-            Using r As TextReader = New StreamReader(s, e, False)
-                o = r.ReadToEnd()
+            Using s As New GZipStream(i, CompressionMode.Decompress, True)
+                Using ms As New MemoryStream()
+                    s.CopyTo(ms)
+                    o = e.GetString(ms.ToArray())
+                End Using
             End Using
-        Finally
-            If gzip Then
-                s.Close()
-                s.Dispose()
-            End If
-        End Try
+        Else
+            o = e.GetString(i.ToArray())
+        End If
         Return True
     End Function
 

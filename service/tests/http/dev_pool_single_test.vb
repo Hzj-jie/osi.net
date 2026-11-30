@@ -161,8 +161,7 @@ Public Class dev_pool_single_test
                                   Function() As Boolean
                                       assertion.is_true(ec.end_result())
                                       assertion.is_true(Not p.empty())
-                                      ' Why cannot this pass with String.CompareOrdinal?
-                                      assertion.is_true(String.Compare(+p, s) = 0)
+                                      assertion.equal(+p, s)
                                       assertion.is_true(cp.release(h))
                                       Return goto_end()
                                   End Function)

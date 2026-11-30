@@ -186,6 +186,32 @@ Public Class web_extension_test
         Return True
     End Function
 
+    Private Shared Function parse_response_body_leading_bom_case() As Boolean
+        Dim samples() As String = {
+            ChrW(&HFEFF) + "hello",
+            ChrW(&HFEFF) + ChrW(&HFEFF) + "abc"
+        }
+        For Each payload As String In samples
+            Dim h1 As New WebHeaderCollection()
+            h1(HttpResponseHeader.ContentType) = "text/plain; charset=utf-8"
+            Dim ms1 As New MemoryStream()
+            write_stream(ms1, payload)
+            Dim out1 As String = Nothing
+            assertion.is_true(parse_response_body(h1, ms1, out1))
+            assertion.equal(out1, payload)
+
+            Dim h2 As New WebHeaderCollection()
+            h2(HttpResponseHeader.ContentEncoding) = constants.headers.values.content_encoding.gzip
+            h2(HttpResponseHeader.ContentType) = "text/plain; charset=utf-8"
+            Dim ms2 As New MemoryStream()
+            write_gzip_stream(ms2, payload)
+            Dim out2 As String = Nothing
+            assertion.is_true(parse_response_body(h2, ms2, out2))
+            assertion.equal(out2, payload)
+        Next
+        Return True
+    End Function
+
     Private Shared Function rr_bounds_case() As Boolean
         Dim src As New MemoryStream(Encoding.UTF8().GetBytes("0123456789"))
         Dim dst As New MemoryStream()
@@ -219,6 +245,7 @@ Public Class web_extension_test
                encoding_detection_from_pseduo_case() AndAlso
                encoding_detection_greedy_quote_case() AndAlso
                parse_response_body_gzip_case() AndAlso
+               parse_response_body_leading_bom_case() AndAlso
                rr_bounds_case()
     End Function
 
