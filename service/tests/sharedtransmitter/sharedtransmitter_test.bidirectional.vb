@@ -172,7 +172,7 @@ Partial Public Class sharedtransmitter_test
             End If
             assertion.is_true(async_sync(New event_comb(Function() As Boolean
                                                             Return waitfor(ecs) AndAlso
-                                                             goto_end()
+                                                                   goto_next()
                                                         End Function,
                                                   Function() As Boolean
                                                       Return ecs.end_result() AndAlso
