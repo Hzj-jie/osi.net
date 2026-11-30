@@ -27,6 +27,37 @@ Public NotInheritable Class udp_connector_sources_test
         assertion.is_true(r(0).Equals(New IPEndPoint(IPAddress.Any, 12345)))
         assertion.is_true(r(1).Equals(New IPEndPoint(IPAddress.IPv6Any, 12345)))
     End Sub
+
+    <test>
+    Private Shared Sub with_remote_endpoint_sets_address_family()
+        Dim v6_loopback As powerpoint = powerpoint.creator.[New]().
+                                            with_remote_endpoint(New IPEndPoint(IPAddress.IPv6Loopback, 12345)).
+                                            create()
+        assertion.is_false(v6_loopback.ipv4)
+        assertion.equal(v6_loopback.address_family, Net.Sockets.AddressFamily.InterNetworkV6)
+
+        Dim v6_any As powerpoint = powerpoint.creator.[New]().
+                                       with_local_port(rnd_port()).
+                                       with_remote_endpoint(New IPEndPoint(IPAddress.IPv6Any, 12345)).
+                                       create()
+        assertion.is_false(v6_any.ipv4)
+        assertion.equal(v6_any.address_family, Net.Sockets.AddressFamily.InterNetworkV6)
+
+        Dim v4_after_v6 As powerpoint = powerpoint.creator.[New]().
+                                            with_ipv6().
+                                            with_remote_endpoint(New IPEndPoint(IPAddress.Loopback, 12345)).
+                                            create()
+        assertion.is_true(v4_after_v6.ipv4)
+        assertion.equal(v4_after_v6.address_family, Net.Sockets.AddressFamily.InterNetwork)
+
+        Dim reset_null As powerpoint = powerpoint.creator.[New]().
+                                           with_local_port(rnd_port()).
+                                           with_ipv6().
+                                           with_remote_endpoint(Nothing).
+                                           create()
+        assertion.is_true(reset_null.ipv4)
+        assertion.equal(reset_null.address_family, Net.Sockets.AddressFamily.InterNetwork)
+    End Sub
 End Class
 
 Public NotInheritable Class udp_connector_test

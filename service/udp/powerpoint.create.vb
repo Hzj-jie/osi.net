@@ -88,8 +88,13 @@ Partial Public Class powerpoint
 
         Public Function with_remote_endpoint(ByVal ep As IPEndPoint) As creator
             If ep Is Nothing Then
-                Return without_host_or_ip().without_remote_port()
+                Return without_host_or_ip().without_remote_port().without_ipv4()
             Else
+                If ep.AddressFamily() = Sockets.AddressFamily.InterNetwork Then
+                    with_ipv4()
+                ElseIf ep.AddressFamily() = Sockets.AddressFamily.InterNetworkV6 Then
+                    with_ipv6()
+                End If
                 If ep.Address().Equals(IPAddress.Any) OrElse
                    ep.Address().Equals(IPAddress.IPv6Any) Then
                     without_host_or_ip()
