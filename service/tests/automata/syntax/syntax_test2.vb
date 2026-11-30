@@ -267,8 +267,20 @@ Namespace syntaxer
             Return True
         End Function
 
+        Private Function empty_or_null_tokens_case() As Boolean
+            Dim s As syntax = build_syntax()
+            Dim r1 As matching.result = s.match(Nothing, uint32_0)
+            assertion.is_true(r1.failed())
+            assertion.equal(r1.fal.pos, uint32_0)
+
+            Dim r2 As matching.result = s.match(New vector(Of typed_word)(), uint32_0)
+            assertion.is_true(r2.failed())
+            assertion.equal(r2.fal.pos, uint32_0)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
-            Return successful_case() AndAlso failed_case()
+            Return successful_case() AndAlso failed_case() AndAlso empty_or_null_tokens_case()
         End Function
     End Class
 End Namespace

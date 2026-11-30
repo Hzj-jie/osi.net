@@ -195,9 +195,15 @@ Partial Public NotInheritable Class syntaxer
         Protected Sub log_end_of_tokens(ByVal v As vector(Of typed_word),
                                         ByVal start As UInt32,
                                         ByVal matcher As Object)
-            assert(start >= v.size())
+            assert(v Is Nothing OrElse start >= v.size())
             If syntaxer.debug_log Then
-                raise_error(error_type.user, "End of tokens ", v.back(), "@", start, " when matching with ", matcher)
+                raise_error(error_type.user,
+                            "End of tokens ",
+                            If(v.null_or_empty(), "[empty]", Convert.ToString(v.back())),
+                            "@",
+                            start,
+                            " when matching with ",
+                            matcher)
             End If
         End Sub
 
