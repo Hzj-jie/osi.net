@@ -36,9 +36,17 @@ Public Module _event_comb_lock
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  ec = d()
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
+                                  Try
+                                      ec = d()
+                                  Catch
+                                      i.release()
+                                      Throw
+                                  End Try
+                                  If Not waitfor(ec) Then
+                                      i.release()
+                                      Return False
+                                  End If
+                                  Return goto_next()
                               End Function,
                               Function() As Boolean
                                   i.release()

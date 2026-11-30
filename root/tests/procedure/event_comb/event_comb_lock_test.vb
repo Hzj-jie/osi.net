@@ -5,8 +5,28 @@ Option Strict On
 
 Imports osi.root
 Imports osi.root.connector
+Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
+
+<attributes.test>
+Public NotInheritable Class event_comb_lock_release_test
+    <attributes.test>
+    Private Shared Sub locked_releases_when_delegate_returns_nothing()
+        Dim l As New ref(Of event_comb_lock)()
+        assertion.is_false(async_sync(l.locked(Function() As event_comb
+                                                   Return Nothing
+                                               End Function)))
+        Dim ran As Boolean = False
+        assertion.is_true(async_sync(l.locked(Sub()
+                                                  ran = True
+                                              End Sub)))
+        assertion.is_true(ran)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
 
 Public NotInheritable Class event_comb_lock_test
     Inherits multi_procedure_case_wrapper
