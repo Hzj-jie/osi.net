@@ -13,8 +13,19 @@ Public NotInheritable Class ##TYPE_NAME##(Of T As Class)
     Private cached As T
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Function registered() As Boolean
+    Private Function unlocked_registered() As Boolean
         Return Not cached Is Nothing OrElse Not f Is Nothing
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Function registered() As Boolean
+#If ##THREAD_SAFE## Then
+        SyncLock l
+            Return unlocked_registered()
+        End SyncLock
+#Else
+        Return unlocked_registered()
+#End If
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -25,15 +36,17 @@ Public NotInheritable Class ##TYPE_NAME##(Of T As Class)
 #If ##THREAD_SAFE## Then
         SyncLock l
 #End If
-        If registered() Then
+        If unlocked_registered() Then
             assert(when_registered)
         Else
             assert(when_not_registered)
         End If
         Me.f = f
-        Me.cached = cached
 #If ##THREAD_SAFE## Then
+        System.Threading.Volatile.Write(Me.cached, cached)
         End SyncLock
+#Else
+        Me.cached = cached
 #End If
     End Sub
 
@@ -71,22 +84,33 @@ Public NotInheritable Class ##TYPE_NAME##(Of T As Class)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function resolve(ByRef o As T) As Boolean
-        If cached Is Nothing Then
+#If ##THREAD_SAFE## Then
+        Dim r As T = System.Threading.Volatile.Read(cached)
+#Else
+        Dim r As T = cached
+#End If
+        If r Is Nothing Then
 #If ##THREAD_SAFE## Then
             SyncLock l
 #End If
-            If cached Is Nothing Then
+            r = cached
+            If r Is Nothing Then
                 If f Is Nothing Then
                     Return False
                 End If
-                cached = f()
+                r = f()
+#If ##THREAD_SAFE## Then
+                System.Threading.Volatile.Write(cached, r)
+#Else
+                cached = r
+#End If
             End If
 #If ##THREAD_SAFE## Then
             End SyncLock
 #End If
         End If
-        assert(Not cached Is Nothing)
-        o = cached
+        assert(Not r Is Nothing)
+        o = r
         Return True
     End Function
 End Class
