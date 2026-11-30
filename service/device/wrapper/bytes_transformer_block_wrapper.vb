@@ -47,7 +47,8 @@ Public Class bytes_transformer_block_wrapper
         If st.empty() Then
             Return assert(rt.empty())
         Else
-            Return assert(Not rt.empty())
+            assert(Not rt.empty())
+            Return False
         End If
     End Function
 

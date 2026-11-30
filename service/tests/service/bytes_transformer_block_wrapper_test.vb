@@ -7,12 +7,53 @@ Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.argument
 Imports osi.service.convertor
 Imports osi.service.device
 Imports osi.service.secure
 Imports osi.service.transmitter
 Imports osi.service.zip
+
+<test>
+Public NotInheritable Class bytes_transformer_block_wrapper_state_test
+    Private NotInheritable Class dummy_block
+        Implements block
+
+        Public Function send(ByVal buff() As Byte,
+                             ByVal offset As UInt32,
+                             ByVal count As UInt32) As event_comb Implements block.send
+            assert(False)
+            Return Nothing
+        End Function
+
+        Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block.receive
+            assert(False)
+            Return Nothing
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements block.sense
+            assert(False)
+            Return Nothing
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub empty_tracks_chain_and_clear()
+        Dim w As New bytes_transformer_block_wrapper(New dummy_block())
+        assertion.is_true(w.empty())
+        assertion.equal(w.size(), 0UI)
+
+        assertion.is_true(w.chain(New forward_bytes_transformer(), New forward_bytes_transformer()))
+        assertion.is_false(w.empty())
+        assertion.equal(w.size(), 1UI)
+
+        w.clear()
+        assertion.is_true(w.empty())
+        assertion.equal(w.size(), 0UI)
+    End Sub
+End Class
 
 Public Class bytes_transformer_block_wrapper_test
     Inherits case_wrapper
