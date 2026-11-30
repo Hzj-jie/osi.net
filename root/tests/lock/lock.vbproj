@@ -66,6 +66,7 @@
     <Compile Include="duallock_perf_test.vb" />
     <Compile Include="duallock_test.vb" />
     <Compile Include="exclusive_container_test.vb" />
+    <Compile Include="expiration_controller_test.vb" />
     <Compile Include="forks_test.vb" />
     <Compile Include="ilock_test.vb" />
     <Compile Include="islimlock_test.vb" />

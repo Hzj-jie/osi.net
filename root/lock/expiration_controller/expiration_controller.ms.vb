@@ -1,4 +1,5 @@
 
+Imports System.Threading
 Imports osi.root.constants
 Imports osi.root.connector
 
@@ -16,10 +17,13 @@ Partial Public MustInherit Class expiration_controller
 
         Public Overrides Function expired() As Boolean
             If ms >= 0 Then
-                If start_ms = npos Then
-                    atomic.eva(start_ms, nowadays.milliseconds())
+                Dim s As Int64 = atomic.read(start_ms)
+                If s = npos Then
+                    Dim now As Int64 = nowadays.milliseconds()
+                    Dim prev As Int64 = Interlocked.CompareExchange(start_ms, now, npos)
+                    s = If(prev = npos, now, prev)
                 End If
-                Return nowadays.milliseconds() - start_ms > ms
+                Return nowadays.milliseconds() - s > ms
             Else
                 Return True
             End If
