@@ -102,8 +102,11 @@ Public Module _get_all
                                     Dim ec As event_comb = Nothing
                                     assert_begin(New event_comb(Function() As Boolean
                                                                     ec = v(c)
-                                                                    Return waitfor(ec) AndAlso
-                                                                           goto_next()
+                                                                    If Not waitfor(ec) Then
+                                                                        this.release(c)
+                                                                        Return False
+                                                                    End If
+                                                                    Return goto_next()
                                                                 End Function,
                                                                 Function() As Boolean
                                                                     Return this.release(c) AndAlso
