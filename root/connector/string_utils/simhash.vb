@@ -19,7 +19,7 @@ Public Module _simhash
             For j As Int32 = 0 To array_size_i(i) - 1
                 Dim h As UInt32 = signing(i(j))
                 For k As Int32 = 0 To hash_size - 1
-                    If ((h And (1 << k)) = 1) Then
+                    If (h And (uint32_1 << k)) <> uint32_0 Then
                         v(k) += 1
                     Else
                         v(k) -= 1
@@ -45,7 +45,7 @@ Public Module _simhash
         Dim b As UInt32 = (i Xor j)
         Dim o As Int32 = 0
         For k As Int32 = 0 To hash_size - 1
-            If ((b And (1 << k)) = 1) Then
+            If (b And (uint32_1 << k)) <> uint32_0 Then
                 o += 1
             End If
         Next
