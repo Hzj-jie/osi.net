@@ -267,7 +267,8 @@ Partial Public NotInheritable Class big_udec
             Return Me
         End If
 
-        Return power(that.n).assert_extract(that.d)
+        Dim exp_d As big_uint = If(object_compare(Me, that) = 0, that.d.CloneT(), that.d)
+        Return power(that.n).assert_extract(exp_d)
     End Function
 
     Public Function extract(ByVal that As big_udec, ByRef divide_by_zero As Boolean) As big_udec
@@ -277,7 +278,8 @@ Partial Public NotInheritable Class big_udec
             Return Me
         End If
 
-        Return power(that.d).assert_extract(that.n)
+        Dim exp_n As big_uint = If(object_compare(Me, that) = 0, that.n.CloneT(), that.n)
+        Return power(that.d).assert_extract(exp_n)
     End Function
 
     Public Function extract(ByVal that As big_udec) As big_udec

@@ -122,6 +122,34 @@ Public NotInheritable Class big_udec_test
         assertion.equal(dm(New big_dec(New big_udec(1.5))), 9)
     End Sub
 
+    <test>
+    Private Shared Sub self_aliasing_power_and_extract()
+        For Each sample As big_udec In {big_udec.fraction(3, 2), big_udec.fraction(5, 3), big_udec.fraction(2, 3)}
+            Dim expected_power As big_udec = sample.CloneT().power(sample)
+            Dim actual_power As big_udec = sample.CloneT()
+            actual_power.power(actual_power)
+            assertion.equal(actual_power, expected_power)
+
+            Dim dbz_expected As Boolean = False
+            Dim expected_extract As big_udec = sample.CloneT().extract(sample, dbz_expected)
+            assertion.is_false(dbz_expected)
+            Dim dbz_actual As Boolean = False
+            Dim actual_extract As big_udec = sample.CloneT()
+            actual_extract.extract(actual_extract, dbz_actual)
+            assertion.is_false(dbz_actual)
+            assertion.equal(actual_extract, expected_extract)
+        Next
+
+        Dim z1 As big_udec = big_udec.zero()
+        z1.power(z1)
+        assertion.equal(z1, big_udec.one())
+
+        Dim z2 As big_udec = big_udec.zero()
+        Dim dbz As Boolean = False
+        z2.extract(z2, dbz)
+        assertion.is_true(dbz)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
