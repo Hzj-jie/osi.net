@@ -59,6 +59,7 @@
     <Import Include="System" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="compare_filter_test.vb" />
     <Compile Include="configuration_test.vb" />
     <Compile Include="configuration_test2.vb" />
     <Compile Include="configuration_test_cases.vb" />

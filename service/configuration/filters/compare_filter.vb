@@ -34,7 +34,7 @@ Public Class compare_filter(Of T)
 
     Public Function match(ByVal i As String) As Boolean Implements ifilter.match
         Dim t As T = Nothing
-        If cast(i, t) Then
+        If validate() AndAlso cast(i, t) Then
             Select Case store().cm
                 Case compare_method.larger
                     Return less(store().v, t)
@@ -60,18 +60,18 @@ Public Class compare_filter(Of T)
         Else
             Dim cm As compare_method
             Dim v As T
-            If strstartwith(s, cons.larger, False) Then
-                cm = compare_method.larger
-                s = strright(s, strlen(s) - strlen(cons.larger))
-            ElseIf strstartwith(s, cons.larger_or_equal, False) Then
+            If strstartwith(s, cons.larger_or_equal, False) Then
                 cm = compare_method.larger_or_equal
                 s = strright(s, strlen(s) - strlen(cons.larger_or_equal))
-            ElseIf strstartwith(s, cons.less, False) Then
-                cm = compare_method.less
-                s = strright(s, strlen(s) - strlen(cons.less))
+            ElseIf strstartwith(s, cons.larger, False) Then
+                cm = compare_method.larger
+                s = strright(s, strlen(s) - strlen(cons.larger))
             ElseIf strstartwith(s, cons.less_or_equal, False) Then
                 cm = compare_method.less_or_equal
                 s = strright(s, strlen(s) - strlen(cons.less_or_equal))
+            ElseIf strstartwith(s, cons.less, False) Then
+                cm = compare_method.less
+                s = strright(s, strlen(s) - strlen(cons.less))
             ElseIf strstartwith(s, cons.equal, False) Then
                 cm = compare_method.equal
                 s = strright(s, strlen(s) - strlen(cons.equal))
