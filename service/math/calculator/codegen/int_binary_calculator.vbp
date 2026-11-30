@@ -1,4 +1,5 @@
 ﻿
 ##DEFINE CLASS_TYPE int
 ##DEFINE TYPE Int32
+##DEFINE TRUE_VALUE -1
 ##INCLUDE binary_calculator.vbp

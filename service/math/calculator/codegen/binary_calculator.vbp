@@ -32,13 +32,15 @@ Public Class ##CLASS_TYPE##_binary_calculator
             Return Nothing
         Catch ex As DivideByZeroException
             Return calculator_error.divide_by_zero_error
+        Catch ex As OverflowException
+            Return calculator_error.overflow_error
         End Try
     End Function
 
     Public Function equal(ByRef this As ##TYPE##,
                           ByVal that As ##TYPE##) As calculator_error _
                          Implements ibinary_calculator(Of ##TYPE##).equal
-        this = (this = that)
+        this = If(this = that, ##TRUE_VALUE##, 0)
         Return Nothing
     End Function
 
@@ -52,7 +54,11 @@ Public Class ##CLASS_TYPE##_binary_calculator
         End If
         Try
             Dim r As ##TYPE## = (1 \ that)  'trigger divide by zero exception
-            r = this ^ (1 / that)
+            If this < 0 Then
+                r = -((-CDbl(this)) ^ (1 / that))
+            Else
+                r = this ^ (1 / that)
+            End If
             remainder = this - (r ^ that)
             this = r
             Return Nothing
@@ -84,14 +90,14 @@ Public Class ##CLASS_TYPE##_binary_calculator
     Public Function less(ByRef this As ##TYPE##,
                          ByVal that As ##TYPE##) As calculator_error _
                         Implements ibinary_calculator(Of ##TYPE##).less
-        this = (this < that)
+        this = If(this < that, ##TRUE_VALUE##, 0)
         Return Nothing
     End Function
 
     Public Function less_or_equal(ByRef this As ##TYPE##,
                                   ByVal that As ##TYPE##) As calculator_error _
                                  Implements ibinary_calculator(Of ##TYPE##).less_or_equal
-        this = (this <= that)
+        this = If(this <= that, ##TRUE_VALUE##, 0)
         Return Nothing
     End Function
 
@@ -103,20 +109,22 @@ Public Class ##CLASS_TYPE##_binary_calculator
             Return Nothing
         Catch ex As DivideByZeroException
             Return calculator_error.divide_by_zero_error
+        Catch ex As OverflowException
+            Return calculator_error.overflow_error
         End Try
     End Function
 
     Public Function more(ByRef this As ##TYPE##,
                          ByVal that As ##TYPE##) As calculator_error _
                         Implements ibinary_calculator(Of ##TYPE##).more
-        this = (this > that)
+        this = If(this > that, ##TRUE_VALUE##, 0)
         Return Nothing
     End Function
 
     Public Function more_or_equal(ByRef this As ##TYPE##,
                                   ByVal that As ##TYPE##) As calculator_error _
                                  Implements ibinary_calculator(Of ##TYPE##).more_or_equal
-        this = (this >= that)
+        this = If(this >= that, ##TRUE_VALUE##, 0)
         Return Nothing
     End Function
 
@@ -134,7 +142,7 @@ Public Class ##CLASS_TYPE##_binary_calculator
     Public Function not_equal(ByRef this As ##TYPE##,
                               ByVal that As ##TYPE##) As calculator_error _
                              Implements ibinary_calculator(Of ##TYPE##).not_equal
-        this = (this <> that)
+        this = If(this <> that, ##TRUE_VALUE##, 0)
         Return Nothing
     End Function
 

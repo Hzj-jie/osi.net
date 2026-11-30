@@ -1,4 +1,5 @@
 ﻿
 ##DEFINE CLASS_TYPE uint
 ##DEFINE TYPE UInt32
+##DEFINE TRUE_VALUE 1
 ##INCLUDE binary_calculator.vbp

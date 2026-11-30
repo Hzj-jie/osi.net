@@ -43,13 +43,15 @@ Public Class uint_binary_calculator
             Return Nothing
         Catch ex As DivideByZeroException
             Return calculator_error.divide_by_zero_error
+        Catch ex As OverflowException
+            Return calculator_error.overflow_error
         End Try
     End Function
 
     Public Function equal(ByRef this As UInt32,
                           ByVal that As UInt32) As calculator_error _
                          Implements ibinary_calculator(Of UInt32).equal
-        this = (this = that)
+        this = If(this = that, 1, 0)
         Return Nothing
     End Function
 
@@ -63,7 +65,11 @@ Public Class uint_binary_calculator
         End If
         Try
             Dim r As UInt32 = (1 \ that)  'trigger divide by zero exception
-            r = this ^ (1 / that)
+            If this < 0 Then
+                r = -((-CDbl(this)) ^ (1 / that))
+            Else
+                r = this ^ (1 / that)
+            End If
             remainder = this - (r ^ that)
             this = r
             Return Nothing
@@ -95,14 +101,14 @@ Public Class uint_binary_calculator
     Public Function less(ByRef this As UInt32,
                          ByVal that As UInt32) As calculator_error _
                         Implements ibinary_calculator(Of UInt32).less
-        this = (this < that)
+        this = If(this < that, 1, 0)
         Return Nothing
     End Function
 
     Public Function less_or_equal(ByRef this As UInt32,
                                   ByVal that As UInt32) As calculator_error _
                                  Implements ibinary_calculator(Of UInt32).less_or_equal
-        this = (this <= that)
+        this = If(this <= that, 1, 0)
         Return Nothing
     End Function
 
@@ -114,20 +120,22 @@ Public Class uint_binary_calculator
             Return Nothing
         Catch ex As DivideByZeroException
             Return calculator_error.divide_by_zero_error
+        Catch ex As OverflowException
+            Return calculator_error.overflow_error
         End Try
     End Function
 
     Public Function more(ByRef this As UInt32,
                          ByVal that As UInt32) As calculator_error _
                         Implements ibinary_calculator(Of UInt32).more
-        this = (this > that)
+        this = If(this > that, 1, 0)
         Return Nothing
     End Function
 
     Public Function more_or_equal(ByRef this As UInt32,
                                   ByVal that As UInt32) As calculator_error _
                                  Implements ibinary_calculator(Of UInt32).more_or_equal
-        this = (this >= that)
+        this = If(this >= that, 1, 0)
         Return Nothing
     End Function
 
@@ -145,7 +153,7 @@ Public Class uint_binary_calculator
     Public Function not_equal(ByRef this As UInt32,
                               ByVal that As UInt32) As calculator_error _
                              Implements ibinary_calculator(Of UInt32).not_equal
-        this = (this <> that)
+        this = If(this <> that, 1, 0)
         Return Nothing
     End Function
 
