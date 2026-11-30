@@ -169,12 +169,39 @@ Public Class scoped_environments_test
         Return True
     End Function
 
+    Private Shared Function dispose_is_idempotent_case() As Boolean
+        Dim key As String = guid_str()
+        Dim first_val As String = guid_str()
+        Dim second_val As String = guid_str()
+        Dim o As String = Nothing
+        assertion.is_false(env_bool(key))
+        Try
+            Using s As New scoped_environments(key, first_val)
+                assertion.is_true(env_value(key, o))
+                assertion.equal(o, first_val)
+                s.Dispose()
+                assertion.is_false(env_bool(key))
+                assertion.is_true(set_env(key, second_val))
+                s.Dispose()
+                assertion.is_true(env_value(key, o))
+                assertion.equal(o, second_val)
+            End Using
+            assertion.is_true(env_value(key, o))
+            assertion.equal(o, second_val)
+        Finally
+            assertion.is_true(erase_env(key))
+        End Try
+        assertion.is_false(env_bool(key))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return case1() AndAlso
                case2() AndAlso
                case3() AndAlso
                nested_restore_case() AndAlso
                duplicate_keys_restore_case() AndAlso
-               env_value_array_null_or_empty_case()
+               env_value_array_null_or_empty_case() AndAlso
+               dispose_is_idempotent_case()
     End Function
 End Class

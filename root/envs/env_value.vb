@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.Collections
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
 
@@ -87,6 +88,7 @@ Public NotInheritable Class scoped_environments
 
     Private ReadOnly envs() As String
     Private ReadOnly old_values() As String
+    Private disposed As Int32
 
     Public Sub New(ByVal envs(,) As String)
         assert(envs.GetLength(1) >= 2)
@@ -119,6 +121,9 @@ Public NotInheritable Class scoped_environments
     End Sub
 
     Public Sub Dispose() Implements IDisposable.Dispose
+        If Interlocked.Exchange(disposed, 1) <> 0 Then
+            Return
+        End If
         For i As Int32 = array_size_i(envs) - 1 To 0 Step -1
             assert(set_env(envs(i), old_values(i)))
         Next
