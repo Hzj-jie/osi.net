@@ -157,10 +157,16 @@ Public NotInheritable Class atomic
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function increment(ByRef i As Int32, ByVal max As Int32) As Boolean
-        If max < 0 Then
-            Return False
-        End If
-        Return increment(i, CUInt(max))
+        While True
+            Dim cur As Int32 = read(i)
+            If cur >= max Then
+                Return False
+            End If
+            If Interlocked.CompareExchange(i, cur + 1, cur) = cur Then
+                Return True
+            End If
+        End While
+        Return False
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

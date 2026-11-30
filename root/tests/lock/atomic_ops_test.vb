@@ -93,6 +93,31 @@ Public NotInheritable Class atomic_ops_test
         assertion.is_false(b.reset())
     End Sub
 
+    <test>
+    Private Shared Sub increment_signed_max_supports_negative_and_extremes()
+        Dim v As Int32 = -10
+        assertion.is_true(atomic.increment(v, -8))
+        assertion.equal(v, -9)
+        assertion.is_true(atomic.increment(v, -8))
+        assertion.equal(v, -8)
+        assertion.is_false(atomic.increment(v, -8))
+        assertion.equal(v, -8)
+
+        Dim at_min As Int32 = min_int32
+        assertion.is_false(atomic.increment(at_min, min_int32))
+        assertion.equal(at_min, min_int32)
+        assertion.is_true(atomic.increment(at_min, min_int32 + 1))
+        assertion.equal(at_min, min_int32 + 1)
+        assertion.is_false(atomic.increment(at_min, min_int32 + 1))
+        assertion.equal(at_min, min_int32 + 1)
+
+        Dim below_max As Int32 = max_int32 - 1
+        assertion.is_true(atomic.increment(below_max, max_int32))
+        assertion.equal(below_max, max_int32)
+        assertion.is_false(atomic.increment(below_max, max_int32))
+        assertion.equal(below_max, max_int32)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
