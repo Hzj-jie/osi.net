@@ -20,7 +20,7 @@ Public NotInheritable Class affinity
         Dim d As Double = 0
         If lp.is_first() Then
             Dim range As tuple(Of Double, Double) = l.significant_range()
-            range.union_with(r.significant_range())
+            range = range.union_with(r.significant_range())
             assert(segment_count > 0)
             Dim incremental As Double = (range.second() - range.first()) / segment_count
             assert(incremental > 0)
