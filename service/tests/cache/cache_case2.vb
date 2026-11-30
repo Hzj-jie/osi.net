@@ -81,6 +81,8 @@ Public Class cache_case2
         Dim key As Int32 = random_key()
         If c.have(key) Then
             assertion.not_equal(m.find(key), m.end())
+        Else
+            assertion.equal(m.find(key), m.end())
         End If
     End Sub
 
