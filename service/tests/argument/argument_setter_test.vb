@@ -259,6 +259,7 @@ Public NotInheritable Class argument_setter_test
 
     Private NotInheritable Class argument_holder10
         Public Shared _arg As argument(Of Boolean)
+        Public Shared _arg_name As argument(Of Int32)
 
         Private Sub New()
         End Sub
@@ -267,12 +268,36 @@ Public NotInheritable Class argument_setter_test
     <test>
     Private Shared Sub remove_prefix_underscore()
         argument_holder10._arg = Nothing
+        argument_holder10._arg_name = Nothing
         argument_setter.process_type(GetType(argument_holder10),
                                      New var({
                                          "--osi.tests.service.argument.argument_setter_test.argument_holder10.arg"
                                      }))
         If assertion.is_not_null(argument_holder10._arg) Then
             assertion.is_true(+argument_holder10._arg)
+        End If
+
+        argument_holder10._arg = Nothing
+        argument_holder10._arg_name = Nothing
+        argument_setter.process_type(GetType(argument_holder10),
+                                     New var({
+                                         "--arg",
+                                         "--arg-name=42"
+                                     }))
+        If assertion.is_not_null(argument_holder10._arg) Then
+            assertion.is_true(+argument_holder10._arg)
+        End If
+        If assertion.is_not_null(argument_holder10._arg_name) Then
+            assertion.equal(+argument_holder10._arg_name, 42)
+        End If
+
+        argument_holder10._arg_name = Nothing
+        argument_setter.process_type(GetType(argument_holder10),
+                                     New var({
+                                         "--arg_name=7"
+                                     }))
+        If assertion.is_not_null(argument_holder10._arg_name) Then
+            assertion.equal(+argument_holder10._arg_name, 7)
         End If
     End Sub
 

@@ -60,8 +60,8 @@ Public NotInheritable Class argument_setter
             full_argument_name(class_type, field).Replace("_"c, "-"c),
             argument_name(class_type, field),
             argument_name(class_type, field).Replace("_"c, "-"c),
-            field.Name(),
-            field.Name().Replace("_"c, "-"c))
+            field.Name().TrimStart("_"c),
+            field.Name().TrimStart("_"c).Replace("_"c, "-"c))
         If field_type.Equals(GetType(Boolean)) Then
             For i As UInt32 = 0 To arg_names.size() - uint32_1
                 Dim o As Boolean = False
