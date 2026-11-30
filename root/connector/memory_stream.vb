@@ -300,7 +300,7 @@ Public NotInheritable Class memory_stream
     Public Shared Function from_index(ByVal i() As Byte,
                                       ByVal offset As Int32,
                                       ByRef o As MemoryStream) As Boolean
-        If offset > array_size_i(i) Then
+        If offset < 0 OrElse offset > array_size_i(i) Then
             Return False
         End If
         Return [New](i, offset, array_size_i(i) - offset, o)
@@ -384,7 +384,7 @@ Public NotInheritable Class memory_stream
     Public Shared Function [New](ByVal i As String,
                                  ByVal enc As Text.Encoding,
                                  ByRef o As MemoryStream) As Boolean
-        Return [New](i, 0, enc, o)
+        Return [New](i, strlen_i(i), enc, o)
     End Function
 
     Public Shared Function [New](ByVal i As String, ByRef o As MemoryStream) As Boolean
