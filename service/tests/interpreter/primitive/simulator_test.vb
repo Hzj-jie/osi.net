@@ -254,6 +254,60 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function div_and_ext_by_zero_case() As Boolean
+            Dim sim_div As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i99", Environment.NewLine,
+                                             "cpc abs2 i5", Environment.NewLine,
+                                             "cpc abs3 i0", Environment.NewLine,
+                                             "div abs0 abs1 abs2 abs3", Environment.NewLine,
+                                             "cpdbz abs4"),
+                                      sim_div))
+            assertion.is_true(sim_div.divided_by_zero())
+            assertion.is_true(sim_div.access_as_bool(data_ref.abs(4)))
+            assertion.is_true(isemptyarray(+sim_div.access(data_ref.abs(1))))
+            assertion.equal(sim_div.access_as_uint32(data_ref.abs(0)), CUInt(5))
+
+            Dim sim_ext5 As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i99", Environment.NewLine,
+                                             "cpc abs2 i5", Environment.NewLine,
+                                             "cpc abs3 i0", Environment.NewLine,
+                                             "ext abs0 abs1 abs2 abs3", Environment.NewLine,
+                                             "cpdbz abs4"),
+                                      sim_ext5))
+            assertion.is_true(sim_ext5.divided_by_zero())
+            assertion.is_true(sim_ext5.access_as_bool(data_ref.abs(4)))
+            assertion.is_true(isemptyarray(+sim_ext5.access(data_ref.abs(1))))
+            assertion.equal(sim_ext5.access_as_uint32(data_ref.abs(0)), CUInt(5))
+
+            Dim sim_ext1 As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i99", Environment.NewLine,
+                                             "cpc abs2 i1", Environment.NewLine,
+                                             "cpc abs3 i0", Environment.NewLine,
+                                             "ext abs0 abs1 abs2 abs3", Environment.NewLine,
+                                             "cpdbz abs4"),
+                                      sim_ext1))
+            assertion.is_false(sim_ext1.divided_by_zero())
+            assertion.is_false(sim_ext1.access_as_bool(data_ref.abs(4)))
+            assertion.equal(sim_ext1.access_as_uint32(data_ref.abs(0)), CUInt(1))
+            assertion.equal(sim_ext1.access_as_uint32(data_ref.abs(1)), uint32_0)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
@@ -264,7 +318,8 @@ Namespace primitive
                    heap_pointer_overflow_case() AndAlso
                    jmpr_overflow_case() AndAlso
                    int_overflow_case() AndAlso
-                   cut_overflow_case()
+                   cut_overflow_case() AndAlso
+                   div_and_ext_by_zero_case()
         End Function
     End Class
 End Namespace

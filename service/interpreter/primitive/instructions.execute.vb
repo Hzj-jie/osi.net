@@ -121,7 +121,13 @@ Namespace primitive
                 Dim c As Boolean = False
                 b2.divide(b3, c, rmd)
                 p0(imi).set(b2.as_bytes())
-                p1(imi).set(rmd.as_bytes())
+                If rmd Is Nothing Then
+                    assert(c)
+                    p1(imi).clear()
+                Else
+                    assert(Not c)
+                    p1(imi).set(rmd.as_bytes())
+                End If
                 imi.divided_by_zero(c)
             End Sub
         End Class
@@ -137,7 +143,13 @@ Namespace primitive
                 Dim c As Boolean = False
                 b2.extract(b3, c, rmd)
                 p0(imi).set(b2.as_bytes())
-                p1(imi).set(rmd.as_bytes())
+                If rmd Is Nothing Then
+                    assert(c)
+                    p1(imi).clear()
+                Else
+                    assert(Not c)
+                    p1(imi).set(rmd.as_bytes())
+                End If
                 imi.divided_by_zero(c)
             End Sub
         End Class
