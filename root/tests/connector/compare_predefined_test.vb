@@ -63,7 +63,13 @@ Public Class compare_predefined_test
     End Function
 
     Private Shared Function int32_to_int64() As Boolean
-        assertion.is_false(compare(max_int32, max_int64, 0))
+        Dim r As Int32 = 0
+        assertion.is_true(compare(max_int32, max_int64, r))
+        assertion.less(r, 0)
+        assertion.is_true(compare(max_int32, CLng(max_int32), r))
+        assertion.equal(r, 0)
+        assertion.is_true(compare(min_int32, min_int64, r))
+        assertion.more(r, 0)
         Return True
     End Function
 
@@ -87,6 +93,7 @@ Public Class compare_predefined_test
                    value_type_object_compare() AndAlso
                    value_with_reference_compare() AndAlso
                    nullable_compare() AndAlso
+                   int32_to_int64() AndAlso
                    array_compare()
         End Using
     End Function
