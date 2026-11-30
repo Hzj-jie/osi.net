@@ -56,6 +56,6 @@ Public NotInheritable Class mock_tick_clock
         Dim t As Int64 = ts.Ticks()
         ' Negative ticks (clock goes backward) is not allowed.
         assert(t >= 0)
-        advance_milliseconds(CULng(t))
+        advance_ticks(CULng(t))
     End Sub
 End Class
