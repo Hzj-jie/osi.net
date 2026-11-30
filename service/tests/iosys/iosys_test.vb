@@ -4,11 +4,14 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.commander
 Imports osi.service.iosys
+Imports osi.service.streamer
 
 Public Class iosys_test
     Inherits [case]
@@ -140,4 +143,45 @@ Public Class iosys_test
         sleep()
         Return True
     End Function
+End Class
+
+<test>
+Public NotInheritable Class agents_deliver_test
+    Private NotInheritable Class mock_agent
+        Implements iagent(Of Int32)
+
+        Public Event deliver(ByVal c As Int32, ByRef failed As Boolean) Implements iagent(Of Int32).deliver
+
+        Public Function emit(ByVal c As Int32) As Boolean
+            Dim failed As Boolean = False
+            RaiseEvent deliver(c, failed)
+            Return failed
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub preserves_receive_failed_and_delivers_to_subsequent_listeners()
+        Dim full_pipe As New pipe(Of Int32)(uint32_1, 0, False)
+        assertion.is_true(full_pipe.sync_push(111))
+        Dim healthy_pipe As New pipe(Of Int32)(uint32_1, 0, False)
+
+        Dim failing_agent As New agents(Of Int32)(full_pipe)
+        Dim healthy_agent As New agents(Of Int32)(healthy_pipe)
+        Dim source As New mock_agent()
+
+        assertion.is_true(failing_agent.listen(source))
+        assertion.is_true(healthy_agent.listen(source))
+        Try
+            assertion.is_true(source.emit(42))
+            Dim received As Int32 = 0
+            assertion.is_true(healthy_pipe.sync_pop(received))
+            assertion.equal(received, 42)
+        Finally
+            assertion.is_true(failing_agent.ignore(source))
+            assertion.is_true(healthy_agent.ignore(source))
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

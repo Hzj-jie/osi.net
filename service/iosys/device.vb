@@ -21,7 +21,9 @@ Public Class agents(Of T)
     End Sub
 
     Private Sub agent_handler(ByVal c As T, ByRef receive_failed As Boolean)
-        receive_failed = Not sync_send(c)
+        If Not sync_send(c) Then
+            receive_failed = True
+        End If
     End Sub
 
     Public Function listen(ByVal a As iagent(Of T)) As Boolean
