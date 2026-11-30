@@ -55,6 +55,7 @@
     <Import Include="System" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="poll_alive_test.vb" />
     <Compile Include="socket_overlapped_peek_behavior_test.vb" />
     <Compile Include="socket_peek_1_behavior_test.vb" />
     <Compile Include="socket_receive_0_behavior_test.vb" />

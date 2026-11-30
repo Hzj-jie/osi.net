@@ -146,15 +146,7 @@ Public Module _extension
                     If client.Client().poll_read() Then
                         Dim r As Boolean = False
                         Try
-                            Dim rst As Int32 = 0
-                            Dim buffered_bytes As Int32 = client.Available()
-                            rst = client.Client().Receive(empty_buff, empty_buff_size, SocketFlags.Peek)
-                            If buffered_bytes = 0 Then
-                                'the data is coming right after client.Available() called
-                                r = (rst = 0 OrElse rst = empty_buff_size)
-                            Else
-                                r = (rst = empty_buff_size)
-                            End If
+                            r = (client.Client().Receive(empty_buff, empty_buff_size, SocketFlags.Peek) = empty_buff_size)
                         Catch ex As SocketException
                             If tcp_trace Then
                                 raise_error(error_type.warning,
