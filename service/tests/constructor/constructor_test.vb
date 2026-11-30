@@ -3,8 +3,10 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -125,5 +127,52 @@ Partial Public Class constructor_test
         assertion.reference_equal(w.c, instance)
         assertion.is_true(c.constructor(Of test_class).erase(type))
         assertion.is_true(wrapper(Of test_class).erase(type))
+    End Sub
+
+    Private Class test_concurrent_default_class
+    End Class
+
+    <test>
+    Private Shared Sub concurrent_default_register_erase_resolve()
+        c.constructor(Of test_concurrent_default_class).clear()
+        Try
+            Const thread_count As Int32 = 8
+            Const iterations As Int32 = 300
+            Dim registered_count As New atomic_int()
+            Dim erased_count As New atomic_int()
+            Dim threads(thread_count - 1) As Thread
+            For i As Int32 = 0 To thread_count - 1
+                threads(i) = New Thread(Sub()
+                                            Dim empty_var As New var()
+                                            For j As Int32 = 0 To iterations - 1
+                                                If c.constructor.register(
+                                                       Function(ByVal v As var) As test_concurrent_default_class
+                                                           Return New test_concurrent_default_class()
+                                                       End Function) Then
+                                                    registered_count.increment()
+                                                End If
+                                                Dim r As test_concurrent_default_class = Nothing
+                                                If c.constructor.sync_resolve(empty_var, r) Then
+                                                    assertion.is_not_null(r)
+                                                End If
+                                                If c.constructor(Of test_concurrent_default_class).erase() Then
+                                                    erased_count.increment()
+                                                End If
+                                            Next
+                                        End Sub)
+                threads(i).Start()
+            Next
+            For i As Int32 = 0 To thread_count - 1
+                threads(i).Join()
+            Next
+            If c.constructor(Of test_concurrent_default_class).erase() Then
+                erased_count.increment()
+            End If
+            assertion.is_true(c.constructor(Of test_concurrent_default_class).empty())
+            assertion.more(+registered_count, 0)
+            assertion.equal(+registered_count, +erased_count)
+        Finally
+            c.constructor(Of test_concurrent_default_class).clear()
+        End Try
     End Sub
 End Class

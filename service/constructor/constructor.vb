@@ -16,7 +16,7 @@ Public NotInheritable Class constructor(Of T)
     Private Shared l As Func(Of var, ref(Of T), event_comb)
 
     Public Shared Function empty() As Boolean
-        Return lt.empty() AndAlso l Is Nothing
+        Return lt.empty() AndAlso atomic.read(l) Is Nothing
     End Function
 
     Public Shared Function register(ByVal allocator As Func(Of var, ref(Of T), event_comb)) As Boolean
@@ -27,11 +27,7 @@ Public NotInheritable Class constructor(Of T)
     End Function
 
     Public Shared Function [erase]() As Boolean
-        If l Is Nothing Then
-            Return False
-        End If
-        l = Nothing
-        Return True
+        Return atomic.clear_if_not_nothing(l)
     End Function
 
     Public Shared Function register(ByVal type As String,
@@ -58,9 +54,12 @@ Public NotInheritable Class constructor(Of T)
                                       Return False
                                   End If
                                   Dim allocator As Func(Of var, ref(Of T), event_comb) = Nothing
-                                  If lt.get(v("type"), allocator) OrElse
-                                     (Not l Is Nothing AndAlso eva(allocator, l)) Then
+                                  If lt.get(v("type"), allocator) Then
                                       assert(Not allocator Is Nothing)
+                                  Else
+                                      allocator = atomic.read(l)
+                                  End If
+                                  If Not allocator Is Nothing Then
                                       o.renew()
                                       ec = allocator(v, o)
                                       Return waitfor(ec) AndAlso
