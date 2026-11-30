@@ -74,7 +74,7 @@ Public NotInheritable Class config
         Return Not i.null_or_empty() AndAlso
                Not arg_prefix.null_or_empty() AndAlso
                strlen(i) > strlen(arg_prefix) AndAlso
-               strsame(i, arg_prefix, strlen(arg_prefix))
+               strsame(i, arg_prefix, strlen(arg_prefix), case_sensitive)
     End Function
 
     Friend Function is_switcher(ByVal i As String, ByRef o As String) As Boolean

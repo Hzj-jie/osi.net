@@ -116,6 +116,17 @@ Public Class var_test
     End Sub
 
     <test>
+    Private Shared Sub case_insensitive_arg_prefix()
+        Dim c As config = config.default()
+        c.case_sensitive = False
+        c.arg_prefix = "/arg:"
+        Dim v As New var("/ARG:Key=Val", c)
+        assertion.equal(v("key"), "Val")
+        assertion.equal(v("KEY"), "Val")
+        assertion.is_true(v.other_values().empty())
+    End Sub
+
+    <test>
     Private Shared Sub cloneable()
         Dim v As New var("--f=second ~t -case some other values")
         assertion.equal(v("f"), "second")
