@@ -185,6 +185,78 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "A6B8B14")
     End Sub
 
+    <test>
+    Private Shared Sub reinterpret_cast_global_and_namespace_variables()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "class B {", character.newline,
+                                   "  int x;", character.newline,
+                                   "  overridable int f() {", character.newline,
+                                   "    return this.x;", character.newline,
+                                   "  }", character.newline,
+                                   "};", character.newline,
+                                   "class C : B {", character.newline,
+                                   "  int y;", character.newline,
+                                   "  override int f() {", character.newline,
+                                   "    return this.x + this.y;", character.newline,
+                                   "  }", character.newline,
+                                   "};", character.newline,
+                                   "void show(int& x) {", character.newline,
+                                   "  b2style::std_out(""I"");", character.newline,
+                                   "  b2style::std_out(x);", character.newline,
+                                   "}", character.newline,
+                                   "void show(type_ptr& x) {", character.newline,
+                                   "  b2style::std_out(""P"");", character.newline,
+                                   "}", character.newline,
+                                   "int gx;", character.newline,
+                                   "C gc;", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  ::int nx;", character.newline,
+                                   "  ::C nc;", character.newline,
+                                   "  ::void test_unqualified() {", character.newline,
+                                   "    nx = 7;", character.newline,
+                                   "    reinterpret_cast(nx, ::type_ptr);", character.newline,
+                                   "    ::show(nx);", character.newline,
+                                   "    reinterpret_cast(nx, ::int);", character.newline,
+                                   "    ::show(nx);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  gx = 42;", character.newline,
+                                   "  show(gx);", character.newline,
+                                   "  reinterpret_cast(gx, type_ptr);", character.newline,
+                                   "  show(gx);", character.newline,
+                                   "  reinterpret_cast(gx, int);", character.newline,
+                                   "  show(gx);", character.newline,
+                                   "  N::test_unqualified();", character.newline,
+                                   "  N::nx = 9;", character.newline,
+                                   "  reinterpret_cast(N::nx, type_ptr);", character.newline,
+                                   "  show(N::nx);", character.newline,
+                                   "  reinterpret_cast(N::nx, int);", character.newline,
+                                   "  show(N::nx);", character.newline,
+                                   "  gc.x = 1;", character.newline,
+                                   "  gc.y = 2;", character.newline,
+                                   "  b2style::std_out(gc.f());", character.newline,
+                                   "  reinterpret_cast(gc, B);", character.newline,
+                                   "  b2style::std_out(gc.f());", character.newline,
+                                   "  reinterpret_cast(gc, C);", character.newline,
+                                   "  b2style::std_out(gc.f());", character.newline,
+                                   "  N::nc.x = 3;", character.newline,
+                                   "  N::nc.y = 4;", character.newline,
+                                   "  b2style::std_out(N::nc.f());", character.newline,
+                                   "  reinterpret_cast(N::nc, B);", character.newline,
+                                   "  b2style::std_out(N::nc.f());", character.newline,
+                                   "  reinterpret_cast(N::nc, C);", character.newline,
+                                   "  b2style::std_out(N::nc.f());", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "I42PI42PI7PI9313737")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

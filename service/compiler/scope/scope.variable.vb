@@ -19,11 +19,8 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         ' name -> type
         Private ReadOnly s As New unordered_map(Of String, String)()
 
-        Private Function define(ByVal type As String,
-                                ByVal name As String,
-                                ByVal insert As Func(Of String, String, Boolean)) As Boolean
+        Public Function define(ByVal type As String, ByVal name As String) As Boolean
             assert(Not type.null_or_whitespace())
-            assert(Not insert Is Nothing)
             ' TODO: May consider using builders.parameter.
             ' Types are always resolved during the define / build stage, so scope(Of T).current() equals to the scope
             ' where the variable_t instance Is being defined.
@@ -34,33 +31,35 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             assert(Not builders.parameter_type.is_ref_type(type))
             ' The name should not be an array with index.
             assert(Not variable.is_heap_name(name))
-            Return insert(name, type)
-        End Function
-
-        Public Function define(ByVal type As String, ByVal name As String) As Boolean
-            Return define(type, name, Function(ByVal n As String, ByVal t As String) As Boolean
-                                          If s.emplace(n, t).second() Then
-                                              Return True
-                                          End If
-                                          raise_error(error_type.user,
-                                                      "Variable ",
-                                                      n,
-                                                      " (new type ",
-                                                      t,
-                                                      ") has been defined already as ",
-                                                      s(n))
-                                          Return False
-                                      End Function)
+            If s.emplace(name, type).second() Then
+                Return True
+            End If
+            raise_error(error_type.user,
+                        "Variable ",
+                        name,
+                        " (new type ",
+                        type,
+                        ") has been defined already as ",
+                        s(name))
+            Return False
         End Function
 
         Public Function redefine(ByVal type As String, ByVal name As String) As Boolean
-            Return define(type, name, Function(ByVal n As String, ByVal t As String) As Boolean
-                                          If s.find(n) = s.end() Then
-                                              Return False
-                                          End If
-                                          s(n) = t
-                                          Return True
-                                      End Function)
+            assert(Not type.null_or_whitespace())
+            type = normalized_type.parameter_type_of(type).full_type()
+            assert(Not type.null_or_whitespace())
+            assert(Not builders.parameter_type.is_ref_type(type))
+            Return find(name,
+                        Function(ByVal n As String, ByRef o As Int32) As Boolean
+                            ' The name should not be an array with index.
+                            assert(Not variable.is_heap_name(n))
+                            If s.find(n) = s.end() Then
+                                Return False
+                            End If
+                            s(n) = type
+                            Return True
+                        End Function,
+                        0)
         End Function
 
         ' When finding the variable in a function, there are two candidates, 1) the variable defined in the function
