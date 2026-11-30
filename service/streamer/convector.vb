@@ -135,7 +135,7 @@ Public Class convector(Of T)
                    Return New buffered_flower(Of T)(dev1, dev2, broken_pipe, result, treat_no_flow_as_failure)
                End Function,
                Function(broken_pipe As ref(Of singleentry)) As flower(Of T)
-                   Return New buffered_flower(Of T)(dev2, dev1, broken_pipe, Nothing, treat_no_flow_as_failure)
+                   Return New buffered_flower(Of T)(dev2, dev1, broken_pipe, result, treat_no_flow_as_failure)
                End Function)
     End Sub
 
@@ -156,7 +156,12 @@ Public Class convector(Of T)
     End Function
 
     Public Function [stop]() As Boolean
-        Return If(object_compare(a_b, b_a) = 0, a_b.stop(), a_b.stop() AndAlso b_a.stop())
+        If object_compare(a_b, b_a) = 0 Then
+            Return a_b.stop()
+        End If
+        Dim r1 As Boolean = a_b.stop()
+        Dim r2 As Boolean = b_a.stop()
+        Return r1 OrElse r2
     End Function
 
     Public Function stopped() As Boolean

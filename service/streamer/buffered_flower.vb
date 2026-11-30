@@ -39,11 +39,18 @@ Public Class buffered_flower(Of T)
                                                  ByVal output As T_sender(Of T),
                                                  ByVal sense_timeout_ms As Int64,
                                                  ByVal broken_pipe As ref(Of singleentry),
-                                                 ByVal idle_timeout_ms As Int64) As direct_flower(Of T)
+                                                 ByVal idle_timeout_ms As Int64,
+                                                 ByVal treat_no_flow_as_failure As Boolean) As direct_flower(Of T)
         assert(Not pipe_dev Is Nothing)
         assert(Not output Is Nothing)
         assert(Not broken_pipe Is Nothing)
-        Return New direct_flower(Of T)(pipe_dev, output, sense_timeout_ms, broken_pipe, idle_timeout_ms)
+        Return New direct_flower(Of T)(pipe_dev,
+                                       output,
+                                       sense_timeout_ms,
+                                       broken_pipe,
+                                       idle_timeout_ms,
+                                       Nothing,
+                                       treat_no_flow_as_failure)
     End Function
 
     Public Sub New(ByVal input As T_receiver(Of T),
@@ -68,7 +75,12 @@ Public Class buffered_flower(Of T)
                                               idle_timoeut_ms,
                                               result,
                                               treat_no_flow_as_failure)
-        Me.output_flower = create_output_flower(pipe_dev, output, sense_timeout_ms, broken_pipe, idle_timoeut_ms)
+        Me.output_flower = create_output_flower(pipe_dev,
+                                                output,
+                                                sense_timeout_ms,
+                                                broken_pipe,
+                                                idle_timoeut_ms,
+                                                treat_no_flow_as_failure)
     End Sub
 
     Public Sub New(ByVal input As T_receiver(Of T),
@@ -183,8 +195,9 @@ Public Class buffered_flower(Of T)
     End Sub
 
     Public Overrides Function [stop]() As Boolean
-        Return input_flower.stop() AndAlso
-               output_flower.stop()
+        Dim r1 As Boolean = input_flower.stop()
+        Dim r2 As Boolean = output_flower.stop()
+        Return r1 OrElse r2
     End Function
 
     Protected Overrides Function flow() As event_comb
