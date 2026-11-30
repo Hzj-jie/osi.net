@@ -71,13 +71,13 @@ Public Class xml_slimparser_test
 
     Public Overrides Function run() As Boolean
         Dim r As vector(Of pair(Of String, node_type)) = Nothing
-        slim_parse(xml1, r)
+        assertion.is_true(slim_parse(xml1, r))
         If assertion.equal(r.size(), CUInt(1)) Then
             assertion.is_true(strsame(r(0).first, "<?xml charset=""utf-8""?>"))
             assertion.is_true(r(0).second = node_type.declaration)
         End If
 
-        slim_parse(xml2, r)
+        assertion.is_true(slim_parse(xml2, r))
         If assertion.equal(r.size(), CUInt(8)) Then
             assertion.is_true(r(0).second = node_type.tag)
             assertion.is_true(strsame(r(0).first, "<some_tag key=""value"" key='value'>"))
@@ -102,6 +102,29 @@ Public Class xml_slimparser_test
 
             assertion.is_true(r(7).second = node_type.tag)
             assertion.is_true(strsame(r(7).first, "</some_tag2>"))
+        End If
+
+        assertion.is_true(slim_parse("<![CDATA[a&amp;b]]>c&amp;d", r))
+        unescapse(r)
+        If assertion.equal(r.size(), CUInt(2)) Then
+            assertion.equal(r(0).second, node_type.text)
+            assertion.equal(r(0).first, "a&amp;b")
+            assertion.equal(r(1).second, node_type.text)
+            assertion.equal(r(1).first, "c&d")
+        End If
+
+        assertion.is_false(slim_parse("<![CDATA[a", r))
+        unescapse(r)
+        If assertion.equal(r.size(), CUInt(1)) Then
+            assertion.equal(r(0).second, node_type.cdata)
+            assertion.equal(r(0).first, "<![CDATA[a")
+        End If
+
+        assertion.is_false(slim_parse("<![CDATA[hello", r))
+        unescapse(r)
+        If assertion.equal(r.size(), CUInt(1)) Then
+            assertion.equal(r(0).second, node_type.cdata)
+            assertion.equal(r(0).first, "<![CDATA[hello")
         End If
 
         For i As Int32 = 0 To 1024 * If(isdebugbuild(), 1, 8) - 1

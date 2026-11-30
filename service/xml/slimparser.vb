@@ -34,10 +34,14 @@ Public Module _slimparser
         If Not v Is Nothing AndAlso Not v.empty() Then
             For i As Int32 = 0 To v.size() - 1
                 If v(i).second = node_type.cdata Then
-                    v(i).second = node_type.text
-                    v(i).first = strmid(v(i).first,
-                                        cdata_leading_len,
-                                        strlen(v(i).first) - cdata_leading_len - cdata_final_len)
+                    If strlen(v(i).first) >= cdata_leading_len + cdata_final_len AndAlso
+                       strstartwith(v(i).first, cdata_leading) AndAlso
+                       strendwith(v(i).first, cdata_final) Then
+                        v(i).second = node_type.text
+                        v(i).first = strmid(v(i).first,
+                                            cdata_leading_len,
+                                            strlen(v(i).first) - cdata_leading_len - cdata_final_len)
+                    End If
                 ElseIf v(i).second = node_type.text Then
                     v(i).first = HttpUtility.HtmlDecode(v(i).first)
                 End If
