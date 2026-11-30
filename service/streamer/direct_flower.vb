@@ -46,8 +46,8 @@ Public Class direct_flower(Of T)
         End If
         If idle_timeout_ms < 0 Then
             Me.idle_timeout_ms = max_int64
-        ElseIf idle_timeout_ms < (sense_timeout_ms << 1) Then
-            Me.idle_timeout_ms = (sense_timeout_ms << 1)
+        ElseIf idle_timeout_ms < (Me.sense_timeout_ms << 1) Then
+            Me.idle_timeout_ms = (Me.sense_timeout_ms << 1)
         Else
             Me.idle_timeout_ms = idle_timeout_ms
         End If
@@ -153,11 +153,13 @@ Public Class direct_flower(Of T)
                                   End If
                               End Function,
                               Function() As Boolean
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
                                   If Not result Is Nothing Then
                                       result.add(1)
                                   End If
-                                  Return ec.end_result() AndAlso
-                                         eva(transfered, True) AndAlso
+                                  Return eva(transfered, True) AndAlso
                                          goto_end()
                               End Function)
     End Function
