@@ -1,9 +1,14 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Runtime.CompilerServices
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utils
 
-Friend Module _text_case
+Public Module _text_case
     Private Function valid_text_action(ByVal a As action) As Boolean
         Return a = action.text_output OrElse
                a = action.text_error_output OrElse
@@ -22,11 +27,11 @@ Friend Module _text_case
     End Function
 
     Private Function valid_text_cursor_position_meta(ByVal i() As Byte) As Boolean
-        Return array_size(i) = sizeof_int32 * 2
+        Return array_size(i) = sizeof_uint32 * uint32_2
     End Function
 
     Private Function valid_text_change_color_meta(ByVal i() As Byte) As Boolean
-        Return array_size(i) = 4
+        Return array_size(i) = CUInt(4)
     End Function
 
     Private Function valid_text_change_foreground_color_meta(ByVal i() As Byte) As Boolean
@@ -61,12 +66,19 @@ Friend Module _text_case
     End Function
 
     <Extension()> Public Function text(ByVal c As [case], ByRef o As String) As Boolean
-        If c Is Nothing Then
+        If Not valid_text_case(c) OrElse c.action <> action.text_output Then
             Return False
-        Else
-            o = bytes_str(c.meta)
-            Return True
         End If
+        o = bytes_str(c.meta)
+        Return True
+    End Function
+
+    <Extension()> Public Function error_text(ByVal c As [case], ByRef o As String) As Boolean
+        If Not valid_text_case(c) OrElse c.action <> action.text_error_output Then
+            Return False
+        End If
+        o = bytes_str(c.meta)
+        Return True
     End Function
 
     Private Function text_meta(ByVal s As String) As Byte()
@@ -76,19 +88,18 @@ Friend Module _text_case
     <Extension()> Public Function cursor_position(ByVal c As [case],
                                                   ByRef x As UInt32,
                                                   ByRef y As UInt32) As Boolean
-        If c Is Nothing Then
+        If Not valid_text_case(c) OrElse c.action <> action.cursor_position Then
             Return False
-        Else
-            Dim p As UInt32 = 0
-            Return bytes_uint32(c.meta, x, p) AndAlso
-                   bytes_uint32(c.meta, y, p)
         End If
+        Dim p As UInt32 = 0
+        Return bytes_uint32(c.meta, x, p) AndAlso
+               bytes_uint32(c.meta, y, p)
     End Function
 
     Private Function cursor_position_meta(ByVal x As UInt32, ByVal y As UInt32) As Byte()
         Dim p As UInt32 = 0
         Dim r() As Byte = Nothing
-        ReDim r((sizeof_int32 << 1) - 1)
+        ReDim r(CInt(sizeof_int32 << 1) - 1)
         assert(uint32_bytes(x, r, p) AndAlso uint32_bytes(y, r, p))
         Return r
     End Function
@@ -115,7 +126,7 @@ Friend Module _text_case
                                 ByVal a As Byte) As Byte()
         Dim p As UInt32 = 0
         Dim rs() As Byte = Nothing
-        ReDim rs((sizeof_int8 << 2) - 1)
+        ReDim rs(CInt(sizeof_int8 << 2) - 1)
         assert(byte_bytes(r, rs, p) AndAlso
                byte_bytes(g, rs, p) AndAlso
                byte_bytes(b, rs, p) AndAlso
@@ -128,6 +139,9 @@ Friend Module _text_case
                                                    ByRef g As Byte,
                                                    ByRef b As Byte,
                                                    ByRef a As Byte) As Boolean
+        If Not valid_text_case(c) OrElse c.action <> action.change_foreground_color Then
+            Return False
+        End If
         Return color(c, r, g, b, a)
     End Function
 
@@ -136,6 +150,9 @@ Friend Module _text_case
                                                    ByRef g As Byte,
                                                    ByRef b As Byte,
                                                    ByRef a As Byte) As Boolean
+        If Not valid_text_case(c) OrElse c.action <> action.change_background_color Then
+            Return False
+        End If
         Return color(c, r, g, b, a)
     End Function
 
@@ -154,7 +171,8 @@ Friend Module _text_case
     End Function
 
     Public Function text_cursor_position_case(ByVal x As Int32, ByVal y As Int32) As [case]
-        Return text_case(action.cursor_position, cursor_position_meta(x, y))
+        assert(x >= 0 AndAlso y >= 0)
+        Return text_case(action.cursor_position, cursor_position_meta(CUInt(x), CUInt(y)))
     End Function
 
     Public Function text_change_foreground_color_case(ByVal r As Byte,

@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.root.procedure
 Imports osi.service.iosys
@@ -19,10 +23,13 @@ Public Class console_receiver
                                   If c.text(s) Then
                                       Console.Write(s)
                                       Return True
+                                  ElseIf c.error_text(s) Then
+                                      Console.Error.Write(s)
+                                      Return True
                                   ElseIf c.cursor_position(x, y) Then
-                                      If x < Console.BufferWidth() AndAlso
-                                         y < Console.BufferHeight() Then
-                                          Console.SetCursorPosition(x, y)
+                                      If CLng(x) < Console.BufferWidth() AndAlso
+                                         CLng(y) < Console.BufferHeight() Then
+                                          Console.SetCursorPosition(CInt(x), CInt(y))
                                           Return True
                                       Else
                                           Return False
