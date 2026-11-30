@@ -19,11 +19,9 @@ Public Class nullable_test
         return_null(i)
         assertion.is_true(i Is Nothing)
         assertion.is_false(i.HasValue())
-        Try
-            Dim tmp As Int32 = i
-            assertion.is_true(False)
-        Catch
-        End Try
+        assertion.thrown(Of InvalidOperationException)(Sub()
+                                                           Dim tmp As Int32 = i
+                                                       End Sub)
 
         return_value(i)
         assertion.is_true(Not i Is Nothing)
@@ -31,11 +29,9 @@ Public Class nullable_test
         assertion.equal(i, value)
 
         Dim j As Int32 = Nothing
-        Try
-            return_null(j)
-            assertion.is_true(False)
-        Catch
-        End Try
+        assertion.thrown(Of InvalidOperationException)(Sub()
+                                                           return_null(j)
+                                                       End Sub)
 
         return_value(j)
         assertion.equal(j, value)

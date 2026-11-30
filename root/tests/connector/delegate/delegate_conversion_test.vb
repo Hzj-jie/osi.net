@@ -51,12 +51,9 @@ Public NotInheritable Class delegate_conversion_test
     End Sub
 
     Private Shared Sub fail(Of IT, OT)()
-        Try
-            assertion.is_null([Delegate].CreateDelegate(GetType(Func(Of IT, OT)), method_info()))
-            assertion.not_reach()
-        Catch
-            Return
-        End Try
+        assertion.thrown(Of ArgumentException)(Sub()
+                                                   [Delegate].CreateDelegate(GetType(Func(Of IT, OT)), method_info())
+                                               End Sub)
     End Sub
 
     Private Shared Function method_info() As MethodInfo
