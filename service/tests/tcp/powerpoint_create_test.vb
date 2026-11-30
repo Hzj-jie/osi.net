@@ -1,0 +1,102 @@
+
+Option Explicit On
+Option Infer Off
+Option Strict On
+
+Imports osi.root.connector
+Imports osi.root.constants
+Imports osi.root.utt
+Imports osi.root.utt.attributes
+Imports osi.service.argument
+Imports osi.service.tcp
+
+<test>
+Public NotInheritable Class powerpoint_create_test
+    <test>
+    Private Shared Sub from_var_clamps_max_connecting()
+        Dim p1 As powerpoint = Nothing
+        Dim p2 As powerpoint = Nothing
+        Dim p3 As powerpoint = Nothing
+        Dim p4 As powerpoint = Nothing
+        Dim p5 As powerpoint = Nothing
+        Try
+            Dim port1 As UInt16 = rnd_port()
+            assertion.is_true(powerpoint.create(New var(strcat("--port=", port1, " --max-connected=10")), p1))
+            If assertion.is_not_null(p1) Then
+                assertion.is_false(p1.is_outgoing)
+                assertion.equal(p1.port, port1)
+                assertion.equal(p1.max_connected, CUInt(10))
+                assertion.equal(p1.max_connecting, CUInt(10))
+            End If
+
+            Dim port2 As UInt16 = rnd_port()
+            assertion.is_true(powerpoint.create(New var(strcat("--host=127.0.0.1 --port=", port2, " --max-connected=1")),
+                                                p2))
+            If assertion.is_not_null(p2) Then
+                assertion.is_true(p2.is_outgoing)
+                assertion.equal(p2.port, port2)
+                assertion.equal(p2.max_connected, uint32_1)
+                assertion.equal(p2.max_connecting, uint32_1)
+            End If
+
+            Dim port3 As UInt16 = rnd_port()
+            assertion.is_true(powerpoint.create(New var(strcat("--port=", port3, " --max-connecting=0")), p3))
+            If assertion.is_not_null(p3) Then
+                assertion.is_false(p3.is_outgoing)
+                assertion.equal(p3.max_connecting, max_uint32)
+            End If
+
+            Dim port4 As UInt16 = rnd_port()
+            assertion.is_true(powerpoint.create(
+                                  New var(strcat("--port=", port4, " --max-connecting=0 --max-connected=5")),
+                                  p4))
+            If assertion.is_not_null(p4) Then
+                assertion.equal(p4.max_connected, CUInt(5))
+                assertion.equal(p4.max_connecting, CUInt(5))
+            End If
+
+            Dim port5 As UInt16 = rnd_port()
+            assertion.is_true(powerpoint.create(
+                                  New var(strcat("--host=127.0.0.1 --port=", port5, " --max-connecting=0")),
+                                  p5))
+            If assertion.is_not_null(p5) Then
+                assertion.is_true(p5.is_outgoing)
+                assertion.equal(p5.max_connecting, uint32_1)
+            End If
+        Finally
+            If Not p1 Is Nothing Then
+                p1.close()
+            End If
+            If Not p2 Is Nothing Then
+                p2.close()
+            End If
+            If Not p3 Is Nothing Then
+                p3.close()
+            End If
+            If Not p4 Is Nothing Then
+                p4.close()
+            End If
+            If Not p5 Is Nothing Then
+                p5.close()
+            End If
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub valid_preserves_direct_invariant_checks()
+        assertion.is_false(powerpoint.creator.[New]().with_port(rnd_port()).with_max_connecting(0).valid())
+        assertion.is_false(powerpoint.creator.[New]().
+                               with_port(rnd_port()).
+                               with_max_connecting(10).
+                               with_max_connected(5).
+                               valid())
+        Dim p As powerpoint = Nothing
+        assertion.is_false(powerpoint.create(New var(""), p))
+        assertion.is_null(p)
+        assertion.is_false(powerpoint.create(DirectCast(Nothing, var), p))
+        assertion.is_null(p)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

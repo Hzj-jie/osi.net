@@ -71,11 +71,21 @@ Partial Public Class powerpoint
             Return New creator()
         End Function
 
+        Private Sub normalize_max_connecting()
+            If max_connecting = 0 Then
+                max_connecting = If(is_outgoing, uint32_1, max_uint32)
+            End If
+            If max_connecting > max_connected AndAlso max_connected > 0 Then
+                max_connecting = max_connected
+            End If
+        End Sub
+
         Public Shared Function from_var(ByVal v As var, ByRef o As creator) As Boolean
             If v Is Nothing Then
                 Return False
             Else
                 o = creator.[New]().with_var(v)
+                o.normalize_max_connecting()
                 Return o.valid()
             End If
         End Function
@@ -427,12 +437,7 @@ Partial Public Class powerpoint
         End Function
 
         Public Function create(ByRef o As powerpoint) As Boolean
-            If max_connecting = 0 Then
-                max_connecting = If(is_outgoing, uint32_1, max_uint32)
-            End If
-            If max_connecting > max_connected AndAlso max_connected > 0 Then
-                max_connecting = max_connected
-            End If
+            normalize_max_connecting()
             If valid() Then
                 o = New powerpoint(token,
                                    host_or_ip,
