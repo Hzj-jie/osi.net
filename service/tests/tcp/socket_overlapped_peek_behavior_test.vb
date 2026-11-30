@@ -52,38 +52,53 @@ Public Class socket_overlapped_peek_behavior_test
                                      client_thread(ready)
                                  End Sub)
         Dim r As TcpClient = l.AcceptTcpClient()
+        Dim peek_done As New zero_reset_event()
+        Dim recv_done As New AutoResetEvent(False)
         For i As Int32 = 0 To repeat_size - 1
             assertion.is_true(ready.Set())
             Dim buffs As New vector(Of Byte())()
-            Dim whs As New vector(Of WaitHandle)()
             Dim buff() As Byte = Nothing
+            For j As Int32 = 0 To overlapped_size - 1
+                peek_done.increase()
+            Next
             For j As Int32 = 0 To overlapped_size - 1
                 ReDim buff(data_size - 1)
                 buffs.emplace_back(buff)
-                whs.emplace_back(r.Client().BeginReceive(buff,
-                                                         0,
-                                                         data_size,
-                                                         SocketFlags.Peek,
-                                                         Sub(ar As IAsyncResult)
-                                                             assertion.equal(r.Client().EndReceive(ar), data_size)
-                                                         End Sub,
-                                                         Nothing).AsyncWaitHandle())
+                r.Client().BeginReceive(buff,
+                                        0,
+                                        data_size,
+                                        SocketFlags.Peek,
+                                        Sub(ar As IAsyncResult)
+                                            Try
+                                                assertion.equal(r.Client().EndReceive(ar), data_size)
+                                            Finally
+                                                peek_done.decrease()
+                                            End Try
+                                        End Sub,
+                                        Nothing)
             Next
-            WaitHandle.WaitAll(+whs)
+            peek_done.wait()
             ReDim buff(data_size - 1)
             r.Client().BeginReceive(buff,
                                     0,
                                     data_size,
                                     SocketFlags.None,
                                     Sub(ar As IAsyncResult)
-                                        assertion.equal(r.Client().EndReceive(ar), data_size)
+                                        Try
+                                            assertion.equal(r.Client().EndReceive(ar), data_size)
+                                        Finally
+                                            assertion.is_true(recv_done.Set())
+                                        End Try
                                     End Sub,
-                                    Nothing).AsyncWaitHandle().WaitOne()
+                                    Nothing)
+            assertion.is_true(recv_done.WaitOne())
 
             For j As Int32 = 0 To overlapped_size - 1
                 assertion.array_equal(buffs(j), buff)
             Next
         Next
+        peek_done.dispose()
+        recv_done.Close()
         r.Close()
         l.Stop()
         ready.Close()

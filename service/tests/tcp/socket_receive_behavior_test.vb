@@ -72,6 +72,7 @@ Public MustInherit Class socket_receive_behavior_test(Of IMPL)
                                      client_thread(received, ready)
                                  End Sub)
         Dim r As TcpClient = l.AcceptTcpClient()
+        Dim step_done As New AutoResetEvent(False)
         For i As Int32 = 0 To repeat_size - 1
             assertion.is_true(ready.Set())
             assert(receive_size <= max_size)
@@ -86,25 +87,30 @@ Public MustInherit Class socket_receive_behavior_test(Of IMPL)
                                             assertion.equal(r.Client().EndReceive(ar), receive_size)
                                         Catch ex As Exception
                                             assertion.is_true(False, ex)
+                                        Finally
+                                            received.increment()
+                                            assertion.is_true(step_done.Set())
                                         End Try
-                                        received.increment()
                                     End Sub,
-                                    Nothing).AsyncWaitHandle().WaitOne()
+                                    Nothing)
+            assertion.is_true(step_done.WaitOne())
             r.Client().BeginReceive(buff,
                                     0,
                                     max_size,
                                     SocketFlags.None,
                                     Sub(ar As IAsyncResult)
-                                        Dim rr As Int32 = 0
                                         Try
-                                            rr = r.Client().EndReceive(ar)
+                                            assertion.more_and_less_or_equal(r.Client().EndReceive(ar), 0, max_size)
                                         Catch ex As Exception
                                             assertion.is_true(False, ex)
+                                        Finally
+                                            assertion.is_true(step_done.Set())
                                         End Try
-                                        assertion.more_and_less_or_equal(rr, 0, max_size)
                                     End Sub,
-                                    Nothing).AsyncWaitHandle().WaitOne()
+                                    Nothing)
+            assertion.is_true(step_done.WaitOne())
         Next
+        step_done.Close()
         r.Close()
         l.Stop()
         ready.Close()
