@@ -6,6 +6,7 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.procedure
 Imports osi.root.template
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -146,6 +147,118 @@ Public NotInheritable Class memory_test
         assertion.is_true(r)
         assertion.is_true(m.seek({4, 5, 6}, r))
         assertion.is_true(r)
+    End Sub
+
+    Private NotInheritable Class value_read_override_kv
+        Implements isynckeyvalue
+
+        Private ReadOnly inner As New memory()
+        Public hide_value As Boolean
+        Public fail_value_read As Boolean
+
+        Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByRef result As Boolean) As Boolean Implements isynckeyvalue.append
+            Return inner.append(key, value, result)
+        End Function
+
+        Public Function capacity(ByRef result As Int64) As Boolean Implements isynckeyvalue.capacity
+            Return inner.capacity(result)
+        End Function
+
+        Public Function delete(ByVal key() As Byte, ByRef result As Boolean) As Boolean Implements isynckeyvalue.delete
+            Return inner.delete(key, result)
+        End Function
+
+        Public Function empty(ByRef result As Boolean) As Boolean Implements isynckeyvalue.empty
+            Return inner.empty(result)
+        End Function
+
+        Public Function full(ByRef result As Boolean) As Boolean Implements isynckeyvalue.full
+            Return inner.full(result)
+        End Function
+
+        Public Function heartbeat() As Boolean Implements isynckeyvalue.heartbeat
+            Return inner.heartbeat()
+        End Function
+
+        Public Function keycount(ByRef result As Int64) As Boolean Implements isynckeyvalue.keycount
+            Return inner.keycount(result)
+        End Function
+
+        Public Function list(ByRef result As vector(Of Byte())) As Boolean Implements isynckeyvalue.list
+            Return inner.list(result)
+        End Function
+
+        Public Function modify(ByVal key() As Byte, ByVal value() As Byte, ByRef result As Boolean) As Boolean Implements isynckeyvalue.modify
+            Return inner.modify(key, value, result)
+        End Function
+
+        Public Function read(ByVal key() As Byte, ByRef value() As Byte) As Boolean Implements isynckeyvalue.read
+            If Not isemptyarray(key) AndAlso key(0) = str_bytes("v")(0) Then
+                If fail_value_read Then
+                    Return False
+                End If
+                If hide_value Then
+                    value = Nothing
+                    Return True
+                End If
+            End If
+            Return inner.read(key, value)
+        End Function
+
+        Public Function retire() As Boolean Implements isynckeyvalue.retire
+            Return inner.retire()
+        End Function
+
+        Public Function seek(ByVal key() As Byte, ByRef result As Boolean) As Boolean Implements isynckeyvalue.seek
+            Return inner.seek(key, result)
+        End Function
+
+        Public Function sizeof(ByVal key() As Byte, ByRef result As Int64) As Boolean Implements isynckeyvalue.sizeof
+            Return inner.sizeof(key, result)
+        End Function
+
+        Public Function [stop]() As Boolean Implements isynckeyvalue.stop
+            Return inner.stop()
+        End Function
+
+        Public Function valuesize(ByRef result As Int64) As Boolean Implements isynckeyvalue.valuesize
+            Return inner.valuesize(result)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub ikeyvalue_read_keeps_ts_npos_on_miss_or_value_error()
+        Dim backing As New value_read_override_kv()
+        Dim kv As istrkeyvt = adapt(backing)
+
+        Dim val As New ref(Of Byte())()
+        Dim ts As New ref(Of Int64)(999L)
+        assertion.is_true(async_sync(kv.read("missing", val, ts)))
+        assertion.is_null(+val)
+        assertion.equal(+ts, npos)
+
+        Dim ok As New ref(Of Boolean)()
+        assertion.is_true(async_sync(kv.modify("k", {1, 2, 3}, 12345L, ok)))
+        assertion.is_true(+ok)
+
+        backing.hide_value = True
+        ts.set(999L)
+        assertion.is_true(async_sync(kv.read("k", val, ts)))
+        assertion.is_null(+val)
+        assertion.equal(+ts, npos)
+
+        backing.hide_value = False
+        backing.fail_value_read = True
+        ts.set(npos)
+        assertion.is_false(async_sync(kv.read("k", val, ts)))
+        assertion.equal(+ts, npos)
+
+        backing.fail_value_read = False
+        ts.set(npos)
+        assertion.is_true(async_sync(kv.read("k", val, ts)))
+        assertion.array_equal(+val, New Byte() {1, 2, 3})
+        assertion.equal(+ts, 12345L)
+        assertion.is_true(async_sync(kv.stop()))
     End Sub
 
     Private Sub New()

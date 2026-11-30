@@ -164,6 +164,7 @@ Friend Class ikeyvalue_ikeyvt_false
                          ByVal result As ref(Of Byte()),
                          ByVal ts As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).read
         Dim ec As event_comb = Nothing
+        Dim o As Int64 = npos
         Return New event_comb(Function() As Boolean
                                   ec = s.read(timestamp_key(key), result)
                                   Return waitfor(ec) AndAlso
@@ -173,11 +174,10 @@ Friend Class ikeyvalue_ikeyvt_false
                                   If ec.end_result() Then
                                       If +result Is Nothing Then
                                           'no found
-                                          Return goto_end()
+                                          Return eva(ts, npos) AndAlso
+                                                 goto_end()
                                       Else
-                                          Dim o As Int64 = 0
                                           If to_timestamp(+result, o) Then
-                                              eva(ts, o)
                                               ec = s.read(value_key(key), result)
                                               Return waitfor(ec) AndAlso
                                                      goto_next()
@@ -191,6 +191,7 @@ Friend Class ikeyvalue_ikeyvt_false
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(ts, If(+result Is Nothing, npos, o)) AndAlso
                                          goto_end()
                               End Function)
     End Function
