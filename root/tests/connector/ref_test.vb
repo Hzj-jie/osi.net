@@ -275,6 +275,79 @@ Public NotInheritable Class ref_test
             Return True
         End Function
 
+        Private Shared Function null_and_unrelated_comparisons() As Boolean
+            Dim zero As New ref(Of Int32)(0)
+            Dim null_int_ref As ref(Of Int32) = Nothing
+            Dim null_obj As Object = Nothing
+            Dim unrelated_str As Object = "unrelated"
+            Dim unrelated_int As Object = 123
+
+            assertion.is_false(zero = null_int_ref)
+            assertion.is_false(null_int_ref = zero)
+            assertion.is_true(zero <> null_int_ref)
+            assertion.is_true(null_int_ref <> zero)
+            assertion.is_false(zero = null_obj)
+            assertion.is_false(null_obj = zero)
+            assertion.is_true(zero <> null_obj)
+            assertion.is_true(null_obj <> zero)
+            assertion.is_false(zero = unrelated_str)
+            assertion.is_false(unrelated_str = zero)
+            assertion.is_true(zero <> unrelated_str)
+            assertion.is_true(unrelated_str <> zero)
+            assertion.is_true(zero = CObj(0))
+            assertion.is_true(CObj(0) = zero)
+            assertion.is_false(zero <> CObj(0))
+            assertion.is_false(zero.Equals(null_int_ref))
+            assertion.is_false(zero.Equals(null_obj))
+            assertion.is_false(zero.Equals(unrelated_str))
+            assertion.is_true(zero.Equals(CObj(0)))
+            assertion.is_true(zero.Equals(CObj(New ref(Of Int32)(0))))
+            assertion.more(zero.CompareTo(null_int_ref), 0)
+            assertion.more(zero.CompareTo(null_obj), 0)
+            assertion.not_equal(zero.CompareTo(unrelated_str), 0)
+            assertion.equal(zero.CompareTo(CObj(0)), 0)
+            assertion.equal(zero.CompareTo(CObj(New ref(Of Int32)(0))), 0)
+
+            Dim empty_cls As New ref(Of test_class)()
+            Dim null_cls_ref As ref(Of test_class) = Nothing
+            Dim tc As New test_class()
+            Dim non_empty_cls As New ref(Of test_class)(tc)
+
+            assertion.is_false(empty_cls = null_cls_ref)
+            assertion.is_false(null_cls_ref = empty_cls)
+            assertion.is_true(empty_cls <> null_cls_ref)
+            assertion.is_true(null_cls_ref <> empty_cls)
+            assertion.is_false(empty_cls = null_obj)
+            assertion.is_false(null_obj = empty_cls)
+            assertion.is_false(empty_cls = unrelated_int)
+            assertion.is_false(unrelated_int = empty_cls)
+            assertion.is_true(empty_cls <> unrelated_int)
+            assertion.is_false(empty_cls.Equals(null_cls_ref))
+            assertion.is_false(empty_cls.Equals(null_obj))
+            assertion.is_false(empty_cls.Equals(unrelated_int))
+            assertion.more(empty_cls.CompareTo(null_cls_ref), 0)
+            assertion.more(empty_cls.CompareTo(null_obj), 0)
+            assertion.not_equal(empty_cls.CompareTo(unrelated_int), 0)
+            assertion.is_true(non_empty_cls.Equals(CObj(tc)))
+            assertion.equal(non_empty_cls.CompareTo(CObj(tc)), 0)
+
+            Dim arr_empty As New array_ref(Of Int32)()
+            assertion.is_false(arr_empty = DirectCast(Nothing, array_ref(Of Int32)))
+            assertion.is_false(arr_empty = unrelated_str)
+            assertion.is_false(arr_empty.Equals(unrelated_str))
+            assertion.more(arr_empty.CompareTo(DirectCast(Nothing, array_ref(Of Int32))), 0)
+            assertion.not_equal(arr_empty.CompareTo(unrelated_str), 0)
+
+            Dim weak_empty As New weak_ref(Of test_class)()
+            assertion.is_false(weak_empty = DirectCast(Nothing, weak_ref(Of test_class)))
+            assertion.is_false(weak_empty = unrelated_int)
+            assertion.is_false(weak_empty.Equals(unrelated_int))
+            assertion.more(weak_empty.CompareTo(DirectCast(Nothing, weak_ref(Of test_class))), 0)
+            assertion.not_equal(weak_empty.CompareTo(unrelated_int), 0)
+
+            Return True
+        End Function
+
         Public Overrides Function reserved_processors() As Int16
             Return CShort(Environment.ProcessorCount())
         End Function
@@ -292,6 +365,7 @@ Public NotInheritable Class ref_test
                    [overrides]() AndAlso
                    clone() AndAlso
                    empty() AndAlso
+                   null_and_unrelated_comparisons() AndAlso
                    operator_less_or_great()
         End Function
     End Class

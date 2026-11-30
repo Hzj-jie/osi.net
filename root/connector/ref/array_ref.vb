@@ -155,12 +155,24 @@ Public Class array_ref(Of T)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of array_ref(Of T))().from(obj, False))
+        Dim that As array_ref(Of T) = Nothing
+        If cast(Of array_ref(Of T))().from(obj, that) Then
+            Return CompareTo(that)
+        End If
+        Dim v As T() = Nothing
+        If cast(Of T())().from(obj, v) Then
+            Return CompareTo(v)
+        End If
+        Return 1
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function CompareTo(ByVal that As array_ref(Of T)) As Int32 _
                              Implements IComparable(Of array_ref(Of T)).CompareTo
+        Dim c As Int32 = object_compare(Me, that)
+        If c <> object_compare_undetermined Then
+            Return c
+        End If
         Return CompareTo(+that)
     End Function
 
@@ -173,6 +185,9 @@ Public Class array_ref(Of T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Overloads Function Equals(ByVal that As array_ref(Of T)) As Boolean _
                                     Implements IEquatable(Of array_ref(Of T)).Equals
+        If that Is Nothing Then
+            Return False
+        End If
         Return Equals(+that)
     End Function
 
@@ -255,7 +270,11 @@ finish:
         If cast(Of array_ref(Of T))().from(obj, that) Then
             Return this = that
         End If
-        Return this = cast(Of T())().from(obj, False)
+        Dim v As T() = Nothing
+        If cast(Of T())().from(obj, v) Then
+            Return this = v
+        End If
+        Return False
     End Operator
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -318,7 +337,7 @@ finish:
     End Operator
 
     Public NotOverridable Overrides Function Equals(ByVal that As Object) As Boolean
-        Return Equals(cast(Of array_ref(Of T))().from(that, False))
+        Return Me = that
     End Function
 
     'open for array_ref
