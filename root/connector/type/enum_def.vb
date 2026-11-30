@@ -121,7 +121,7 @@ Public NotInheritable Class enum_definition(Of T)
 
     Public Function from(ByVal i As String) As T
         Dim o As T = Nothing
-        assert(cast(i, o))
+        assert(from(i, o))
         Return o
     End Function
 
@@ -172,66 +172,112 @@ Public NotInheritable Class enum_definition(Of T)
     End Function
 
     ' Use byte_serializer instead of directly calling this function.
-    Private Function consume_from(ByVal i As MemoryStream, ByRef o As T) As Boolean
-        Select Case width()
-            Case 1
-                Dim x As SByte = 0
-                If Not bytes_serializer.consume_from(i, x) Then
-                    Return False
-                End If
-                Return from(x, o)
-            Case 2
-                Dim x As Int16 = 0
-                If Not bytes_serializer.consume_from(i, x) Then
-                    Return False
-                End If
-                Return from(x, o)
-            Case 4
-                Dim x As Int32 = 0
-                If Not bytes_serializer.consume_from(i, x) Then
-                    Return False
-                End If
-                Return from(x, o)
-            Case 8
-                Dim x As Int64 = 0
-                If Not bytes_serializer.consume_from(i, x) Then
-                    Return False
-                End If
-                Return from(x, o)
-            Case Else
-                Return assert(False)
-        End Select
+    Friend Function consume_from(ByVal i As MemoryStream, ByRef o As T) As Boolean
+        If _underlying_type Is GetType(SByte) Then
+            Dim x As SByte = 0
+            If Not bytes_serializer.consume_from(i, x) Then
+                Return False
+            End If
+            Return from(x, o)
+        ElseIf _underlying_type Is GetType(Byte) Then
+            Dim x As Byte = 0
+            If Not bytes_serializer.consume_from(i, x) Then
+                Return False
+            End If
+            Return from(x, o)
+        ElseIf _underlying_type Is GetType(Int16) Then
+            Dim x As Int16 = 0
+            If Not bytes_serializer.consume_from(i, x) Then
+                Return False
+            End If
+            Return from(x, o)
+        ElseIf _underlying_type Is GetType(UInt16) Then
+            Dim x As UInt16 = 0
+            If Not bytes_serializer.consume_from(i, x) Then
+                Return False
+            End If
+            Return from(x, o)
+        ElseIf _underlying_type Is GetType(Int32) Then
+            Dim x As Int32 = 0
+            If Not bytes_serializer.consume_from(i, x) Then
+                Return False
+            End If
+            Return from(x, o)
+        ElseIf _underlying_type Is GetType(UInt32) Then
+            Dim x As UInt32 = 0
+            If Not bytes_serializer.consume_from(i, x) Then
+                Return False
+            End If
+            Return from(x, o)
+        ElseIf _underlying_type Is GetType(Int64) Then
+            Dim x As Int64 = 0
+            If Not bytes_serializer.consume_from(i, x) Then
+                Return False
+            End If
+            Return from(x, o)
+        ElseIf _underlying_type Is GetType(UInt64) Then
+            Dim x As UInt64 = 0
+            If Not bytes_serializer.consume_from(i, x) Then
+                Return False
+            End If
+            Return from(x, o)
+        Else
+            Return assert(False)
+        End If
     End Function
 
-    Private Function append_to(ByVal i As T, ByVal o As MemoryStream) As Boolean
-        Select Case width()
-            Case 1
-                Dim x As SByte = 0
-                If Not [to](i, x) Then
-                    Return False
-                End If
-                Return bytes_serializer.append_to(x, o)
-            Case 2
-                Dim x As Int16 = 0
-                If Not [to](i, x) Then
-                    Return False
-                End If
-                Return bytes_serializer.append_to(x, o)
-            Case 4
-                Dim x As Int32 = 0
-                If Not [to](i, x) Then
-                    Return False
-                End If
-                Return bytes_serializer.append_to(x, o)
-            Case 8
-                Dim x As Int64 = 0
-                If Not [to](i, x) Then
-                    Return False
-                End If
-                Return bytes_serializer.append_to(x, o)
-            Case Else
-                Return assert(False)
-        End Select
+    Friend Function append_to(ByVal i As T, ByVal o As MemoryStream) As Boolean
+        If _underlying_type Is GetType(SByte) Then
+            Dim x As SByte = 0
+            If Not [to](i, x) Then
+                Return False
+            End If
+            Return bytes_serializer.append_to(x, o)
+        ElseIf _underlying_type Is GetType(Byte) Then
+            Dim x As Byte = 0
+            If Not [to](i, x) Then
+                Return False
+            End If
+            Return bytes_serializer.append_to(x, o)
+        ElseIf _underlying_type Is GetType(Int16) Then
+            Dim x As Int16 = 0
+            If Not [to](i, x) Then
+                Return False
+            End If
+            Return bytes_serializer.append_to(x, o)
+        ElseIf _underlying_type Is GetType(UInt16) Then
+            Dim x As UInt16 = 0
+            If Not [to](i, x) Then
+                Return False
+            End If
+            Return bytes_serializer.append_to(x, o)
+        ElseIf _underlying_type Is GetType(Int32) Then
+            Dim x As Int32 = 0
+            If Not [to](i, x) Then
+                Return False
+            End If
+            Return bytes_serializer.append_to(x, o)
+        ElseIf _underlying_type Is GetType(UInt32) Then
+            Dim x As UInt32 = 0
+            If Not [to](i, x) Then
+                Return False
+            End If
+            Return bytes_serializer.append_to(x, o)
+        ElseIf _underlying_type Is GetType(Int64) Then
+            Dim x As Int64 = 0
+            If Not [to](i, x) Then
+                Return False
+            End If
+            Return bytes_serializer.append_to(x, o)
+        ElseIf _underlying_type Is GetType(UInt64) Then
+            Dim x As UInt64 = 0
+            If Not [to](i, x) Then
+                Return False
+            End If
+            Return bytes_serializer.append_to(x, o)
+        Else
+            Return assert(False)
+        End If
     End Function
 
     Private Sub New()
@@ -253,11 +299,11 @@ Public NotInheritable Class enum_def
     End Function
 
     Public Shared Function from(Of T)(ByVal i As MemoryStream, ByRef o As T) As Boolean
-        Return [of](Of T)().from(i, o)
+        Return [of](Of T)().consume_from(i, o)
     End Function
 
     Public Shared Function [to](Of T)(ByVal i As T, ByVal o As MemoryStream) As Boolean
-        Return [of](Of T)().to(i, o)
+        Return [of](Of T)().append_to(i, o)
     End Function
 
     Private Sub New()

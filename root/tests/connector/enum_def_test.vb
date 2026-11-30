@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.utils
@@ -20,6 +21,41 @@ Public NotInheritable Class enum_def_test
         f
 
         COUNT
+    End Enum
+
+    Private Enum sbyte_enum As SByte
+        min = min_int8
+        neg = -1
+        zero = 0
+        max = max_int8
+    End Enum
+
+    Private Enum byte_enum As Byte
+        zero = 0
+        low = 1
+        high = &H80
+        max = max_uint8
+    End Enum
+
+    Private Enum uint16_enum As UInt16
+        zero = 0
+        low = 1
+        high = &H8000US
+        max = max_uint16
+    End Enum
+
+    Private Enum uint32_enum As UInt32
+        zero = 0
+        low = 1
+        high = &H80000000UI
+        max = max_uint32
+    End Enum
+
+    Private Enum uint64_enum As UInt64
+        zero = 0
+        low = 1
+        high = &H8000000000000000UL
+        max = max_uint64
     End Enum
 
     Private Shared ReadOnly test_enum_str() As String = {"a", "b", "c", "d", "e", "f", "COUNT"}
@@ -72,8 +108,15 @@ Public NotInheritable Class enum_def_test
                                            assertion.equal(o, x)
                                            assertion.is_true(enum_def.from(y, o))
                                            assertion.equal(o, x)
+                                           assertion.equal(enum_def(Of test_enum).from(y), x)
                                            i += 1
                                        End Sub)
+        assertion.death(Sub()
+                            enum_def(Of test_enum).from("not_a_member")
+                        End Sub)
+        assertion.death(Sub()
+                            enum_def(Of test_enum).from(direct_cast(Of String)(Nothing))
+                        End Sub)
         Return True
     End Function
 
@@ -99,13 +142,36 @@ Public NotInheritable Class enum_def_test
         Return True
     End Function
 
+    Private Shared Sub verify_bytes_roundtrip(Of E)()
+        enum_def(Of E).foreach(Sub(ByVal i As E)
+                                   Dim b() As Byte = bytes_serializer.to_bytes(i)
+                                   assertion.equal(array_size_i(b), CInt(enum_def(Of E).width()))
+                                   Dim y As E = Nothing
+                                   assertion.is_true(bytes_serializer.from_bytes(b, y))
+                                   assertion.equal(i, y)
+
+                                   Using ms As New MemoryStream()
+                                       assertion.is_true(enum_def.to(i, ms))
+                                       assertion.equal(ms.Length(), CLng(enum_def(Of E).width()))
+                                       ms.Position() = 0
+                                       Dim z As E = Nothing
+                                       assertion.is_true(enum_def.from(ms, z))
+                                       assertion.equal(i, z)
+                                   End Using
+                               End Sub)
+        Using empty_ms As New MemoryStream()
+            Dim z As E = Nothing
+            assertion.is_false(enum_def.from(empty_ms, z))
+        End Using
+    End Sub
+
     Private Shared Function bytes_case() As Boolean
-        enum_def(Of test_enum).foreach(Sub(ByVal i As test_enum)
-                                           Dim b() As Byte = bytes_serializer.to_bytes(i)
-                                           Dim y As test_enum = Nothing
-                                           assertion.is_true(bytes_serializer.from_bytes(b, y))
-                                           assertion.equal(i, y)
-                                       End Sub)
+        verify_bytes_roundtrip(Of test_enum)()
+        verify_bytes_roundtrip(Of sbyte_enum)()
+        verify_bytes_roundtrip(Of byte_enum)()
+        verify_bytes_roundtrip(Of uint16_enum)()
+        verify_bytes_roundtrip(Of uint32_enum)()
+        verify_bytes_roundtrip(Of uint64_enum)()
         Return True
     End Function
 
