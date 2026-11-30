@@ -31,6 +31,9 @@ Public NotInheritable Class questioner
     End Sub
 
     Public Shared Function create(ByVal v As var, ByRef o As questioner) As Boolean
+        If v Is Nothing Then
+            Return False
+        End If
         Dim timeout_ms As Int64 = v("timeout-ms").to(Of Int64)(npos)
         Dim name As String = Nothing
         If v.value("name", name) Then

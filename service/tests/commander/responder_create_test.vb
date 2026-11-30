@@ -5,6 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.procedure
+Imports osi.root.template
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.argument
@@ -83,6 +84,16 @@ Public NotInheritable Class responder_create_test
                                              stopping,
                                              r))
         assertion.is_null(r)
+    End Sub
+
+    <test>
+    Private Shared Sub questioner_create_with_null_var_returns_false()
+        Dim q As questioner = Nothing
+        assertion.is_false(questioner.create(DirectCast(Nothing, var), q))
+        assertion.is_null(q)
+        Dim q2 As questioner(Of _true) = Nothing
+        assertion.is_false(questioner.create(DirectCast(Nothing, var), q2))
+        assertion.is_null(q2)
     End Sub
 
     Private Sub New()
