@@ -43,7 +43,11 @@ Namespace counter
                 select_last_average(Me.type)
             End If
             If write_last_average OrElse write_last_rate Then
-                last_average_length = max(last_average_length, last_rate_length)
+                If write_last_average AndAlso write_last_rate Then
+                    last_average_length = max(last_average_length, last_rate_length)
+                ElseIf write_last_rate Then
+                    last_average_length = last_rate_length
+                End If
                 ReDim Me.last_averages(CInt(last_average_length - 1))
             End If
             If write_rate Then

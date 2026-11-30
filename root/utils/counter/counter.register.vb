@@ -53,7 +53,6 @@ Namespace counter
                             write_count:=False,
                             write_last_average:=True,
                             last_average_length:=last_average_length,
-                            last_rate_length:=last_average_length,
                             sample_rate:=sample_rate)
         End Function
 
@@ -68,7 +67,6 @@ Namespace counter
                             write_average:=True,
                             write_last_average:=True,
                             last_average_length:=last_average_length,
-                            last_rate_length:=last_average_length,
                             sample_rate:=sample_rate)
         End Function
 
@@ -86,7 +84,6 @@ Namespace counter
             Return register(name,
                             write_count:=False,
                             write_last_rate:=True,
-                            last_average_length:=last_rate_length,
                             last_rate_length:=last_rate_length,
                             interval_scale:=interval_scale)
         End Function
@@ -100,7 +97,6 @@ Namespace counter
                             write_count:=False,
                             write_rate:=True,
                             write_last_rate:=True,
-                            last_average_length:=last_rate_length,
                             last_rate_length:=last_rate_length,
                             interval_scale:=interval_scale)
         End Function
