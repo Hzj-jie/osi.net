@@ -60,6 +60,39 @@ Public NotInheritable Class atomic_ops_test
         assertion.is_null(atomic.read(target))
     End Sub
 
+    <test>
+    Private Shared Sub atomic_64bit_types_and_bool_reset()
+        Dim u64 As New atomic_uint64(CULng(max_uint32))
+        assertion.equal(+u64, CULng(max_uint32))
+        assertion.equal(u64.increment(), CULng(max_uint32) + CULng(1))
+        assertion.equal(u64.add(CULng(10)), CULng(max_uint32) + CULng(11))
+        assertion.equal(u64.decrement(), CULng(max_uint32) + CULng(10))
+        assertion.equal(u64.compare_exchange(CULng(5), CULng(max_uint32) + CULng(10)), CULng(max_uint32) + CULng(10))
+        assertion.equal(u64.exchange(CULng(99)), CULng(5))
+        assertion.equal(+u64, CULng(99))
+
+        Dim ul As New atomic_ulong(CULng(max_uint32) + CULng(100))
+        assertion.equal(+ul, CULng(max_uint32) + CULng(100))
+        assertion.equal(ul.increment(), CULng(max_uint32) + CULng(101))
+        assertion.equal(ul.decrement(), CULng(max_uint32) + CULng(100))
+
+        Dim al As New atomic_long(CLng(max_int32) + CLng(10))
+        assertion.equal(+al, CLng(max_int32) + CLng(10))
+        assertion.equal(al.increment(), CLng(max_int32) + CLng(11))
+        assertion.equal(al.decrement(), CLng(max_int32) + CLng(10))
+
+        Dim b As New atomic_bool(False)
+        assertion.is_true(b.init_state())
+        assertion.is_false(b.reset())
+        assertion.is_true(b.inc())
+        assertion.is_true(b.true_())
+        assertion.is_false(b.init_state())
+        assertion.is_true(b.reset())
+        assertion.is_true(b.init_state())
+        assertion.is_true(b.false_())
+        assertion.is_false(b.reset())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

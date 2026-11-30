@@ -24,7 +24,7 @@ Public Class atomic_##NAME##
     End Sub
 
     Public Function [get]() As ##OUT_TYPE##
-        Return ##STORE_OUT##(i)
+        Return ##STORE_OUT##(atomic.read(i))
     End Function
 
     Public Function add(ByVal i As ##OUT_TYPE##) As ##OUT_TYPE##

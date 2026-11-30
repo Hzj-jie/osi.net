@@ -41,7 +41,7 @@ Public Class atomic_uint64
     End Sub
 
     Public Function [get]() As UInt64
-        Return int64_uint64(i)
+        Return int64_uint64(atomic.read(i))
     End Function
 
     Public Function add(ByVal i As UInt64) As UInt64

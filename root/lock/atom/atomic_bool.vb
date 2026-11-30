@@ -23,16 +23,11 @@ Public NotInheritable Class atomic_bool
     End Sub
 
     Public Function init_state() As Boolean
-        Return v = init_value
+        Return atomic.read(v) = init_value
     End Function
 
     Public Function reset() As Boolean
-        If init_state() Then
-            Return False
-        Else
-            v = init_value
-            Return True
-        End If
+        Return Interlocked.Exchange(v, init_value) <> init_value
     End Function
 
     Private Shared Function true_(ByVal v As Int32) As Boolean
@@ -40,7 +35,7 @@ Public NotInheritable Class atomic_bool
     End Function
 
     Public Function true_() As Boolean
-        Return true_(v)
+        Return true_(atomic.read(v))
     End Function
 
     Public Function false_() As Boolean

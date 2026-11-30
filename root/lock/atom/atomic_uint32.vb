@@ -34,7 +34,7 @@ Public Class atomic_uint32
     End Sub
 
     Public Function [get]() As UInt32
-        Return int32_uint32(i)
+        Return int32_uint32(atomic.read(i))
     End Function
 
     Public Function add(ByVal i As UInt32) As UInt32
