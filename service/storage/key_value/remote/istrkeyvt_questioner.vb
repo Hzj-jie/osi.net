@@ -117,9 +117,10 @@ Partial Public Class istrkeyvt_questioner
                      If c Is Nothing Then
                          Return False
                      End If
-                     Return (c.has_parameter(parameter.keys) AndAlso
-                             c.parameter(parameter.keys, result)) OrElse
-                            eva(result, New vector(Of String)())
+                     If c.has_parameter(parameter.keys) Then
+                         Return c.parameter(parameter.keys, result)
+                     End If
+                     Return eva(result, New vector(Of String)())
                  End Function)
     End Function
 

@@ -6,12 +6,16 @@ Option Strict On
 Imports System.Net
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.procedure
-Imports osi.service.http
-Imports osi.service.storage
+Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.commander
 Imports osi.service.device
+Imports osi.service.http
+Imports osi.service.storage
+Imports osi.service.transmitter
 Imports http = osi.service.http
 Imports questioner = osi.service.commander.questioner
 
@@ -93,5 +97,68 @@ Public Class remote_istrkeyvt_perf_test
 
     Public Sub New()
         MyBase.New(New default_istrkeyvt_perf_case())
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class istrkeyvt_questioner_list_test
+    <type_attribute()>
+    Private NotInheritable Class static_response_herald
+        Implements herald
+
+        Shared Sub New()
+            type_attribute.of(Of static_response_herald)().set(
+                trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public response As command
+
+        Public Function send(ByVal i As command) As event_comb Implements T_injector(Of command).send
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return sync_async(Sub()
+                                  eva(pending, True)
+                              End Sub)
+        End Function
+
+        Public Function receive(ByVal o As ref(Of command)) As event_comb Implements T_pump(Of command).receive
+            Return sync_async(Sub()
+                                  eva(o, response)
+                              End Sub)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub list_handles_absent_valid_and_corrupted_keys()
+        Dim h As New static_response_herald()
+        Dim q As istrkeyvt = istrkeyvt_questioner.ctor("test-target", New questioner(h))
+        Dim keys As New ref(Of vector(Of String))()
+
+        h.response = command.[New](osi.service.commander.constants.response.success)
+        assertion.is_true(async_sync(q.list(keys)))
+        assertion.is_not_null(+keys)
+        assertion.is_true((+keys).empty())
+
+        h.response = command.[New](osi.service.commander.constants.response.success).attach(
+            osi.service.storage.constants.remote.parameter.keys,
+            vector.emplace_of("a", "b"))
+        keys.clear()
+        assertion.is_true(async_sync(q.list(keys)))
+        assertion.is_not_null(+keys)
+        assertion.equal((+keys).size(), CUInt(2))
+        assertion.equal((+keys)(0), "a")
+        assertion.equal((+keys)(1), "b")
+
+        h.response = command.[New](osi.service.commander.constants.response.success).attach(
+            osi.service.storage.constants.remote.parameter.keys,
+            New Byte() {&HFF, &HFF, &HFF})
+        keys.clear()
+        assertion.is_false(async_sync(q.list(keys)))
+    End Sub
+
+    Private Sub New()
     End Sub
 End Class
