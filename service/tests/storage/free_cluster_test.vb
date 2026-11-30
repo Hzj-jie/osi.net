@@ -227,19 +227,12 @@ Public Class free_cluster_test
     End Function
 
     Public Overrides Function create() As event_comb
-        Dim vd As virtdisk = Nothing
-        Dim fc As ref(Of free_cluster) = Nothing
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim fc As New ref(Of free_cluster)()
         Dim ec As event_comb = Nothing
-        Dim d As map(Of Int64, Byte()) = Nothing
-        Dim round As Int32 = 0
+        Dim d As New map(Of Int64, Byte())()
+        Dim round As Int32 = reopen_round_count
         Return New event_comb(Function() As Boolean
-                                  vd = virtdisk.memory_virtdisk()
-                                  fc = New ref(Of free_cluster)()
-                                  d = New map(Of Int64, Byte())()
-                                  round = reopen_round_count
-                                  Return goto_next()
-                              End Function,
-                              Function() As Boolean
                                   ec = free_cluster.ctor(fc, vd)
                                   round -= 1
                                   Return waitfor(ec) AndAlso
@@ -250,10 +243,14 @@ Public Class free_cluster_test
                                      assertion.is_not_null(+fc) Then
                                       ec = cases(+fc, d)
                                       Return waitfor(ec) AndAlso
-                                             If(round = 0, goto_end(), goto_prev())
+                                             goto_next()
                                   Else
                                       Return goto_end()
                                   End If
+                              End Function,
+                              Function() As Boolean
+                                  assertion.is_true(ec.end_result())
+                                  Return If(round = 0, goto_end(), goto_begin())
                               End Function)
     End Function
 End Class
