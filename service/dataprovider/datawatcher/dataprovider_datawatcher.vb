@@ -14,6 +14,9 @@ Public Class dataprovider_datawatcher
         one
     End Enum
 
+    Private ReadOnly l As Object = New Object()
+    Private last_trigger_time_ticks As Int64
+
     Public Sub New(ByVal rule As trigger_rule, ByVal ParamArray dps() As idataprovider)
         assert(Not isemptyarray(dps))
         Dim wdps() As weak_ref(Of idataprovider) = Nothing
@@ -25,28 +28,34 @@ Public Class dataprovider_datawatcher
     End Sub
 
     Private Sub rule_trigger(ByVal rule As trigger_rule, ByVal dps() As weak_ref(Of idataprovider))
-        Dim last_trigger_time_ticks As Int64
         assert(Not isemptyarray(dps))
         If rule = trigger_rule.one OrElse dps.Length() = 1 Then
             trigger()
         Else
-            For i As Int32 = 0 To dps.Length() - 1
-                Dim p As idataprovider = (+(dps(i)))
-                If p Is Nothing OrElse
-                   Not p.valid() OrElse
-                   p.last_updated_ticks() < last_trigger_time_ticks Then
-                    Return
+            Dim should_trigger As Boolean = False
+            SyncLock l
+                Dim all_updated As Boolean = True
+                Dim max_ticks As Int64 = last_trigger_time_ticks
+                For i As Int32 = 0 To dps.Length() - 1
+                    Dim p As idataprovider = (+(dps(i)))
+                    If p Is Nothing OrElse
+                       Not p.valid() OrElse
+                       p.last_updated_ticks() <= last_trigger_time_ticks Then
+                        all_updated = False
+                        Exit For
+                    End If
+                    If p.last_updated_ticks() > max_ticks Then
+                        max_ticks = p.last_updated_ticks()
+                    End If
+                Next
+                If all_updated Then
+                    last_trigger_time_ticks = max_ticks
+                    should_trigger = True
                 End If
-            Next
-            For i As Int32 = 0 To dps.Length() - 1
-                Dim p As idataprovider = (+(dps(i)))
-                If Not p Is Nothing AndAlso
-                   p.valid() AndAlso
-                   p.last_updated_ticks() > last_trigger_time_ticks Then
-                    last_trigger_time_ticks = p.last_updated_ticks()
-                End If
-            Next
-            trigger()
+            End SyncLock
+            If should_trigger Then
+                trigger()
+            End If
         End If
     End Sub
 End Class

@@ -60,6 +60,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="dataprovider_collection_test.vb" />
+    <Compile Include="dataprovider_datawatcher_test.vb" />
     <Compile Include="dataprovider_test.vb" />
     <Compile Include="dataprovider_test2.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
