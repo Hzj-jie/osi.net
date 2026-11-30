@@ -35,6 +35,26 @@ Public NotInheritable Class segment_tree_bounds_and_move_test
         assertion.equal(v, 7)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub accumulate_resets_output_and_preserves_it_on_miss()
+        Dim acc As New accumulate_segment_tree(Of Int64)(0, 20)
+        assertion.is_true(acc.emplace(0, 10, 5))
+        assertion.is_true(acc.emplace(5, 15, 7))
+
+        Dim v As Int64 = 100
+        assertion.is_true(acc.accumulate(7, v))
+        assertion.equal(v, 12)
+
+        assertion.is_true(acc.accumulate(2, v))
+        assertion.equal(v, 5)
+
+        assertion.is_false(acc.accumulate(18, v))
+        assertion.equal(v, 5)
+
+        assertion.is_false(acc.accumulate(25, v))
+        assertion.equal(v, 5)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

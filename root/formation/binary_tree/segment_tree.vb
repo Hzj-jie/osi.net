@@ -29,9 +29,13 @@ Public Class accumulate_segment_tree(Of T As IComparable(Of T))
         If root Is Nothing OrElse
            Not root.cover(v) Then
             Return False
-        Else
-            Return segment_tree(Of T, _true).accumulate(root, v, o)
         End If
+        Dim res As T = Nothing
+        If segment_tree(Of T, _true).accumulate(root, v, res) Then
+            o = res
+            Return True
+        End If
+        Return False
     End Function
 End Class
 
