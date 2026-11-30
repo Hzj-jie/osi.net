@@ -120,7 +120,7 @@ Partial Public NotInheritable Class fces
                               Dim r As New vector(Of Byte())()
                               Dim it As store_t.iterator = m.begin()
                               While it <> m.end()
-                                  r.push_back(+((+it).first))
+                                  r.push_back(copy(+((+it).first)))
                                   it += 1
                               End While
                               Return r

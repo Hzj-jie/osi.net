@@ -111,7 +111,7 @@ Partial Public NotInheritable Class fces
                         index.file_name(),
                         ", over-written")
         End If
-        m(array_ref.of(key)) = pair.of(iid, cid)
+        m(array_ref.of(copy(key))) = pair.of(iid, cid)
     End Sub
 
     Private Function find_cluster_id(ByVal key() As Byte,
