@@ -127,12 +127,19 @@ Partial Public NotInheritable Class vector(Of T)
                 Return this.move_next(CUInt(that))
             End If
             assert(that < 0)
-            Return this.move_prev(CUInt(-that))
+            Return this.move_prev(CUInt(-CLng(that)))
         End Operator
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Shared Operator -(ByVal this As iterator, ByVal that As Int32) As iterator
-            Return this + (-that)
+            If this.is_end() OrElse that = 0 Then
+                Return this
+            End If
+            If that > 0 Then
+                Return this.move_prev(CUInt(that))
+            End If
+            assert(that < 0)
+            Return this.move_next(CUInt(-CLng(that)))
         End Operator
     End Structure
 
@@ -177,11 +184,10 @@ Partial Public NotInheritable Class vector(Of T)
     Partial Public Structure iterator
         Private Function move_next(ByVal s As UInt32) As iterator
             assert(s > uint32_0)
-            s += p.index()
-            If s >= p.size() Then
+            If s >= p.size() - p.index() Then
                 Return [end]
             End If
-            Return New iterator(p.ref_at(s))
+            Return New iterator(p.ref_at(p.index() + s))
         End Function
 
         Private Function move_prev(ByVal s As UInt32) As iterator

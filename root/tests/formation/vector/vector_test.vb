@@ -110,6 +110,114 @@ Public NotInheritable Class static_iterator_compare_test
     End Sub
 End Class
 
+<test>
+Public NotInheritable Class random_access_iterator_bounds_test
+    <test>
+    Private Shared Sub vector_iterator_extreme_offsets()
+        Dim v As vector(Of Int32) = vector.emplace_of(10, 20, 30)
+        Dim it As vector(Of Int32).iterator = v.begin() + 1
+        assertion.equal(+it, 20)
+        assertion.is_true((it + min_int32).is_end())
+        assertion.is_true((it - min_int32).is_end())
+        assertion.is_true((it + max_int32).is_end())
+        assertion.is_true((it - max_int32).is_end())
+        assertion.equal(it + 0, it)
+        assertion.equal(it - 0, it)
+        assertion.equal(+((it + 1) - 1), 20)
+        assertion.equal(+((it - 1) + 1), 20)
+        assertion.is_true((v.end() + min_int32).is_end())
+        assertion.is_true((v.end() - min_int32).is_end())
+        assertion.is_true((v.end() + max_int32).is_end())
+    End Sub
+
+    <test>
+    Private Shared Sub list_iterator_extreme_offsets()
+        Dim l As New list(Of Int32)()
+        l.emplace_back(10)
+        l.emplace_back(20)
+        l.emplace_back(30)
+        Dim it As list(Of Int32).iterator = l.begin() + 1
+        assertion.equal(+it, 20)
+        assertion.is_true((it + min_int32).is_end())
+        assertion.is_true((it - min_int32).is_end())
+        assertion.is_true((it + max_int32).is_end())
+        assertion.is_true((it - max_int32).is_end())
+        assertion.equal(it + 0, it)
+        assertion.equal(it - 0, it)
+        assertion.equal(+((it + 1) - 1), 20)
+        assertion.equal(+((it - 1) + 1), 20)
+        assertion.is_true((l.end() + min_int32).is_end())
+        assertion.is_true((l.end() - min_int32).is_end())
+        assertion.is_true((l.end() + max_int32).is_end())
+    End Sub
+
+    <test>
+    Private Shared Sub bt_iterator_extreme_offsets()
+        Dim m As New map(Of Int32, Int32)()
+        m.emplace(1, 10)
+        m.emplace(2, 20)
+        m.emplace(3, 30)
+        Dim it As map(Of Int32, Int32).iterator = m.begin() + 1
+        assertion.equal((+it).second, 20)
+        assertion.is_true((it + min_int32).is_end())
+        assertion.is_true((it - min_int32).is_end())
+        assertion.is_true((it + max_int32).is_end())
+        assertion.is_true((it - max_int32).is_end())
+        assertion.equal(it + 0, it)
+        assertion.equal(it - 0, it)
+        assertion.equal((+((it + 1) - 1)).second, 20)
+        assertion.equal((+((it - 1) + 1)).second, 20)
+        assertion.is_true((m.end() + min_int32).is_end())
+        assertion.is_true((m.end() - min_int32).is_end())
+        assertion.is_true((m.end() + max_int32).is_end())
+    End Sub
+
+    <test>
+    Private Shared Sub trie_iterator_extreme_offsets()
+        Dim tr As New stringtrie(Of Int32)()
+        tr.emplace("a", 10)
+        tr.emplace("b", 20)
+        tr.emplace("c", 30)
+        Dim it As stringtrie(Of Int32).iterator = tr.begin() + 1
+        assertion.is_false(it.is_end())
+        assertion.is_true((it + min_int32).is_end())
+        assertion.is_true((it - min_int32).is_end())
+        assertion.is_true((it + max_int32).is_end())
+        assertion.is_true((it - max_int32).is_end())
+        assertion.equal(it + 0, it)
+        assertion.equal(it - 0, it)
+        assertion.equal((it + 1) - 1, it)
+        assertion.equal((it - 1) + 1, it)
+        assertion.is_true((tr.end() + min_int32).is_end())
+        assertion.is_true((tr.end() - min_int32).is_end())
+        assertion.is_true((tr.end() + max_int32).is_end())
+    End Sub
+
+    <test>
+    Private Shared Sub hasharray_iterator_extreme_offsets()
+        Dim h As New hasharray(Of Int32)()
+        h.emplace(10)
+        h.emplace(20)
+        h.emplace(30)
+        Dim it As hasharray(Of Int32).iterator = h.begin() + 1
+        assertion.is_false(it.is_end())
+        assertion.is_true((it + min_int32).is_end())
+        assertion.is_true((it - min_int32).is_end())
+        assertion.is_true((it + max_int32).is_end())
+        assertion.is_true((it - max_int32).is_end())
+        assertion.equal(it + 0, it)
+        assertion.equal(it - 0, it)
+        assertion.equal((it + 1) - 1, it)
+        assertion.equal((it - 1) + 1, it)
+        assertion.is_true((h.end() + min_int32).is_end())
+        assertion.is_true((h.end() - min_int32).is_end())
+        assertion.is_true((h.end() + max_int32).is_end())
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
 Partial Public NotInheritable Class vector_test
     Inherits repeat_case_wrapper
     Private ReadOnly size_base As Int32 = 0

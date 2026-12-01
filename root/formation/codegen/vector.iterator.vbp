@@ -10,11 +10,10 @@ Partial Public NotInheritable Class vector(Of T)
     Partial Public Structure iterator
         Private Function move_next(ByVal s As UInt32) As iterator
             assert(s > uint32_0)
-            s += p.index()
-            If s >= p.size() Then
+            If s >= p.size() - p.index() Then
                 Return [end]
             End If
-            Return New iterator(p.ref_at(s))
+            Return New iterator(p.ref_at(p.index() + s))
         End Function
 
         Private Function move_prev(ByVal s As UInt32) As iterator

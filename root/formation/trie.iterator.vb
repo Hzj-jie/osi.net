@@ -135,12 +135,19 @@ Partial Public Class trie(Of KEY_T, VALUE_T, _CHILD_COUNT As _int64, _KEY_TO_IND
                 Return this.move_next(CUInt(that))
             End If
             assert(that < 0)
-            Return this.move_prev(CUInt(-that))
+            Return this.move_prev(CUInt(-CLng(that)))
         End Operator
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Shared Operator -(ByVal this As iterator, ByVal that As Int32) As iterator
-            Return this + (-that)
+            If this.is_end() OrElse that = 0 Then
+                Return this
+            End If
+            If that > 0 Then
+                Return this.move_prev(CUInt(that))
+            End If
+            assert(that < 0)
+            Return this.move_next(CUInt(-CLng(that)))
         End Operator
     End Structure
 
