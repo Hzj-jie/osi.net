@@ -50,7 +50,7 @@ Public Module _localfile
                                                                      "failed to set last write time of ",
                                                                      fp,
                                                                      " to ",
-                                                                     ts.to_date(),
+                                                                     ts,
                                                                      ", ex ",
                                                                      ex.Message())
                                                          r = False

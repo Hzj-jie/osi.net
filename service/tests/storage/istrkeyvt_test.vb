@@ -828,6 +828,29 @@ Public NotInheritable Class istrkeyvt_extension_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub localfile_set_timestamp_handles_out_of_range_timestamps()
+        Dim fp As String = IO.Path.Combine(IO.Path.GetTempPath(), strcat("osi_localfile_ts_", guid_str(), ".tmp"))
+        IO.File.WriteAllBytes(fp, {1, 2, 3})
+        Try
+            Dim r As New ref(Of Boolean)(True)
+            assertion.is_true(async_sync(_localfile.set_timestamp(fp, -1L, r)))
+            assertion.is_false(+r)
+
+            r.set(True)
+            assertion.is_true(async_sync(_localfile.set_timestamp(fp, Int64.MaxValue, r)))
+            assertion.is_false(+r)
+
+            r.set(False)
+            assertion.is_true(async_sync(_localfile.set_timestamp(fp, now_as_timestamp(), r)))
+            assertion.is_true(+r)
+        Finally
+            If IO.File.Exists(fp) Then
+                IO.File.Delete(fp)
+            End If
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
