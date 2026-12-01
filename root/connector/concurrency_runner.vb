@@ -66,9 +66,12 @@ Public NotInheritable Class concurrency_runner(Of _SIZE As _int64)
                 Dim a As Action = v(i)
                 If Interlocked.Increment(r) <= size Then
                     managed_thread_pool.push(Sub()
-                                                 e(a)
-                                                 assert(Interlocked.Decrement(r) >= 0)
-                                                 assert(w.disposed_or_set())
+                                                 Try
+                                                     e(a)
+                                                 Finally
+                                                     assert(Interlocked.Decrement(r) >= 0)
+                                                     assert(w.disposed_or_set())
+                                                 End Try
                                              End Sub)
                 Else
                     assert(Interlocked.Decrement(r) >= 0)
@@ -76,7 +79,7 @@ Public NotInheritable Class concurrency_runner(Of _SIZE As _int64)
                     i -= 1
                 End If
             Next
-            While r > 0
+            While Interlocked.CompareExchange(r, 0, 0) > 0
                 assert(w.WaitOne())
             End While
         End Using
@@ -98,8 +101,12 @@ Public NotInheritable Class concurrency_runner(Of _SIZE As _int64)
     End Sub
 
     Private Sub e(ByVal v As Action)
+        Dim prev As Boolean = is_concurrency_runner_thread
         is_concurrency_runner_thread = True
-        void_(v)
-        is_concurrency_runner_thread = False
+        Try
+            void_(v)
+        Finally
+            is_concurrency_runner_thread = prev
+        End Try
     End Sub
 End Class

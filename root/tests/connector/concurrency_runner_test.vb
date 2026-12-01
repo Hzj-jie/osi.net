@@ -1,7 +1,9 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.lock
+Imports osi.root.template
 Imports osi.root.utt
 
 Public Class concurrency_runner_test
@@ -56,8 +58,77 @@ Public Class concurrency_runner_test
         Return True
     End Function
 
+    Private Shared Function nested_in_concurrency_runner_thread_case() As Boolean
+        assertion.is_false(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+        Dim inner_ran As Boolean = False
+        concurrency_runner.execute(Sub()
+                                       assertion.is_true(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+                                       concurrency_runner.execute(Sub()
+                                                                      assertion.is_true(
+                                                                          concurrency_runner(Of _NPOS).
+                                                                              in_concurrency_runner_thread())
+                                                                      inner_ran = True
+                                                                  End Sub)
+                                       assertion.is_true(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+                                   End Sub)
+        assertion.is_true(inner_ran)
+        assertion.is_false(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+
+        Dim outer_count As New atomic_int()
+        Dim inner_count As New atomic_int()
+        concurrency_runner.execute(Sub()
+                                       assertion.is_true(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+                                       concurrency_runner.execute(Sub()
+                                                                      assertion.is_true(
+                                                                          concurrency_runner(Of _NPOS).
+                                                                              in_concurrency_runner_thread())
+                                                                      inner_count.increment()
+                                                                  End Sub,
+                                                                  Sub()
+                                                                      assertion.is_true(
+                                                                          concurrency_runner(Of _NPOS).
+                                                                              in_concurrency_runner_thread())
+                                                                      inner_count.increment()
+                                                                  End Sub)
+                                       assertion.is_true(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+                                       outer_count.increment()
+                                   End Sub,
+                                   Sub()
+                                       assertion.is_true(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+                                       outer_count.increment()
+                                   End Sub)
+        assertion.equal(+outer_count, 2)
+        assertion.equal(+inner_count, 2)
+        assertion.is_false(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+        Return True
+    End Function
+
+    Private Shared Function exception_restores_in_concurrency_runner_thread_case() As Boolean
+        assertion.is_false(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+        concurrency_runner.execute(Sub()
+                                       assertion.is_true(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+                                       Throw New InvalidOperationException("expected concurrency_runner test exception")
+                                   End Sub)
+        assertion.is_false(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+
+        Dim sibling_ran As New atomic_int()
+        concurrency_runner.execute(Sub()
+                                       assertion.is_true(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+                                       Throw New InvalidOperationException("expected concurrency_runner test exception")
+                                   End Sub,
+                                   Sub()
+                                       assertion.is_true(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+                                       sibling_ran.increment()
+                                   End Sub)
+        assertion.equal(+sibling_ran, 1)
+        assertion.is_false(concurrency_runner(Of _NPOS).in_concurrency_runner_thread())
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return all_executed_case() AndAlso
-               concurrency_case()
+               concurrency_case() AndAlso
+               nested_in_concurrency_runner_thread_case() AndAlso
+               exception_restores_in_concurrency_runner_thread_case()
     End Function
 End Class
