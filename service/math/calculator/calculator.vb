@@ -133,7 +133,7 @@ Public Class calculator(Of T)
     Public Sub emplace(ByVal op As [operator], ByRef e As calculator_error)
         Dim p As UInt32 = priority(op)
         'though the expression error can be checked here
-        While Not os.empty() AndAlso os.back().priority >= p AndAlso ts.size() >= 2
+        While Not os.empty() AndAlso os.back().priority >= p AndAlso ts.size() >= 2 AndAlso ts.size() = os.size() + 1
             calculate(e)
             If e.has_error() Then
                 Return
@@ -143,6 +143,9 @@ Public Class calculator(Of T)
     End Sub
 
     Private Function execute() As calculator_error
+        If ts.size() <> os.size() + 1 Then
+            Return calculator_error.operand_mismatch_error
+        End If
         While Not os.empty() AndAlso ts.size() >= 2
             Dim e As calculator_error = Nothing
             calculate(e)

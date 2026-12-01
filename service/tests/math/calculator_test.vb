@@ -64,7 +64,11 @@ Public Class calculator_test
                                      {"()", math_expression.error_defination.operand_mismatch},
                                      {"+", math_expression.error_defination.operand_mismatch},
                                      {"1 2", math_expression.error_defination.operand_mismatch},
-                                     {"1 2 + 3", math_expression.error_defination.operand_mismatch}})
+                                     {"1 2 + 3", math_expression.error_defination.operand_mismatch},
+                                     {"1 + 0 / + 3", math_expression.error_defination.operand_mismatch},
+                                     {"1 + 0 /", math_expression.error_defination.operand_mismatch},
+                                     {"1 + 0 / * 2", math_expression.error_defination.operand_mismatch},
+                                     {"1 + 1 / 0", math_expression.error_defination.divide_by_zero}})
     End Function
 
     Private Shared Function empty_stack_case() As Boolean
