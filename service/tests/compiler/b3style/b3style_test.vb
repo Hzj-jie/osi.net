@@ -427,6 +427,39 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "AB7B")
     End Sub
 
+    <test>
+    Private Shared Sub delegate_reusing_typedef_alias_preserves_primitive_type()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "typedef int F;", character.newline,
+                                   "delegate void F(int);", character.newline,
+                                   "void emit(int x) { b2style::std_out(x); }", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  typedef ::int G;", character.newline,
+                                   "  delegate ::void G(::int);", character.newline,
+                                   "  ::void emit_n(::int x) { ::b2style::std_out(x); }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  F fn;", character.newline,
+                                   "  fn = emit;", character.newline,
+                                   "  int a = 11;", character.newline,
+                                   "  fn(a);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  N::G nfn;", character.newline,
+                                   "  nfn = N::emit_n;", character.newline,
+                                   "  int b = 22;", character.newline,
+                                   "  nfn(b);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(a + b);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "11,22,33")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

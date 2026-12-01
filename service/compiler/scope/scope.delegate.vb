@@ -19,7 +19,11 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         Public Function define(ByVal name As String, ByVal signature As function_signature) As Boolean
             assert(Not signature Is Nothing)
             assert(Not name.null_or_whitespace())
+            name = current_namespace_t.of(name)
             If s.emplace(name, signature).second() Then
+                If scope(Of T).current().features().with_type_alias() Then
+                    scope(Of T).current().type_alias().remove(name)
+                End If
                 Return True
             End If
             raise_error(error_type.user, "Delegate type ", name, " has been defined already as ", s(name))
@@ -43,6 +47,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                 assert(parameter.full_type().equal_to(
                        parameter.map_type(AddressOf normalized_type.of).full_type()))
             Next
+            name = current_namespace_t.of(name)
             Return scope(Of T).current().
                                myself().
                                delegates().

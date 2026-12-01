@@ -26,7 +26,7 @@ Partial Public NotInheritable Class b3style
             assert(Not o Is Nothing)
             Dim return_type As builders.parameter_type = scope.normalized_type.parameter_type_of(n.child(1))
             ' The user side treat the delegate "name" as a type.
-            Dim name As builders.parameter_type = scope.normalized_type.parameter_type_of(n.child(2))
+            Dim name As String = scope.current_namespace_t.of(scope.type_name.of(n.child(2)))
             Dim ps As vector(Of builders.parameter_type) = Nothing
             If n.child_count() = 5 Then
                 ps = New vector(Of builders.parameter_type)()
@@ -38,9 +38,9 @@ Partial Public NotInheritable Class b3style
                                  collect_to(Of vector(Of builders.parameter_type))()
             End If
             Return scope.current().delegates().define(return_type.full_type(),
-                                                      name.full_type(),
+                                                      name,
                                                       +ps) AndAlso
-                   builders.of_callee_ref(name.full_type(),
+                   builders.of_callee_ref(name,
                                           return_type.full_type(),
                                           ps.stream().
                                              map(AddressOf builders.parameter_type.full_type).
