@@ -76,6 +76,45 @@ Public NotInheritable Class delegator_bidirectional_send_test
             c2.Close()
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub send_rejects_out_of_bounds_count_exceeding_max_packet_size()
+        Dim l As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim r As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim c1 As New UdpClient(l.Port())
+        Dim c2 As New UdpClient(r.Port())
+        c1.set_send_buffer_size(8192 * 64)
+        c2.set_receive_buffer_size(8192 * 64)
+        Try
+            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024))
+            Dim a2 As New delegator_datagram_adapter(c2, Nothing, l, New transceive_timeout(1024, 1024))
+            Dim buff(CInt(delegator_datagram_adapter.max_packet_size + 10UI) - 1) As Byte
+            Dim sent As New ref(Of UInt32)()
+            assertion.is_false(async_sync(a1.send(buff,
+                                                  0UI,
+                                                  delegator_datagram_adapter.max_packet_size + 11UI,
+                                                  sent)))
+            assertion.is_false(async_sync(a1.send(buff,
+                                                  11UI,
+                                                  delegator_datagram_adapter.max_packet_size,
+                                                  sent)))
+            assertion.is_false(async_sync(a1.send(buff,
+                                                  1UI,
+                                                  max_uint32,
+                                                  sent)))
+            assertion.is_true(async_sync(a1.send(buff,
+                                                 0UI,
+                                                 delegator_datagram_adapter.max_packet_size + 10UI,
+                                                 sent)))
+            assertion.equal(+sent, delegator_datagram_adapter.max_packet_size)
+            Dim received As New ref(Of Byte())()
+            assertion.is_true(async_sync(a2.receive(received)))
+            assertion.equal(array_size(+received), delegator_datagram_adapter.max_packet_size)
+        Finally
+            c1.Close()
+            c2.Close()
+        End Try
+    End Sub
 End Class
 
 Public Class delegator_datagram_adapter_fix_source_test

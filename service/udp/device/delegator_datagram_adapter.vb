@@ -80,12 +80,14 @@ Partial Public Class delegator_datagram_adapter
         Dim l As UInt32 = uint32_0
         Return New event_comb(Function() As Boolean
                                   Dim p As piece = Nothing
-                                  If piece.create(buff, offset, min(count, max_packet_size), p) Then
+                                  If offset <= array_size(buff) AndAlso
+                                     count <= array_size(buff) - offset AndAlso
+                                     piece.create(buff, offset, min(count, max_packet_size), p) Then
                                       sent.renew()
                                       Dim b() As Byte = Nothing
                                       b = p.export(l)
                                       ec = c.send(b, l, last_target, sent)
-                                      Return waitfor(ec, timeout.send_timeout_ms_or_npos(count)) AndAlso
+                                      Return waitfor(ec, timeout.send_timeout_ms_or_npos(l)) AndAlso
                                              goto_next()
                                   Else
                                       Return False
