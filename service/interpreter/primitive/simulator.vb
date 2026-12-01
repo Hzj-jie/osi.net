@@ -9,6 +9,7 @@ Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.delegates
 Imports osi.root.formation
+Imports osi.service.math
 
 Namespace primitive
     Public NotInheritable Class simulator
@@ -164,8 +165,9 @@ Namespace primitive
             If p.on_stack() Then
                 Return r
             End If
-            Dim pos As UInt64 = access_ref_as_uint64(r)
-            If carry_over() Then
+            Dim overflow As Boolean = False
+            Dim pos As UInt64 = (New big_uint(+r)).as_uint64(overflow)
+            If overflow Then
                 executor_stop_error.throw(executor.error_type.heap_access_out_of_boundary)
                 assert(False)
                 Return Nothing

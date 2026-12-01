@@ -444,6 +444,54 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function heap_access_preserves_carry_over_case() As Boolean
+            Dim sim_habs As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i1", Environment.NewLine,
+                                             "cpc abs2 i5", Environment.NewLine,
+                                             "alloc abs0 abs1", Environment.NewLine,
+                                             "sub abs3 abs1 abs2", Environment.NewLine,
+                                             "cpco habs0"),
+                                      sim_habs))
+            assertion.is_true(sim_habs.carry_over())
+            assertion.is_true(sim_habs.access_as_bool(data_ref.habs(0)))
+
+            Dim sim_hrel As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs0 i1", Environment.NewLine,
+                                             "cpc abs1 i5", Environment.NewLine,
+                                             "alloc abs3 abs0", Environment.NewLine,
+                                             "sub abs2 abs0 abs1", Environment.NewLine,
+                                             "cpco hrel0"),
+                                      sim_hrel))
+            assertion.is_true(sim_hrel.carry_over())
+            assertion.is_true(sim_hrel.access_as_bool(data_ref.hrel(0)))
+
+            Dim sim_cp As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i1", Environment.NewLine,
+                                             "cpc abs2 i5", Environment.NewLine,
+                                             "alloc abs0 abs1", Environment.NewLine,
+                                             "sub abs3 abs1 abs2", Environment.NewLine,
+                                             "cp habs0 abs1", Environment.NewLine,
+                                             "cpco abs4"),
+                                      sim_cp))
+            assertion.is_true(sim_cp.carry_over())
+            assertion.is_true(sim_cp.access_as_bool(data_ref.abs(4)))
+            assertion.equal(sim_cp.access_as_uint32(data_ref.habs(0)), uint32_1)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
@@ -458,7 +506,8 @@ Namespace primitive
                    div_and_ext_by_zero_case() AndAlso
                    fsub_carry_over_case() AndAlso
                    shift_carry_over_case() AndAlso
-                   reimport_and_partial_import_failure_case()
+                   reimport_and_partial_import_failure_case() AndAlso
+                   heap_access_preserves_carry_over_case()
         End Function
     End Class
 End Namespace
