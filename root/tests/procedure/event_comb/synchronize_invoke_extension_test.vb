@@ -4,6 +4,8 @@ Option Infer Off
 Option Strict On
 
 Imports System.ComponentModel
+Imports System.Net
+Imports System.Net.Sockets
 Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.procedure
@@ -206,6 +208,35 @@ Public NotInheritable Class synchronize_invoke_extension_test
             assertion.is_false(async_sync(end_throw.invoke(fn, Nothing, o)))
         End Using
         assertion.reference_equal(+o, sentinel)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class webrequest_extension_test
+    <test>
+    Private Shared Sub http_web_request_get_response_rejects_null_request_or_result_without_sending()
+        Dim null_req As HttpWebRequest = Nothing
+        Dim r As New ref(Of HttpWebResponse)()
+        assertion.is_false(async_sync(null_req.get_response(r)))
+        assertion.is_null(+r)
+
+        Dim port As UInt16 = rnd_port()
+        Dim listener As New TcpListener(IPAddress.Loopback, port)
+        listener.Start()
+        Try
+#Disable Warning SYSLIB0014
+            Dim req As HttpWebRequest = WebRequest.CreateHttp(strcat("http://127.0.0.1:", port, "/"))
+#Enable Warning SYSLIB0014
+            Using assertion.timelimited_operation(0, 2000)
+                assertion.is_false(async_sync(req.get_response(DirectCast(Nothing, ref(Of HttpWebResponse)))))
+            End Using
+            assertion.is_false(listener.Pending())
+        Finally
+            listener.Stop()
+        End Try
     End Sub
 
     Private Sub New()

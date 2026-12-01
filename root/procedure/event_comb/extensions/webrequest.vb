@@ -41,6 +41,9 @@ Public Module _webrequest
         Dim ec As event_comb = Nothing
         Dim p As ref(Of WebResponse) = Nothing
         Return New event_comb(Function() As Boolean
+                                  If w Is Nothing OrElse r Is Nothing Then
+                                      Return False
+                                  End If
                                   p = New ref(Of WebResponse)()
                                   ec = get_response(w, p)
                                   Return waitfor(ec) AndAlso
