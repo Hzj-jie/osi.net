@@ -93,6 +93,7 @@
     <Compile Include="bit_array_thread_safe_test.vb" />
     <Compile Include="collectionless_test.vb" />
     <Compile Include="comparable_type_test.vb" />
+    <Compile Include="reverse_test.vb" />
     <Compile Include="const_array_test.vb" />
     <Compile Include="fixed_queue_test.vb" />
     <Compile Include="fixed_stack_test.vb" />

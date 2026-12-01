@@ -50,16 +50,26 @@ Public NotInheritable Class reverse(Of T)
 
     Public Function CompareTo(ByVal other As reverse(Of T)) As Int32 _
                              Implements IComparable(Of reverse(Of T)).CompareTo
+        Dim c As Int32 = object_compare(Me, other)
+        If c <> object_compare_undetermined Then
+            Return c
+        End If
         Return compare(+other, +Me)
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
+        If obj Is Nothing Then
+            Return 1
+        End If
         Dim v As reverse(Of T) = Nothing
         If cast(obj, v) Then
             Return CompareTo(v)
-        Else
-            Return CompareTo(cast(Of T)(obj, False))
         End If
+        Dim x As T = Nothing
+        If cast(obj, x) Then
+            Return CompareTo(x)
+        End If
+        Return 1
     End Function
 
     Public Function CompareTo(ByVal other As T) As Int32 Implements IComparable(Of T).CompareTo
