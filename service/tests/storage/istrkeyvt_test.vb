@@ -675,6 +675,20 @@ Public NotInheritable Class istrkeyvt_extension_test
         assertion.is_true(w2.stopped())
     End Sub
 
+    <test>
+    Private Shared Sub key_locked_istrkeyvt_releases_lock_on_null_event_comb()
+        Dim mock As New null_returning_istrkeyvt()
+        mock.return_null_on_seek = True
+        Dim w As New key_locked_istrkeyvt(mock)
+        Dim r As New ref(Of Boolean)()
+        assertion.is_false(async_sync(w.seek("k", r)))
+
+        mock.return_null_on_seek = False
+        assertion.is_true(async_sync(w.seek("k", r), seconds_to_milliseconds(5)))
+        assertion.is_false(+r)
+        assertion.is_true(async_sync(w.stop()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

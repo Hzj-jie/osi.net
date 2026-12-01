@@ -38,8 +38,11 @@ Public Class key_locked_istrkeyvt
                               End Function,
                               Function() As Boolean
                                   ec = d()
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
+                                  If Not waitfor(ec) Then
+                                      release(key)
+                                      Return False
+                                  End If
+                                  Return goto_next()
                               End Function,
                               Function() As Boolean
                                   release(key)
