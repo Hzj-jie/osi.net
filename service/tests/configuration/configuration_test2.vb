@@ -155,6 +155,7 @@ Public NotInheritable Class configuration_test2
     Public Overrides Function run() As Boolean
         ' Test [build] section
         assertion.is_true(config()("build")(envs.build).to(Of Boolean)())
+        assertion.equal(config()("build").keys().size(), CUInt(2))
         For i As UInt32 = 0 To config()("build").keys().size() - uint32_1
             Dim key As String = config()("build").keys()(i)
             assertion.equal(config()("build")(key).to(Of Boolean)(), strsame(envs.build, key))

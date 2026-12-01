@@ -74,6 +74,40 @@ Public NotInheritable Class config_streamreader_dataloader_test
         assertion.equal(fallback_cfg("sec", v1)("val", v1), "matched")
     End Sub
 
+    <test>
+    Private Shared Sub filtered_out_sections_do_not_duplicate_previous_section()
+        Dim cur_build As String = If(isdebugbuild(), "debugbuild", "releasebuild")
+        Dim other_build As String = If(isdebugbuild(), "releasebuild", "debugbuild")
+        Dim cfg As config = load_config("[sec]",
+                                        "k1=v1",
+                                        "[b:" + other_build + "$ignored1]",
+                                        "leak1=bad1",
+                                        "[b:" + other_build + "$ignored2]",
+                                        "leak2=bad2",
+                                        "[b:" + cur_build + "$sec2]",
+                                        "k2=v2",
+                                        "[b:" + other_build + "$sec2]",
+                                        "leak3=bad3",
+                                        "[b:" + other_build + "$sec2]",
+                                        "leak4=bad4")
+        assertion.equal(cfg.get("sec").size(), uint32_1)
+        assertion.equal(cfg("sec").keys().size(), uint32_1)
+        assertion.equal(cfg("sec").values().size(), uint32_1)
+        assertion.equal(cfg("sec")("k1"), "v1")
+        assertion.is_false(cfg("sec").exists("leak1"))
+        assertion.is_false(cfg("sec").exists("leak2"))
+
+        assertion.equal(cfg.get("sec2").size(), uint32_1)
+        assertion.equal(cfg("sec2").keys().size(), uint32_1)
+        assertion.equal(cfg("sec2").values().size(), uint32_1)
+        assertion.equal(cfg("sec2")("k2"), "v2")
+        assertion.is_false(cfg("sec2").exists("leak3"))
+        assertion.is_false(cfg("sec2").exists("leak4"))
+
+        assertion.is_true(cfg.get("ignored1").null_or_empty())
+        assertion.is_true(cfg.get("ignored2").null_or_empty())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -171,6 +171,7 @@ Friend NotInheritable Class config_streamreader_dataloader
         If Not s.rs Is Nothing AndAlso Not s.rs.empty() Then
             s.rc.insert(s.rs.name(), New section(s.fs, s.rs), s.rs.raw_filters())
         End If
+        s.rs = Nothing
     End Sub
 
     Protected Overrides Function load(ByVal s As StreamReader, ByRef result As config) As Boolean
