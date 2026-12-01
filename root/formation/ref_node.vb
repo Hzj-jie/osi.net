@@ -105,13 +105,17 @@ Public Class ref_node(Of T)
 
     Public Function CompareTo(ByVal that As ref_node(Of T)) As Int32 _
                              Implements IComparable(Of ref_node(Of T)).CompareTo
+        Dim c As Int32 = object_compare(Me, that)
+        If c <> object_compare_undetermined Then
+            Return c
+        End If
         Return CompareTo(+that)
     End Function
 
     'if that is an object, just think it's a ref_node,
     'for cases that use an Object to refer an instance.
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of ref_node(Of T))(that, False))
+        Return CompareTo(TryCast(that, ref_node(Of T)))
     End Function
 
     'should call CompareTo(Object)
