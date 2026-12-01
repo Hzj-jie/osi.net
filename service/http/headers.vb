@@ -119,15 +119,15 @@ Public Module _headers
         If i Is Nothing OrElse o Is Nothing Then
             Return False
         ElseIf cast(Of WebHeaderCollection)(i.Headers()).copy_to(o.Headers()) Then
-            If i.chunked_transfer() Then
+            If i.chunked_transfer() OrElse (i.HasEntityBody() AndAlso i.ContentLength64() < 0) Then
                 o.SendChunked() = True
-            Else
+            ElseIf i.ContentLength64() >= 0 Then
                 o.ContentLength() = i.ContentLength64()
             End If
             'it's a known issue in .net framework, the user agent is missing in http listener request headers
             o.UserAgent() = i.UserAgent()
             o.ContentType() = i.ContentType()
-            o.Expect() = i.cast_headers()(HttpRequestHeader.Expect)
+            o.Expect() = i.Headers()("Expect")
             o.IfModifiedSince() = i.if_modified_since()
             o.KeepAlive() = i.KeepAlive()
             o.Referer() = i.referer()

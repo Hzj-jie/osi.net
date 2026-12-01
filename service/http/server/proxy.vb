@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Net
 Imports System.IO
 Imports osi.root.procedure
@@ -19,18 +23,21 @@ Public Module _proxy
                         Function() As Boolean
                             If i Is Nothing OrElse
                                o Is Nothing OrElse
-                               comm Is Nothing OrElse
-                               Not i.copy_headers_to(o) Then
+                               comm Is Nothing Then
+                                Return False
+                            End If
+                            o.Method() = i.Request().HttpMethod()
+                            If Not i.copy_headers_to(o) Then
                                 Return False
                             ElseIf i.Request().HasEntityBody() Then
-                                If i.chunked_transfer() Then
+                                If i.chunked_transfer() OrElse i.Request().ContentLength64() < 0 Then
                                     ec = o.write_request_body(i.Request().InputStream(),
                                                               comm,
                                                               comm,
                                                               False)
                                 Else
                                     ec = o.write_request_body(i.Request().InputStream(),
-                                                              i.Request().ContentLength64(),
+                                                              CULng(i.Request().ContentLength64()),
                                                               comm,
                                                               comm,
                                                               False)

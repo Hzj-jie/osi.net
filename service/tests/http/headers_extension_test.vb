@@ -3,12 +3,14 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports System.Net
 Imports System.Net.Sockets
 Imports System.Text
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.http
@@ -163,6 +165,95 @@ Public NotInheritable Class headers_extension_test
             assertion.is_false(s.parse_charset(cs), If(s, "<null>"))
             assertion.is_false(s.parse_encoding(enc), If(s, "<null>"))
         Next
+    End Sub
+
+    Private Shared Function send_raw_http(ByVal port As UInt16,
+                                          ByVal raw As String) As String
+        Using client As New TcpClient("127.0.0.1", port)
+            Dim b() As Byte = Encoding.ASCII.GetBytes(raw)
+            Dim stream As NetworkStream = client.GetStream()
+            stream.Write(b, 0, b.Length())
+            stream.Flush()
+            Using ms As New MemoryStream()
+                stream.CopyTo(ms)
+                Return Encoding.UTF8.GetString(ms.ToArray())
+            End Using
+        End Using
+    End Function
+
+    <test>
+    Private Shared Sub proxy_forwards_known_and_unknown_length_post_bodies()
+        Dim backend_port As UInt16 = rnd_port()
+        Dim proxy_port As UInt16 = rnd_port()
+        Dim backend_url As String = strcat("http://127.0.0.1:", backend_port, "/")
+        Using backend As New HttpListener(),
+              front As New HttpListener()
+            backend.Prefixes.Add(backend_url)
+            front.Prefixes.Add(strcat("http://127.0.0.1:", proxy_port, "/"))
+            backend.Start()
+            front.Start()
+
+            Dim handle_one As Action(Of Boolean) =
+                Sub(ByVal expect_unknown_len As Boolean)
+                    Dim backend_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                        Sub()
+                            Dim bctx As HttpListenerContext = backend.GetContext()
+                            Try
+                                Using sr As New StreamReader(bctx.Request().InputStream(), Encoding.UTF8)
+                                    Dim body As String = sr.ReadToEnd()
+                                    Dim resp() As Byte = Encoding.UTF8.GetBytes("echo:" & body)
+                                    bctx.Response().StatusCode() = CInt(HttpStatusCode.OK)
+                                    bctx.Response().ContentLength64() = resp.Length()
+                                    bctx.Response().OutputStream().Write(resp, 0, resp.Length())
+                                End Using
+                            Finally
+                                bctx.Response().Close()
+                            End Try
+                        End Sub)
+                    Dim front_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                        Sub()
+                            Dim fctx As HttpListenerContext = front.GetContext()
+                            If expect_unknown_len Then
+                                fctx.Request().Headers().Remove("Transfer-Encoding")
+                                assertion.is_true(fctx.Request().HasEntityBody())
+                                assertion.is_false(fctx.chunked_transfer())
+                                assertion.less(fctx.Request().ContentLength64(), 0L)
+                            End If
+                            assertion.is_true(async_sync(proxy(fctx, backend_url)))
+                        End Sub)
+                    Dim resp_text As String = Nothing
+                    If expect_unknown_len Then
+                        resp_text = send_raw_http(proxy_port,
+                                                  "POST / HTTP/1.1" & vbCrLf &
+                                                  "Host: 127.0.0.1" & vbCrLf &
+                                                  "Transfer-Encoding: chunked" & vbCrLf &
+                                                  "Connection: close" & vbCrLf &
+                                                  vbCrLf &
+                                                  "d" & vbCrLf &
+                                                  "unknown-body!" & vbCrLf &
+                                                  "0" & vbCrLf &
+                                                  vbCrLf)
+                        assertion.is_true(resp_text.Contains("echo:unknown-body!"), resp_text)
+                    Else
+                        resp_text = send_raw_http(proxy_port,
+                                                  "POST / HTTP/1.1" & vbCrLf &
+                                                  "Host: 127.0.0.1" & vbCrLf &
+                                                  "Content-Length: 11" & vbCrLf &
+                                                  "Connection: close" & vbCrLf &
+                                                  vbCrLf &
+                                                  "known-body!")
+                        assertion.is_true(resp_text.Contains("echo:known-body!"), resp_text)
+                    End If
+                    front_task.GetAwaiter().GetResult()
+                    backend_task.GetAwaiter().GetResult()
+                End Sub
+
+            handle_one(False)
+            handle_one(True)
+
+            front.Stop()
+            backend.Stop()
+        End Using
     End Sub
 
     Private Sub New()

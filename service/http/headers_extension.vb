@@ -107,7 +107,7 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return Nothing
         End If
-        Return if_modified_since(i(HttpRequestHeader.IfModifiedSince))
+        Return if_modified_since(i("If-Modified-Since"))
     End Function
 
     <Extension()> Public Function if_modified_since(ByVal i As String) As Date
@@ -180,7 +180,7 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return Nothing
         End If
-        Return range_series(i(HttpRequestHeader.Range))
+        Return range_series(i("Range"))
     End Function
 
     <Extension()> Public Function range_series(ByVal i As String) As _
