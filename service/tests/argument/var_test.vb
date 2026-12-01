@@ -224,6 +224,121 @@ Public Class var_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub numeric_value_overloads_preserve_output_on_failure()
+        Dim v As New var("--bad=not-a-number --over=999999999999999999999999999999999999999 --badf=1.2.3 --ok=42 --neg=-7 --flt=2.5")
+
+        Dim sb As SByte = 11
+        assertion.is_false(v.value("bad", sb))
+        assertion.equal(sb, CSByte(11))
+        assertion.is_false(v.value("over", sb))
+        assertion.equal(sb, CSByte(11))
+        assertion.is_false(v.value("missing", sb))
+        assertion.equal(sb, CSByte(11))
+        assertion.is_true(v.value("neg", sb))
+        assertion.equal(sb, CSByte(-7))
+
+        Dim b As Byte = 12
+        assertion.is_false(v.value("bad", b))
+        assertion.equal(b, CByte(12))
+        assertion.is_false(v.value("over", b))
+        assertion.equal(b, CByte(12))
+        assertion.is_false(v.value("missing", b))
+        assertion.equal(b, CByte(12))
+        assertion.is_true(v.value("ok", b))
+        assertion.equal(b, CByte(42))
+
+        Dim i16 As Int16 = 13
+        assertion.is_false(v.value("bad", i16))
+        assertion.equal(i16, CShort(13))
+        assertion.is_false(v.value("over", i16))
+        assertion.equal(i16, CShort(13))
+        assertion.is_false(v.value("missing", i16))
+        assertion.equal(i16, CShort(13))
+        assertion.is_true(v.value("neg", i16))
+        assertion.equal(i16, CShort(-7))
+
+        Dim u16 As UInt16 = 14
+        assertion.is_false(v.value("bad", u16))
+        assertion.equal(u16, CUShort(14))
+        assertion.is_false(v.value("over", u16))
+        assertion.equal(u16, CUShort(14))
+        assertion.is_false(v.value("missing", u16))
+        assertion.equal(u16, CUShort(14))
+        assertion.is_true(v.value("ok", u16))
+        assertion.equal(u16, CUShort(42))
+
+        Dim i32 As Int32 = 15
+        assertion.is_false(v.value("bad", i32))
+        assertion.equal(i32, 15)
+        assertion.is_false(v.value("over", i32))
+        assertion.equal(i32, 15)
+        assertion.is_false(v.value("missing", i32))
+        assertion.equal(i32, 15)
+        assertion.is_true(v.value("neg", i32))
+        assertion.equal(i32, -7)
+
+        Dim u32 As UInt32 = 16
+        assertion.is_false(v.value("bad", u32))
+        assertion.equal(u32, CUInt(16))
+        assertion.is_false(v.value("over", u32))
+        assertion.equal(u32, CUInt(16))
+        assertion.is_false(v.value("missing", u32))
+        assertion.equal(u32, CUInt(16))
+        assertion.is_true(v.value("ok", u32))
+        assertion.equal(u32, CUInt(42))
+
+        Dim i64 As Int64 = 17
+        assertion.is_false(v.value("bad", i64))
+        assertion.equal(i64, 17L)
+        assertion.is_false(v.value("over", i64))
+        assertion.equal(i64, 17L)
+        assertion.is_false(v.value("missing", i64))
+        assertion.equal(i64, 17L)
+        assertion.is_true(v.value("neg", i64))
+        assertion.equal(i64, -7L)
+
+        Dim u64 As UInt64 = 18
+        assertion.is_false(v.value("bad", u64))
+        assertion.equal(u64, CULng(18))
+        assertion.is_false(v.value("over", u64))
+        assertion.equal(u64, CULng(18))
+        assertion.is_false(v.value("missing", u64))
+        assertion.equal(u64, CULng(18))
+        assertion.is_true(v.value("ok", u64))
+        assertion.equal(u64, CULng(42))
+
+        Dim sng As Single = 19.5F
+        assertion.is_false(v.value("bad", sng))
+        assertion.equal(sng, 19.5F)
+        assertion.is_false(v.value("badf", sng))
+        assertion.equal(sng, 19.5F)
+        assertion.is_false(v.value("missing", sng))
+        assertion.equal(sng, 19.5F)
+        assertion.is_true(v.value("flt", sng))
+        assertion.equal(sng, 2.5F)
+
+        Dim dbl As Double = 20.5
+        assertion.is_false(v.value("bad", dbl))
+        assertion.equal(dbl, 20.5)
+        assertion.is_false(v.value("badf", dbl))
+        assertion.equal(dbl, 20.5)
+        assertion.is_false(v.value("missing", dbl))
+        assertion.equal(dbl, 20.5)
+        assertion.is_true(v.value("flt", dbl))
+        assertion.equal(dbl, 2.5)
+
+        Dim dec As Decimal = 21.5D
+        assertion.is_false(v.value("bad", dec))
+        assertion.equal(dec, 21.5D)
+        assertion.is_false(v.value("over", dec))
+        assertion.equal(dec, 21.5D)
+        assertion.is_false(v.value("missing", dec))
+        assertion.equal(dec, 21.5D)
+        assertion.is_true(v.value("flt", dec))
+        assertion.equal(dec, 2.5D)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

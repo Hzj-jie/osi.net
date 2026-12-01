@@ -111,57 +111,112 @@ Partial Public NotInheritable Class var
 
     Public Function value(ByVal i As String, ByRef o As SByte) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso SByte.TryParse(s, o)
+        Dim r As SByte = 0
+        If value(i, s) AndAlso SByte.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String, ByRef o As Byte) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso Byte.TryParse(s, o)
+        Dim r As Byte = 0
+        If value(i, s) AndAlso Byte.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String, ByRef o As Int16) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso Int16.TryParse(s, o)
+        Dim r As Int16 = 0
+        If value(i, s) AndAlso Int16.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String, ByRef o As UInt16) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso UInt16.TryParse(s, o)
+        Dim r As UInt16 = 0
+        If value(i, s) AndAlso UInt16.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String, ByRef o As Int32) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso Int32.TryParse(s, o)
+        Dim r As Int32 = 0
+        If value(i, s) AndAlso Int32.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String, ByRef o As UInt32) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso UInt32.TryParse(s, o)
+        Dim r As UInt32 = 0
+        If value(i, s) AndAlso UInt32.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String, ByRef o As Int64) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso Int64.TryParse(s, o)
+        Dim r As Int64 = 0
+        If value(i, s) AndAlso Int64.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String, ByRef o As UInt64) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso UInt64.TryParse(s, o)
+        Dim r As UInt64 = 0
+        If value(i, s) AndAlso UInt64.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String, ByRef o As Single) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso Single.TryParse(s, o)
+        Dim r As Single = 0
+        If value(i, s) AndAlso Single.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String, ByRef o As Double) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso Double.TryParse(s, o)
+        Dim r As Double = 0
+        If value(i, s) AndAlso Double.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String, ByRef o As Decimal) As Boolean
         Dim s As String = Nothing
-        Return value(i, s) AndAlso Decimal.TryParse(s, o)
+        Dim r As Decimal = 0
+        If value(i, s) AndAlso Decimal.TryParse(s, r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function value(ByVal i As String) As String
