@@ -15,6 +15,9 @@ Public NotInheritable Class type_resolver(Of T)
     End Sub
 
     Public Function registered(ByVal type As Type) As Boolean
+        If type Is Nothing Then
+            Return False
+        End If
         Return d.ContainsKey(type)
     End Function
 
@@ -76,6 +79,9 @@ Public NotInheritable Class type_resolver(Of T)
     End Function
 
     Public Function from_type_or_interfaces(ByVal type As Type, ByRef o As T) As Boolean
+        If type Is Nothing Then
+            Return False
+        End If
         Dim types As New List(Of Type)()
         types.Add(type)
         types.AddRange(type.GetInterfaces())
@@ -89,6 +95,9 @@ Public NotInheritable Class type_resolver(Of T)
     End Function
 
     Public Function from_interfaces(ByVal type As Type, ByRef o As T) As Boolean
+        If type Is Nothing Then
+            Return False
+        End If
         Return from_types(New List(Of Type)(type.GetInterfaces()), o)
     End Function
 

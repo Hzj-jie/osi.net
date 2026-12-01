@@ -87,6 +87,24 @@ Public NotInheritable Class type_resolver_test
         assertion.equal(o, 1)
     End Sub
 
+    <test>
+    Private Shared Sub null_type_returns_false()
+        Dim r As New type_resolver(Of Int32)()
+        r.assert_first_register(GetType(Int32), 1)
+        r.assert_first_register(GetType(int), 2)
+
+        Dim o As Int32 = 99
+        assertion.is_false(r.registered(Nothing))
+        assertion.is_false(r.from_type(Nothing, o))
+        assertion.equal(o, 99)
+        assertion.is_false(r.from_type_or_base(Nothing, o))
+        assertion.equal(o, 99)
+        assertion.is_false(r.from_type_or_interfaces(Nothing, o))
+        assertion.equal(o, 99)
+        assertion.is_false(r.from_interfaces(Nothing, o))
+        assertion.equal(o, 99)
+    End Sub
+
     Private Sub New()
     End Sub
 
