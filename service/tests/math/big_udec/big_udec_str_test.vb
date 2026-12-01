@@ -64,6 +64,13 @@ Public NotInheritable Class big_udec_str_test
         '                         0.14159265358979
     End Sub
 
+    <test>
+    Private Shared Sub round_scaled_double_at_max_shift()
+        assertion.equal(New big_udec(0.9, CUInt(1)).str(), "1")
+        assertion.equal(New big_udec(0.6, CUInt(1)).str(), "0.5")
+        assertion.equal(New big_udec(4294967295.9 / 2, CUInt(1)).str(), "2147483648")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

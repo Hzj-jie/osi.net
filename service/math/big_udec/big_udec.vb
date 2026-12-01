@@ -69,7 +69,7 @@ Partial Public NotInheritable Class big_udec
             v *= 2
             max_shift -= uint32_1
         End While
-        assert(n.replace_by(v))
+        assert(n.replace_by(System.Math.Round(v)))
     End Sub
 
     Public Sub replace_by(ByVal v As Double)
