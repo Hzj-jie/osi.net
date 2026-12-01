@@ -88,6 +88,7 @@ Public NotInheritable Class request_builder
             Return without_body()
         Else
             Me.body = stream
+            without_request_length()
             Return with_method(constants.request_method.POST)
         End If
     End Function

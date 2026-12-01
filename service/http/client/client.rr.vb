@@ -16,7 +16,7 @@ Imports osi.root.procedure
 Imports uri = osi.root.connector.uri
 
 Public Module _client_rr
-    Public Const undefined_content_length As UInt64 = 0
+    Public Const undefined_content_length As UInt64 = max_uint64
     Private ReadOnly default_max_service_point_idle_time As Int32
 
     Sub New()

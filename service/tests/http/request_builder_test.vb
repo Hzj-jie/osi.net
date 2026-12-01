@@ -41,6 +41,7 @@ Public NotInheritable Class request_builder_test
         Dim received_body As String = Nothing
         Dim received_content_length As Int64 = -1
         Dim received_method As String = Nothing
+        Dim received_chunked As Boolean = False
         AddHandler http_listener_context_handle.[New](s).handle_context,
             Sub(ByVal ctx As HttpListenerContext, ByRef ec As event_comb)
                 ec = New event_comb(Function() As Boolean
@@ -51,6 +52,7 @@ Public NotInheritable Class request_builder_test
                                         received_vec = header_values(ctx.Request().Headers(), "X-Test-Vec")
                                         received_content_length = ctx.Request().ContentLength64()
                                         received_method = ctx.Request().HttpMethod()
+                                        received_chunked = ctx.Request().chunked_transfer()
                                         Using ms As New MemoryStream()
                                             ctx.Request().InputStream().CopyTo(ms)
                                             received_body = Encoding.UTF8().GetString(ms.ToArray())
@@ -119,6 +121,55 @@ Public NotInheritable Class request_builder_test
                 assertion.equal(null_resp.status(), HttpStatusCode.OK)
                 assertion.equal(received_method, "GET")
                 assertion.equal(received_body, "")
+
+                Dim empty_post_resp As New client.string_response()
+                Dim empty_post_req As request_builder = request_builder.[New]().
+                    with_url(generate_url("localhost", port, "/empty-post")).
+                    with_method(osi.service.http.constants.request_method.POST)
+                assertion.is_true(async_sync(empty_post_req.request(empty_post_resp)))
+                assertion.equal(empty_post_resp.status(), HttpStatusCode.OK)
+                assertion.equal(received_method, "POST")
+                assertion.equal(received_content_length, 0L)
+                assertion.is_false(received_chunked)
+                assertion.equal(received_body, "")
+
+                Dim empty_str_resp As New client.string_response()
+                Dim empty_str_req As request_builder = request_builder.[New]().
+                    with_url(generate_url("localhost", port, "/empty-str")).
+                    with_body("", Encoding.UTF8())
+                assertion.is_true(async_sync(empty_str_req.request(empty_str_resp)))
+                assertion.equal(empty_str_resp.status(), HttpStatusCode.OK)
+                assertion.equal(received_method, "POST")
+                assertion.equal(received_content_length, 0L)
+                assertion.is_false(received_chunked)
+                assertion.equal(received_body, "")
+
+                Dim empty_ms_resp As New client.string_response()
+                Using empty_ms As New MemoryStream()
+                    Dim empty_ms_req As request_builder = request_builder.[New]().
+                        with_url(generate_url("localhost", port, "/empty-ms")).
+                        with_body(empty_ms)
+                    assertion.is_true(async_sync(empty_ms_req.request(empty_ms_resp)))
+                End Using
+                assertion.equal(empty_ms_resp.status(), HttpStatusCode.OK)
+                assertion.equal(received_method, "POST")
+                assertion.equal(received_content_length, 0L)
+                assertion.is_false(received_chunked)
+                assertion.equal(received_body, "")
+
+                Dim stream_resp As New client.string_response()
+                Using raw_stream As Stream = New BufferedStream(New MemoryStream(Encoding.UTF8().GetBytes("chunked-body")))
+                    Dim stream_req As request_builder = request_builder.[New]().
+                        with_url(generate_url("localhost", port, "/reset-length")).
+                        with_body("hello", Encoding.UTF8()).
+                        with_body(raw_stream)
+                    assertion.is_true(async_sync(stream_req.request(stream_resp)))
+                End Using
+                assertion.equal(stream_resp.status(), HttpStatusCode.OK)
+                assertion.equal(received_method, "POST")
+                assertion.is_true(received_chunked)
+                assertion.equal(received_content_length, -1L)
+                assertion.equal(received_body, "chunked-body")
             Finally
                 s.stop(CUInt(seconds_to_milliseconds(30)))
             End Try
