@@ -6,6 +6,7 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.xml
 
 Public Class xml_tagparser_test
@@ -138,4 +139,32 @@ Public Class xml_tagparser_test
         Return run_predefined_cases() AndAlso
                run_random_cases()
     End Function
+End Class
+
+<test>
+Public NotInheritable Class html_test
+    <test>
+    Private Shared Sub kick_style_and_script_preserve_caller_input()
+        Dim input As String = "<div>a<style type=""text/css"">body{}</style>b<SCRIPT>alert(1)</SCRIPT>c" +
+                              "<STYLE>p{}</STYLE>d<script>x()</script>e</div>"
+        Dim original As String = input
+
+        assertion.equal(kick_style(input), "<div>ab<SCRIPT>alert(1)</SCRIPT>cd<script>x()</script>e</div>")
+        assertion.equal(input, original)
+
+        assertion.equal(kick_script(input),
+                        "<div>a<style type=""text/css"">body{}</style>bc<STYLE>p{}</STYLE>de</div>")
+        assertion.equal(input, original)
+
+        assertion.equal(kick_style_script(input), "<div>abcde</div>")
+        assertion.equal(input, original)
+
+        Dim plain As String = "<p>hello</p>"
+        assertion.equal(kick_style_script(plain), "<p>hello</p>")
+        assertion.equal(plain, "<p>hello</p>")
+        assertion.equal(kick_style_script(""), "")
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
