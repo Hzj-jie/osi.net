@@ -300,7 +300,7 @@ Public Class pather(Of _PATH_SEPARATORS As _strings,
             Return False
         End If
         nr = directory_name((nr))
-        If np.StartsWith(nr) Then
+        If np.StartsWith(nr, StringComparison.Ordinal) Then
             o = np.Substring(nr.Length())
         Else
             o = np

@@ -209,6 +209,11 @@ Public NotInheritable Class pather_test
         r("c:/a\", "c:\a\b/c.txt", "b/c.txt")
         r("c:\", "d:\a\b\c.txt", "d:/a/b/c.txt")
 
+        Dim soft_hyphen As Char = ChrW(&HAD)
+        r("/a" + soft_hyphen + soft_hyphen + "b", "/ab/c", "/ab/c")
+        r("/a" + soft_hyphen + soft_hyphen + "b", "/ab/c/defg", "/ab/c/defg")
+        r("/a" + soft_hyphen + "b", "/a" + soft_hyphen + "b/c", "c")
+
         Return True
     End Function
 
