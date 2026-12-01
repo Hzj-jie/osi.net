@@ -64,6 +64,37 @@ Public NotInheritable Class zip_bounds_test
         assertion.equal(u, "")
     End Sub
 
+    <test>
+    Private Shared Sub empty_and_null_round_trip_across_all_zippers()
+        For Each mode As String In {"bypass", "bypass2", "gzip", "deflate"}
+            Dim z As zipper = Nothing
+            assertion.is_true(osi.service.zip.create(mode, z), mode)
+
+            For Each s As String In {"", CType(Nothing, String)}
+                Dim c() As Byte = Nothing
+                Dim u As String = Nothing
+                assertion.is_true(z.zip(s, c), mode)
+                assertion.is_true(z.unzip(c, u), mode)
+                assertion.equal(u, "", mode)
+            Next
+
+            For Each b() As Byte In {New Byte() {}, CType(Nothing, Byte())}
+                Dim c() As Byte = Nothing
+                Dim ub() As Byte = Nothing
+                assertion.is_true(z.zip(b, c), mode)
+                assertion.is_true(z.unzip(c, ub), mode)
+                assertion.is_true(isemptyarray(ub), mode)
+            Next
+        Next
+
+        Dim out_str As String = Nothing
+        assertion.is_true(osi.service.zip.bypass.instance.unzip(CType(Nothing, Byte()), out_str))
+        assertion.equal(out_str, "")
+        out_str = Nothing
+        assertion.is_true(osi.service.zip.bypass2.instance.unzip(CType(Nothing, Byte()), out_str))
+        assertion.equal(out_str, "")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

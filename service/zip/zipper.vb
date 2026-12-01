@@ -168,9 +168,14 @@ Public Module _zipper
                                         ByVal count As UInt32,
                                         ByRef o As String) As Boolean
         Dim b() As Byte = Nothing
-        Return Not z Is Nothing AndAlso
-               z.unzip(i, offset, count, b) AndAlso
-               bytes_str(b, uint32_0, array_size(b), o)
+        If z Is Nothing OrElse Not z.unzip(i, offset, count, b) Then
+            Return False
+        End If
+        If isemptyarray(b) Then
+            o = ""
+            Return True
+        End If
+        Return bytes_str(b, uint32_0, array_size(b), o)
     End Function
 
     <Extension()> Public Function unzip(ByVal z As zipper,
