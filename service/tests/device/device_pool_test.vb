@@ -256,3 +256,68 @@ Public NotInheritable Class closer_race_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class expired_pool_get_release_test
+    <attributes.test>
+    Private Shared Sub get_and_release_respect_expired_state()
+        Using assertion.timelimited_operation(0, 30000)
+            For round As Int32 = 1 To 20
+                Dim id As Int32 = round
+                Dim pool As delay_generate_device_pool(Of Int32) =
+                    delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As Int32
+                                                                                       Return id
+                                                                                   End Function),
+                                                     CUInt(16),
+                                                     "expired_unbounded_delay_pool")
+                Dim go As New ManualResetEvent(False)
+                Dim threads(4) As Thread
+                For t As Int32 = 0 To 3
+                    threads(t) = New Thread(Sub()
+                                                assert(go.WaitOne())
+                                                For i As Int32 = 0 To 15
+                                                    Dim d As idevice(Of Int32) = Nothing
+                                                    If pool.get(d) Then
+                                                        pool.release(d)
+                                                    End If
+                                                Next
+                                            End Sub)
+                    threads(t).Start()
+                Next
+                threads(4) = New Thread(Sub()
+                                            assert(go.WaitOne())
+                                            pool.close()
+                                        End Sub)
+                threads(4).Start()
+                assert(go.Set())
+                For t As Int32 = 0 To threads.Length - 1
+                    threads(t).Join()
+                Next
+                pool.close()
+                go.Close()
+            Next
+        End Using
+
+        Dim closed_pool As delay_generate_device_pool(Of Int32) =
+            delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As Int32
+                                                                               Return 7
+                                                                           End Function),
+                                             CUInt(4),
+                                             "expired_release_pool")
+        Dim acquired As idevice(Of Int32) = Nothing
+        assertion.is_true(closed_pool.get(acquired))
+        closed_pool.close()
+        assertion.is_false(closed_pool.release(acquired))
+        assertion.is_true(acquired.closed())
+
+        Dim extra As idevice(Of Int32) = 9.make_device()
+        assertion.is_true(extra.is_valid())
+        assertion.is_false(closed_pool.release(extra))
+        assertion.is_true(extra.closed())
+        assertion.equal(closed_pool.free_count(), uint32_0)
+        assertion.equal(closed_pool.total_count(), uint32_0)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

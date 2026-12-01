@@ -32,25 +32,21 @@ Partial Public Class device_pool(Of T)
     End Sub
 
     Public Function [get](ByRef r As idevice(Of T)) As Boolean Implements idevice_pool(Of T).get
-        If expired() Then
-            Return False
-        Else
-            While get_device(r)
-                If assert(Not r Is Nothing) AndAlso r.is_valid() Then
-                    Return True
-                Else
-                    assert(Not release(r))
-                End If
-            End While
-            Return False
-        End If
+        While Not expired() AndAlso get_device(r)
+            If assert(Not r Is Nothing) AndAlso Not expired() AndAlso r.is_valid() Then
+                Return True
+            Else
+                assert(Not release(r))
+            End If
+        End While
+        Return False
     End Function
 
     Public Function release(ByVal c As idevice(Of T)) As Boolean Implements idevice_pool(Of T).release
         If c Is Nothing Then
             Return False
         Else
-            If c.is_valid() AndAlso release_device(c) Then
+            If Not expired() AndAlso c.is_valid() AndAlso release_device(c) Then
                 Return True
             Else
                 close_existing_device(c)
