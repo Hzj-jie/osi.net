@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.service.interpreter.primitive
 
@@ -35,21 +36,27 @@ Partial Public NotInheritable Class logic
                 Return False
             End If
 
-            Dim cpc As New _copy_const(result, New data_block(function_id))
-            If Not cpc.build(o) Then
-                Return False
-            End If
+            Using scope.current().start_scope()
+                Dim p As variable = Nothing
+                If Not variable.of(parameter, o, p) Then
+                    Return False
+                End If
 
-            Dim p As variable = Nothing
-            If Not variable.of(parameter, o, p) Then
-                Return False
-            End If
+                Dim r As variable = Nothing
+                If Not variable.of(result, o, r) OrElse
+                   Not r.is_assignable_from(uint32_0) Then
+                    Return False
+                End If
 
-            Dim r As variable = Nothing
-            assert(variable.of(result, o, r))  ' Otherwise cpc.export() should not succeed.
+                Dim id_name As String = scope.current().variables().unique_name()
+                assert(_define.export(id_name, scope.type_t.variable_type, o))
+                assert((New _copy_const(id_name, New data_block(function_id))).build(o))
+                Dim id_var As variable = Nothing
+                assert(variable.of(id_name, o, id_var))
 
-            o.emplace_back(instruction_builder.str(command.int, r, p, r))
-            Return True
+                o.emplace_back(instruction_builder.str(command.int, id_var, p, r))
+                Return True
+            End Using
         End Function
     End Class
 End Class
