@@ -53,7 +53,7 @@ Partial Public NotInheritable Class client
         Dim ec As event_comb = Nothing
         Dim r As memory_stream_response = Nothing
         Return New event_comb(Function() As Boolean
-                                  r = New memory_stream_response()
+                                  r = If(result Is Nothing, Nothing, New memory_stream_response())
                                   ec = request(url,
                                                request_method,
                                                request_headers,
@@ -66,9 +66,15 @@ Partial Public NotInheritable Class client
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         string_response.from(result, r) AndAlso
-                                         goto_end()
+                                  Try
+                                      Return ec.end_result() AndAlso
+                                             string_response.from(result, r) AndAlso
+                                             goto_end()
+                                  Finally
+                                      If Not r Is Nothing Then
+                                          r.close()
+                                      End If
+                                  End Try
                               End Function)
     End Function
 End Class

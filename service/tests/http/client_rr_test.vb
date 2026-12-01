@@ -509,6 +509,81 @@ Public NotInheritable Class client_rr_behavior_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub client_request_string_response_skips_buffering_for_null_and_handles_failure()
+        Dim port As UInt16 = rnd_port()
+        Dim url As String = strcat("http://127.0.0.1:", port, "/")
+        Dim handled As Int32 = 0
+        Dim payload As String = "ignored-string-body-exceeding-limit"
+        Using listener As New HttpListener()
+            listener.Prefixes.Add(url)
+            listener.Start()
+            Dim server_task As Tasks.Task = Tasks.Task.Run(
+                Sub()
+                    Dim raw() As Byte = Encoding.UTF8.GetBytes(payload)
+                    For i As Int32 = 0 To 2
+                        Dim ctx As HttpListenerContext = listener.GetContext()
+                        Try
+                            Interlocked.Increment(handled)
+                            ctx.Response().StatusCode() = CInt(HttpStatusCode.OK)
+                            ctx.Response().ContentLength64() = raw.Length()
+                            ctx.Response().OutputStream().Write(raw, 0, raw.Length())
+                        Finally
+                            ctx.Response().Close()
+                        End Try
+                    Next
+                End Sub)
+            Try
+                Dim tiny_limit As New link_status(seconds_to_milliseconds(5), max_content_length:=CULng(4))
+                ' Null string_response must skip buffering the body (succeeding even under a 4-byte max_content_length).
+                assertion.is_true(async_sync(client.request(url,
+                                                            osi.service.http.constants.request_method.GET,
+                                                            Nothing,
+                                                            Nothing,
+                                                            uint64_0,
+                                                            DirectCast(Nothing, client.string_response),
+                                                            Nothing,
+                                                            tiny_limit)))
+
+                ' Non-null string_response fails cleanly when body exceeds max_content_length.
+                Dim failed_sr As New client.string_response()
+                assertion.is_false(async_sync(client.request(url,
+                                                             osi.service.http.constants.request_method.GET,
+                                                             Nothing,
+                                                             Nothing,
+                                                             uint64_0,
+                                                             failed_sr,
+                                                             Nothing,
+                                                             tiny_limit)))
+                assertion.is_null(failed_sr.result())
+
+                ' Non-null string_response succeeds and decodes body normally.
+                Dim ok_sr As New client.string_response()
+                assertion.is_true(async_sync(client.request(url,
+                                                            osi.service.http.constants.request_method.GET,
+                                                            Nothing,
+                                                            Nothing,
+                                                            uint64_0,
+                                                            ok_sr)))
+                assertion.equal(ok_sr.result(), payload)
+
+                server_task.GetAwaiter().GetResult()
+                assertion.equal(handled, 3)
+
+                ' Immediate failure (invalid/empty URL) with non-null string_response returns False cleanly.
+                Dim empty_url_sr As New client.string_response()
+                assertion.is_false(async_sync(client.request("",
+                                                             osi.service.http.constants.request_method.GET,
+                                                             Nothing,
+                                                             Nothing,
+                                                             uint64_0,
+                                                             empty_url_sr)))
+            Finally
+                listener.Stop()
+            End Try
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
