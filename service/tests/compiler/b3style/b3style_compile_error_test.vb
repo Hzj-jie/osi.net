@@ -51,6 +51,22 @@ Public NotInheritable Class b3style_compile_error_test
         run(str_bytes(src), "Duplicate function", "f")
     End Sub
 
+    <test>
+    Private Sub calling_delegate_shadowed_by_non_delegate_fails()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "delegate void func();", character.newline,
+                                   "void f() {}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  func d;", character.newline,
+                                   "  d = f;", character.newline,
+                                   "  {", character.newline,
+                                   "    int d = 42;", character.newline,
+                                   "    d();", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline)
+        run(str_bytes(src), "AnchorRef d is not defined.")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return b3style.with_default_functions().compile(content, Nothing)
     End Function

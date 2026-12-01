@@ -47,6 +47,7 @@ Partial Public NotInheritable Class logic
             End If
             Dim r As scope.anchor_ref = Nothing
             If Not scope.current().anchor_refs().of(name, r) Then
+                errors.anchor_ref_undefined(name)
                 Return False
             End If
             anchor = r.with_begin(Function() As data_ref

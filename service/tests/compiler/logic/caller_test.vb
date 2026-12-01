@@ -147,6 +147,39 @@ Namespace logic
             End If
         End Sub
 
+        <test>
+        Private Shared Sub caller_ref_rejects_shadowed_or_non_delegate_variable_with_error()
+            Dim shadowed As String = make_case(
+                "type int 4",
+                "callee f type0 ( ) {",
+                "}",
+                "callee_ref func type0 ( )",
+                "define d func",
+                "address_of d f",
+                "start_scope {",
+                "define d int",
+                "copy_const d i42",
+                "caller_ref d ( )",
+                "}")
+            Dim shadowed_err As String = error_event.capture_log(
+                error_type.user,
+                Sub()
+                    assertion.is_false(New importer().import(shadowed, DirectCast(Nothing, executor)))
+                End Sub)
+            assertions.of(shadowed_err).contains("AnchorRef d is not defined.")
+
+            Dim non_delegate As String = make_case(
+                "type int 4",
+                "define x int",
+                "caller_ref x ( )")
+            Dim non_delegate_err As String = error_event.capture_log(
+                error_type.user,
+                Sub()
+                    assertion.is_false(New importer().import(non_delegate, DirectCast(Nothing, executor)))
+                End Sub)
+            assertions.of(non_delegate_err).contains("AnchorRef x is not defined.")
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

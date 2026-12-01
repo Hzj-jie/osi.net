@@ -109,6 +109,9 @@ Partial Public NotInheritable Class logic
                     If s.ar.of(name, o) Then
                         Return True
                     End If
+                    If s.v.find(name, Nothing) Then
+                        Return False
+                    End If
                     s = s.parent
                 End While
                 Return False
