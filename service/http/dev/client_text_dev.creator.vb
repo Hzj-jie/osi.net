@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Net
 Imports osi.root.constants
 Imports osi.root.connector
@@ -207,7 +211,7 @@ Public MustInherit Class client_text_dev(Of C As client_text_dev.creator)
     End Function
 
     Public Shared Function herald_device_pool(ByVal host As String,
-                                              ByVal port As UInt32,
+                                              ByVal port As UInt16,
                                               Optional ByVal send_link_status As link_status = Nothing,
                                               Optional ByVal receive_link_status As link_status = Nothing,
                                               Optional ByVal max_connection As UInt32 = uint32_0) _

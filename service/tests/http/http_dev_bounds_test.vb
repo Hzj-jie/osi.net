@@ -5,12 +5,15 @@ Option Strict On
 
 Imports System.Net
 Imports System.Net.Sockets
+Imports System.Reflection
 Imports System.Text
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
+Imports osi.service.commander
+Imports osi.service.device
 Imports osi.service.http
 
 <test>
@@ -122,6 +125,36 @@ Public NotInheritable Class http_dev_bounds_test
         assertion.is_false(osi.service.http.responder.respond(s, Nothing))
         assertion.is_false(osi.service.http.responder.respond(Nothing, Nothing))
         assertion.is_true(osi.service.http.responder.respond(s, e))
+    End Sub
+
+    <test>
+    Private Shared Sub herald_device_pool_accepts_uint16_port()
+        Dim port As UInt16 = CUShort(8080)
+        Dim uint16_params() As Type = {GetType(String),
+                                       GetType(UInt16),
+                                       GetType(link_status),
+                                       GetType(link_status),
+                                       GetType(UInt32)}
+        Dim uint32_params() As Type = {GetType(String),
+                                       GetType(UInt32),
+                                       GetType(link_status),
+                                       GetType(link_status),
+                                       GetType(UInt32)}
+        Dim flags As BindingFlags = BindingFlags.Public Or BindingFlags.Static Or BindingFlags.FlattenHierarchy
+        assertion.is_not_null(GetType(client_get_dev).GetMethod("herald_device_pool", flags, Nothing, uint16_params, Nothing))
+        assertion.is_null(GetType(client_get_dev).GetMethod("herald_device_pool", flags, Nothing, uint32_params, Nothing))
+        assertion.is_not_null(GetType(client_post_dev).GetMethod("herald_device_pool", flags, Nothing, uint16_params, Nothing))
+        assertion.is_null(GetType(client_post_dev).GetMethod("herald_device_pool", flags, Nothing, uint32_params, Nothing))
+
+        Dim get_pool As idevice_pool(Of herald) = client_get_dev.herald_device_pool("127.0.0.1", port)
+        assertion.is_not_null(get_pool)
+        assertion.is_true(get_pool.identity().StartsWith("http-get@127.0.0.1:8080"))
+        get_pool.close()
+
+        Dim post_pool As idevice_pool(Of herald) = client_post_dev.herald_device_pool("127.0.0.1", port)
+        assertion.is_not_null(post_pool)
+        assertion.is_true(post_pool.identity().StartsWith("http-post@127.0.0.1:8080"))
+        post_pool.close()
     End Sub
 
     Private Sub New()
