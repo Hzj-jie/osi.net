@@ -113,6 +113,106 @@ Namespace logic
             assertion.is_null(e)
         End Sub
 
+        <test>
+        Private Shared Sub do_while_and_do_until_heap_condition_preserve_rel_offsets()
+            Dim dw_code As String = make_case(
+                "type int 4",
+                "type bool 1",
+                "define out_count int",
+                "define out_sum int",
+                "define out_step int",
+                "define len int",
+                "copy_const len i4",
+                "define_heap arr bool len",
+                "define i int",
+                "copy_const i i0",
+                "copy_const arr[i] a01",
+                "copy_const i i1",
+                "copy_const arr[i] a01",
+                "copy_const i i2",
+                "copy_const arr[i] a01",
+                "copy_const i i3",
+                "copy_const arr[i] a00",
+                "start_scope {",
+                "define idx int",
+                "copy_const idx i0",
+                "define step int",
+                "copy_const step i1",
+                "define acc int",
+                "copy_const acc i0",
+                "do_while arr[idx] {",
+                "add idx idx step",
+                "add acc acc idx",
+                "}",
+                "copy out_count idx",
+                "copy out_sum acc",
+                "copy out_step step",
+                "}")
+            Dim e1 As executor = Nothing
+            If assertion.is_true(New importer().import(dw_code, e1)) AndAlso
+               assertion.is_not_null(e1) Then
+                e1.execute()
+                assertion.is_false(e1.halt(), lazier.of(AddressOf e1.halt_error))
+                Dim sim1 As simulator = direct_cast(Of simulator)(e1)
+                assertion.equal(sim1.access_as_uint32(data_ref.abs(0)), CUInt(3))
+                assertion.equal(sim1.access_as_uint32(data_ref.abs(1)), CUInt(6))
+                assertion.equal(sim1.access_as_uint32(data_ref.abs(2)), CUInt(1))
+            End If
+
+            Dim du_code As String = make_case(
+                "type int 4",
+                "type bool 1",
+                "define out_count int",
+                "define out_sum int",
+                "define out_step int",
+                "define len int",
+                "copy_const len i4",
+                "define_heap arr bool len",
+                "define i int",
+                "copy_const i i0",
+                "copy_const arr[i] a00",
+                "copy_const i i1",
+                "copy_const arr[i] a00",
+                "copy_const i i2",
+                "copy_const arr[i] a00",
+                "copy_const i i3",
+                "copy_const arr[i] a01",
+                "start_scope {",
+                "define idx int",
+                "copy_const idx i0",
+                "define step int",
+                "copy_const step i1",
+                "define acc int",
+                "copy_const acc i0",
+                "do_until arr[idx] {",
+                "add idx idx step",
+                "add acc acc idx",
+                "}",
+                "copy out_count idx",
+                "copy out_sum acc",
+                "copy out_step step",
+                "}")
+            Dim e2 As executor = Nothing
+            If assertion.is_true(New importer().import(du_code, e2)) AndAlso
+               assertion.is_not_null(e2) Then
+                e2.execute()
+                assertion.is_false(e2.halt(), lazier.of(AddressOf e2.halt_error))
+                Dim sim2 As simulator = direct_cast(Of simulator)(e2)
+                assertion.equal(sim2.access_as_uint32(data_ref.abs(0)), CUInt(3))
+                assertion.equal(sim2.access_as_uint32(data_ref.abs(1)), CUInt(6))
+                assertion.equal(sim2.access_as_uint32(data_ref.abs(2)), CUInt(1))
+            End If
+
+            For Each bad As String In {
+                make_case("type int 4", "define len int", "define_heap arr int len", "do_while arr[ { }"),
+                make_case("type int 4", "define len int", "define_heap arr int len", "do_until arr[ { }")
+            }
+                Dim e As executor = Nothing
+                assertion.is_false(New importer().import(bad, e), bad)
+                assertion.is_null(e, bad)
+            Next
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
