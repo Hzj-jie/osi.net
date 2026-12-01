@@ -270,14 +270,23 @@ Public NotInheritable Class chunks
 
     ' Return false if ms is nothing or not readable / large enough or the data is malformatted.
     Public Function import(ByVal ms As MemoryStream) As Boolean
+        If ms Is Nothing OrElse Not ms.CanRead() Then
+            Return False
+        End If
+        Dim pos As Int64 = ms.Position()
+        Dim parsed As New vector(Of Byte())()
         While Not ms.eos()
             Dim b() As Byte = Nothing
             If Not chunk.consume_from(ms, b) Then
+                ms.Position() = pos
                 Return False
             End If
-            v.emplace_back(b)
+            parsed.emplace_back(b)
         End While
 
+        If Not parsed.empty() Then
+            assert(v.emplace_back(parsed))
+        End If
         Return True
     End Function
 

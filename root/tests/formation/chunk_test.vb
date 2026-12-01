@@ -152,6 +152,50 @@ Public NotInheritable Class chunk_test
         assertion.is_false(d.read(0, n))
     End Sub
 
+    <test>
+    Private Shared Sub import_memory_stream_validates_stream_and_is_atomic_on_corruption()
+        Dim c As New chunks()
+        c.insert(123)
+
+        assertion.is_false(c.import(DirectCast(Nothing, MemoryStream)))
+        assertion.equal(c.size(), uint32_1)
+
+        Dim closed As New MemoryStream(New Byte() {1, 2, 3})
+        closed.Close()
+        assertion.is_false(closed.CanRead())
+        assertion.is_false(c.import(closed))
+        assertion.equal(c.size(), uint32_1)
+
+        Using ms As New MemoryStream()
+            Dim prefix() As Byte = {9, 8, 7}
+            ms.Write(prefix, 0, prefix.Length())
+            assertion.is_true(chunk.append_to(New Byte() {10, 20, 30}, ms))
+            Dim garbage() As Byte = {&H10, 0, 0, 0, &HFF}
+            ms.Write(garbage, 0, garbage.Length())
+            ms.Position() = prefix.Length()
+
+            assertion.is_false(c.import(ms))
+            assertion.equal(ms.Position(), CLng(prefix.Length()))
+            assertion.equal(c.size(), uint32_1)
+        End Using
+
+        Using ms As New MemoryStream()
+            Dim prefix() As Byte = {9, 8, 7}
+            ms.Write(prefix, 0, prefix.Length())
+            assertion.is_true(chunk.append_to(New Byte() {10, 20}, ms))
+            assertion.is_true(chunk.append_to(New Byte() {30, 40}, ms))
+            ms.Position() = prefix.Length()
+
+            assertion.is_true(c.import(ms))
+            assertion.equal(c.size(), CUInt(3))
+            Dim first_val As Int32 = 0
+            assertion.is_true(c.read(0, first_val))
+            assertion.equal(first_val, 123)
+            assertion.array_equal(c.raw_data()(1), New Byte() {10, 20})
+            assertion.array_equal(c.raw_data()(2), New Byte() {30, 40})
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
