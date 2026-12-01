@@ -112,6 +112,129 @@ Public NotInheritable Class trie_unit_test
         Next
     End Sub
 
+    <attributes.test>
+    Private Shared Sub find_and_findfront_reject_out_of_bounds_start()
+        Dim st As New stringtrie(Of Int32)()
+        assertion.is_true(st.emplace("abc", 1).second)
+        assertion.is_true(st.emplace("bc", 2).second)
+        assertion.is_true(st.emplace(ChrW(&H3B1) + ChrW(&H3B2), 3).second)
+        assertion.is_true(st.emplace(ChrW(&H3B2).ToString(), 4).second)
+        Dim utf8 As String = ChrW(&H3B1) + ChrW(&H3B2)
+
+        Dim st_hits As Int32 = 0
+        Dim st_action As Action(Of stringtrie(Of Int32).node) = Sub(ByVal n As stringtrie(Of Int32).node)
+                                                                    st_hits += 1
+                                                                End Sub
+        assertion.equal((+st.find("abc", CUInt(1))).value, 2)
+        assertion.equal((+st.findfront("abc", CUInt(1), st_action)).value, 2)
+        assertion.equal(st_hits, 1)
+        assertion.equal((+st.find(utf8, CUInt(1))).value, 4)
+        assertion.equal((+st.findfront(utf8, CUInt(1))).value, 4)
+
+        assertion.not_equal(st.find("abc", CUInt(3)), st.end())
+        assertion.is_false((+st.find("abc", CUInt(3))).has_value)
+        st_hits = 0
+        assertion.equal(st.findfront("abc", CUInt(3), st_action), st.end())
+        assertion.equal(st_hits, 0)
+        assertion.not_equal(st.find(utf8, CUInt(2)), st.end())
+        assertion.is_false((+st.find(utf8, CUInt(2))).has_value)
+        assertion.not_equal(st.find(DirectCast(Nothing, String), uint32_0), st.end())
+        assertion.is_false((+st.find(DirectCast(Nothing, String), uint32_0)).has_value)
+        assertion.equal(st.findfront(DirectCast(Nothing, String), uint32_0, st_action), st.end())
+        assertion.equal(st_hits, 0)
+
+        For Each bad As UInt32 In {CUInt(4), CUInt(10), max_uint32}
+            st_hits = 0
+            assertion.equal(st.find("abc", bad), st.end())
+            assertion.equal(st.findfront("abc", bad), st.end())
+            assertion.equal(st.findfront("abc", bad, st_action), st.end())
+            assertion.equal(st_hits, 0)
+        Next
+        st_hits = 0
+        assertion.equal(st.find(utf8, CUInt(3)), st.end())
+        assertion.equal(st.findfront(utf8, CUInt(3), st_action), st.end())
+        assertion.equal(st.find(DirectCast(Nothing, String), uint32_1), st.end())
+        assertion.equal(st.findfront(DirectCast(Nothing, String), uint32_1), st.end())
+        assertion.equal(st.findfront(DirectCast(Nothing, String), uint32_1, st_action), st.end())
+        assertion.equal(st_hits, 0)
+
+        assertion.is_true(st.emplace("", 9).second)
+        assertion.equal((+st.find("abc", CUInt(3))).value, 9)
+        st_hits = 0
+        assertion.equal((+st.findfront("abc", CUInt(3), st_action)).value, 9)
+        assertion.equal(st_hits, 1)
+        assertion.equal((+st.find(utf8, CUInt(2))).value, 9)
+        st_hits = 0
+        assertion.equal((+st.find(DirectCast(Nothing, String), uint32_0)).value, 9)
+        assertion.equal((+st.findfront(DirectCast(Nothing, String), uint32_0, st_action)).value, 9)
+        assertion.equal(st_hits, 1)
+        st_hits = 0
+        assertion.equal(st.find("abc", CUInt(4)), st.end())
+        assertion.equal(st.findfront("abc", CUInt(4), st_action), st.end())
+        assertion.equal(st.find("abc", CUInt(10)), st.end())
+        assertion.equal(st.findfront("abc", CUInt(10), st_action), st.end())
+        assertion.equal(st.find(DirectCast(Nothing, String), uint32_1), st.end())
+        assertion.equal(st.findfront(DirectCast(Nothing, String), uint32_1, st_action), st.end())
+        assertion.equal(st_hits, 0)
+
+        Dim ct As New chartrie(Of Int32)()
+        assertion.is_true(ct.emplace("abc", 1).second)
+        assertion.is_true(ct.emplace("bc", 2).second)
+        Dim ct_hits As Int32 = 0
+        Dim ct_action As Action(Of chartrie(Of Int32).node) = Sub(ByVal n As chartrie(Of Int32).node)
+                                                                  ct_hits += 1
+                                                              End Sub
+        assertion.equal((+ct.find("abc", CUInt(1))).value, 2)
+        assertion.not_equal(ct.find("abc", CUInt(3)), ct.end())
+        assertion.is_false((+ct.find("abc", CUInt(3))).has_value)
+        assertion.equal(ct.findfront("abc", CUInt(3), ct_action), ct.end())
+        assertion.equal(ct.find("abc", CUInt(4)), ct.end())
+        assertion.equal(ct.findfront("abc", CUInt(4), ct_action), ct.end())
+        assertion.not_equal(ct.find(DirectCast(Nothing, String), uint32_0), ct.end())
+        assertion.equal(ct.find(DirectCast(Nothing, String), uint32_1), ct.end())
+        assertion.equal(ct_hits, 0)
+        assertion.is_true(ct.emplace("", 8).second)
+        assertion.equal((+ct.find("abc", CUInt(3))).value, 8)
+        assertion.equal((+ct.findfront("abc", CUInt(3), ct_action)).value, 8)
+        assertion.equal(ct_hits, 1)
+        ct_hits = 0
+        assertion.equal((+ct.find(DirectCast(Nothing, String), uint32_0)).value, 8)
+        assertion.equal(ct.find("abc", CUInt(4)), ct.end())
+        assertion.equal(ct.findfront("abc", CUInt(4), ct_action), ct.end())
+        assertion.equal(ct.find(DirectCast(Nothing, String), uint32_1), ct.end())
+        assertion.equal(ct.findfront(DirectCast(Nothing, String), uint32_1, ct_action), ct.end())
+        assertion.equal(ct_hits, 0)
+
+        Dim bt As New bytetrie(Of Int32)()
+        Dim bkey() As Byte = {1, 2, 3}
+        assertion.is_true(bt.emplace(bkey, 1).second)
+        assertion.is_true(bt.emplace(New Byte() {2, 3}, 2).second)
+        Dim bt_hits As Int32 = 0
+        Dim bt_action As Action(Of bytetrie(Of Int32).node) = Sub(ByVal n As bytetrie(Of Int32).node)
+                                                                  bt_hits += 1
+                                                              End Sub
+        assertion.equal((+bt.find(bkey, CUInt(1))).value, 2)
+        assertion.not_equal(bt.find(bkey, CUInt(3)), bt.end())
+        assertion.is_false((+bt.find(bkey, CUInt(3))).has_value)
+        assertion.equal(bt.findfront(bkey, CUInt(3), bt_action), bt.end())
+        assertion.equal(bt.find(bkey, CUInt(4)), bt.end())
+        assertion.equal(bt.findfront(bkey, CUInt(4), bt_action), bt.end())
+        assertion.not_equal(bt.find(DirectCast(Nothing, Byte()), uint32_0), bt.end())
+        assertion.equal(bt.find(DirectCast(Nothing, Byte()), uint32_1), bt.end())
+        assertion.equal(bt_hits, 0)
+        assertion.is_true(bt.emplace(New Byte() {}, 7).second)
+        assertion.equal((+bt.find(bkey, CUInt(3))).value, 7)
+        assertion.equal((+bt.findfront(bkey, CUInt(3), bt_action)).value, 7)
+        assertion.equal(bt_hits, 1)
+        bt_hits = 0
+        assertion.equal((+bt.find(DirectCast(Nothing, Byte()), uint32_0)).value, 7)
+        assertion.equal(bt.find(bkey, CUInt(4)), bt.end())
+        assertion.equal(bt.findfront(bkey, CUInt(4), bt_action), bt.end())
+        assertion.equal(bt.find(DirectCast(Nothing, Byte()), uint32_1), bt.end())
+        assertion.equal(bt.findfront(DirectCast(Nothing, Byte()), uint32_1, bt_action), bt.end())
+        assertion.equal(bt_hits, 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

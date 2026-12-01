@@ -192,6 +192,9 @@ Partial Public Class trie(Of KEY_T, VALUE_T, _CHILD_COUNT As _int64, _KEY_TO_IND
                           ByVal find_front As Boolean,
                           Optional ByVal start As UInt32 = 0,
                           Optional ByVal find_front_action As Action(Of node) = Nothing) As iterator
+        If start > array_size(k) Then
+            Return [end]()
+        End If
         Dim i As Int32 = 0
         Dim w As node = Nothing
         Dim l As node = Nothing
@@ -384,6 +387,9 @@ Public Class stringtrie(Of VALUE_T)
     End Function
 
     Public Shadows Function find(ByVal s As String, ByVal start As UInt32) As iterator
+        If start > strlen(s) Then
+            Return [end]()
+        End If
         Return MyBase.find(str_bytes(s), string_start(s, start))
     End Function
 
@@ -398,12 +404,15 @@ Public Class stringtrie(Of VALUE_T)
 
     Public Shadows Function findfront(ByVal s As String,
                                       ByVal start As UInt32) As iterator
-        Return MyBase.findfront(str_bytes(s), string_start(s, start))
+        Return findfront(s, start, Nothing)
     End Function
 
     Public Shadows Function findfront(ByVal s As String,
                                       ByVal start As UInt32,
                                       ByVal find_front_action As Action(Of node)) As iterator
+        If start > strlen(s) Then
+            Return [end]()
+        End If
         Return MyBase.findfront(str_bytes(s), string_start(s, start), find_front_action)
     End Function
 
