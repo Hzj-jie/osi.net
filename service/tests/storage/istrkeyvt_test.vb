@@ -515,6 +515,64 @@ Public NotInheritable Class istrkeyvt_extension_test
         assertion.is_true(async_sync(kv.stop()))
     End Sub
 
+    <test>
+    Private Shared Sub synchronize_lock_and_locked_handle_timeout_failure_and_null_delegate()
+        Dim failing As istrkeyvt = New failing_istrkeyvt()
+        Dim r As New ref(Of Boolean)(True)
+        assertion.is_false(async_sync(failing.lock("k", r, 0)))
+        assertion.is_false(+r)
+
+        Dim ran As Boolean = False
+        r.set(True)
+        assertion.is_false(async_sync(failing.locked("k",
+                                                     Function() As event_comb
+                                                         ran = True
+                                                         Return event_comb.succeeded()
+                                                     End Function,
+                                                     r,
+                                                     0)))
+        assertion.is_false(ran)
+        assertion.is_false(+r)
+
+        Dim kv As istrkeyvt = adapt(New memory())
+        ' Acquire lock, then verify a second caller timing out sees result=False despite stale True.
+        r.set(False)
+        assertion.is_true(async_sync(kv.lock("k", r, 0)))
+        assertion.is_true(+r)
+
+        Dim r2 As New ref(Of Boolean)(True)
+        assertion.is_true(async_sync(kv.lock("k", r2, 0)))
+        assertion.is_false(+r2)
+        assertion.is_true(async_sync(kv.release("k")))
+
+        ' When d() returns Nothing, locked must fail and still release the distributed lock.
+        r.set(False)
+        assertion.is_false(async_sync(kv.locked("k",
+                                                Function() As event_comb
+                                                    Return Nothing
+                                                End Function,
+                                                r,
+                                                0)))
+        assertion.is_true(+r)
+        r2.set(False)
+        assertion.is_true(async_sync(kv.lock("k", r2, 0)))
+        assertion.is_true(+r2)
+        assertion.is_true(async_sync(kv.release("k")))
+
+        ' Normal success and inner failure also release the lock.
+        r.set(False)
+        assertion.is_false(async_sync(kv.locked("k", Function() event_comb.failed(), r, 0)))
+        assertion.is_true(+r)
+        r.set(False)
+        assertion.is_true(async_sync(kv.locked("k", Function() event_comb.succeeded(), r, 0)))
+        assertion.is_true(+r)
+        r2.set(False)
+        assertion.is_true(async_sync(kv.lock("k", r2, 0)))
+        assertion.is_true(+r2)
+        assertion.is_true(async_sync(kv.release("k")))
+        assertion.is_true(async_sync(kv.stop()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

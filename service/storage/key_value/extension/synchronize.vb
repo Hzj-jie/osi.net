@@ -35,6 +35,9 @@ Public Module _synchronize
                                   If ec.end_result() Then
                                       If (+result) Then
                                           ec = d()
+                                          If ec Is Nothing Then
+                                              Return goto_next()
+                                          End If
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
@@ -45,8 +48,8 @@ Public Module _synchronize
                                   End If
                               End Function,
                               Function() As Boolean
-                                  r = ec.end_result()
-                                  ec = release(i, key, result)
+                                  r = Not ec Is Nothing AndAlso ec.end_result()
+                                  ec = release(i, key, New ref(Of Boolean)())
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
@@ -75,26 +78,32 @@ Public Module _synchronize
                                   End If
                               End Function,
                               Function() As Boolean
+                                  result.set(False)
                                   ec = i.unique_write(key, empty_array, result)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If (ec.end_result() AndAlso
-                                      (+result)) OrElse
-                                     (wait_ms >= 0 AndAlso
-                                      nowadays.milliseconds() - start_ms >= wait_ms) Then
+                                  If ec.end_result() AndAlso (+result) Then
                                       Return goto_end()
-                                  Else
-                                      Return waitfor(lock_failure_interval_ms) AndAlso
-                                             goto_prev()
                                   End If
+                                  If wait_ms >= 0 AndAlso
+                                     nowadays.milliseconds() - start_ms >= wait_ms Then
+                                      If Not ec.end_result() Then
+                                          Return False
+                                      End If
+                                      result.set(False)
+                                      Return goto_end()
+                                  End If
+                                  Return waitfor(lock_failure_interval_ms) AndAlso
+                                         goto_prev()
                               End Function)
     End Function
 
     <Extension()> Public Function release(ByVal i As istrkeyvt,
                                           ByVal key As String,
                                           Optional ByVal result As ref(Of Boolean) = Nothing) As event_comb
+        result.renew()
         Return event_comb.chain_before(Function() As Boolean
                                            Return Not i Is Nothing
                                        End Function,
