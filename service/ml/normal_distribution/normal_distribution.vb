@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports integralor = osi.service.math.integralor
 Imports SysMath = System.Math
@@ -97,6 +98,11 @@ Partial Public NotInheritable Class normal_distribution
 
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
         Return Equals(cast(Of normal_distribution)().from(obj, False))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return uint32_int32(CUInt(((CULng(int32_uint32((mean + 0.0).GetHashCode())) * 2654435761UL) And max_uint32) Xor
+                                  CULng(int32_uint32((variance + 0.0).GetHashCode()))))
     End Function
 
     Public Overrides Function ToString() As String

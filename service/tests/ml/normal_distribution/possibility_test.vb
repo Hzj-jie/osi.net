@@ -3,6 +3,8 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
+Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports nd = osi.service.ml.normal_distribution
@@ -39,6 +41,34 @@ Namespace normal_distribution
             assertion.equal(n.cumulative_distribute(1000000), 1.0)
             assertion.equal(n.cumulative_distribute(Double.PositiveInfinity), 1.0)
             assertions.of(n.cumulative_distribute(10)).in_range(0.5, 0.001)
+        End Sub
+
+        <test>
+        Private Shared Sub hash_code_matches_equality_and_normalizes_negative_zero()
+            Dim n1 As New nd(1.5, 2.0)
+            Dim n2 As New nd(1.5, 2.0)
+            Dim swapped As New nd(2.0, 1.5)
+            Dim z_pos As New nd(0.0, 1.0)
+            Dim z_neg As New nd(-0.0, 1.0)
+            assertion.is_true(n1.Equals(n2))
+            assertion.equal(n1.GetHashCode(), n2.GetHashCode())
+            assertion.not_equal(n1.GetHashCode(), swapped.GetHashCode())
+            assertion.is_true(z_pos.Equals(z_neg))
+            assertion.equal(z_pos.GetHashCode(), z_neg.GetHashCode())
+
+            Dim hs As New HashSet(Of nd)()
+            assertion.is_true(hs.Add(n1))
+            assertion.is_false(hs.Add(n2))
+            assertion.is_true(hs.Add(z_pos))
+            assertion.is_false(hs.Add(z_neg))
+            assertion.equal(hs.Count(), 2)
+
+            Dim us As New unordered_set(Of nd)()
+            assertion.is_true(us.insert(n1).second)
+            assertion.not_equal(us.find(n2), us.end())
+            assertion.is_true(us.insert(z_pos).second)
+            assertion.not_equal(us.find(z_neg), us.end())
+            assertion.equal(us.size(), CUInt(2))
         End Sub
 
         Private Sub New()

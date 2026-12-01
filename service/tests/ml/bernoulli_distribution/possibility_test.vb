@@ -3,7 +3,9 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
 Imports osi.root.connector
+Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports bd = osi.service.ml.bernoulli_distribution
@@ -48,6 +50,31 @@ Namespace bernoulli_distribution
             assertion.equal(d1.p, 0.25)
 
             assertion.equal(json_serializer.to_str(b1), "{""p"":0.25}")
+        End Sub
+
+        <test>
+        Private Shared Sub hash_code_matches_equality_and_normalizes_negative_zero()
+            Dim b1 As New bd(0.25)
+            Dim b2 As New bd(0.25)
+            Dim z_pos As New bd(0.0)
+            Dim z_neg As New bd(-0.0)
+            assertion.equal(b1.GetHashCode(), b2.GetHashCode())
+            assertion.is_true(z_pos.Equals(z_neg))
+            assertion.equal(z_pos.GetHashCode(), z_neg.GetHashCode())
+
+            Dim hs As New HashSet(Of bd)()
+            assertion.is_true(hs.Add(b1))
+            assertion.is_false(hs.Add(b2))
+            assertion.is_true(hs.Add(z_pos))
+            assertion.is_false(hs.Add(z_neg))
+            assertion.equal(hs.Count(), 2)
+
+            Dim us As New unordered_set(Of bd)()
+            assertion.is_true(us.insert(b1).second)
+            assertion.not_equal(us.find(b2), us.end())
+            assertion.is_true(us.insert(z_pos).second)
+            assertion.not_equal(us.find(z_neg), us.end())
+            assertion.equal(us.size(), CUInt(2))
         End Sub
 
         Private Sub New()

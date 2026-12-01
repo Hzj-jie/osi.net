@@ -86,6 +86,10 @@ Partial Public NotInheritable Class exponential_distribution
         Return Equals(cast(Of exponential_distribution)().from(obj, False))
     End Function
 
+    Public Overrides Function GetHashCode() As Int32
+        Return (lambda + 0.0).GetHashCode()
+    End Function
+
     Public Overrides Function ToString() As String
         Return strcat("{lambda = ", lambda, "}")
     End Function

@@ -82,4 +82,8 @@ Partial Public NotInheritable Class bernoulli_distribution
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
         Return Equals(cast(Of bernoulli_distribution).from(obj, False))
     End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return (p + 0.0).GetHashCode()
+    End Function
 End Class

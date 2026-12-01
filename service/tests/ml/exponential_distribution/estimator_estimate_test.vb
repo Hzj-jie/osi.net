@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.utt
@@ -76,6 +77,28 @@ Namespace exponential_distribution
             assertion.is_true(n.near_match(0.0396539293439072, 0.000000001), n)
             assertions.of(n.cumulative_distribute(samples.first())).in_range(0.35350227648358)
             assertions.of(n.cumulative_distribute(samples.last())).in_range(1)
+        End Sub
+
+        <test>
+        Private Shared Sub hash_code_matches_equality()
+            Dim e1 As New ed(2.5)
+            Dim e2 As New ed(2.5)
+            Dim e3 As New ed(5.0)
+            assertion.is_true(e1.Equals(e2))
+            assertion.equal(e1.GetHashCode(), e2.GetHashCode())
+            assertion.not_equal(e1.GetHashCode(), e3.GetHashCode())
+
+            Dim hs As New HashSet(Of ed)()
+            assertion.is_true(hs.Add(e1))
+            assertion.is_false(hs.Add(e2))
+            assertion.is_true(hs.Add(e3))
+            assertion.equal(hs.Count(), 2)
+
+            Dim us As New unordered_set(Of ed)()
+            assertion.is_true(us.insert(e1).second)
+            assertion.not_equal(us.find(e2), us.end())
+            assertion.is_true(us.insert(e3).second)
+            assertion.equal(us.size(), CUInt(2))
         End Sub
 
         Private Sub New()

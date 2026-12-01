@@ -100,4 +100,9 @@ Partial Public NotInheritable Class binomial_distribution
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
         Return Equals(cast(Of binomial_distribution).from(obj, False))
     End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return uint32_int32(CUInt(((CULng(int32_uint32(n.GetHashCode())) * 2654435761UL) And max_uint32) Xor
+                                  CULng(int32_uint32((p + 0.0).GetHashCode()))))
+    End Function
 End Class
