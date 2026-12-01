@@ -18,10 +18,11 @@ Public Module _io
     <Extension()> Public Function copy_to(ByVal this As flow_pump,
                                           ByVal that As flow_injector,
                                           Optional ByVal buff_size As UInt32 = uint32_0,
-                                          Optional ByVal result As ref(Of UInt64) = Nothing) As event_comb
+                                          Optional ByVal result As ref(Of UInt64) = Nothing,
+                                          Optional ByVal max_count As UInt64 = uint64_0) As event_comb
         assert(Not this Is Nothing)
         assert(Not that Is Nothing)
-        Return until_pending(AddressOf this.receive, AddressOf that.send, buff_size, result)
+        Return until_pending(AddressOf this.receive, AddressOf that.send, buff_size, result, max_count)
     End Function
 
     <Extension()> Public Function copy_to(ByVal this As block_pump,

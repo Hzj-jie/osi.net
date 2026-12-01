@@ -170,7 +170,8 @@ Public Module _rr
                                                                        buff_size,
                                                                        receive_rate_sec,
                                                                        send_rate_sec,
-                                                                       result:=result)
+                                                                       result:=result,
+                                                                       max_count:=max_content_length)
                                       ElseIf content_length = 0 Then
                                           eva(result, uint64_0)
                                           Return goto_end()

@@ -690,6 +690,101 @@ Public NotInheritable Class client_rr_behavior_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub write_to_stream_enforces_max_content_length_for_chunked_and_unknown_length()
+        Dim chunked_headers As New WebHeaderCollection()
+        chunked_headers.Add("Transfer-Encoding", "chunked")
+        Dim plain_headers As New WebHeaderCollection()
+        Dim payload_exact() As Byte = Encoding.ASCII().GetBytes("0123456789")
+        Dim payload_over() As Byte = Encoding.ASCII().GetBytes("0123456789X")
+        Dim modes() As tuple(Of WebHeaderCollection, Int64) = {
+            tuple.emplace_of(chunked_headers, -1L),
+            tuple.emplace_of(plain_headers, -1L)
+        }
+        Dim buff_sizes() As UInt32 = {CUInt(4), CUInt(10), CUInt(32)}
+
+        For Each mode As tuple(Of WebHeaderCollection, Int64) In modes
+            For Each buff_size As UInt32 In buff_sizes
+                For Each track_result As Boolean In {True, False}
+                    Using src As New MemoryStream(payload_exact), dst As New MemoryStream()
+                        Dim got As ref(Of UInt64) = If(track_result, New ref(Of UInt64)(CULng(99)), Nothing)
+                        assertion.is_true(async_sync(write_to_stream(src,
+                                                                     dst,
+                                                                     buff_size,
+                                                                     uint32_0,
+                                                                     uint32_0,
+                                                                     CULng(payload_exact.Length()),
+                                                                     got,
+                                                                     Function(ByVal s As Stream) As WebHeaderCollection
+                                                                         Return mode.first()
+                                                                     End Function,
+                                                                     Function(ByVal s As Stream) As Stream
+                                                                         Return s
+                                                                     End Function,
+                                                                     Function(ByVal s As Stream) As Int64
+                                                                         Return mode.second()
+                                                                     End Function)))
+                        assertion.array_equal(dst.ToArray(), payload_exact)
+                        If track_result Then
+                            assertion.equal(+got, CULng(payload_exact.Length()))
+                        End If
+                    End Using
+
+                    Using src As New MemoryStream(payload_over), dst As New MemoryStream()
+                        Dim got As ref(Of UInt64) = If(track_result, New ref(Of UInt64)(CULng(99)), Nothing)
+                        assertion.is_false(async_sync(write_to_stream(src,
+                                                                      dst,
+                                                                      buff_size,
+                                                                      uint32_0,
+                                                                      uint32_0,
+                                                                      CULng(payload_exact.Length()),
+                                                                      got,
+                                                                      Function(ByVal s As Stream) As WebHeaderCollection
+                                                                          Return mode.first()
+                                                                      End Function,
+                                                                      Function(ByVal s As Stream) As Stream
+                                                                          Return s
+                                                                      End Function,
+                                                                      Function(ByVal s As Stream) As Int64
+                                                                          Return mode.second()
+                                                                      End Function)))
+                        assertion.less_or_equal(dst.Length(), CLng(payload_exact.Length()))
+                        If buff_size > CUInt(payload_exact.Length()) Then
+                            assertion.equal(dst.Length(), 0L)
+                        End If
+                        If track_result Then
+                            assertion.equal(+got, CULng(dst.Length()))
+                        End If
+                    End Using
+                Next
+            Next
+
+            For Each limit As UInt64 In {uint64_0, max_uint64}
+                Using src As New MemoryStream(payload_over), dst As New MemoryStream()
+                    Dim got As New ref(Of UInt64)()
+                    assertion.is_true(async_sync(write_to_stream(src,
+                                                                 dst,
+                                                                 CUInt(4),
+                                                                 uint32_0,
+                                                                 uint32_0,
+                                                                 limit,
+                                                                 got,
+                                                                 Function(ByVal s As Stream) As WebHeaderCollection
+                                                                     Return mode.first()
+                                                                 End Function,
+                                                                 Function(ByVal s As Stream) As Stream
+                                                                     Return s
+                                                                 End Function,
+                                                                 Function(ByVal s As Stream) As Int64
+                                                                     Return mode.second()
+                                                                 End Function)))
+                    assertion.array_equal(dst.ToArray(), payload_over)
+                    assertion.equal(+got, CULng(payload_over.Length()))
+                End Using
+            Next
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

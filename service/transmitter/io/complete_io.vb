@@ -21,7 +21,8 @@ Public Module _complete_io
                                                   event_comb),
                                ByVal buff() As Byte,
                                ByVal max_copy As UInt32,
-                               ByVal p As ref(Of UInt32)) As event_comb
+                               ByVal p As ref(Of UInt32),
+                               Optional ByVal max_write As UInt32 = max_uint32) As event_comb
         assert(Not r Is Nothing)
         assert(Not w Is Nothing)
         assert(array_size(buff) >= max_copy)
@@ -37,6 +38,8 @@ Public Module _complete_io
                                   If ec.end_result() Then
                                       If (+p) = uint32_0 Then
                                           Return goto_end()
+                                      ElseIf (+p) > max_write Then
+                                          Return False
                                       Else
                                           ec = w(buff, uint32_0, +p)
                                           Return waitfor(ec) AndAlso
@@ -75,14 +78,28 @@ Public Module _complete_io
                                                      UInt32,
                                                      event_comb),
                                   Optional ByVal buff_size As UInt32 = 0,
-                                  Optional ByVal result As ref(Of UInt64) = Nothing) As event_comb
+                                  Optional ByVal result As ref(Of UInt64) = Nothing,
+                                  Optional ByVal max_count As UInt64 = uint64_0) As event_comb
         Dim buff() As Byte = Nothing
         Dim ec As event_comb = Nothing
         Dim p As ref(Of UInt32) = Nothing
+        Dim total As UInt64 = uint64_0
         Return New event_comb(Function() As Boolean
                                   buff = prepare_buff(buff_size)
                                   p = New ref(Of UInt32)()
                                   ec = event_comb.while(Function() As event_comb
+                                                            If max_count > uint64_0 Then
+                                                                Dim remaining As UInt64 = max_count - total
+                                                                If remaining < CULng(buff_size) Then
+                                                                    Return copy_once(r,
+                                                                                     w,
+                                                                                     buff,
+                                                                                     CUInt(remaining + uint64_1),
+                                                                                     p,
+                                                                                     CUInt(remaining))
+                                                                End If
+                                                                Return copy_once(r, w, buff, buff_size, p, buff_size)
+                                                            End If
                                                             Return copy_once(r, w, buff, buff_size, p)
                                                         End Function,
                                                         Function(last_ec As event_comb,
@@ -93,6 +110,7 @@ Public Module _complete_io
                                                                 Return False
                                                             End If
                                                             If (+p) > 0 Then
+                                                                total += (+p)
                                                                 If Not result Is Nothing Then
                                                                     eva(result, (+result) + (+p))
                                                                 End If

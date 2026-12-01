@@ -54,7 +54,8 @@ Public Module _stream_flow_adapter
                                           Optional ByVal send_rate_sec As UInt32 = 0,
                                           Optional ByVal close_input_stream As Boolean = True,
                                           Optional ByVal close_output_stream As Boolean = False,
-                                          Optional ByVal result As ref(Of UInt64) = Nothing) As event_comb
+                                          Optional ByVal result As ref(Of UInt64) = Nothing,
+                                          Optional ByVal max_count As UInt64 = uint64_0) As event_comb
         assert(Not this Is Nothing)
         assert(Not that Is Nothing)
         Dim i As stream_flow_adapter = Nothing
@@ -69,7 +70,7 @@ Public Module _stream_flow_adapter
                                                               send_rate_sec,
                                                               receive_rate_sec,
                                                               close_output_stream)
-                                  ec = i.copy_to(o, buff_size, result)
+                                  ec = i.copy_to(o, buff_size, result, max_count)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
