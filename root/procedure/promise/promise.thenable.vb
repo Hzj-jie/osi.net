@@ -36,6 +36,10 @@ Partial Public NotInheritable Class promise
         Private Sub resolve(ByVal result As Object, ByVal expected As status_t)
             Dim p As promise = Nothing
             Dim is_promise As Boolean = (Not result Is Nothing AndAlso direct_cast(result, p))
+            If is_promise AndAlso Object.ReferenceEquals(p.t, Me) Then
+                reject("cannot resolve promise with itself", expected)
+                Return
+            End If
             Dim cb As Action(Of Object) = Nothing
             SyncLock Me
                 If status <> expected Then
@@ -52,7 +56,9 @@ Partial Public NotInheritable Class promise
                 End If
             End SyncLock
             If is_promise Then
-                p.then(AddressOf resolve_adopted, AddressOf reject_adopted)
+                If p.then(AddressOf resolve_adopted, AddressOf reject_adopted) Is Nothing Then
+                    reject_adopted("promise already consumed")
+                End If
                 Return
             End If
             trace_stop()

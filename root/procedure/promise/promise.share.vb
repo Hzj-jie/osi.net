@@ -21,14 +21,16 @@ Partial Public NotInheritable Class promise
         Dim c As New atomic_uint(promises.array_size())
         For i As Int32 = 0 To promises.array_size_i() - 1
             assert(Not promises(i) Is Nothing)
-            promises(i).then(Sub(ByVal result As Object)
-                                 If c.decrement() = uint32_0 Then
-                                     r.t.resolve(Nothing)
-                                 End If
-                             End Sub,
-                             Sub(ByVal reason As Object)
-                                 r.t.reject(reason)
-                             End Sub)
+            If promises(i).then(Sub(ByVal result As Object)
+                                    If c.decrement() = uint32_0 Then
+                                        r.t.resolve(Nothing)
+                                    End If
+                                End Sub,
+                                Sub(ByVal reason As Object)
+                                    r.t.reject(reason)
+                                End Sub) Is Nothing Then
+                r.t.reject("promise already consumed")
+            End If
         Next
         Return r
     End Function
@@ -46,14 +48,16 @@ Partial Public NotInheritable Class promise
         Dim c As New atomic_uint(promises.array_size())
         For i As Int32 = 0 To promises.array_size_i() - 1
             assert(Not promises(i) Is Nothing)
-            promises(i).then(Sub(ByVal result As Object)
-                                 r.t.resolve(result)
-                             End Sub,
-                             Sub(ByVal reason As Object)
-                                 If c.decrement() = uint32_0 Then
-                                     r.t.reject(reason)
-                                 End If
-                             End Sub)
+            If promises(i).then(Sub(ByVal result As Object)
+                                    r.t.resolve(result)
+                                End Sub,
+                                Sub(ByVal reason As Object)
+                                    If c.decrement() = uint32_0 Then
+                                        r.t.reject(reason)
+                                    End If
+                                End Sub) Is Nothing Then
+                r.t.reject("promise already consumed")
+            End If
         Next
         Return r
     End Function
@@ -70,12 +74,14 @@ Partial Public NotInheritable Class promise
         Dim r As New promise()
         For i As Int32 = 0 To array_size_i(promises) - 1
             assert(Not promises(i) Is Nothing)
-            promises(i).then(Sub(ByVal result As Object)
-                                 r.t.resolve(result)
-                             End Sub,
-                             Sub(ByVal reason As Object)
-                                 r.t.reject(reason)
-                             End Sub)
+            If promises(i).then(Sub(ByVal result As Object)
+                                    r.t.resolve(result)
+                                End Sub,
+                                Sub(ByVal reason As Object)
+                                    r.t.reject(reason)
+                                End Sub) Is Nothing Then
+                r.t.reject("promise already consumed")
+            End If
         Next
         Return r
     End Function

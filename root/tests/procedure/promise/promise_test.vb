@@ -270,6 +270,42 @@ Public NotInheritable Class promise_test
         Return True
     End Function
 
+    Private Shared Function adopted_consumed_and_self_resolve_reject_case() As Boolean
+        Dim consumed As promise = promise.resolve(1)
+        Dim seen As Object = Nothing
+        assertion.is_not_null(consumed.then(Sub(ByVal v As Object)
+                                                seen = v
+                                            End Sub))
+        assertion.equal(seen, 1)
+
+        Dim adopted_rejected As Boolean = False
+        Dim p1 As promise = promise.of(Sub(ByVal resolve As Action(Of Object))
+                                           resolve(consumed)
+                                       End Sub).
+                                    then(Sub(ByVal v As Object)
+                                             assertion.is_true(False)
+                                         End Sub,
+                                         Sub(ByVal r As Object)
+                                             adopted_rejected = True
+                                         End Sub)
+        assertion.is_true(adopted_rejected)
+
+        Dim self_resolve As Action(Of Object) = Nothing
+        Dim self_rejected As Boolean = False
+        Dim self_p As New promise(Sub(ByVal resolve As Action(Of Object))
+                                      self_resolve = resolve
+                                  End Sub)
+        assertion.is_not_null(self_p.then(Sub(ByVal v As Object)
+                                              assertion.is_true(False)
+                                          End Sub,
+                                          Sub(ByVal r As Object)
+                                              self_rejected = True
+                                          End Sub))
+        self_resolve(self_p)
+        assertion.is_true(self_rejected)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_case() AndAlso
                chain_more_case() AndAlso
@@ -280,6 +316,7 @@ Public NotInheritable Class promise_test
                return_promise_case() AndAlso
                callback_runs_outside_lock_case() AndAlso
                resolve_promise_locking_case() AndAlso
-               callback_exception_rejects_case()
+               callback_exception_rejects_case() AndAlso
+               adopted_consumed_and_self_resolve_reject_case()
     End Function
 End Class

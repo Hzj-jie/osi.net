@@ -101,9 +101,49 @@ Public NotInheritable Class promise_share_test
         Return True
     End Function
 
+    Private Shared Sub assert_rejects(ByVal p As promise)
+        Dim rejected As Boolean = False
+        assertion.is_not_null(p.then(Sub(ByVal v As Object)
+                                         assertion.is_true(False)
+                                     End Sub,
+                                     Sub(ByVal r As Object)
+                                         rejected = True
+                                     End Sub))
+        assertion.is_true(rejected)
+    End Sub
+
+    Private Shared Function consumed_and_duplicate_promises_reject_case() As Boolean
+        Dim combinators() As Func(Of promise(), promise) = {
+            Function(ps() As promise) As promise
+                Return promise.all(ps)
+            End Function,
+            Function(ps() As promise) As promise
+                Return promise.any(ps)
+            End Function,
+            Function(ps() As promise) As promise
+                Return promise.race(ps)
+            End Function
+        }
+        For Each combine As Func(Of promise(), promise) In combinators
+            Dim consumed As promise = promise.resolve(1)
+            assertion.is_not_null(consumed.then(Sub(ByVal v As Object)
+                                                End Sub))
+            assert_rejects(combine({consumed}))
+
+            Dim pending_resolve As Action(Of Object) = Nothing
+            Dim pending As New promise(Sub(ByVal resolve As Action(Of Object))
+                                           pending_resolve = resolve
+                                       End Sub)
+            assert_rejects(combine({pending, pending}))
+            pending_resolve(1)
+        Next
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return all_case() AndAlso
                race_case() AndAlso
-               any_case()
+               any_case() AndAlso
+               consumed_and_duplicate_promises_reject_case()
     End Function
 End Class
