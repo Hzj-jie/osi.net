@@ -14,6 +14,7 @@ Public MustInherit Class rule
     Public Const command_separator As Char = character.blank
     Public Const command_include As String = "INCLUDE"
 
+    Private ReadOnly active_files As New unordered_set(Of String)()
     Private cur_file As String
 
     Protected MustOverride Function command_mapping() As map(Of String, Func(Of String, Boolean))
@@ -84,7 +85,24 @@ Public MustInherit Class rule
         Return parse_impl(ls) AndAlso finish()
     End Function
 
+    Private Shared Function normalize_rule_file(ByVal rule_file As String) As String
+        Dim key As String = Nothing
+        If Not rule_file.full_path(key) Then
+            Return Nothing
+        End If
+        If Not file_system_case_sensitive Then
+            key = strtolower(key)
+        End If
+        Return key
+    End Function
+
     Private Function parse_file_impl(ByVal rule_file As String) As Boolean
+        Dim key As String = normalize_rule_file(rule_file)
+        If Not key Is Nothing AndAlso active_files.find(key) <> active_files.end() Then
+            raise_error(error_type.user, "circular include detected: ", rule_file)
+            Return False
+        End If
+
         Dim ls() As String = Nothing
         Try
             ls = File.ReadAllLines(rule_file)
@@ -93,10 +111,13 @@ Public MustInherit Class rule
             Return False
         End Try
 
+        assert(Not key Is Nothing)
+        assert(active_files.emplace(key).second)
         Dim last_file As String = cur_file
         cur_file = rule_file
         Using defer.to(Sub()
                            cur_file = last_file
+                           assert(active_files.erase(key))
                        End Sub)
             Return parse_impl(ls)
         End Using
