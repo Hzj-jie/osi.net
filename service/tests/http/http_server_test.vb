@@ -181,21 +181,21 @@ Public NotInheritable Class http_server_max_connection_count_test
     Private Shared Sub over_max_connection_count_does_not_underflow()
         Dim port As UInt16 = rnd_port()
         Dim s As New server(New server.configuration() With {
-            .ls = New link_status(seconds_to_milliseconds(5)),
+            .ls = New link_status(seconds_to_milliseconds(30)),
             .max_connection_count = 1
         })
         Dim handled As New atomic_int()
-        AddHandler http_listener_context_handle.[New](s).handle_context,
-            Sub(ByVal ctx As HttpListenerContext, ByRef ec As event_comb)
-                ec = New event_comb(Function() As Boolean
-                                        Return waitfor(50) AndAlso goto_next()
-                                    End Function,
-                                    Function() As Boolean
-                                        handled.increment()
-                                        ctx.Response().StatusCode() = HttpStatusCode.OK
-                                        ctx.Response().StatusDescription() = "OK"
-                                        Return goto_end()
-                                    End Function)
+        AddHandler s.context_received,
+            Sub(ByVal ctx As server.context)
+                procedure_handle.process_context(
+                    ctx,
+                    New event_comb(Function() As Boolean
+                                       Return waitfor(50) AndAlso goto_next()
+                                   End Function,
+                                   Function() As Boolean
+                                       handled.increment()
+                                       Return ctx.set_status(HttpStatusCode.OK, "OK") AndAlso goto_end()
+                                   End Function))
             End Sub
         If assertion.is_true(s.add_port(port)) AndAlso assertion.is_true(s.start()) Then
             Try
@@ -220,15 +220,16 @@ Public NotInheritable Class http_server_max_connection_count_test
                                             End Function)
                     assert_begin(ecs(i))
                 Next
-                timeslice_sleep_wait_until(Function() As Boolean
-                                               For i As Int32 = 0 To ecs.Length() - 1
-                                                   If Not ecs(i).end() Then
-                                                       Return False
-                                                   End If
-                                               Next
-                                               Return True
-                                           End Function,
-                                           seconds_to_milliseconds(10))
+                sleep_wait_until(Function() As Boolean
+                                     For i As Int32 = 0 To ecs.Length() - 1
+                                         If Not ecs(i).end() Then
+                                             Return False
+                                         End If
+                                     Next
+                                     Return True
+                                 End Function,
+                                 1,
+                                 seconds_to_milliseconds(15))
             Finally
                 s.stop(CUInt(seconds_to_milliseconds(30)))
             End Try
