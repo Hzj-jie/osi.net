@@ -196,6 +196,22 @@ Public NotInheritable Class chunk_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub compare_to_object_handles_null_and_unrelated_types()
+        Dim a As New chunks()
+        a.insert(1)
+        Dim b As New chunks()
+        b.insert(1)
+        Dim c As New chunks()
+        c.insert(2)
+
+        assertion.more(a.CompareTo(DirectCast(Nothing, Object)), 0)
+        assertion.more(a.CompareTo(DirectCast("wrong", Object)), 0)
+        assertion.more(a.CompareTo(DirectCast(42, Object)), 0)
+        assertion.equal(a.CompareTo(DirectCast(b, Object)), 0)
+        assertion.not_equal(a.CompareTo(DirectCast(c, Object)), 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

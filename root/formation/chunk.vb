@@ -311,6 +311,6 @@ Public NotInheritable Class chunks
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of chunks)(obj))
+        Return CompareTo(cast(Of chunks)(obj, False))
     End Function
 End Class
