@@ -88,34 +88,37 @@ Partial Friend Class cached_ikeyvalue
         End Function
 
         Public Sub read_set(ByVal key() As Byte, ByVal result() As Byte)
+            Dim k As array_ref(Of Byte) = array_ref.of(copy(key))
             If result Is Nothing OrElse array_size(result) < max_value_size Then
-                v.set(array_ref.of(key), result)
+                v.set(k, result)
             Else
                 v.erase(array_ref.of(key))
             End If
-            h.set(array_ref.of(key), Not result Is Nothing)
-            s.set(array_ref.of(key), If(result Is Nothing, npos, array_size(result)))
+            h.set(k, Not result Is Nothing)
+            s.set(k, If(result Is Nothing, npos, array_size(result)))
         End Sub
 
         Public Sub append_set(ByVal key() As Byte, ByVal value() As Byte, ByVal result As Boolean)
             If result Then
-                h.set(array_ref.of(key), True)
+                h.set(array_ref.of(copy(key)), True)
                 s.erase(array_ref.of(key))
                 v.erase(array_ref.of(key))
             End If
         End Sub
 
         Public Sub delete_set(ByVal key() As Byte, ByVal result As Boolean)
-            h.set(array_ref.of(key), False)
-            s.set(array_ref.of(key), npos)
-            v.set(array_ref.of(key), Nothing)
+            Dim k As array_ref(Of Byte) = array_ref.of(copy(key))
+            h.set(k, False)
+            s.set(k, npos)
+            v.set(k, Nothing)
         End Sub
 
         Public Sub seek_set(ByVal key() As Byte, ByVal result As Boolean)
-            h.set(array_ref.of(key), result)
+            Dim k As array_ref(Of Byte) = array_ref.of(copy(key))
+            h.set(k, result)
             If Not result Then
-                v.set(array_ref.of(key), Nothing)
-                s.set(array_ref.of(key), npos)
+                v.set(k, Nothing)
+                s.set(k, npos)
             End If
         End Sub
 
@@ -126,10 +129,11 @@ Partial Friend Class cached_ikeyvalue
         End Sub
 
         Public Sub sizeof_set(ByVal key() As Byte, ByVal result As Int64)
-            h.set(array_ref.of(key), result >= 0)
-            s.set(array_ref.of(key), result)
+            Dim k As array_ref(Of Byte) = array_ref.of(copy(key))
+            h.set(k, result >= 0)
+            s.set(k, result)
             If result = npos Then
-                v.set(array_ref.of(key), Nothing)
+                v.set(k, Nothing)
             End If
         End Sub
 
