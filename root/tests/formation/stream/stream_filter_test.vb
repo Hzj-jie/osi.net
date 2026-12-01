@@ -121,3 +121,44 @@ Public NotInheritable Class stream_filter_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class stream_concat_test
+    <test>
+    Private Shared Sub next_before_end_or_current_skips_empty_leading_enumerator()
+        Dim e As container_operator(Of Int32).enumerator =
+            streams.enumerators.concat(streams.enumerators.limit_count(streams.enumerators.from_array({1, 2}),
+                                                                       CUInt(0)),
+                                       streams.enumerators.from_array({10, 20, 30}))
+        e.next()
+        assertion.is_false(e.end())
+        assertion.equal(e.current(), 20)
+        e.next()
+        assertion.is_false(e.end())
+        assertion.equal(e.current(), 30)
+        e.next()
+        assertion.is_true(e.end())
+
+        Dim e2 As container_operator(Of Int32).enumerator =
+            streams.enumerators.concat(streams.enumerators.from_array(Of Int32)({}),
+                                       streams.enumerators.limit_count(streams.enumerators.from_array({1}),
+                                                                       CUInt(0)),
+                                       streams.enumerators.from_array({100, 200}))
+        assertion.equal(e2.current(), 100)
+        e2.next()
+        assertion.equal(e2.current(), 200)
+        e2.next()
+        assertion.is_true(e2.end())
+
+        assertion.array_equal(streams.of(1, 2).
+                                      limit(0).
+                                      concat(streams.of(3).limit(0)).
+                                      concat(streams.of(100, 200, 300)).
+                                      skip(1).
+                                      to_array(),
+                              {200, 300})
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

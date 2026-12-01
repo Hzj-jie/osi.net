@@ -167,12 +167,15 @@ Partial Public NotInheritable Class streams
             End Sub
 
             Public Sub [next]() Implements container_operator(Of T).enumerator.next
+                next_available()
+                assert(i < array_size_i(e))
                 e(i).next()
                 next_available()
             End Sub
 
             Public Function current() As T Implements container_operator(Of T).enumerator.current
                 next_available()
+                assert(i < array_size_i(e))
                 Return e(i).current()
             End Function
 
