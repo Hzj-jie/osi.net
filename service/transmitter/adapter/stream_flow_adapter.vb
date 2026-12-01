@@ -200,6 +200,7 @@ Public Class stream_flow_adapter
     Private ReadOnly sensor As sensor
     Private ReadOnly send_rate_sec As UInt32
     Private ReadOnly receive_rate_sec As UInt32
+    Private ReadOnly close_stream_when_finish As Boolean
 
     Public Sub New(ByVal s As Stream,
                    Optional ByVal send_rate_sec As UInt32 = 0,
@@ -224,6 +225,7 @@ Public Class stream_flow_adapter
         Me.sensor = New indicator_sensor_adapter(New stream_indicator(s))
         Me.send_rate_sec = send_rate_sec
         Me.receive_rate_sec = receive_rate_sec
+        Me.close_stream_when_finish = close_stream_when_finish
         AddHandler Me.s.dispose_exception,
                    Sub(ex As Exception)
                        RaiseEvent dispose_exception(ex)
@@ -240,7 +242,7 @@ Public Class stream_flow_adapter
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow.send
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  ec = stream().send(buff, offset, count, send_rate_sec, False, True)
+                                  ec = stream().send(buff, offset, count, send_rate_sec, False, close_stream_when_finish)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
@@ -255,7 +257,7 @@ Public Class stream_flow_adapter
                             ByVal offset As UInt32,
                             ByVal count As UInt32,
                             ByVal result As ref(Of UInt32)) As event_comb Implements flow.receive
-        Return stream().receive(buff, offset, count, result, receive_rate_sec, False, True)
+        Return stream().receive(buff, offset, count, result, receive_rate_sec, False, close_stream_when_finish)
     End Function
 
     Public Function sense(ByVal pending As ref(Of Boolean),

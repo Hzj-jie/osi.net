@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.IO
+Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.procedure
 Imports osi.root.utt
@@ -160,6 +161,8 @@ Public NotInheritable Class stream_flow_adapter_test
         Private ReadOnly can_write As Boolean
         Private ReadOnly can_seek As Boolean
         Private ReadOnly throw_on_flush As Exception
+        Private ReadOnly throw_on_read As Exception
+        Private ReadOnly throw_on_write As Exception
         Public flush_called As Boolean
         Public closed As Boolean
         Public disposed As Boolean
@@ -167,11 +170,15 @@ Public NotInheritable Class stream_flow_adapter_test
         Public Sub New(ByVal can_read As Boolean,
                        ByVal can_write As Boolean,
                        ByVal can_seek As Boolean,
-                       Optional ByVal throw_on_flush As Exception = Nothing)
+                       Optional ByVal throw_on_flush As Exception = Nothing,
+                       Optional ByVal throw_on_read As Exception = Nothing,
+                       Optional ByVal throw_on_write As Exception = Nothing)
             Me.can_read = can_read
             Me.can_write = can_write
             Me.can_seek = can_seek
             Me.throw_on_flush = throw_on_flush
+            Me.throw_on_read = throw_on_read
+            Me.throw_on_write = throw_on_write
         End Sub
 
         Public Overrides ReadOnly Property CanRead() As Boolean
@@ -225,6 +232,9 @@ Public NotInheritable Class stream_flow_adapter_test
         End Sub
 
         Public Overrides Function Read(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32) As Int32
+            If Not throw_on_read Is Nothing Then
+                Throw throw_on_read
+            End If
             Return 0
         End Function
 
@@ -237,6 +247,9 @@ Public NotInheritable Class stream_flow_adapter_test
         End Sub
 
         Public Overrides Sub Write(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32)
+            If Not throw_on_write Is Nothing Then
+                Throw throw_on_write
+            End If
         End Sub
     End Class
 
@@ -303,6 +316,43 @@ Public NotInheritable Class stream_flow_adapter_test
         assertion.is_true(rw.flush_called)
         assertion.is_true(rw.closed)
         assertion.is_true(rw.disposed)
+    End Sub
+
+    <test>
+    Private Shared Sub send_and_receive_failure_respect_close_stream_when_finish()
+        Dim send_keep As New configurable_stream(True, True, False, throw_on_write:=New IOException("write failed"))
+        Dim send_keep_adapter As New stream_flow_adapter(send_keep, close_stream_when_finish:=False)
+        assertion.is_false(async_sync(send_keep_adapter.send(New Byte() {1, 2, 3}, uint32_0, CUInt(3))))
+        assertion.is_false(send_keep.closed)
+        assertion.is_false(send_keep.disposed)
+        send_keep_adapter.Dispose()
+        assertion.is_false(send_keep.closed)
+        assertion.is_false(send_keep.disposed)
+
+        Dim recv_keep As New configurable_stream(True, True, False, throw_on_read:=New IOException("read failed"))
+        Dim recv_keep_adapter As New stream_flow_adapter(recv_keep, close_stream_when_finish:=False)
+        Dim r1 As New ref(Of UInt32)()
+        assertion.is_false(async_sync(recv_keep_adapter.receive(New Byte(3) {}, uint32_0, CUInt(4), r1)))
+        assertion.is_false(recv_keep.closed)
+        assertion.is_false(recv_keep.disposed)
+        recv_keep_adapter.Dispose()
+        assertion.is_false(recv_keep.closed)
+        assertion.is_false(recv_keep.disposed)
+
+        Dim send_close As New configurable_stream(True, True, False, throw_on_write:=New IOException("write failed"))
+        Dim send_close_adapter As New stream_flow_adapter(send_close, close_stream_when_finish:=True)
+        assertion.is_false(async_sync(send_close_adapter.send(New Byte() {1, 2, 3}, uint32_0, CUInt(3))))
+        assertion.is_true(send_close.closed)
+        assertion.is_true(send_close.disposed)
+        send_close_adapter.Dispose()
+
+        Dim recv_close As New configurable_stream(True, True, False, throw_on_read:=New IOException("read failed"))
+        Dim recv_close_adapter As New stream_flow_adapter(recv_close, close_stream_when_finish:=True)
+        Dim r2 As New ref(Of UInt32)()
+        assertion.is_false(async_sync(recv_close_adapter.receive(New Byte(3) {}, uint32_0, CUInt(4), r2)))
+        assertion.is_true(recv_close.closed)
+        assertion.is_true(recv_close.disposed)
+        recv_close_adapter.Dispose()
     End Sub
 
     Private Sub New()
