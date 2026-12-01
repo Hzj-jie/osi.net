@@ -44,15 +44,15 @@ Public MustInherit Class rule
                 Continue For
             End If
 
-            ls(i) = ls(i).Trim()
-            If ls(i).strstartwith(comment_start) Then
+            Dim line As String = ls(i).Trim()
+            If line.strstartwith(comment_start) Then
                 Continue For
             End If
 
             Dim f As String = Nothing
             Dim s As String = Nothing
-            If Not strsep(ls(i), f, s, command_separator) Then
-                f = ls(i)
+            If Not strsep(line, f, s, command_separator) Then
+                f = line
             End If
 
             assert(Not f.null_or_empty())
@@ -72,7 +72,7 @@ Public MustInherit Class rule
             End If
             assert(Not x Is Nothing)
             If Not x(s) Then
-                raise_error(error_type.user, "failed to execute command ", ls(i))
+                raise_error(error_type.user, "failed to execute command ", line)
                 Return False
             End If
         Next
