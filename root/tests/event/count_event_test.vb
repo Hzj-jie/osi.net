@@ -82,6 +82,69 @@ Public NotInheritable Class count_event_test
         done.wait_and_dispose()
     End Sub
 
+    <test>
+    Private Shared Sub try_decrement_releases_lock_before_invoking_callbacks()
+        Dim c As New count_event(uint32_1)
+        Dim worker_ran As New atomic_int()
+        assertion.is_true(c.attach(Sub()
+                                       Dim th As New Thread(Sub()
+                                                                assertion.is_true(c.marked())
+                                                                c.set_if_zero(uint32_1)
+                                                                worker_ran.increment()
+                                                            End Sub)
+                                       th.Start()
+                                       th.Join()
+                                   End Sub))
+        Using assertion.timelimited_operation(0, 2000)
+            assertion.equal(c.decrement(), uint32_0)
+        End Using
+        assertion.equal(+worker_ran, 1)
+        assertion.is_false(c.marked())
+        assertion.equal(c.decrement(), uint32_0)
+        assertion.is_true(c.marked())
+
+        Dim se As New signal_event(False)
+        Dim se_worker_ran As New atomic_int()
+        assertion.is_true(se.attach(Sub()
+                                        Dim th As New Thread(Sub()
+                                                                 assertion.is_true(se.marked())
+                                                                 se.unmark()
+                                                                 se_worker_ran.increment()
+                                                             End Sub)
+                                        th.Start()
+                                        th.Join()
+                                    End Sub))
+        Using assertion.timelimited_operation(0, 2000)
+            se.mark()
+        End Using
+        assertion.equal(+se_worker_ran, 1)
+        assertion.is_false(se.marked())
+    End Sub
+
+    <test>
+    Private Shared Sub reentrant_callback_preserves_decrement_value_and_isolates_new_listeners()
+        Dim c As New count_event(uint32_1)
+        Dim first_fired As New atomic_int()
+        Dim second_fired As New atomic_int()
+        assertion.is_true(c.attach(Sub()
+                                       first_fired.increment()
+                                       c.set_if_zero(uint32_1)
+                                       assertion.is_true(c.attach(Sub()
+                                                                      second_fired.increment()
+                                                                  End Sub))
+                                   End Sub))
+        assertion.equal(c.decrement(), uint32_0)
+        assertion.equal(+first_fired, 1)
+        assertion.equal(+second_fired, 0)
+        assertion.is_false(c.marked())
+        assertion.equal(c.attached_count(), 1)
+
+        assertion.equal(c.decrement(), uint32_0)
+        assertion.equal(+second_fired, 1)
+        assertion.is_true(c.marked())
+        assertion.equal(c.attached_count(), 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

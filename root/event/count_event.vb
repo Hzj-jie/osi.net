@@ -33,7 +33,7 @@ End Class
 
 Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
     Implements attachable_event
-    Private ReadOnly e As EVENT_TYPE
+    Private e As EVENT_TYPE
     Private l As lock_t
     Private s As UInt32
 
@@ -78,11 +78,17 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
     End Function
 
     Public Function attached() As Boolean
-        Return e.attached()
+        l.wait()
+        Dim r As Boolean = e.attached()
+        l.release()
+        Return r
     End Function
 
     Public Function attached_count() As Int32
-        Return e.attached_count()
+        l.wait()
+        Dim r As Int32 = e.attached_count()
+        l.release()
+        Return r
     End Function
 
     Public Function increment() As UInt32
@@ -104,20 +110,28 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
 
     Public Function try_decrement(Optional ByRef decremented_value As UInt32 = uint32_0) As Boolean
         Dim r As Boolean = False
+        Dim to_raise As EVENT_TYPE = Nothing
         l.wait()
-        If unlocked_marked() Then
-            r = False
-        Else
-            r = True
-            If s = uint32_1 Then
-                s = uint32_0
-                e.raise()
+        Try
+            If unlocked_marked() Then
+                r = False
             Else
-                s -= uint32_1
+                r = True
+                If s = uint32_1 Then
+                    s = uint32_0
+                    to_raise = e
+                    e = New EVENT_TYPE()
+                Else
+                    s -= uint32_1
+                End If
             End If
+            decremented_value = s
+        Finally
+            l.release()
+        End Try
+        If Not to_raise Is Nothing Then
+            to_raise.raise()
         End If
-        decremented_value = s
-        l.release()
         Return r
     End Function
 
@@ -128,7 +142,9 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
     End Function
 
     Public Sub clear()
+        l.wait()
         e.clear()
+        l.release()
     End Sub
 
     Public Function wait(Optional ByVal ms As Int64 = npos) As Boolean
