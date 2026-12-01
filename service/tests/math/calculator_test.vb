@@ -68,7 +68,18 @@ Public Class calculator_test
                                      {"1 + 0 / + 3", math_expression.error_defination.operand_mismatch},
                                      {"1 + 0 /", math_expression.error_defination.operand_mismatch},
                                      {"1 + 0 / * 2", math_expression.error_defination.operand_mismatch},
-                                     {"1 + 1 / 0", math_expression.error_defination.divide_by_zero}})
+                                     {"1 + 1 / 0", math_expression.error_defination.divide_by_zero},
+                                     {"(1+)2", math_expression.error_defination.operand_mismatch},
+                                     {"1(+2)", math_expression.error_defination.operand_mismatch},
+                                     {"(1+)2*3", math_expression.error_defination.operand_mismatch},
+                                     {"1+(2*)3", math_expression.error_defination.operand_mismatch},
+                                     {"()1+2", math_expression.error_defination.operand_mismatch},
+                                     {"1+()2", math_expression.error_defination.operand_mismatch},
+                                     {"1+2()", math_expression.error_defination.operand_mismatch},
+                                     {"1()", math_expression.error_defination.operand_mismatch},
+                                     {"(1)2", math_expression.error_defination.operand_mismatch},
+                                     {"1(2)", math_expression.error_defination.operand_mismatch},
+                                     {"(1+1/0", math_expression.error_defination.bracket_mismatch}})
     End Function
 
     Private Shared Function empty_stack_case() As Boolean
@@ -82,13 +93,13 @@ Public Class calculator_test
         c.emplace(calculator(Of Int32).bracket.left, err)
         assertion.is_false(err.has_error())
         c.emplace(calculator(Of Int32).bracket.right, err)
-        assertion.is_false(err.has_error())
+        assertion.equal(err, calculator_error.operand_mismatch_error)
         c.execute(err)
         assertion.equal(err, calculator_error.operand_mismatch_error)
 
         err = Nothing
         c.emplace(calculator(Of Int32).operator.increment, err)
-        assertion.is_false(err.has_error())
+        assertion.equal(err, calculator_error.operand_mismatch_error)
         c.execute(err)
         assertion.equal(err, calculator_error.operand_mismatch_error)
 

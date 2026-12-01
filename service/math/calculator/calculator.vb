@@ -42,6 +42,7 @@ Public Class calculator(Of T)
     Private ReadOnly ts As stack(Of T)
     Private ReadOnly bc As ibinary_calculator(Of T)
     Private priority_level As UInt32
+    Private expect_operand As Boolean = True
 
     Public Sub New(ByVal b As ibinary_calculator(Of T))
         assert(Not b Is Nothing)
@@ -131,20 +132,27 @@ Public Class calculator(Of T)
     End Sub
 
     Public Sub emplace(ByVal op As [operator], ByRef e As calculator_error)
+        If expect_operand Then
+            e = calculator_error.operand_mismatch_error
+            Return
+        End If
         Dim p As UInt32 = priority(op)
-        'though the expression error can be checked here
         While Not os.empty() AndAlso os.back().priority >= p AndAlso ts.size() >= 2 AndAlso ts.size() = os.size() + 1
             calculate(e)
             If e.has_error() Then
                 Return
             End If
         End While
-        os.emplace(New priority_operator(op, priority(op)))
+        os.emplace(New priority_operator(op, p))
+        expect_operand = True
     End Sub
 
     Private Function execute() As calculator_error
-        If ts.size() <> os.size() + 1 Then
+        If expect_operand OrElse ts.size() <> os.size() + 1 Then
             Return calculator_error.operand_mismatch_error
+        End If
+        If priority_level > 0 Then
+            Return calculator_error.bracket_mismatch_error
         End If
         While Not os.empty() AndAlso ts.size() >= 2
             Dim e As calculator_error = Nothing
@@ -156,8 +164,6 @@ Public Class calculator(Of T)
         If Not os.empty() OrElse
            ts.size() <> 1 Then
             Return calculator_error.operand_mismatch_error
-        ElseIf priority_level > 0 Then
-            Return calculator_error.bracket_mismatch_error
         Else
             Return Nothing
         End If
@@ -178,10 +184,16 @@ Public Class calculator(Of T)
     Public Sub emplace(ByVal br As bracket, ByRef e As calculator_error)
         Select Case br
             Case calculator(Of T).bracket.left
-                priority_level += uint32_1
+                If Not expect_operand Then
+                    e = calculator_error.operand_mismatch_error
+                Else
+                    priority_level += uint32_1
+                End If
             Case calculator(Of T).bracket.right
                 If priority_level = 0 Then
                     e = calculator_error.bracket_mismatch_error
+                ElseIf expect_operand Then
+                    e = calculator_error.operand_mismatch_error
                 Else
                     priority_level -= uint32_1
                 End If
@@ -191,10 +203,11 @@ Public Class calculator(Of T)
     End Sub
 
     Public Sub emplace(ByVal v As T, ByRef e As calculator_error)
-        If ts.size() = os.size() Then
-            ts.push(v)
-        Else
+        If Not expect_operand OrElse ts.size() <> os.size() Then
             e = calculator_error.operand_mismatch_error
+        Else
+            ts.push(v)
+            expect_operand = False
         End If
     End Sub
 
@@ -202,5 +215,6 @@ Public Class calculator(Of T)
         ts.clear()
         os.clear()
         priority_level = 0
+        expect_operand = True
     End Sub
 End Class
