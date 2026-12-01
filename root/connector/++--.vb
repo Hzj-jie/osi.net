@@ -348,14 +348,18 @@ Public Module ____
 
     Public Function inc_(ByRef i As Object, Optional ByVal j As Object = 1) As Object
         Dim o As Object = Nothing
-        copy(o, i)
+        If Not copy(o, i) Then
+            o = i
+        End If
         i += j
         Return o
     End Function
 
     Public Function dec_(ByRef i As Object, Optional ByVal j As Object = 1) As Object
         Dim o As Object = Nothing
-        copy(o, i)
+        If Not copy(o, i) Then
+            o = i
+        End If
         i -= j
         Return o
     End Function
@@ -379,13 +383,17 @@ Public Module ____
     End Function
 
     Public Function inc_(Of T)(ByRef i As T, ByVal j As T) As T
-        i = cast(Of T)(inc_(cast(Of Object)(i), cast(Of Object)(j)))
-        Return i
+        Dim o As Object = i
+        Dim r As T = cast(Of T)(inc_(o, cast(Of Object)(j)))
+        i = cast(Of T)(o)
+        Return r
     End Function
 
     Public Function dec_(Of T)(ByRef i As T, ByVal j As T) As T
-        i = cast(Of T)(dec_(cast(Of Object)(i), cast(Of Object)(j)))
-        Return i
+        Dim o As Object = i
+        Dim r As T = cast(Of T)(dec_(o, cast(Of Object)(j)))
+        i = cast(Of T)(o)
+        Return r
     End Function
 
     Public Function inc(Of T)(ByRef i As T, ByVal j As T) As T

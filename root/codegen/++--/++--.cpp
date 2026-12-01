@@ -46,7 +46,9 @@ void write_after_operator(FILE* fo, const char op, const char* type)
     if(strcmp(type, "Object") == 0)
         fprintf(fo,
             "Nothing\n"
-            "        copy(o, i)");
+            "        If Not copy(o, i) Then\n"
+            "            o = i\n"
+            "        End If");
     else
         fprintf(fo,
             "0\n"
@@ -71,8 +73,21 @@ void write_generic(FILE* fo, const char* name)
 {
     fprintf(fo,
             "    Public Function %s(Of T)(ByRef i As T, ByVal j As T) As T\n"
-            "         i = cast(Of T)(%s(cast(Of Object)(i), cast(Of Object)(j)))\n"
-            "         Return i\n",
+            "        i = cast(Of T)(%s(cast(Of Object)(i), cast(Of Object)(j)))\n"
+            "        Return i\n",
+            name,
+            name);
+    write_end_function(fo);
+}
+
+void write_generic_after(FILE* fo, const char* name)
+{
+    fprintf(fo,
+            "    Public Function %s(Of T)(ByRef i As T, ByVal j As T) As T\n"
+            "        Dim o As Object = i\n"
+            "        Dim r As T = cast(Of T)(%s(o, cast(Of Object)(j)))\n"
+            "        i = cast(Of T)(o)\n"
+            "        Return r\n",
             name,
             name);
     write_end_function(fo);
@@ -118,8 +133,8 @@ int main(int argc, char* argv[])
 
         write_generic(fo, _inc);
         write_generic(fo, _dec);
-        write_generic(fo, inc_);
-        write_generic(fo, dec_);
+        write_generic_after(fo, inc_);
+        write_generic_after(fo, dec_);
         write_generic(fo, inc);
         write_generic(fo, dec);
 

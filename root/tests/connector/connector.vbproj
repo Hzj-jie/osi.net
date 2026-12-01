@@ -133,6 +133,7 @@
     <Compile Include="GlobalSuppressions.vb" />
     <Compile Include="guess_encoding_tests.vb" />
     <Compile Include="implement_test.vb" />
+    <Compile Include="inc_dec_test.vb" />
     <Compile Include="implicit_conversions.vb" />
     <Compile Include="inherit\base2_perf.vb" />
     <Compile Include="inherit\base_perf.vb" />
