@@ -187,6 +187,30 @@ Public MustInherit Class b2style_compile_error_test_runner
         run(str_bytes(src), "UndefinedType")
     End Sub
 
+    <test>
+    Private Sub three_duplicate_class_fields()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "class C {", character.newline,
+                                   "  int x;", character.newline,
+                                   "  int x;", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "Duplicate variable", "x")
+    End Sub
+
+    <test>
+    Private Sub three_duplicate_class_methods()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "class C {", character.newline,
+                                   "  void f() {}", character.newline,
+                                   "  void f() {}", character.newline,
+                                   "  void f() {}", character.newline,
+                                   "};", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "Duplicate function", "f")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

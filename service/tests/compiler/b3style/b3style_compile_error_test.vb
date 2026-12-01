@@ -27,6 +27,30 @@ Public NotInheritable Class b3style_compile_error_test
         run(str_bytes(src), "dup_var", "has been defined already as ::Integer")
     End Sub
 
+    <test>
+    Private Sub three_duplicate_class_fields()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "class C {", character.newline,
+                                   "  int x;", character.newline,
+                                   "  int x;", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "Duplicate variable", "x")
+    End Sub
+
+    <test>
+    Private Sub three_duplicate_class_methods()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "class C {", character.newline,
+                                   "  void f() {}", character.newline,
+                                   "  void f() {}", character.newline,
+                                   "  void f() {}", character.newline,
+                                   "};", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "Duplicate function", "f")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return b3style.with_default_functions().compile(content, Nothing)
     End Function

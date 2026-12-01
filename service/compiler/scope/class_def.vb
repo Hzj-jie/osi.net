@@ -257,7 +257,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                            End Function).
                        count().
                        filter(Function(ByVal t As tuple(Of String, UInt32)) As Boolean
-                                  assert(t.second() <= 2 AndAlso t.second() > 0)
+                                  assert(t.second() > 0)
                                   Return t.second() > 1
                               End Function).
                        map(AddressOf tuple.to_first_const_pair).
@@ -273,7 +273,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             Dim c As unordered_map(Of function_def, UInt32) =
                 funcs().count().
                         filter(Function(ByVal t As tuple(Of function_def, UInt32)) As Boolean
-                                   assert(t.second() <= 2 AndAlso t.second() > 0)
+                                   assert(t.second() > 0)
                                    Return t.second() > 1
                                End Function).
                         map(AddressOf tuple.to_first_const_pair).
