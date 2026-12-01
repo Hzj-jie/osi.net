@@ -114,3 +114,145 @@ Public NotInheritable Class get_all_null_callback_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class closer_race_test
+    Private NotInheritable Class test_closer_pool
+        Inherits device_pool(Of Int32)
+
+        Public Sub New()
+            MyBase.New(uint32_0, "test_closer_pool")
+        End Sub
+
+        Public Sub insert_device(ByVal d As idevice(Of Int32))
+            raise_new_device_created(d)
+        End Sub
+
+        Protected Overrides Function get_device(ByRef r As idevice(Of Int32)) As Boolean
+            Return False
+        End Function
+
+        Protected Overrides Function release_device(ByVal c As idevice(Of Int32)) As Boolean
+            Return False
+        End Function
+
+        Protected Overrides Function get_free_count() As UInt32
+            Return uint32_0
+        End Function
+
+        Protected Overrides Sub close_devices()
+        End Sub
+
+        Protected Overrides Function device_creator() As idevice_creator(Of Int32)
+            Return Nothing
+        End Function
+
+        Protected Overrides Function auto_device_exporter() As iauto_device_exporter(Of Int32)
+            Return Nothing
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub pre_closed_and_concurrent_close_do_not_leak_or_double_erase()
+        Dim p As New test_closer_pool()
+        Try
+            For i As Int32 = 1 To 64
+                Dim pre_closed As idevice(Of Int32) = i.make_device()
+                pre_closed.close()
+                assertion.is_true(pre_closed.closed())
+                p.insert_device(pre_closed)
+            Next
+
+            Dim live As idevice(Of Int32) = 99.make_device()
+            p.insert_device(live)
+            p.close()
+            assertion.is_true(live.closed())
+
+            Dim after_close As idevice(Of Int32) = 100.make_device()
+            p.insert_device(after_close)
+            assertion.is_true(after_close.closed())
+        Finally
+            p.close()
+        End Try
+
+        For round As Int32 = 1 To 100
+            Dim pool As New test_closer_pool()
+            Dim go As New ManualResetEvent(False)
+            Dim threads(4) As Thread
+            For t As Int32 = 0 To 3
+                Dim close_device As Boolean = ((t And 1) = 0)
+                threads(t) = New Thread(Sub()
+                                            assert(go.WaitOne())
+                                            For i As Int32 = 0 To 15
+                                                Dim d As idevice(Of Int32) = i.make_device()
+                                                If close_device AndAlso ((i And 1) = 0) Then
+                                                    d.close()
+                                                End If
+                                                pool.insert_device(d)
+                                                If close_device Then
+                                                    d.close()
+                                                End If
+                                            Next
+                                        End Sub)
+                threads(t).Start()
+            Next
+            threads(4) = New Thread(Sub()
+                                        assert(go.WaitOne())
+                                        pool.close()
+                                    End Sub)
+            threads(4).Start()
+            assert(go.Set())
+            For t As Int32 = 0 To threads.Length - 1
+                threads(t).Join()
+            Next
+            pool.close()
+            go.Close()
+        Next
+
+        For round As Int32 = 1 To 50
+            Dim created As New atomic_int()
+            Dim id As Int32 = round
+            Dim pool As delay_generate_device_pool(Of Int32) =
+                delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As idevice(Of Int32)
+                                                                                   If created.increment() > 16 Then
+                                                                                       Return Nothing
+                                                                                   End If
+                                                                                   Return id.make_device()
+                                                                               End Function),
+                                                 CUInt(16),
+                                                 "closer_race_delay_pool")
+            Dim go As New ManualResetEvent(False)
+            Dim threads(4) As Thread
+            For t As Int32 = 0 To 3
+                Dim close_device As Boolean = ((t And 1) = 0)
+                threads(t) = New Thread(Sub()
+                                            assert(go.WaitOne())
+                                            For i As Int32 = 0 To 7
+                                                Dim d As idevice(Of Int32) = Nothing
+                                                If pool.get(d) Then
+                                                    If close_device Then
+                                                        d.close()
+                                                    End If
+                                                    pool.release(d)
+                                                End If
+                                            Next
+                                        End Sub)
+                threads(t).Start()
+            Next
+            threads(4) = New Thread(Sub()
+                                        assert(go.WaitOne())
+                                        pool.close()
+                                    End Sub)
+            threads(4).Start()
+            assert(go.Set())
+            For t As Int32 = 0 To threads.Length - 1
+                threads(t).Join()
+            Next
+            pool.close()
+            go.Close()
+        Next
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

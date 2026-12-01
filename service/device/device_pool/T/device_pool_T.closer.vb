@@ -6,6 +6,7 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.lock
 
 Partial Public Class device_pool(Of T)
     ' Store the reference of all devices a device-pool generated, close them when the device-pool closing.
@@ -22,13 +23,20 @@ Partial Public Class device_pool(Of T)
         Public Sub insert(ByVal d As idevice(Of T))
             assert(Not d Is Nothing)
             Dim i As UInt32 = c.emplace(d)
+            Dim erased As New ref(Of singleentry)()
+            Dim erase_slot As Action = Sub()
+                                           If erased.mark_in_use() Then
+                                               c.erase(i)
+                                           End If
+                                       End Sub
             AddHandler d.closing,
                        Sub()
-                           c.erase(i)
+                           erase_slot()
                        End Sub
             ' Expect p.exp.mark_in_use() is called before RaiseEvent p.closing()
-            If p.expired() Then
+            If p.expired() OrElse d.closed() Then
                 d.close()
+                erase_slot()
             End If
         End Sub
 
