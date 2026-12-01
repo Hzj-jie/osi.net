@@ -29,7 +29,7 @@ Partial Public Class checks(Of IS_TRUE_FUNC As __void(Of Boolean, Object()))
         Public Function starts_with(ByVal exp As String, ByVal ParamArray msg() As Object) As Boolean
             Return is_not_null() AndAlso
                    check(Of IS_TRUE_FUNC).is_not_null(exp, "exp", msg) AndAlso
-                   check(Of IS_TRUE_FUNC).is_true(i.StartsWith(exp),
+                   check(Of IS_TRUE_FUNC).is_true(i.StartsWith(exp, StringComparison.Ordinal),
                                                   "Expect ", i, " starting with ", exp, ". ", msg)
         End Function
 

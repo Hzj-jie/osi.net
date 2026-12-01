@@ -99,6 +99,13 @@ Public NotInheritable Class check_array_test
     End Sub
 
     <test>
+    Private Shared Sub string_starts_with_uses_ordinal_comparison()
+        assertion.is_false(silent_checks.of("$" + ChrW(&HAD) + "(a)").starts_with("$("))
+        assertion.is_false(silent_checks.of("$" + ChrW(0) + "(a)").starts_with("$("))
+        assertion.is_true(silent_checks.of("$(a)").starts_with("$("))
+    End Sub
+
+    <test>
     Private Shared Sub str_contains_and_not_contains_handle_empty_and_null()
         assertion.is_true(silent_check.str_contains("abc", New String() {}))
         assertion.is_true(silent_checks.of("abc").contains())
