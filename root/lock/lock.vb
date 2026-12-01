@@ -25,13 +25,13 @@ Public Structure lock(Of T As {Structure, islimlock})
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function held_in_thread() As Boolean Implements ilock.held_in_thread
         assert_T()
-        Return owner_tid = current_thread_id()
+        Return atomic.read(owner_tid) = current_thread_id()
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function held() As Boolean Implements ilock.held
         assert_T()
-        Return owner_tid <> INVALID_THREAD_ID
+        Return atomic.read(owner_tid) <> INVALID_THREAD_ID
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -60,15 +60,15 @@ Public Structure lock(Of T As {Structure, islimlock})
         Catch ex As ThreadAbortException
             raise_error(error_type.warning, "thread abort")
         End Try
-        assert(owner_tid = INVALID_THREAD_ID)
-        owner_tid = current_thread_id()
+        assert(atomic.read(owner_tid) = INVALID_THREAD_ID)
+        atomic.eva(owner_tid, current_thread_id())
     End Sub
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Sub release() Implements ilock.release
         assert_T()
-        assert(can_cross_thread() OrElse owner_tid = current_thread_id())
-        owner_tid = INVALID_THREAD_ID
+        assert(can_cross_thread() OrElse atomic.read(owner_tid) = current_thread_id())
+        atomic.eva(owner_tid, INVALID_THREAD_ID)
         l.release()
     End Sub
 
