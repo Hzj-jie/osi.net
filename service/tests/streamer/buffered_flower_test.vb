@@ -72,6 +72,19 @@ Public NotInheritable Class buffered_flower_behavior_test
         End Function
     End Class
 
+    Private NotInheritable Class delayed_failing_sender
+        Implements T_sender(Of Int32)
+
+        Public Function send(ByVal i As Int32) As event_comb Implements T_sender(Of Int32).send
+            Return New event_comb(Function() As Boolean
+                                      Return waitfor(50) AndAlso goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      Return False
+                                  End Function)
+        End Function
+    End Class
+
     <test>
     Private Shared Sub stop_returns_true_once_then_false()
         Dim first As New mock_dev_int()
@@ -129,6 +142,30 @@ Public NotInheritable Class buffered_flower_behavior_test
                                                treat_no_flow_as_failure:=True)
         assertion.is_false(async_sync(+f))
         assertion.is_true(broken_pipe.in_use())
+    End Sub
+
+    <test>
+    Private Shared Sub output_failure_unblocks_full_bounded_pipe_and_stops_input()
+        For Each enable_punishment As Boolean In {False, True}
+            Dim broken_pipe As New ref(Of singleentry)()
+            Dim first As New mock_dev_int()
+            For i As Int32 = 1 To 8
+                first.receive_pump.emplace(i)
+            Next
+            Dim p As New pipe(Of Int32)(max_size:=uint32_1,
+                                        retries:=npos,
+                                        enable_io_pending_punishment:=enable_punishment)
+            Dim f As New buffered_flower(Of Int32)(first,
+                                                   New delayed_failing_sender(),
+                                                   sense_timeout_ms:=10,
+                                                   broken_pipe:=broken_pipe,
+                                                   pipe:=p,
+                                                   treat_no_flow_as_failure:=True)
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_false(async_sync(+f))
+            End Using
+            assertion.is_true(broken_pipe.in_use())
+        Next
     End Sub
 
     Private Sub New()

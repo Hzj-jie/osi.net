@@ -14,6 +14,7 @@ Public Class buffered_flower(Of T)
 
     Public ReadOnly input_flower As direct_flower(Of T)
     Public ReadOnly output_flower As direct_flower(Of T)
+    Private ReadOnly output_stopped As New ref(Of singleentry)()
 
     Private Shared Function create_input_flower(ByVal input As T_receiver(Of T),
                                                 ByVal pipe_dev As pipe_dev(Of T),
@@ -64,7 +65,7 @@ Public Class buffered_flower(Of T)
         MyBase.New()
         assert(Not pipe Is Nothing)
         Dim pipe_dev As pipe_dev(Of T) = Nothing
-        pipe_dev = New pipe_dev(Of T)(pipe)
+        pipe_dev = New pipe_dev(Of T)(pipe, output_stopped)
         If broken_pipe Is Nothing Then
             broken_pipe = New ref(Of singleentry)()
         End If
@@ -220,6 +221,7 @@ Public Class buffered_flower(Of T)
                                                                   goto_next()
                                                        End Function,
                                                        Function() As Boolean
+                                                           output_stopped.mark_in_use()
                                                            input_flower.stop()
                                                            Return out_ec.end_result() AndAlso
                                                                   goto_end()

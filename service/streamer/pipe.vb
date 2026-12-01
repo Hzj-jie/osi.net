@@ -6,6 +6,7 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.template
 Imports osi.root.utils
@@ -69,10 +70,14 @@ Public Class pipe(Of T)
     End Function
 
     Private Function unlimited(ByVal v As Func(Of Boolean),
-                               ByVal using_pending As pending_io_punishment(Of _true)) As event_comb
+                               ByVal using_pending As pending_io_punishment(Of _true),
+                               Optional ByVal stopped As ref(Of singleentry) = Nothing) As event_comb
         assert(retries < 0)
         assert(Not v Is Nothing)
         Return New event_comb(Function() As Boolean
+                                  If Not stopped Is Nothing AndAlso stopped.in_use() Then
+                                      Return False
+                                  End If
                                   If v() Then
                                       If enable_io_pending_punishment() Then
                                           assert(Not using_pending Is Nothing)
@@ -93,7 +98,8 @@ Public Class pipe(Of T)
     End Function
 
     Private Function limited(ByVal v As Func(Of Boolean),
-                             ByVal using_pending As pending_io_punishment(Of _true)) As event_comb
+                             ByVal using_pending As pending_io_punishment(Of _true),
+                             Optional ByVal stopped As ref(Of singleentry) = Nothing) As event_comb
         assert(retries >= 0)
         assert(Not v Is Nothing)
         Dim c As Int32 = 0
@@ -103,6 +109,9 @@ Public Class pipe(Of T)
                                   Return goto_next()
                               End Function,
                               Function() As Boolean
+                                  If Not stopped Is Nothing AndAlso stopped.in_use() Then
+                                      Return False
+                                  End If
                                   c -= 1
                                   If v() Then
                                       If enable_io_pending_punishment() Then
@@ -126,7 +135,11 @@ Public Class pipe(Of T)
     End Function
 
     Public Function push(ByVal c As T) As event_comb
-        Return emplace(copy_no_error(c))
+        Return push(c, Nothing)
+    End Function
+
+    Public Function push(ByVal c As T, ByVal stopped As ref(Of singleentry)) As event_comb
+        Return emplace(copy_no_error(c), stopped)
     End Function
 
     Public Function sync_push(ByVal c As T) As Boolean
@@ -142,21 +155,28 @@ Public Class pipe(Of T)
         End If
     End Function
 
-    Private Function unlimited_emplace(ByVal c As T) As event_comb
+    Private Function unlimited_emplace(ByVal c As T, ByVal stopped As ref(Of singleentry)) As event_comb
         assert(max_size > 0)
-        Return unlimited(Function() sync_emplace(c), input_pending)
+        Return unlimited(Function() sync_emplace(c), input_pending, stopped)
     End Function
 
-    Private Function limited_emplace(ByVal c As T) As event_comb
+    Private Function limited_emplace(ByVal c As T, ByVal stopped As ref(Of singleentry)) As event_comb
         assert(max_size > 0)
-        Return limited(Function() sync_emplace(c), input_pending)
+        Return limited(Function() sync_emplace(c), input_pending, stopped)
     End Function
 
     Public Function emplace(ByVal c As T) As event_comb
+        Return emplace(c, Nothing)
+    End Function
+
+    Public Function emplace(ByVal c As T, ByVal stopped As ref(Of singleentry)) As event_comb
         If limited_size() Then
-            Return If(limited_retries(), limited_emplace(c), unlimited_emplace(c))
+            Return If(limited_retries(), limited_emplace(c, stopped), unlimited_emplace(c, stopped))
         Else
             Return New event_comb(Function() As Boolean
+                                      If Not stopped Is Nothing AndAlso stopped.in_use() Then
+                                          Return False
+                                      End If
                                       q.emplace(c)
                                       Return goto_end()
                                   End Function)
