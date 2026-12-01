@@ -221,11 +221,11 @@ Partial Public NotInheritable Class tar
         Public Function write(ByVal file As String, ByVal i As MemoryStream) As Boolean Implements fs.write
             assert(Not file Is Nothing)
             assert(Not i Is Nothing)
-            ' Allow writing only once.
-            assert(m.Length() = 0)
             If Not exp_file.Equals(file) Then
                 Return False
             End If
+            ' Allow writing only once.
+            assert(m.Length() = 0)
             i.WriteTo(m)
             Return True
         End Function

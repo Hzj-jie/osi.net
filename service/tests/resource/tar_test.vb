@@ -152,6 +152,26 @@ Public NotInheritable Class tar_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub in_mem_writer_returns_false_when_max_size_splits_chunks()
+        Dim tmp1 As String = Path.Combine(Path.GetTempPath(), strcat("tar_in_mem_split1_", guid_str(), ".txt"))
+        Dim tmp2 As String = Path.Combine(Path.GetTempPath(), strcat("tar_in_mem_split2_", guid_str(), ".txt"))
+        Try
+            File.WriteAllBytes(tmp1, str_bytes("first chunk payload data"))
+            File.WriteAllBytes(tmp2, str_bytes("second chunk payload data"))
+            Using ms As New MemoryStream()
+                assertion.is_false(tar.writer.in_mem(CUInt(16), vector.of(tmp1, tmp2), ms).dump())
+            End Using
+        Finally
+            If File.Exists(tmp1) Then
+                File.Delete(tmp1)
+            End If
+            If File.Exists(tmp2) Then
+                File.Delete(tmp2)
+            End If
+        End Try
+    End Sub
+
     Private Shared Sub assert_selector_dump(ByVal dumped As vector(Of tuple(Of String, MemoryStream)),
                                             ByVal expected As map(Of String, Byte()))
         assertion.equal(dumped.size(), expected.size())
