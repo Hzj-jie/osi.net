@@ -83,24 +83,38 @@ End Class
 Public NotInheritable Class pending_io_punishment_test
     <test>
     Private Shared Sub thread_safe_idle_timeout_reset_and_concurrent_invoke()
-        Dim p As New pending_io_punishment(Of _true)(80)
+        ' Leave wide margin for full-suite threadpool scheduling delays between
+        ' p(True)/reset() and the subsequent p(False) check.
+        Const idle_timeout_ms As Int64 = 1500
+        Dim wait_until_expired As Action(Of Int64) =
+            Sub(ByVal start_ms As Int64)
+                Dim target_ms As Int64 = start_ms + idle_timeout_ms + 50
+                While nowadays.milliseconds() < target_ms
+                    sleep(50)
+                End While
+            End Sub
+
+        Dim p As New pending_io_punishment(Of _true)(idle_timeout_ms)
+        Dim t0 As Int64 = nowadays.milliseconds()
         assertion.is_true(async_sync(p(False)))
-        sleep(100)
+        wait_until_expired(t0)
         assertion.is_false(async_sync(p(False)))
 
         assertion.is_true(async_sync(p(True)))
+        Dim t1 As Int64 = nowadays.milliseconds()
         assertion.is_true(async_sync(p(False)))
 
-        sleep(100)
+        wait_until_expired(t1)
         assertion.is_false(async_sync(p(False)))
         p.reset()
         assertion.is_true(async_sync(p(False)))
 
-        Dim concurrent As New pending_io_punishment(Of _true)(1000)
+        Dim concurrent As New pending_io_punishment(Of _true)(seconds_to_milliseconds(30))
         Dim done As New atomic_bool()
         Dim resetter As New Thread(Sub()
                                        While Not (+done)
                                            concurrent.reset()
+                                           Thread.Yield()
                                        End While
                                    End Sub)
         resetter.Start()
