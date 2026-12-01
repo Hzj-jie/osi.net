@@ -37,8 +37,10 @@ Public Module _filesystem
             filename = ""
         End If
         Dim i As Int32 = filename.LastIndexOf(filesystem.extension_prefix)
-        ' Do not treat .txt as a file with txt as extension.
-        If i > 0 Then
+        Dim last_sep As Int32 = filename.LastIndexOfAny({character.left_slash, character.right_slash})
+        ' Do not treat .txt (or /dir/.txt) as a file with txt as extension,
+        ' and do not strip dots from parent directory names.
+        If i > last_sep + 1 Then
             filename = filename.Substring(0, i)
         End If
         Return filename.with_file_extension(extension)
