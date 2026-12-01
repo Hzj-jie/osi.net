@@ -86,7 +86,7 @@ Public Class pipe(Of T)
                                           assert(using_pending.record(False, pending_time_ms))
                                           Return waitfor(pending_time_ms)
                                       Else
-                                          Return True
+                                          Return waitfor_yield()
                                       End If
                                   End If
                               End Function)
@@ -119,7 +119,7 @@ Public Class pipe(Of T)
                                           assert(using_pending.record(False, pending_time_ms))
                                           Return waitfor(pending_time_ms)
                                       Else
-                                          Return True
+                                          Return waitfor_yield()
                                       End If
                                   End If
                               End Function)
@@ -153,21 +153,14 @@ Public Class pipe(Of T)
     End Function
 
     Public Function emplace(ByVal c As T) As event_comb
-        Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If limited_size() Then
-                                      ec = If(limited_retries(), limited_emplace(c), unlimited_emplace(c))
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
+        If limited_size() Then
+            Return If(limited_retries(), limited_emplace(c), unlimited_emplace(c))
+        Else
+            Return New event_comb(Function() As Boolean
                                       q.emplace(c)
                                       Return goto_end()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+                                  End Function)
+        End If
     End Function
 
     Public Function sync_pop(ByRef r As T) As Boolean
@@ -189,15 +182,6 @@ Public Class pipe(Of T)
     End Function
 
     Public Function pop(ByVal r As ref(Of T)) As event_comb
-        Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = If(limited_retries(), limited_pop(r), unlimited_pop(r))
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return If(limited_retries(), limited_pop(r), unlimited_pop(r))
     End Function
 End Class

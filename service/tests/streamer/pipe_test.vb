@@ -2,6 +2,7 @@
 Imports osi.root.connector
 Imports osi.root.utt
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.constants
 Imports osi.service.streamer
@@ -78,9 +79,39 @@ Public Class pipe_test
         Return True
     End Function
 
+    Private Shared Function unlimited_without_punishment_can_cancel_and_timeout() As Boolean
+        Dim empty_pipe As New pipe(Of Int32)(1, npos, False)
+        Dim r As New ref(Of Int32)()
+        Using assertion.timelimited_operation(0, 2000)
+            Dim pop_ec As event_comb = empty_pipe.pop(r)
+            assert_begin(pop_ec)
+            sleep(10)
+            pop_ec.cancel()
+            If assertion.is_true(sleep_wait_until(Function() pop_ec.end(), 1, 1500)) Then
+                assertion.is_false(pop_ec.end_result())
+            End If
+            assertion.is_false(async_sync(empty_pipe.pop(r), 50))
+        End Using
+
+        Dim full_pipe As New pipe(Of Int32)(1, npos, False)
+        assertion.is_true(full_pipe.sync_push(42))
+        Using assertion.timelimited_operation(0, 2000)
+            Dim push_ec As event_comb = full_pipe.push(43)
+            assert_begin(push_ec)
+            sleep(10)
+            push_ec.cancel()
+            If assertion.is_true(sleep_wait_until(Function() push_ec.end(), 1, 1500)) Then
+                assertion.is_false(push_ec.end_result())
+            End If
+            assertion.is_false(async_sync(full_pipe.push(43), 50))
+        End Using
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_case() AndAlso
                basic_case2() AndAlso
-               multi_procedure_case()
+               multi_procedure_case() AndAlso
+               unlimited_without_punishment_can_cancel_and_timeout()
     End Function
 End Class
