@@ -516,6 +516,44 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "5,2,9,13,17,8,55")
     End Sub
 
+    <test>
+    Private Shared Sub inner_scope_delegate_shadows_outer_typedef()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "typedef int F;", character.newline,
+                                   "void emit(int x) { b2style::std_out(x); }", character.newline,
+                                   "void in_func() {", character.newline,
+                                   "  delegate void F(int);", character.newline,
+                                   "  typedef F FAlias;", character.newline,
+                                   "  FAlias fn;", character.newline,
+                                   "  fn = emit;", character.newline,
+                                   "  fn(11);", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  in_func();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  F outer_f = 22;", character.newline,
+                                   "  b2style::std_out(outer_f);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  typedef int G;", character.newline,
+                                   "  {", character.newline,
+                                   "    delegate void G(int);", character.newline,
+                                   "    G fn;", character.newline,
+                                   "    fn = emit;", character.newline,
+                                   "    fn(33);", character.newline,
+                                   "  }", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  G outer_g = 44;", character.newline,
+                                   "  b2style::std_out(outer_g);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "11,22,33,44")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

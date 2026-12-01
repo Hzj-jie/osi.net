@@ -465,6 +465,47 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "ABCD")
     End Sub
 
+    <test>
+    Private Sub inner_scope_delegate_shadows_outer_typedef()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "typedef int F;", character.newline,
+                                   "void emit(int x) { putchar(x); }", character.newline,
+                                   "void in_func() {", character.newline,
+                                   "  delegate void F(int);", character.newline,
+                                   "  typedef F FAlias;", character.newline,
+                                   "  FAlias fn;", character.newline,
+                                   "  fn = emit;", character.newline,
+                                   "  int v;", character.newline,
+                                   "  v = 65;", character.newline,
+                                   "  fn(v);", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  in_func();", character.newline,
+                                   "  F outer_f;", character.newline,
+                                   "  outer_f = 66;", character.newline,
+                                   "  putchar(outer_f);", character.newline,
+                                   "  typedef int G;", character.newline,
+                                   "  {", character.newline,
+                                   "    delegate void G(int);", character.newline,
+                                   "    G fn;", character.newline,
+                                   "    fn = emit;", character.newline,
+                                   "    int v;", character.newline,
+                                   "    v = 67;", character.newline,
+                                   "    fn(v);", character.newline,
+                                   "  }", character.newline,
+                                   "  G outer_g;", character.newline,
+                                   "  outer_g = 68;", character.newline,
+                                   "  putchar(outer_g);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABCD")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

@@ -47,6 +47,11 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             Return True
         End Function
 
+        Public Function resolve(ByVal [alias] As String, ByRef canonical As String) As Boolean
+            assert(Not [alias].null_or_whitespace())
+            Return m.find([alias], canonical)
+        End Function
+
         Default Public ReadOnly Property _D(ByVal [alias] As String) As String
             Get
                 assert(Not [alias].null_or_whitespace())
@@ -57,7 +62,8 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         End Property
 
         Public Sub remove(ByVal [alias] As String)
-            m.erase([alias])
+            assert(Not [alias].null_or_whitespace())
+            m([alias]) = [alias]
         End Sub
     End Class
 
@@ -75,7 +81,11 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                     Return [alias]
                 End If
                 While Not s Is Nothing
-                    [alias] = s.myself().type_alias()([alias])
+                    Dim canonical As String = Nothing
+                    If s.myself().type_alias().resolve([alias], canonical) Then
+                        assert(Not canonical.null_or_whitespace())
+                        Return canonical
+                    End If
                     s = s.parent
                 End While
                 Return [alias]
