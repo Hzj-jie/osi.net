@@ -90,6 +90,59 @@ Public NotInheritable Class rnd_ops_test
         assertion.equal(r1.Next(), r2.Next())
     End Sub
 
+    <test>
+    Private Shared Sub rnd_int64_and_uint64_extreme_ranges()
+        Dim seen_top_i64 As New System.Collections.Generic.HashSet(Of Int64)()
+        For i As Int32 = 0 To 999
+            Dim v As Int64 = rnd_int64(max_int64 - 10, max_int64)
+            assertion.more_or_equal(v, max_int64 - 10)
+            assertion.less(v, max_int64)
+            seen_top_i64.Add(v)
+        Next
+        assertion.more(seen_top_i64.Count, 1)
+
+        For i As Int32 = 0 To 99
+            assertion.equal(rnd_int64(max_int64, max_int64), max_int64)
+            assertion.equal(rnd_int64(min_int64, min_int64), min_int64)
+            assertion.equal(rnd_int64(min_int64, min_int64 + 1), min_int64)
+        Next
+
+        Dim saw_neg As Boolean = False
+        Dim saw_non_neg As Boolean = False
+        For i As Int32 = 0 To 999
+            Dim v As Int64 = rnd_int64(min_int64, max_int64)
+            assertion.more_or_equal(v, min_int64)
+            assertion.less(v, max_int64)
+            If v < 0 Then
+                saw_neg = True
+            Else
+                saw_non_neg = True
+            End If
+        Next
+        assertion.is_true(saw_neg)
+        assertion.is_true(saw_non_neg)
+
+        Dim seen_top_u64 As New System.Collections.Generic.HashSet(Of UInt64)()
+        For i As Int32 = 0 To 999
+            Dim v As UInt64 = rnd_uint64(max_uint64 - CULng(10), max_uint64)
+            assertion.more_or_equal(v, max_uint64 - CULng(10))
+            assertion.less(v, max_uint64)
+            seen_top_u64.Add(v)
+        Next
+        assertion.more(seen_top_u64.Count, 1)
+
+        For i As Int32 = 0 To 99
+            assertion.equal(rnd_uint64(max_uint64, max_uint64), max_uint64)
+            assertion.equal(rnd_uint64(uint64_0, uint64_0), uint64_0)
+            assertion.equal(rnd_uint64(uint64_0, uint64_1), uint64_0)
+        Next
+
+        For i As Int32 = 0 To 999
+            Dim v As UInt64 = rnd_uint64(uint64_0, max_uint64)
+            assertion.less(v, max_uint64)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

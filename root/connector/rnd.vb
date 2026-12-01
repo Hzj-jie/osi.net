@@ -219,7 +219,10 @@ Public Module _rnd
     End Function
 
     Public Function rnd_int64(ByVal min As Int64, ByVal max As Int64) As Int64
-        Return CLng(Math.Truncate(next_double() * (CDbl(max) - min)) + min)
+        assert(min <= max)
+        Const sign_bit As UInt64 = uint64_1 << 63
+        Return uint64_int64(rnd_uint64(int64_uint64(min) Xor sign_bit,
+                                       int64_uint64(max) Xor sign_bit) Xor sign_bit)
     End Function
 
     Public Function rnd_int64() As Int64
@@ -248,7 +251,16 @@ Public Module _rnd
     End Function
 
     Public Function rnd_uint64(ByVal min As UInt64, ByVal max As UInt64) As UInt64
-        Return CULng(Math.Truncate(next_double() * (CDbl(max) - min)) + min)
+        assert(min <= max)
+        If min = max Then
+            Return min
+        End If
+        Dim diff As UInt64 = max - min
+        Dim off As UInt64 = CULng(Math.Truncate(next_double() * CDbl(diff)))
+        If off >= diff Then
+            off = diff - uint64_1
+        End If
+        Return min + off
     End Function
 
     Public Function rnd_uint64() As UInt64
