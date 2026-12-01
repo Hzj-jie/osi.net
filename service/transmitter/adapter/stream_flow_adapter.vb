@@ -183,7 +183,7 @@ Public Class stream_flow_adapter
         End Sub
 
         Public Function indicate(ByRef pending As Boolean) As Boolean Implements sync_indicator.indicate
-            If s Is Nothing Then
+            If s Is Nothing OrElse Not s.CanRead() Then
                 Return False
             ElseIf ns Is Nothing Then
                 Return eva(pending, Not s.CanSeek() OrElse s.Length() > s.Position())

@@ -150,3 +150,110 @@ Public NotInheritable Class stream_injector_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class stream_flow_adapter_test
+    Private NotInheritable Class configurable_stream
+        Inherits Stream
+
+        Private ReadOnly can_read As Boolean
+        Private ReadOnly can_write As Boolean
+        Private ReadOnly can_seek As Boolean
+
+        Public Sub New(ByVal can_read As Boolean, ByVal can_write As Boolean, ByVal can_seek As Boolean)
+            Me.can_read = can_read
+            Me.can_write = can_write
+            Me.can_seek = can_seek
+        End Sub
+
+        Public Overrides ReadOnly Property CanRead() As Boolean
+            Get
+                Return can_read
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property CanSeek() As Boolean
+            Get
+                Return can_seek
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property CanWrite() As Boolean
+            Get
+                Return can_write
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property Length() As Int64
+            Get
+                Throw New NotSupportedException()
+            End Get
+        End Property
+
+        Public Overrides Property Position() As Int64
+            Get
+                Throw New NotSupportedException()
+            End Get
+            Set(ByVal value As Int64)
+                Throw New NotSupportedException()
+            End Set
+        End Property
+
+        Public Overrides Sub Flush()
+        End Sub
+
+        Public Overrides Function Read(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32) As Int32
+            Return 0
+        End Function
+
+        Public Overrides Function Seek(ByVal offset As Int64, ByVal origin As SeekOrigin) As Int64
+            Throw New NotSupportedException()
+        End Function
+
+        Public Overrides Sub SetLength(ByVal value As Int64)
+            Throw New NotSupportedException()
+        End Sub
+
+        Public Overrides Sub Write(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32)
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub stream_indicator_rejects_closed_and_write_only_streams()
+        Dim pending As Boolean = False
+
+        Dim null_ind As New stream_flow_adapter.stream_indicator(Nothing)
+        assertion.is_false(null_ind.indicate(pending))
+
+        Dim ms As New MemoryStream(New Byte() {1, 2, 3})
+        Dim ms_ind As New stream_flow_adapter.stream_indicator(ms)
+        assertion.is_true(ms_ind.indicate(pending))
+        assertion.is_true(pending)
+
+        ms.Position = 3
+        assertion.is_true(ms_ind.indicate(pending))
+        assertion.is_false(pending)
+
+        ms.Dispose()
+        pending = False
+        assertion.is_false(ms_ind.indicate(pending))
+        assertion.is_false(pending)
+
+        Using write_only As New configurable_stream(False, True, False)
+            Dim wo_ind As New stream_flow_adapter.stream_indicator(write_only)
+            pending = False
+            assertion.is_false(wo_ind.indicate(pending))
+            assertion.is_false(pending)
+        End Using
+
+        Using non_seekable_readable As New configurable_stream(True, False, False)
+            Dim ns_ind As New stream_flow_adapter.stream_indicator(non_seekable_readable)
+            pending = False
+            assertion.is_true(ns_ind.indicate(pending))
+            assertion.is_true(pending)
+        End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
