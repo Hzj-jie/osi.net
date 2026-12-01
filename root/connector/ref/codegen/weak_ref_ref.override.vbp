@@ -14,5 +14,6 @@
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Sub [set](ByVal i As T)
-        [set](ref.of(i))
+        Dim r As ref(Of T) = ref.of(i)
+        [set](If(r.empty(), CType(Nothing, ref(Of T)), r))
     End Sub

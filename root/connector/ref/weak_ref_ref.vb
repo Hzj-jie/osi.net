@@ -208,7 +208,8 @@ Public Class weak_ref_ref(Of T)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Sub [set](ByVal i As T)
-        [set](ref.of(i))
+        Dim r As ref(Of T) = ref.of(i)
+        [set](If(r.empty(), CType(Nothing, ref(Of T)), r))
     End Sub
 'finish weak_ref_ref.override.vbp --------
 
