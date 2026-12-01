@@ -213,20 +213,23 @@ Partial Public Class lp(Of MAX_TYPE As _int64, RESULT_T)
                                   (ByVal c As Func(Of T),
                                    ByVal inputs As vector(Of String),
                                    ByVal ParamArray [overrides]() As String) As T
-        If inputs Is Nothing OrElse
-           (Not isemptyarray([overrides]) AndAlso
-            Not inputs.emplace_back([overrides])) Then
-            'should not happen
+        If inputs Is Nothing Then
             Return Nothing
-        Else
-            assert(Not c Is Nothing)
-            Dim r As T = c()
-            assert(Not r Is Nothing)
-            If r.parse(inputs) Then
-                Return r
-            Else
+        End If
+        If Not isemptyarray([overrides]) Then
+            inputs = inputs.CloneT()
+            If Not inputs.emplace_back([overrides]) Then
+                'should not happen
                 Return Nothing
             End If
+        End If
+        assert(Not c Is Nothing)
+        Dim r As T = c()
+        assert(Not r Is Nothing)
+        If r.parse(inputs) Then
+            Return r
+        Else
+            Return Nothing
         End If
     End Function
 

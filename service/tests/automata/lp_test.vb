@@ -3,9 +3,11 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.service.automata
 
@@ -98,12 +100,44 @@ Partial Public Class lp_test
                True
     End Function
 
+    Private Shared Function ctor_does_not_mutate_inputs_case() As Boolean
+        Dim lines As vector(Of String) = Nothing
+        Using r As TextReader = New StreamReader(syntax_file_name)
+            lines = r.read_lines()
+        End Using
+        assertion.is_not_null(lines)
+        Dim expected As vector(Of String) = lines.CloneT()
+
+        Dim p1 As lp(Of vector(Of transition)) = lp(Of vector(Of transition)).ctor(lines, GetType(lp_test))
+        assertion.is_not_null(p1)
+        assertion.equal(lines.size(), expected.size())
+        assertion.equal(lines, expected)
+
+        Dim p2 As lp(Of vector(Of transition)) =
+            lp(Of vector(Of transition)).ctor(lines,
+                                              "method_type",
+                                              strcat(character.tab, GetType(lp_test).AssemblyQualifiedName()))
+        assertion.is_not_null(p2)
+        assertion.equal(lines.size(), expected.size())
+        assertion.equal(lines, expected)
+
+        Dim p3 As lp(Of vector(Of transition)) = lp(Of vector(Of transition)).ctor(lines, GetType(lp_test))
+        assertion.is_not_null(p3)
+        assertion.equal(lines.size(), expected.size())
+        assertion.equal(lines, expected)
+
+        Return case1(p1) AndAlso case2(p1) AndAlso
+               case1(p2) AndAlso case2(p2) AndAlso
+               case1(p3) AndAlso case2(p3)
+    End Function
+
     Public Overrides Function run() As Boolean
         If write_syntax_file() Then
             Dim p As lp(Of vector(Of transition)) = lp(Of vector(Of transition)).ctor(Of lp_test)(syntax_file_name)
             Return assertion.is_not_null(p) AndAlso
                    (case1(p) AndAlso
-                    case2(p))
+                    case2(p) AndAlso
+                    ctor_does_not_mutate_inputs_case())
         Else
             Return False
         End If
