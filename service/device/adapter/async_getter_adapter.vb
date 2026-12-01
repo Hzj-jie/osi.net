@@ -65,11 +65,11 @@ Public Class async_getter_adapter(Of T)
                                      As pair(Of async_getter(Of T), type_attribute)
         assert(Not i Is Nothing)
         assert(Not c Is Nothing)
-        Dim p As ref(Of IT) = Nothing
-        Dim ec As event_comb = Nothing
         Return pair.emplace_of(Of async_getter(Of T), type_attribute)(
-                   New async_thread_unsafe_lazier(Of T)(
+                   New async_thread_safe_lazier(Of T)(
                        Function(r As ref(Of T)) As event_comb
+                           Dim p As ref(Of IT) = Nothing
+                           Dim ec As event_comb = Nothing
                            Return New event_comb(Function() As Boolean
                                                      p = New ref(Of IT)()
                                                      ec = i.get(p)
