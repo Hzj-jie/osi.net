@@ -98,6 +98,38 @@ Public NotInheritable Class big_dec_test
                                                       End Sub)
     End Sub
 
+    <test>
+    Private Shared Sub parse_sign_and_whitespace()
+        Dim r As big_dec = Nothing
+        assertion.is_true(big_dec.parse(" -5", r))
+        assertion.equal(r.str(), "-5")
+        assertion.is_true(big_dec.parse(" +5 ", r))
+        assertion.equal(r.str(), "5")
+        assertion.is_true(big_dec.parse("-0", r))
+        assertion.equal(r.str(), "0")
+        assertion.is_true(r.is_zero())
+        assertion.is_true(big_dec.parse("-.5", r))
+        assertion.equal(r.str(), "-0.5")
+        assertion.is_true(big_dec.parse(" -0.25 ", r))
+        assertion.equal(r.str(), "-0.25")
+        assertion.is_true(big_dec.parse(" +.5 ", r))
+        assertion.equal(r.str(), "0.5")
+        assertion.is_true(big_dec.parse("", r))
+        assertion.is_true(r.is_zero())
+        assertion.is_true(big_dec.parse("   ", r))
+        assertion.is_true(r.is_zero())
+        assertion.is_true(big_dec.parse(Nothing, r))
+        assertion.is_true(r.is_zero())
+
+        Dim sentinel As New big_dec(42)
+        r = sentinel
+        For Each bad As String In {"-", "+", " - ", "-   ", "+   ", "- 5", "+ 5", "- .5", "+ .5"}
+            assertion.is_false(big_dec.parse(bad, r), bad)
+            assertion.reference_equal(r, sentinel, bad)
+            assertion.equal(r.str(), "42", bad)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

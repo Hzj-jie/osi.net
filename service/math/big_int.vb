@@ -516,15 +516,14 @@ Partial Public NotInheritable Class big_int
                                  ByRef r As big_int,
                                  Optional ByVal base As Byte = default_str_base) As Boolean
         Dim signal As Boolean = True
-        If Not s.null_or_empty() Then
-            If s(0) = negative_signal_mask Then
-                signal = False
+        If Not s.null_or_whitespace() Then
+            s = s.Trim()
+            If s(0) = negative_signal_mask OrElse s(0) = positive_signal_mask Then
+                signal = (s(0) = positive_signal_mask)
                 s = s.Substring(1)
-            ElseIf s(0) = positive_signal_mask Then
-                signal = True
-                s = s.Substring(1)
-            Else
-                assert(signal)
+                If s.null_or_empty() OrElse Char.IsWhiteSpace(s(0)) Then
+                    Return False
+                End If
             End If
         End If
         Dim d As big_uint = Nothing

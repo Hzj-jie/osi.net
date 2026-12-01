@@ -267,6 +267,33 @@ Public NotInheritable Class big_int_other_tests
         assert_valid_zero(neg5_b)
     End Sub
 
+    <test>
+    Private Shared Sub parse_sign_and_whitespace()
+        Dim r As big_int = Nothing
+        assertion.is_true(big_int.parse(" -5", r))
+        assertion.equal(r, New big_int(-5))
+        assertion.is_true(big_int.parse(" +5 ", r))
+        assertion.equal(r, New big_int(5))
+        assertion.is_true(big_int.parse("-0", r))
+        assert_valid_zero(r)
+        assertion.is_true(big_int.parse("+0", r))
+        assert_valid_zero(r)
+        assertion.is_true(big_int.parse("", r))
+        assert_valid_zero(r)
+        assertion.is_true(big_int.parse("   ", r))
+        assert_valid_zero(r)
+        assertion.is_true(big_int.parse(Nothing, r))
+        assert_valid_zero(r)
+
+        Dim sentinel As New big_int(42)
+        r = sentinel
+        For Each bad As String In {"-", "+", " - ", "-   ", "+   ", "- 5", "+ 5", " - 5 ", "--5", "+-5"}
+            assertion.is_false(big_int.parse(bad, r), bad)
+            assertion.reference_equal(r, sentinel, bad)
+            assertion.equal(r, New big_int(42), bad)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
