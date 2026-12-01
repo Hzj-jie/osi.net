@@ -123,10 +123,44 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function bounded_greedy_match_case() As Boolean
+            Dim r_letters As regex = Nothing
+            Dim r_xy As regex = Nothing
+            assertion.is_true(regex.create("[a,b,c,d,e,f]+", r_letters))
+            assertion.is_true(regex.create("[x,y]+", r_xy))
+            Dim rs As vector(Of regex) = vector.emplace_of(r_letters, r_xy)
+            For Each tc As match_choice In {match_choice.greedy, match_choice.first_defined}
+                Dim l As New lexer(rs, tc, match_choice.greedy)
+                Dim v As vector(Of typed_word) = Nothing
+                assertion.is_true(l.match("abcdef", CUInt(0), CUInt(3), v))
+                If assertion.is_not_null(v) AndAlso assertion.equal(v.size(), CUInt(1)) Then
+                    assertion.equal(v(0).str(), "abc")
+                    assertion.equal(v(0).type, CUInt(0))
+                End If
+
+                v = Nothing
+                assertion.is_true(l.match("00abcdef00", CUInt(2), CUInt(5), v))
+                If assertion.is_not_null(v) AndAlso assertion.equal(v.size(), CUInt(1)) Then
+                    assertion.equal(v(0).str(), "abc")
+                    assertion.equal(v(0).type, CUInt(0))
+                End If
+
+                v = Nothing
+                assertion.is_true(l.match("abxycd", CUInt(0), CUInt(5), v))
+                If assertion.is_not_null(v) AndAlso assertion.equal(v.size(), CUInt(3)) Then
+                    assertion.equal(v(0).str(), "ab")
+                    assertion.equal(v(1).str(), "xy")
+                    assertion.equal(v(2).str(), "c")
+                End If
+            Next
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             If Not empty_rlexer_case() OrElse
                Not zero_length_regex_case() OrElse
-               Not create_from_rule_file_case() Then
+               Not create_from_rule_file_case() OrElse
+               Not bounded_greedy_match_case() Then
                 Return False
             End If
             Dim r As New rule()

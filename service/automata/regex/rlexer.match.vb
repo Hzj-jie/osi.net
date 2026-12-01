@@ -32,12 +32,11 @@ Partial Public NotInheritable Class rlexer
                 assert(Not rs(k) Is Nothing)
                 If word_choice = match_choice.greedy Then
                     Dim new_pos As UInt32 = 0
-                    If rs(k).longest_match(i, j, new_pos) Then
-                        If new_pos > j AndAlso new_pos <= [end] Then
-                            matches.emplace_back(pair.emplace_of(k, new_pos))
-                            If new_pos = [end] Then
-                                Exit For
-                            End If
+                    If rs(k).longest_match(i, j, [end], new_pos) Then
+                        assert(new_pos > j AndAlso new_pos <= [end])
+                        matches.emplace_back(pair.emplace_of(k, new_pos))
+                        If new_pos = [end] Then
+                            Exit For
                         End If
                     End If
                 Else

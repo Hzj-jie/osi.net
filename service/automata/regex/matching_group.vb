@@ -81,4 +81,26 @@ Public Module _rlexer_matching_group
             Return False
         End If
     End Function
+    <Extension()> Public Function longest_match(ByVal g As rlexer.matching_group,
+                                                ByVal i As String,
+                                                ByVal pos As UInt32,
+                                                ByVal [end] As UInt32,
+                                                ByRef new_pos As UInt32) As Boolean
+        Dim v As vector(Of UInt32) = Nothing
+        If g.match(i, pos, v) AndAlso assert(Not v.null_or_empty()) Then
+            Dim found As Boolean = False
+            Dim best As UInt32 = pos
+            For j As UInt32 = 0 To v.size() - uint32_1
+                If v(j) > best AndAlso v(j) <= [end] Then
+                    best = v(j)
+                    found = True
+                End If
+            Next
+            If found Then
+                new_pos = best
+                Return True
+            End If
+        End If
+        Return False
+    End Function
 End Module
