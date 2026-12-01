@@ -124,6 +124,9 @@ Partial Public NotInheritable Class big_udec
             End If
             d = big_uint.one()
         Else
+            If Char.IsWhiteSpace(s(i + 1)) Then
+                Return False
+            End If
             Dim zero_count As UInt32 = strlen(s) - CUInt(i) - uint32_1
             assert(zero_count > 0)
             s = s.Remove(i, 1)
