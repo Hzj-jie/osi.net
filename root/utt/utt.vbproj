@@ -137,6 +137,7 @@
     <Compile Include="selfhealth\check_array_test.vb" />
     <Compile Include="selfhealth\commandline_specified_test.vb" />
     <Compile Include="selfhealth\commandline_specified_event_comb_test.vb" />
+    <Compile Include="selfhealth\count_event_comb_case_test.vb" />
     <Compile Include="selfhealth\exec_case_exe.vb" />
     <Compile Include="selfhealth\exec_case_test.vb" />
     <Compile Include="selfhealth\exec_failure_case_1.vb" />

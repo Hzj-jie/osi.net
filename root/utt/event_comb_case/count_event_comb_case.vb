@@ -55,8 +55,11 @@ Public MustInherit Class count_event_comb_case
         Return New event_comb(Function() As Boolean
                                   inc_run()
                                   ec = create_case()
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
+                                  If Not waitfor(ec) Then
+                                      inc_finish()
+                                      Return False
+                                  End If
+                                  Return goto_next()
                               End Function,
                               Function() As Boolean
                                   inc_finish()
