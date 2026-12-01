@@ -515,7 +515,9 @@ Namespace primitive
                 assert(Not imi Is Nothing)
                 Dim b1 As New big_uint(+p1(imi))
                 Dim b2 As New big_uint(+p2(imi))
-                p0(imi).set(b1.left_shift(b2).as_bytes())
+                Dim c As Boolean = False
+                p0(imi).set(b1.left_shift(b2, c).as_bytes())
+                imi.carry_over(c)
             End Sub
         End Class
 
@@ -526,7 +528,9 @@ Namespace primitive
                 assert(Not imi Is Nothing)
                 Dim b1 As New big_uint(+p1(imi))
                 Dim b2 As New big_uint(+p2(imi))
-                p0(imi).set(b1.right_shift(b2).as_bytes())
+                Dim c As Boolean = False
+                p0(imi).set(b1.right_shift(b2, c).as_bytes())
+                imi.carry_over(c)
             End Sub
         End Class
 

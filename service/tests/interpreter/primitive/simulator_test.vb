@@ -337,6 +337,51 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function shift_carry_over_case() As Boolean
+            Dim huge_lfs As New big_uint(1UL << 37)
+            Dim pow64 As New big_uint(max_uint64)
+            pow64.add(uint32_1)
+
+            Dim sim_lfs As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i1", Environment.NewLine,
+                                             "cpc abs2 a", huge_lfs.as_bytes().hex_str(), Environment.NewLine,
+                                             "lfs abs0 abs1 abs2", Environment.NewLine,
+                                             "cpco abs3", Environment.NewLine,
+                                             "cpc abs4 i3", Environment.NewLine,
+                                             "lfs abs5 abs1 abs4"),
+                                      sim_lfs))
+            assertion.is_true(sim_lfs.access_as_bool(data_ref.abs(3)))
+            assertion.equal(sim_lfs.access_as_uint32(data_ref.abs(0)), uint32_1)
+            assertion.is_false(sim_lfs.carry_over())
+            assertion.equal(sim_lfs.access_as_uint32(data_ref.abs(5)), CUInt(8))
+
+            Dim sim_rfs As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i16", Environment.NewLine,
+                                             "cpc abs2 a", pow64.as_bytes().hex_str(), Environment.NewLine,
+                                             "rfs abs0 abs1 abs2", Environment.NewLine,
+                                             "cpco abs3", Environment.NewLine,
+                                             "cpc abs4 i2", Environment.NewLine,
+                                             "rfs abs5 abs1 abs4"),
+                                      sim_rfs))
+            assertion.is_true(sim_rfs.access_as_bool(data_ref.abs(3)))
+            assertion.equal(sim_rfs.access_as_uint32(data_ref.abs(0)), CUInt(16))
+            assertion.is_false(sim_rfs.carry_over())
+            assertion.equal(sim_rfs.access_as_uint32(data_ref.abs(5)), CUInt(4))
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
@@ -349,7 +394,8 @@ Namespace primitive
                    int_overflow_case() AndAlso
                    cut_overflow_case() AndAlso
                    div_and_ext_by_zero_case() AndAlso
-                   fsub_carry_over_case()
+                   fsub_carry_over_case() AndAlso
+                   shift_carry_over_case()
         End Function
     End Class
 End Namespace
