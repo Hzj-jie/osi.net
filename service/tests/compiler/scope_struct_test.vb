@@ -83,6 +83,35 @@ Public NotInheritable Class scope_struct_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub name_with_namespace_compare_and_equals_handle_null_wrong_type_and_default()
+        Dim def_a As New bstyle.scope.name_with_namespace()
+        Dim def_b As New bstyle.scope.name_with_namespace()
+        assertion.equal(def_a.CompareTo(DirectCast(Nothing, Object)), 1)
+        assertion.equal(def_a.CompareTo(DirectCast("wrong", Object)), 1)
+        assertion.is_false(def_a.Equals(Nothing))
+        assertion.is_false(def_a.Equals("wrong"))
+        assertion.equal(def_a.CompareTo(def_b), 0)
+        assertion.equal(def_a.CompareTo(DirectCast(def_b, Object)), 0)
+        assertion.is_true(def_a.Equals(DirectCast(def_b, Object)))
+        assertion.is_true(def_a.EqualsT(def_b))
+
+        Dim a As bstyle.scope.name_with_namespace = bstyle.scope.name_with_namespace.of_global_namespace("alpha")
+        Dim a2 As bstyle.scope.name_with_namespace = bstyle.scope.name_with_namespace.of_global_namespace("alpha")
+        Dim b As bstyle.scope.name_with_namespace = bstyle.scope.name_with_namespace.of_global_namespace("beta")
+        assertion.equal(a.CompareTo(DirectCast(Nothing, Object)), 1)
+        assertion.equal(a.CompareTo(DirectCast("wrong", Object)), 1)
+        assertion.is_false(a.Equals(Nothing))
+        assertion.is_false(a.Equals("wrong"))
+        assertion.equal(a.CompareTo(a2), 0)
+        assertion.equal(a.CompareTo(DirectCast(a2, Object)), 0)
+        assertion.is_true(a.Equals(DirectCast(a2, Object)))
+        assertion.less(a.CompareTo(b), 0)
+        assertion.more(b.CompareTo(a), 0)
+        assertion.less(def_a.CompareTo(a), 0)
+        assertion.more(a.CompareTo(def_a), 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

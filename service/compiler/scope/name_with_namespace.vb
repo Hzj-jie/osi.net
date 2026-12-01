@@ -60,12 +60,24 @@ Partial Public NotInheritable Class name_with_namespace
         End Function
 
         Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-            Return CompareTo(direct_cast(Of name_with_namespace)(obj, False))
+            If obj Is Nothing Then
+                Return 1
+            End If
+            Dim other As name_with_namespace = Nothing
+            If direct_cast(obj, other) Then
+                Return CompareTo(other)
+            End If
+            Return 1
         End Function
 
         Public Function CompareTo(ByVal other As name_with_namespace) As Int32 _
                                  Implements IComparable(Of name_with_namespace).CompareTo
-            Return t.CompareTo(other.t)
+#If False Then
+            If other Is Nothing Then
+                Return 1
+            End If
+#End If
+            Return compare(t, other.t)
         End Function
 
         Public Function Clone() As Object Implements ICloneable.Clone
