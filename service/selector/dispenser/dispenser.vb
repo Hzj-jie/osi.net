@@ -85,26 +85,35 @@ Partial Public Class dispenser(Of DATA_T, ID_T)
                               Function() As Boolean
                                   If ec.end_result() Then
                                       If Not result.empty() Then
-                                          Dim accepted As Boolean = False
+                                          Dim accepted As accepter = Nothing
                                           If Not accepters.empty() Then
                                               accepters.foreach(
                                                   Sub(ByVal i As accepter)
                                                       assert(Not i Is Nothing)
                                                       If i.accept((+result).second) Then
-                                                          i.raise((+result).first, (+result).second)
-                                                          accepted = True
+                                                          accepted = i
                                                           break_lambda.at_here()
                                                       End If
                                                   End Sub)
                                           End If
-                                          If Not accepted Then
-                                              RaiseEvent unaccepted((+result).first, (+result).second)
-                                          End If
+                                          ec = sync_async(Sub()
+                                                              If accepted Is Nothing Then
+                                                                  RaiseEvent unaccepted((+result).first, (+result).second)
+                                                              Else
+                                                                  accepted.raise((+result).first, (+result).second)
+                                                              End If
+                                                          End Sub)
+                                          Return waitfor(ec) AndAlso
+                                                 goto_next()
                                       End If
                                       Return goto_end()
                                   Else
                                       Return False
                                   End If
+                              End Function,
+                              Function() As Boolean
+                                  Return ec.end_result() AndAlso
+                                         goto_end()
                               End Function)
     End Function
 End Class
