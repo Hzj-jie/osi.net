@@ -554,6 +554,52 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "11,22,33,44")
     End Sub
 
+    <test>
+    Private Shared Sub delegate_with_struct_params_ref_and_return()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "struct Inner { int a; };", character.newline,
+                                   "struct Outer { Inner inner; int b; };", character.newline,
+                                   "typedef Outer OuterAlias;", character.newline,
+                                   "delegate OuterAlias Transform(OuterAlias);", character.newline,
+                                   "delegate void Mutate(OuterAlias&);", character.newline,
+                                   "Outer flip(Outer x) {", character.newline,
+                                   "  Outer r;", character.newline,
+                                   "  r.inner.a = x.b;", character.newline,
+                                   "  r.b = x.inner.a;", character.newline,
+                                   "  return r;", character.newline,
+                                   "}", character.newline,
+                                   "void bump(Outer& x) {", character.newline,
+                                   "  x.inner.a = x.inner.a + 10;", character.newline,
+                                   "  x.b = x.b + 20;", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Outer o;", character.newline,
+                                   "  o.inner.a = 3;", character.newline,
+                                   "  o.b = 4;", character.newline,
+                                   "  Transform f;", character.newline,
+                                   "  f = flip;", character.newline,
+                                   "  Outer res;", character.newline,
+                                   "  res = f(o);", character.newline,
+                                   "  b2style::std_out(res.inner.a);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(res.b);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  Mutate m;", character.newline,
+                                   "  m = bump;", character.newline,
+                                   "  m(res);", character.newline,
+                                   "  b2style::std_out(res.inner.a);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(res.b);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "4,3,14,23")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

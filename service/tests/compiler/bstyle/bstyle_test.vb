@@ -506,6 +506,51 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "ABCD")
     End Sub
 
+    <test>
+    Private Sub delegate_with_struct_params_ref_and_return()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "struct Inner { int a; };", character.newline,
+                                   "struct Outer { Inner inner; int b; };", character.newline,
+                                   "typedef Outer OuterAlias;", character.newline,
+                                   "delegate OuterAlias Transform(OuterAlias);", character.newline,
+                                   "delegate void SwapFields(OuterAlias&);", character.newline,
+                                   "Outer flip(Outer x) {", character.newline,
+                                   "  Outer r;", character.newline,
+                                   "  r.inner.a = x.b;", character.newline,
+                                   "  r.b = x.inner.a;", character.newline,
+                                   "  return r;", character.newline,
+                                   "}", character.newline,
+                                   "void swap_fields(Outer& x) {", character.newline,
+                                   "  int t;", character.newline,
+                                   "  t = x.inner.a;", character.newline,
+                                   "  x.inner.a = x.b;", character.newline,
+                                   "  x.b = t;", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Outer o;", character.newline,
+                                   "  o.inner.a = 65;", character.newline,
+                                   "  o.b = 66;", character.newline,
+                                   "  Transform f;", character.newline,
+                                   "  f = flip;", character.newline,
+                                   "  Outer res;", character.newline,
+                                   "  res = f(o);", character.newline,
+                                   "  putchar(res.inner.a);", character.newline,
+                                   "  putchar(res.b);", character.newline,
+                                   "  SwapFields sf;", character.newline,
+                                   "  sf = swap_fields;", character.newline,
+                                   "  sf(res);", character.newline,
+                                   "  putchar(res.inner.a);", character.newline,
+                                   "  putchar(res.b);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "BAAB")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
