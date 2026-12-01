@@ -6,8 +6,10 @@ Option Strict On
 Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.configuration
 Imports envs = osi.root.envs
 Imports c = osi.service.configuration
@@ -176,4 +178,70 @@ Public NotInheritable Class configuration_test
                         False))
         Return True
     End Function
+End Class
+
+<test>
+Public NotInheritable Class variants_test
+    <test>
+    Private Shared Sub append_variants_rolls_back_on_failure()
+        Dim v As New vector(Of pair(Of String, String))()
+        assertion.is_true(v.append_variants("k1", "v1"))
+        assertion.equal(v.size(), uint32_1)
+
+        assertion.is_false(v.append_variants("k2", "v2", "k3", ""))
+        assertion.is_false(v.append_variants("k2", "v2", "k3", Nothing))
+        assertion.is_false(v.append_variants("k2", "v2", "", "v3"))
+        assertion.is_false(v.append_variants("k2", "v2", Nothing, "v3"))
+        assertion.is_false(v.append_variants("k2", "v2", "k3"))
+        assertion.equal(v.size(), uint32_1)
+        assertion.equal(v(0), pair.of("k1", "v1"))
+
+        assertion.is_true(v.append_variants("k2", "v2", "k3", "v3"))
+        assertion.equal(v.size(), CUInt(3))
+        assertion.equal(v(1), pair.of("k2", "v2"))
+        assertion.equal(v(2), pair.of("k3", "v3"))
+    End Sub
+
+    <test>
+    Private Shared Sub create_variants_preserves_output_on_failure()
+        Dim original As vector(Of pair(Of String, String)) = create_variants("keep", "val")
+        Dim r As vector(Of pair(Of String, String)) = original
+
+        assertion.is_false(create_variants(r))
+        assertion.reference_equal(r, original)
+        assertion.equal(r.size(), uint32_1)
+        assertion.equal(r(0), pair.of("keep", "val"))
+
+        assertion.is_false(create_variants(r, "a", "1", "b"))
+        assertion.reference_equal(r, original)
+
+        assertion.is_false(create_variants(r, "a", "1", "b", ""))
+        assertion.reference_equal(r, original)
+
+        assertion.is_false(create_variants(CType(Nothing, map(Of String, String)), r))
+        assertion.reference_equal(r, original)
+
+        Dim bad_val As New map(Of String, String)()
+        bad_val.emplace("a", "1")
+        bad_val.emplace("b", "")
+        assertion.is_false(bad_val.create_variants(r))
+        assertion.reference_equal(r, original)
+        assertion.equal(r.size(), uint32_1)
+        assertion.equal(r(0), pair.of("keep", "val"))
+
+        Dim bad_key As New map(Of String, String)()
+        bad_key.emplace("a", "1")
+        bad_key.emplace("", "2")
+        assertion.is_false(create_variants(r, bad_key))
+        assertion.reference_equal(r, original)
+
+        Dim good As New map(Of String, String)()
+        good.emplace("x", "10")
+        assertion.is_true(good.create_variants(r))
+        assertion.equal(r.size(), uint32_1)
+        assertion.equal(r(0), pair.of("x", "10"))
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

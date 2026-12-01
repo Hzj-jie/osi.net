@@ -11,8 +11,12 @@ Imports osi.root.formation
 Public Module _variants
     Public Function create_variants(ByRef r As vector(Of pair(Of String, String)),
                                     ByVal ParamArray kvs() As Object) As Boolean
-        r.renew()
-        Return append_variants(r, kvs)
+        Dim t As New vector(Of pair(Of String, String))()
+        If Not append_variants(t, kvs) Then
+            Return False
+        End If
+        r = t
+        Return True
     End Function
 
     Public Function create_variants(ByVal ParamArray kvs() As Object) As vector(Of pair(Of String, String))
@@ -25,17 +29,17 @@ Public Module _variants
                                                   ByRef r As vector(Of pair(Of String, String))) As Boolean
         If m Is Nothing Then
             Return False
-        Else
-            r.renew()
-            Dim i As map(Of String, String).iterator = m.begin()
-            While i <> m.end()
-                If Not append_variant(r, (+i).first, (+i).second) Then
-                    Return False
-                End If
-                i += 1
-            End While
-            Return True
         End If
+        Dim t As New vector(Of pair(Of String, String))()
+        Dim i As map(Of String, String).iterator = m.begin()
+        While i <> m.end()
+            If Not append_variant(t, (+i).first, (+i).second) Then
+                Return False
+            End If
+            i += 1
+        End While
+        r = t
+        Return True
     End Function
 
     'consistant with create_variants with paramarray
@@ -72,13 +76,14 @@ Public Module _variants
                                                   ByVal ParamArray kvs() As Object) As Boolean
         If r Is Nothing OrElse isemptyarray(kvs) OrElse (array_size(kvs) And uint32_1) = uint32_1 Then
             Return False
-        Else
-            For i As Int32 = 0 To array_size_i(kvs) - 1 Step 2
-                If Not append_variant(r, kvs(i), kvs(i + 1)) Then
-                    Return False
-                End If
-            Next
-            Return True
         End If
+        Dim saved_size As UInt32 = r.size()
+        For i As Int32 = 0 To array_size_i(kvs) - 1 Step 2
+            If Not append_variant(r, kvs(i), kvs(i + 1)) Then
+                r.resize(saved_size)
+                Return False
+            End If
+        Next
+        Return True
     End Function
 End Module
