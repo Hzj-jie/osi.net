@@ -128,7 +128,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                                                      map(Function(ByVal s As String) As String
                                                              Return "," + s
                                                          End Function).
-                                                     collect_by(stream(Of String).collectors.to_str()))
+                                                     collect_by(stream(Of String).collectors.to_str("")))
                 content.Append(");")
                 Return content.ToString()
             End Function

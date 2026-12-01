@@ -1299,6 +1299,57 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         Next
     End Sub
 
+    <test>
+    Private Sub inherited_class_methods_with_multiple_params()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "class Base {", character.newline,
+                                   "  int bias;", character.newline,
+                                   "  void add_into(int a, int& out_sum) {", character.newline,
+                                   "    out_sum = this.bias + a;", character.newline,
+                                   "  }", character.newline,
+                                   "  int sum3(int a, int b, int c) {", character.newline,
+                                   "    return this.bias + a + b + c;", character.newline,
+                                   "  }", character.newline,
+                                   "  overridable void scale_into(int a, int b, int& out_val) {", character.newline,
+                                   "    out_val = this.bias + a * b;", character.newline,
+                                   "  }", character.newline,
+                                   "  overridable int mix2(int a, int& b) {", character.newline,
+                                   "    b = b + a;", character.newline,
+                                   "    return this.bias + b;", character.newline,
+                                   "  }", character.newline,
+                                   "};", character.newline,
+                                   "class Derived : Base {", character.newline,
+                                   "  int extra;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Derived d;", character.newline,
+                                   "  d.bias = 10;", character.newline,
+                                   "  int s = 0;", character.newline,
+                                   "  d.add_into(5, s);", character.newline,
+                                   "  int total = d.sum3(1, 2, 3);", character.newline,
+                                   "  int v = 0;", character.newline,
+                                   "  d.scale_into(3, 4, v);", character.newline,
+                                   "  int r = 2;", character.newline,
+                                   "  int m = d.mix2(7, r);", character.newline,
+                                   "  b2style::std_out(s);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(total);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(v);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(m);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(r);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "15,16,22,19,9")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
