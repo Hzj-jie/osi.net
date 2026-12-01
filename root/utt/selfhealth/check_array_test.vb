@@ -63,6 +63,24 @@ Public NotInheritable Class check_array_test
         assertion.is_true(silent_check.array_not_equal(a, d))
     End Sub
 
+    <test>
+    Private Shared Sub near_match_rejects_nan_and_infinity_diffs()
+        assertion.is_true(silent_check.near_match(1.0, 1.0005))
+        assertion.is_true(silent_check.near_match(1.0, 1.05, 0.1))
+        assertion.near_match(1.0, 1.0005)
+
+        assertion.is_false(silent_check.near_match(1.0, 1.0, 0.0))
+        assertion.is_false(silent_check.near_match(1.0, 1.002))
+        assertion.is_false(silent_check.near_match(1.0, 1.0, -0.1))
+        assertion.is_false(silent_check.near_match(Double.NaN, 1.0))
+        assertion.is_false(silent_check.near_match(1.0, Double.NaN))
+        assertion.is_false(silent_check.near_match(Double.NaN, Double.NaN))
+        assertion.is_false(silent_check.near_match(1.0, 1.0, Double.NaN))
+        assertion.is_false(silent_check.near_match(Double.PositiveInfinity, Double.PositiveInfinity))
+        assertion.is_false(silent_check.near_match(Double.NegativeInfinity, Double.NegativeInfinity))
+        assertion.is_false(silent_check.near_match(Double.PositiveInfinity, Double.NegativeInfinity))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
