@@ -458,6 +458,57 @@ Public NotInheritable Class client_rr_behavior_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub client_request_discards_body_for_null_memory_stream_or_stream_result()
+        Dim port As UInt16 = rnd_port()
+        Dim url As String = strcat("http://127.0.0.1:", port, "/")
+        Dim handled As Int32 = 0
+        Using listener As New HttpListener()
+            listener.Prefixes.Add(url)
+            listener.Start()
+            Dim server_task As Tasks.Task = Tasks.Task.Run(
+                Sub()
+                    Dim raw() As Byte = Encoding.UTF8.GetBytes("discarded-body")
+                    For i As Int32 = 0 To 2
+                        Dim ctx As HttpListenerContext = listener.GetContext()
+                        Try
+                            Interlocked.Increment(handled)
+                            ctx.Response().StatusCode() = CInt(HttpStatusCode.OK)
+                            ctx.Response().Headers()("X-Reply") = "ok"
+                            ctx.Response().ContentLength64() = raw.Length()
+                            ctx.Response().OutputStream().Write(raw, 0, raw.Length())
+                        Finally
+                            ctx.Response().Close()
+                        End Try
+                    Next
+                End Sub)
+            Try
+                assertion.is_true(async_sync(client.request(url, DirectCast(Nothing, client.memory_stream_response))))
+
+                Dim sr As New client.stream_response(Nothing)
+                assertion.is_true(async_sync(client.request(url,
+                                                            osi.service.http.constants.request_method.GET,
+                                                            Nothing,
+                                                            Nothing,
+                                                            uint64_0,
+                                                            sr)))
+                assertion.equal(sr.status(), HttpStatusCode.OK)
+                assertion.equal(sr.headers()("X-Reply"), "ok")
+
+                assertion.is_true(async_sync(client.request(url,
+                                                            osi.service.http.constants.request_method.GET,
+                                                            Nothing,
+                                                            Nothing,
+                                                            uint64_0,
+                                                            DirectCast(Nothing, client.stream_response))))
+                server_task.GetAwaiter().GetResult()
+                assertion.equal(handled, 3)
+            Finally
+                listener.Stop()
+            End Try
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -51,7 +51,7 @@ Partial Public NotInheritable Class client
         Dim ec As event_comb = Nothing
         Dim r As stream_response = Nothing
         Return New event_comb(Function() As Boolean
-                                  r = New stream_response(If(result Is Nothing, Nothing, result.ms))
+                                  r = If(result Is Nothing, Nothing, New stream_response(result.ms))
                                   ec = request(url,
                                                request_method,
                                                request_headers,

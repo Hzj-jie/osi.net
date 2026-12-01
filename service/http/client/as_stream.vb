@@ -55,7 +55,7 @@ Partial Public NotInheritable Class client
                                       'the request has been sent to the server,
                                       'which is also valueable in some scenario.
                                       'so all the request methods are in this kind of design.
-                                      If response Is Nothing Then
+                                      If response Is Nothing OrElse response.result Is Nothing Then
                                           r.close()
                                           Return goto_end()
                                       Else
