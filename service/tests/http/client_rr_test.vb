@@ -584,6 +584,112 @@ Public NotInheritable Class client_rr_behavior_test
         End Using
     End Sub
 
+    Private NotInheritable Class tracking_stream
+        Inherits MemoryStream
+
+        Public closed As Boolean
+
+        Public Sub New(ByVal data() As Byte)
+            MyBase.New(data)
+        End Sub
+
+        Protected Overrides Sub Dispose(ByVal disposing As Boolean)
+            closed = True
+            MyBase.Dispose(disposing)
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub read_from_stream_counted_validates_null_and_closes_on_zero_count()
+        Dim target As New Object()
+        Dim set_len_called As Boolean = False
+        Dim last_len As Int64 = -1
+        Dim fetch_called As Boolean = False
+        Dim set_len As Action(Of Object, Int64) = Sub(o As Object, l As Int64)
+                                                      set_len_called = True
+                                                      last_len = l
+                                                  End Sub
+        Dim fetch As Func(Of Object, ref(Of Stream), event_comb) = Function(o As Object, r As ref(Of Stream)) As event_comb
+                                                                       fetch_called = True
+                                                                       Return event_comb.failed()
+                                                                   End Function
+
+        assertion.is_false(async_sync(read_from_stream(DirectCast(Nothing, Stream),
+                                                       target,
+                                                       uint64_0,
+                                                       CUInt(64),
+                                                       uint32_0,
+                                                       uint32_0,
+                                                       set_len,
+                                                       fetch,
+                                                       True)))
+        assertion.is_false(async_sync(read_from_stream(DirectCast(Nothing, Stream),
+                                                       target,
+                                                       CULng(4),
+                                                       CUInt(64),
+                                                       uint32_0,
+                                                       uint32_0,
+                                                       set_len,
+                                                       fetch,
+                                                       True)))
+        assertion.is_false(set_len_called)
+        assertion.is_false(fetch_called)
+
+        Dim s_close As New tracking_stream(New Byte() {1, 2, 3})
+        assertion.is_true(async_sync(read_from_stream(s_close,
+                                                      target,
+                                                      uint64_0,
+                                                      CUInt(64),
+                                                      uint32_0,
+                                                      uint32_0,
+                                                      set_len,
+                                                      fetch,
+                                                      True)))
+        assertion.is_true(set_len_called)
+        assertion.equal(last_len, int64_0)
+        assertion.is_false(fetch_called)
+        assertion.is_true(s_close.closed)
+
+        set_len_called = False
+        last_len = -1
+        Dim s_keep As New tracking_stream(New Byte() {1, 2, 3})
+        Try
+            assertion.is_true(async_sync(read_from_stream(s_keep,
+                                                          target,
+                                                          uint64_0,
+                                                          CUInt(64),
+                                                          uint32_0,
+                                                          uint32_0,
+                                                          set_len,
+                                                          fetch,
+                                                          False)))
+            assertion.is_true(set_len_called)
+            assertion.equal(last_len, int64_0)
+            assertion.is_false(fetch_called)
+            assertion.is_false(s_keep.closed)
+        Finally
+            s_keep.Dispose()
+        End Try
+
+        set_len_called = False
+        Dim s_null_target As New tracking_stream(New Byte() {1, 2, 3})
+        Try
+            assertion.is_false(async_sync(read_from_stream(s_null_target,
+                                                           DirectCast(Nothing, Object),
+                                                           uint64_0,
+                                                           CUInt(64),
+                                                           uint32_0,
+                                                           uint32_0,
+                                                           set_len,
+                                                           fetch,
+                                                           True)))
+            assertion.is_false(set_len_called)
+            assertion.is_false(s_null_target.closed)
+        Finally
+            s_null_target.Dispose()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

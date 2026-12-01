@@ -307,6 +307,23 @@ Public Module _rr
                                            ByVal set_content_length As Action(Of T, Int64),
                                            ByVal fetch_stream As Func(Of T, ref(Of Stream), event_comb),
                                            ByVal close_input_stream As Boolean) As event_comb
+        If i Is Nothing Then
+            Return event_comb.failed()
+        End If
+        If count = 0 Then
+            Return New event_comb(Function() As Boolean
+                                      If o Is Nothing Then
+                                          Return False
+                                      End If
+                                      assert(Not set_content_length Is Nothing)
+                                      assert(Not fetch_stream Is Nothing)
+                                      set_content_length(o, int64_0)
+                                      If close_input_stream Then
+                                          i.Close()
+                                      End If
+                                      Return goto_end()
+                                  End Function)
+        End If
         Return send(o,
                     count,
                     set_content_length,
