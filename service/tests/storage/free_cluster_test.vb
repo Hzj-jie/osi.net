@@ -361,4 +361,36 @@ Public NotInheritable Class cluster_data_test
         assertion.is_true((+c1).has_prev_id())
         assertion.equal((+c1).prev_id(), (+h).id())
     End Sub
+
+    <test>
+    Private Shared Sub ctor_rounds_length_using_integer_division_and_allows_direct_append()
+        Dim cases()() As UInt64 = {
+            New UInt64() {1UL, 464UL},
+            New UInt64() {464UL, 464UL},
+            New UInt64() {465UL, 976UL},
+            New UInt64() {975UL, 976UL},
+            New UInt64() {976UL, 976UL},
+            New UInt64() {5585UL, 6096UL}
+        }
+        For i As Int32 = 0 To cases.Length() - 1
+            Dim vd As virtdisk = virtdisk.memory_virtdisk()
+            Dim c As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd, i + 1, cases(i)(0), c)), cases(i)(0))
+            If assertion.is_not_null(+c) Then
+                assertion.equal((+c).data_length(), cases(i)(1), cases(i)(0))
+                assertion.equal((+c).total_length() Mod 512UL, uint64_0, cases(i)(0))
+            End If
+        Next
+
+        Dim vd_big As virtdisk = virtdisk.memory_virtdisk()
+        Dim c_big As New ref(Of cluster)()
+        assertion.is_true(async_sync(cluster.ctor(vd_big, 1, 5585UL, c_big)))
+        If assertion.is_not_null(+c_big) Then
+            Dim payload() As Byte = next_bytes(CUInt(5585))
+            assertion.is_true(async_sync((+c_big).append(payload)))
+            Dim read_back As New ref(Of Byte())()
+            assertion.is_true(async_sync((+c_big).read(read_back)))
+            assertion.array_equal(+read_back, payload)
+        End If
+    End Sub
 End Class

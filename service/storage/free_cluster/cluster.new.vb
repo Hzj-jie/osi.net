@@ -50,7 +50,7 @@ Partial Public Class cluster
                                           length = MIN_CLUSTER_LENGTH
                                       ElseIf ((length - MIN_CLUSTER_LENGTH) Mod DISK_CLUSTER_SIZE) <> 0 Then
                                           length = MIN_CLUSTER_LENGTH +
-                                                   ((((length - MIN_CLUSTER_LENGTH) Mod DISK_CLUSTER_SIZE) + uint32_1) *
+                                                   ((((length - MIN_CLUSTER_LENGTH) \ DISK_CLUSTER_SIZE) + uint64_1) *
                                                     DISK_CLUSTER_SIZE)
                                       End If
                                       assert(((length + STRUCTURE_SIZE) Mod DISK_CLUSTER_SIZE) = 0)
