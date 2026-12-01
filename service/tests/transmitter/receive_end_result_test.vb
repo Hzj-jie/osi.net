@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.utt
@@ -102,6 +103,47 @@ Public NotInheritable Class receive_end_result_test
         Dim int_out As New ref(Of Int32)(7)
         assertion.is_false(async_sync(empty_int_stub.receive(int_out)))
         assertion.equal(+int_out, 7)
+    End Sub
+
+    <test>
+    Private Shared Sub block_piece_dev_adapter_roundtrips_blank_and_empty_piece_over_flow_block_adapter()
+        Dim a As New mock_block()
+        Dim b As mock_block = a.the_other_end()
+        Dim sender As piece_dev = block_piece_dev_adapter.[New](New flow_block_adapter(New block_flow_adapter(a)))
+        Dim receiver As piece_dev = block_piece_dev_adapter.[New](New flow_block_adapter(New block_flow_adapter(b)))
+
+        assertion.is_true(async_sync(sender.send(piece.blank)))
+        Dim p1 As New ref(Of piece)()
+        assertion.is_true(async_sync(receiver.receive(p1)))
+        If assertion.is_not_null(+p1) Then
+            assertion.is_true((+p1).empty())
+        End If
+
+        assertion.is_true(async_sync(sender.send(New piece(New Byte() {}))))
+        Dim p2 As New ref(Of piece)()
+        assertion.is_true(async_sync(receiver.receive(p2)))
+        If assertion.is_not_null(+p2) Then
+            assertion.is_true((+p2).empty())
+        End If
+
+        assertion.is_true(async_sync(sender.send(New piece(New Byte() {1, 2, 3}))))
+        Dim p3 As New ref(Of piece)()
+        assertion.is_true(async_sync(receiver.receive(p3)))
+        If assertion.is_not_null(+p3) Then
+            assertion.array_equal((+p3).export(), New Byte() {1, 2, 3})
+        End If
+
+        Dim ok_stub As piece_dev = block_piece_dev_adapter.[New](New stub_block(Nothing, True))
+        Dim p4 As New ref(Of piece)()
+        assertion.is_true(async_sync(ok_stub.receive(p4)))
+        If assertion.is_not_null(+p4) Then
+            assertion.is_true((+p4).empty())
+        End If
+
+        Dim fail_stub As piece_dev = block_piece_dev_adapter.[New](New stub_block(Nothing, False))
+        Dim p5 As New ref(Of piece)()
+        assertion.is_false(async_sync(fail_stub.receive(p5)))
+        assertion.is_null(+p5)
     End Sub
 
     <test>
