@@ -3,9 +3,14 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports osi.root.connector
+Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.storage
 
 Public NotInheritable Class file_index_test
@@ -29,5 +34,166 @@ Public NotInheritable Class file_index_specified_test
 
     Public Sub New()
         MyBase.New(New file_index_test(New short_key_istrkeyvt_case2()))
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class file_index_seek_test
+    Private NotInheritable Class controllable_index_kv
+        Implements ikeyvalue
+
+        Private ReadOnly inner As ikeyvalue = adapter.ikeyvalue2_ikeyvalue(adapter.isynckeyvalue2_ikeyvalue2(New memory2()))
+        Public fail_ts_read As Boolean
+        Public fail_fn_read As Boolean
+        Public hide_fn_read As Boolean
+        Public empty_fn_read As Boolean
+
+        Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
+            Return inner.append(key, value, result)
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.capacity
+            Return inner.capacity(result)
+        End Function
+
+        Public Function delete(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.delete
+            Return inner.delete(key, result)
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.empty
+            Return inner.empty(result)
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.full
+            Return inner.full(result)
+        End Function
+
+        Public Function heartbeat() As event_comb Implements ikeyvalue.heartbeat
+            Return inner.heartbeat()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.keycount
+            Return inner.keycount(result)
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvalue.list
+            Return inner.list(result)
+        End Function
+
+        Public Function modify(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.modify
+            Return inner.modify(key, value, result)
+        End Function
+
+        Public Function read(ByVal key() As Byte, ByVal result As ref(Of Byte())) As event_comb Implements ikeyvalue.read
+            If Not isemptyarray(key) Then
+                If key(0) = byte_0 AndAlso fail_ts_read Then
+                    Return event_comb.failed()
+                End If
+                If key(0) = byte_1 Then
+                    If fail_fn_read Then
+                        Return event_comb.failed()
+                    End If
+                    If hide_fn_read Then
+                        Return sync_async(Sub()
+                                              eva(result, DirectCast(Nothing, Byte()))
+                                          End Sub)
+                    End If
+                    If empty_fn_read Then
+                        Return sync_async(Sub()
+                                              eva(result, default_array(Of Byte).empty)
+                                          End Sub)
+                    End If
+                End If
+            End If
+            Return inner.read(key, result)
+        End Function
+
+        Public Function retire() As event_comb Implements ikeyvalue.retire
+            Return inner.retire()
+        End Function
+
+        Public Function seek(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.seek
+            Return inner.seek(key, result)
+        End Function
+
+        Public Function sizeof(ByVal key() As Byte, ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.sizeof
+            Return inner.sizeof(key, result)
+        End Function
+
+        Public Function [stop]() As event_comb Implements ikeyvalue.stop
+            Return inner.stop()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.valuesize
+            Return inner.valuesize(result)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub seek_propagates_index_io_failures_and_rejects_missing_or_empty_fn_key()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("file_index_seek_test_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Using defer.to(Sub()
+                           If Directory.Exists(dir) Then
+                               Directory.Delete(dir, True)
+                           End If
+                       End Sub)
+            Dim mock As New controllable_index_kv()
+            Dim fi As New file_index(mock, dir)
+            Dim kv As istrkeyvt = adapt(fi)
+            Dim key() As Byte = str_bytes("k")
+            Dim a As New ref(Of file_index.atom)()
+            Dim found As New ref(Of Boolean)()
+
+            ' Missing key succeeds with found=False and atom=Nothing.
+            assertion.is_true(async_sync(fi.seek(key, a, found)))
+            assertion.is_false(+found)
+            assertion.is_null(+a)
+
+            ' ts_key read I/O failure propagates as seek failure.
+            mock.fail_ts_read = True
+            assertion.is_false(async_sync(fi.seek(key, a, found)))
+            assertion.is_false(async_sync(kv.seek("k", found)))
+            mock.fail_ts_read = False
+
+            ' Write valid entry and verify seek finds it.
+            Dim ok As New ref(Of Boolean)()
+            assertion.is_true(async_sync(kv.modify("k", {1, 2, 3}, 123L, ok)))
+            assertion.is_true(+ok)
+            assertion.is_true(async_sync(fi.seek(key, a, found)))
+            assertion.is_true(+found)
+            assertion.is_not_null(+a)
+
+            ' fn_key read I/O failure propagates as seek failure.
+            mock.fail_fn_read = True
+            assertion.is_false(async_sync(fi.seek(key, a, found)))
+            assertion.is_false(async_sync(kv.seek("k", found)))
+            mock.fail_fn_read = False
+
+            ' Missing fn_key (index read succeeds with Nothing) is treated as not found.
+            mock.hide_fn_read = True
+            a.set(Nothing)
+            found.set(True)
+            assertion.is_true(async_sync(fi.seek(key, a, found)))
+            assertion.is_false(+found)
+            assertion.is_null(+a)
+            assertion.is_false(async_sync(file_index.atom.ctor(fi, key, a)))
+            mock.hide_fn_read = False
+
+            ' Empty fn_key (index read succeeds with empty bytes) is treated as not found.
+            mock.empty_fn_read = True
+            a.set(Nothing)
+            found.set(True)
+            assertion.is_true(async_sync(fi.seek(key, a, found)))
+            assertion.is_false(+found)
+            assertion.is_null(+a)
+            assertion.is_false(async_sync(file_index.atom.ctor(fi, key, a)))
+            mock.empty_fn_read = False
+
+            assertion.is_true(async_sync(kv.stop()))
+        End Using
+    End Sub
+
+    Private Sub New()
     End Sub
 End Class

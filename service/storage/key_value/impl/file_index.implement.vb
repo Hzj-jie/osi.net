@@ -125,16 +125,7 @@ Partial Public Class file_index
     Public Function seek(ByVal key() As Byte,
                          ByVal r As ref(Of atom),
                          ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of atom).seek
-        Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = atom.ctor(Me, key, r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return eva(result, ec.end_result()) AndAlso
-                                         goto_end()
-                              End Function)
+        Return atom.ctor(Me, key, r, result)
     End Function
 
     Public Function sizeof_existing(ByVal key As atom,

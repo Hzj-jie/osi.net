@@ -152,7 +152,8 @@ Public NotInheritable Class file_index
 
         Public Shared Function ctor(ByVal fi As file_index,
                                     ByVal key() As Byte,
-                                    ByVal o As ref(Of atom)) As event_comb
+                                    ByVal o As ref(Of atom),
+                                    ByVal found As ref(Of Boolean)) As event_comb
             assert(Not fi Is Nothing)
             Dim ec As event_comb = Nothing
             Dim b As ref(Of Byte()) = Nothing
@@ -168,25 +169,51 @@ Public NotInheritable Class file_index
                                              goto_next()
                                   End Function,
                                   Function() As Boolean
-                                      If ec.end_result() AndAlso
-                                         to_timestamp(+b, ts) Then
-                                          b.clear()
-                                          fn_key = filename_key(key)
-                                          ec = fi.index.read(fn_key, b)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      Else
+                                      If Not ec.end_result() Then
                                           Return False
                                       End If
+                                      If Not to_timestamp(+b, ts) Then
+                                          Return eva(o, DirectCast(Nothing, atom)) AndAlso
+                                                 eva(found, False) AndAlso
+                                                 goto_end()
+                                      End If
+                                      b.clear()
+                                      fn_key = filename_key(key)
+                                      ec = fi.index.read(fn_key, b)
+                                      Return waitfor(ec) AndAlso
+                                             goto_next()
                                   End Function,
                                   Function() As Boolean
-                                      If ec.end_result() Then
-                                          fn = bytes_str(+b)
-                                          Return eva(o, New atom(fi, fn, ts_key, fn_key, ts)) AndAlso
-                                                 goto_end()
-                                      Else
+                                      If Not ec.end_result() Then
                                           Return False
                                       End If
+                                      fn = bytes_str(+b)
+                                      If fn.null_or_empty() Then
+                                          Return eva(o, DirectCast(Nothing, atom)) AndAlso
+                                                 eva(found, False) AndAlso
+                                                 goto_end()
+                                      End If
+                                      Return eva(o, New atom(fi, fn, ts_key, fn_key, ts)) AndAlso
+                                             eva(found, True) AndAlso
+                                             goto_end()
+                                  End Function)
+        End Function
+
+        Public Shared Function ctor(ByVal fi As file_index,
+                                    ByVal key() As Byte,
+                                    ByVal o As ref(Of atom)) As event_comb
+            Dim ec As event_comb = Nothing
+            Dim found As ref(Of Boolean) = Nothing
+            Return New event_comb(Function() As Boolean
+                                      found = New ref(Of Boolean)()
+                                      ec = ctor(fi, key, o, found)
+                                      Return waitfor(ec) AndAlso
+                                             goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      Return ec.end_result() AndAlso
+                                             (+found) AndAlso
+                                             goto_end()
                                   End Function)
         End Function
     End Class
