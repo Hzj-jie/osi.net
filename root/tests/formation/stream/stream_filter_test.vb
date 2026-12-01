@@ -143,6 +143,46 @@ Public NotInheritable Class stream_filter_test
         assertion.equal(calls, 4)
     End Sub
 
+    <test>
+    Private Shared Sub intersect_handles_duplicates_disjoint_and_empty()
+        assertion.array_equal(streams.of(1, 2, 3, 2, 4).
+                                      intersect(streams.of(2, 2, 4, 4, 5, 5)).
+                                      to_array(),
+                              {2, 2, 4})
+        assertion.array_equal(streams.of(1, 1, 2).
+                                      intersect(streams.of(3, 3, 4)).
+                                      to_array(),
+                              New Int32() {})
+        assertion.array_equal(streams.of(1, 1, 2).
+                                      intersect(streams.of(New Int32() {})).
+                                      to_array(),
+                              New Int32() {})
+        assertion.array_equal(streams.of(New Int32() {}).
+                                      intersect(streams.of(2, 2, 3, 3)).
+                                      to_array(),
+                              New Int32() {})
+    End Sub
+
+    <test>
+    Private Shared Sub except_handles_duplicates_disjoint_and_empty()
+        assertion.array_equal(streams.of(1, 2, 3, 2, 4).
+                                      except(streams.of(2, 2, 4, 4, 5, 5)).
+                                      to_array(),
+                              {1, 3})
+        assertion.array_equal(streams.of(1, 1, 2).
+                                      except(streams.of(3, 3, 4)).
+                                      to_array(),
+                              {1, 1, 2})
+        assertion.array_equal(streams.of(1, 1, 2).
+                                      except(streams.of(New Int32() {})).
+                                      to_array(),
+                              {1, 1, 2})
+        assertion.array_equal(streams.of(New Int32() {}).
+                                      except(streams.of(2, 2, 3, 3)).
+                                      to_array(),
+                              New Int32() {})
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

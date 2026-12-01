@@ -163,7 +163,7 @@ Partial Public Class stream(Of T)
 
     Public Function intersect(ByVal other As stream(Of T)) As stream(Of T)
         assert(Not other Is Nothing)
-        Dim s As unordered_set(Of T) = other.collect_to(Of unordered_set(Of T))()
+        Dim s As unordered_set(Of T) = other.collect_by(collectors.unique())
         Return filter(Function(ByVal x As T) As Boolean
                           Return s.find(x) <> s.end()
                       End Function)
@@ -171,7 +171,7 @@ Partial Public Class stream(Of T)
 
     Public Function except(ByVal other As stream(Of T)) As stream(Of T)
         assert(Not other Is Nothing)
-        Dim s As unordered_set(Of T) = other.collect_to(Of unordered_set(Of T))()
+        Dim s As unordered_set(Of T) = other.collect_by(collectors.unique())
         Return filter(Function(ByVal x As T) As Boolean
                           Return s.find(x) = s.end()
                       End Function)
