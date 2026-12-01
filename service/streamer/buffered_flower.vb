@@ -78,7 +78,7 @@ Public Class buffered_flower(Of T)
         Me.output_flower = create_output_flower(pipe_dev,
                                                 output,
                                                 sense_timeout_ms,
-                                                broken_pipe,
+                                                New ref(Of singleentry)(),
                                                 idle_timoeut_ms,
                                                 treat_no_flow_as_failure)
     End Sub
@@ -195,17 +195,35 @@ Public Class buffered_flower(Of T)
     End Sub
 
     Public Overrides Function [stop]() As Boolean
-        Dim r1 As Boolean = input_flower.stop()
-        Dim r2 As Boolean = output_flower.stop()
-        Return r1 OrElse r2
+        Return input_flower.stop()
     End Function
 
     Protected Overrides Function flow() As event_comb
         Dim ec1 As event_comb = Nothing
         Dim ec2 As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  ec1 = (+input_flower)
-                                  ec2 = (+output_flower)
+                                  Dim in_ec As event_comb = Nothing
+                                  ec1 = New event_comb(Function() As Boolean
+                                                           in_ec = (+input_flower)
+                                                           Return waitfor(in_ec) AndAlso
+                                                                  goto_next()
+                                                       End Function,
+                                                       Function() As Boolean
+                                                           output_flower.stop()
+                                                           Return in_ec.end_result() AndAlso
+                                                                  goto_end()
+                                                       End Function)
+                                  Dim out_ec As event_comb = Nothing
+                                  ec2 = New event_comb(Function() As Boolean
+                                                           out_ec = (+output_flower)
+                                                           Return waitfor(out_ec) AndAlso
+                                                                  goto_next()
+                                                       End Function,
+                                                       Function() As Boolean
+                                                           input_flower.stop()
+                                                           Return out_ec.end_result() AndAlso
+                                                                  goto_end()
+                                                       End Function)
                                   Return waitfor(ec1, ec2) AndAlso
                                          goto_next()
                               End Function,
