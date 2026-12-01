@@ -307,7 +307,12 @@ Public NotInheritable Class piece
         End If
         Dim b() As Byte = Nothing
         Dim offset As UInt32 = 0
-        ms.get_buffer(b, offset)
+        Dim len As UInt32 = 0
+        ms.get_buffer(b, offset, len)
+        assert(len >= offset)
+        If count > len - offset Then
+            Return False
+        End If
         Return create(b, offset, count, o)
     End Function
 

@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
@@ -93,6 +94,37 @@ Public NotInheritable Class piece_test
         assertion.is_true(p.consume(dst, CUInt(1), CUInt(2), o, consumed))
         assertion.equal(consumed, CUInt(2))
         assertion.array_equal(dst, {0, 1, 2})
+    End Sub
+
+    <test>
+    Private Shared Sub create_from_memory_stream_respects_length_not_capacity()
+        Dim p As piece = Nothing
+        assertion.is_false(piece.create(DirectCast(Nothing, MemoryStream), uint32_0, p))
+
+        Using ms As New MemoryStream(64)
+            ms.Write(New Byte() {10, 20, 30, 40}, 0, 4)
+
+            ms.Position = 0
+            assertion.is_false(piece.create(ms, CUInt(5), p))
+            assertion.is_true(piece.create(ms, CUInt(4), p))
+            assertion.array_equal(p.export(), New Byte() {10, 20, 30, 40})
+            assertion.is_true(piece.create(ms, CUInt(2), p))
+            assertion.array_equal(p.export(), New Byte() {10, 20})
+            assertion.is_true(piece.create(ms, uint32_0, p))
+            assertion.is_true(p.empty())
+
+            ms.Position = 2
+            assertion.is_false(piece.create(ms, CUInt(3), p))
+            assertion.is_true(piece.create(ms, CUInt(2), p))
+            assertion.array_equal(p.export(), New Byte() {30, 40})
+            assertion.is_true(piece.create(ms, uint32_0, p))
+            assertion.is_true(p.empty())
+
+            ms.Position = 4
+            assertion.is_false(piece.create(ms, uint32_1, p))
+            assertion.is_true(piece.create(ms, uint32_0, p))
+            assertion.is_true(p.empty())
+        End Using
     End Sub
 
     Private Sub New()
