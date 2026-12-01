@@ -100,3 +100,106 @@ Public NotInheritable Class monitorlock_behavior_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class type_lock_test
+    Private NotInheritable Class class_lock
+        Implements slimlock.islimlock
+
+        Private l As monitorlock
+
+        Public Sub wait() Implements slimlock.islimlock.wait
+            l.wait()
+        End Sub
+
+        Public Sub release() Implements slimlock.islimlock.release
+            l.release()
+        End Sub
+
+        Public Function can_cross_thread() As Boolean Implements slimlock.islimlock.can_cross_thread
+            Return l.can_cross_thread()
+        End Function
+
+        Public Function can_thread_owned() As Boolean Implements slimlock.islimlock.can_thread_owned
+            Return l.can_thread_owned()
+        End Function
+    End Class
+
+    Private NotInheritable Class class_tag
+    End Class
+
+    Private NotInheritable Class ref_tag
+    End Class
+
+    Private NotInheritable Class val_tag
+    End Class
+
+    <attributes.test>
+    Private Shared Sub reference_and_value_type_locks_work_under_contention()
+        Dim cls_sample As New class_lock()
+        assertion.equal(type_lock(Of class_lock, class_tag).can_cross_thread(), cls_sample.can_cross_thread())
+        assertion.equal(type_lock(Of class_lock, class_tag).can_thread_owned(), cls_sample.can_thread_owned())
+
+        Dim ref_sample As New monitorlock()
+        assertion.equal(type_lock(Of monitorlock, ref_tag).can_cross_thread(), ref_sample.can_cross_thread())
+        assertion.equal(type_lock(Of monitorlock, ref_tag).can_thread_owned(), ref_sample.can_thread_owned())
+
+        Dim val_sample As slimlock.monitorlock
+        assertion.equal(type_lock(Of slimlock.monitorlock, val_tag).can_cross_thread(), val_sample.can_cross_thread())
+        assertion.equal(type_lock(Of slimlock.monitorlock, val_tag).can_thread_owned(), val_sample.can_thread_owned())
+
+        Dim cls_count As Int32 = 0
+        Dim cls_threads(3) As Thread
+        For i As Int32 = 0 To cls_threads.Length - 1
+            cls_threads(i) = New Thread(Sub()
+                                            For j As Int32 = 1 To 5000
+                                                type_lock(Of class_lock, class_tag).wait()
+                                                cls_count += 1
+                                                type_lock(Of class_lock, class_tag).release()
+                                            Next
+                                        End Sub)
+            cls_threads(i).Start()
+        Next
+        For i As Int32 = 0 To cls_threads.Length - 1
+            cls_threads(i).Join()
+        Next
+        assertion.equal(cls_count, 20000)
+
+        Dim ref_count As Int32 = 0
+        Dim ref_threads(3) As Thread
+        For i As Int32 = 0 To ref_threads.Length - 1
+            ref_threads(i) = New Thread(Sub()
+                                            For j As Int32 = 1 To 5000
+                                                type_lock(Of monitorlock, ref_tag).wait()
+                                                ref_count += 1
+                                                type_lock(Of monitorlock, ref_tag).release()
+                                            Next
+                                        End Sub)
+            ref_threads(i).Start()
+        Next
+        For i As Int32 = 0 To ref_threads.Length - 1
+            ref_threads(i).Join()
+        Next
+        assertion.equal(ref_count, 20000)
+
+        Dim val_count As Int32 = 0
+        Dim val_threads(3) As Thread
+        For i As Int32 = 0 To val_threads.Length - 1
+            val_threads(i) = New Thread(Sub()
+                                            For j As Int32 = 1 To 5000
+                                                type_lock(Of slimlock.monitorlock, val_tag).wait()
+                                                val_count += 1
+                                                type_lock(Of slimlock.monitorlock, val_tag).release()
+                                            Next
+                                        End Sub)
+            val_threads(i).Start()
+        Next
+        For i As Int32 = 0 To val_threads.Length - 1
+            val_threads(i).Join()
+        Next
+        assertion.equal(val_count, 20000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
 Imports osi.root.lock.slimlock
 
 Public Structure type_lock(Of T As islimlock, TYPE)
@@ -28,7 +29,7 @@ End Structure
 Public Structure raw_type_lock(Of T As islimlock, TYPE)
     Implements islimlock
 
-    Private Shared l As T
+    Private Shared l As T = If(type_info(Of T).is_valuetype, CType(Nothing, T), alloc(Of T)())
 
     Public Sub release() Implements islimlock.release
         l.release()
