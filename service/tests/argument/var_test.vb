@@ -170,6 +170,27 @@ Public Class var_test
         assertion.is_true(v2.other_values().empty())
     End Sub
 
+    <test>
+    Private Shared Sub switcher_takes_precedence_regardless_of_order()
+        For Each cmd As String In {"--foo=bar ~foo", "~foo --foo=bar", "--foo=bar ~foo --foo=baz"}
+            Dim v As New var(cmd)
+            assertion.is_true(v.switch("foo"), cmd)
+            assertion.is_null(v("foo"), cmd)
+            Dim s As String = "stale"
+            assertion.is_true(v.value("foo", s), cmd)
+            assertion.is_null(s, cmd)
+        Next
+
+        For Each cmd As String In {"--a=bar -a", "-a --a=bar", "--a=bar -a --a=baz"}
+            Dim v As New var(cmd)
+            assertion.is_true(v.switch("a"), cmd)
+            assertion.is_null(v("a"), cmd)
+            Dim s As String = "stale"
+            assertion.is_true(v.value("a", s), cmd)
+            assertion.is_null(s, cmd)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

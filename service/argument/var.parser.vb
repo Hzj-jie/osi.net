@@ -16,14 +16,10 @@ Partial Public NotInheritable Class var
         Dim b As String = Nothing
         If c.is_switcher(s, a) Then
             For j As Int32 = 0 To strlen_i(a) - 1
-                If raw.find(a(j)) = raw.end() Then
-                    raw.insert(a(j), Nothing)
-                End If
+                raw(a(j)) = Nothing
             Next
         ElseIf c.is_full_switcher(s, a) Then
-            If raw.find(a) = raw.end() Then
-                raw.insert(a, Nothing)
-            End If
+            raw(a) = Nothing
         ElseIf c.is_arg(s, a, b) Then
             'priority of switcher is higher than normal value
             If Not raw(a) Is Nothing Then
