@@ -351,7 +351,8 @@ Public NotInheritable Class memory_stream
                                  ByVal count As Int32,
                                  ByVal enc As Text.Encoding,
                                  ByRef o As MemoryStream) As Boolean
-        If offset < 0 OrElse
+        If i Is Nothing OrElse
+           offset < 0 OrElse
            count < 0 OrElse
            offset > strlen_i(i) OrElse
            count > strlen_i(i) - offset Then
@@ -440,7 +441,7 @@ Public NotInheritable Class memory_stream
             o = wrap(New FileStream(i, FileMode.Create, FileAccess.Write))
             Return True
         Catch ex As Exception
-            raise_error(error_type.warning, "failed to write to ", o, ", ex ", ex)
+            raise_error(error_type.warning, "failed to write to ", i, ", ex ", ex)
         End Try
         Return False
     End Function
