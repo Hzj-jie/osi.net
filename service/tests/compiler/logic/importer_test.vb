@@ -29,11 +29,17 @@ Namespace logic
 
         <test>
         Private Shared Function import_empty() As Boolean
-            Dim e As executor = Nothing
-            assertion.is_false(New importer().import("", e))
-            assertion.is_null(e)
-            assertion.is_false(New importer().import(Nothing, e))
-            assertion.is_null(e)
+            For Each s As String In {Nothing,
+                                     "",
+                                     "   ",
+                                     vbTab & vbCrLf,
+                                     "## comment",
+                                     "## comment" & vbLf & "   ",
+                                     "## comment" & vbCrLf & "   "}
+                Dim e As executor = Nothing
+                assertion.is_false(New importer().import(s, e))
+                assertion.is_null(e)
+            Next
             Return True
         End Function
 
