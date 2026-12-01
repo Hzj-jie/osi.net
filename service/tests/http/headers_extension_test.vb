@@ -123,6 +123,48 @@ Public NotInheritable Class headers_extension_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub parse_charset_and_encoding_handles_rfc_content_type_variants()
+        Dim cs As String = Nothing
+        Dim enc As Encoding = Nothing
+
+        Dim valid() As System.Tuple(Of String, String, String) = {
+            System.Tuple.Create("text/html; charset=utf-8", "utf-8", "utf-8"),
+            System.Tuple.Create("text/html; CHARSET=UTF-8", "UTF-8", "utf-8"),
+            System.Tuple.Create("text/html; charset=utf-8; boundary=foo", "utf-8", "utf-8"),
+            System.Tuple.Create("text/html; boundary=foo; charset=iso-8859-1; q=1", "iso-8859-1", "iso-8859-1"),
+            System.Tuple.Create("text/html; charset=""utf-8""", "utf-8", "utf-8"),
+            System.Tuple.Create("text/html; charset = ""utf-8"" ; boundary=bar", "utf-8", "utf-8"),
+            System.Tuple.Create("text/html; charset = utf-8", "utf-8", "utf-8")
+        }
+        For Each item As System.Tuple(Of String, String, String) In valid
+            cs = Nothing
+            enc = Nothing
+            assertion.is_true(item.Item1.parse_charset(cs), item.Item1)
+            assertion.equal(cs, item.Item2, item.Item1)
+            assertion.is_true(item.Item1.parse_encoding(enc), item.Item1)
+            If assertion.is_not_null(enc, item.Item1) Then
+                assertion.is_true(strsame(enc.WebName(), item.Item3, False), item.Item1)
+            End If
+        Next
+
+        Dim invalid() As String = {
+            Nothing,
+            "",
+            "text/html",
+            "text/html; charset=",
+            "text/html; charset=""""",
+            "text/html; charset=   ; boundary=foo",
+            "text/html; xcharset=utf-8"
+        }
+        For Each s As String In invalid
+            cs = "stale"
+            enc = Nothing
+            assertion.is_false(s.parse_charset(cs), If(s, "<null>"))
+            assertion.is_false(s.parse_encoding(enc), If(s, "<null>"))
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
