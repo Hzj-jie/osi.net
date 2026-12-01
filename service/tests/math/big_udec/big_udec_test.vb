@@ -150,6 +150,36 @@ Public NotInheritable Class big_udec_test
         assertion.is_true(dbz)
     End Sub
 
+    <test>
+    Private Shared Sub replace_by_decimal_exact_and_large_values()
+        assertion.equal(New big_udec(0D), big_udec.zero())
+        assertion.equal(New big_udec(0.00D), big_udec.zero())
+
+        Dim tenth As New big_udec(0.1D)
+        assertion.equal(tenth, big_udec.fraction(1, 10))
+        assertion.equal(tenth, big_udec.parse("0.1"))
+        assertion.equal(tenth.str(), "0.1")
+
+        Dim large_frac As New big_udec(1000000000000000000.1D)
+        assertion.equal(large_frac, big_udec.parse("1000000000000000000.1"))
+        assertion.equal(large_frac.str(), "1000000000000000000.1")
+
+        Dim max_d As New big_udec(Decimal.MaxValue)
+        assertion.equal(max_d, big_udec.parse(Decimal.MaxValue.ToString()))
+        assertion.equal(max_d.str(), Decimal.MaxValue.ToString())
+
+        Dim tiny As New big_udec(0.0000000000000000000000000001D)
+        assertion.equal(tiny, big_udec.parse("0.0000000000000000000000000001"))
+
+        Dim target As big_udec = big_udec.fraction(7, 3)
+        target.replace_by(0D)
+        assertion.is_true(target.is_zero())
+        target.replace_by(0.1D)
+        assertion.equal(target, big_udec.fraction(1, 10))
+        target.replace_by(Decimal.MaxValue)
+        assertion.equal(target, big_udec.parse(Decimal.MaxValue.ToString()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

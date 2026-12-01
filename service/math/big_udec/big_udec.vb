@@ -37,11 +37,6 @@ Partial Public NotInheritable Class big_udec
         replace_by(d)
     End Sub
 
-    Public Sub New(ByVal d As Decimal, ByVal max_shift As UInt32)
-        Me.New()
-        replace_by(d, max_shift)
-    End Sub
-
     Public Sub New(ByVal d As Decimal)
         Me.New()
         replace_by(d)
@@ -89,19 +84,23 @@ Partial Public NotInheritable Class big_udec
         replace_by(CDbl(d))
     End Sub
 
-    Public Sub replace_by(ByVal v As Decimal, ByVal max_shift As UInt32)
-        assert(v >= 0)
-        d.set_one()
-        While v.is_not_integral() AndAlso max_shift > 0
-            d.left_shift(uint32_1)
-            v *= 2
-            max_shift -= uint32_1
-        End While
-        assert(n.replace_by(v))
-    End Sub
-
     Public Sub replace_by(ByVal v As Decimal)
-        replace_by(v, constants.replace_by_dec_max_shift)
+        assert(v >= 0)
+        If v = 0D Then
+            set_zero()
+            Return
+        End If
+        Dim bits() As Int32 = Decimal.GetBits(v)
+        assert(array_size(bits) = 4)
+        assert(n.replace_by_little_endian({int32_uint32(bits(0)), int32_uint32(bits(1)), int32_uint32(bits(2))}))
+        Dim scale As UInt32 = CUInt((bits(3) >> 16) And &HFF)
+        If scale = 0 Then
+            d.set_one()
+        Else
+            d.replace_by(10UI)
+            d.power(New big_uint(scale))
+        End If
+        fast_reduce_fraction(n, d)
     End Sub
 
     Public Function replace_by(ByVal n As big_uint, ByVal d As big_uint) As Boolean
