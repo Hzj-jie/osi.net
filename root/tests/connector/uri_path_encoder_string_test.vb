@@ -73,12 +73,30 @@ Public Class uri_path_encoder_string_test
         Return True
     End Function
 
+    Private Shared Function surrogate_pair_round_trip() As Boolean
+        Dim grin As String = Char.ConvertFromUtf32(&H1F600)
+        Dim rocket As String = Char.ConvertFromUtf32(&H1F680)
+        Dim s As String = strcat("a/", grin, "/b", rocket, "c")
+
+        Dim enc As String = uri.path_encoder.encode(s)
+        assertion.is_true(enc.Contains("%F0%9F%98%80"))
+        assertion.is_true(enc.Contains("%F0%9F%9A%80"))
+        assertion.equal(uri.path_encoder.decode(enc), s)
+
+        Dim strict_utf8 As New Text.UTF8Encoding(False, True)
+        Dim enc_strict As String = uri.path_encoder.encode(s, strict_utf8)
+        assertion.equal(enc_strict, enc)
+        assertion.equal(uri.path_encoder.decode(enc_strict, strict_utf8), s)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_function() AndAlso
                invalid_hex() AndAlso
                invalid_encoding() AndAlso
                not_ended() AndAlso
                all_hex() AndAlso
-               special_cases()
+               special_cases() AndAlso
+               surrogate_pair_round_trip()
     End Function
 End Class

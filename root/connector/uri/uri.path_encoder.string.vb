@@ -26,12 +26,18 @@ Namespace uri
                 If e Is Nothing Then
                     e = default_encoding
                 End If
-                For i As Int32 = 0 To strlen_i(s) - 1
-                    If s(i).unreserved() Then
-                        o.Write(s(i))
+                Dim chars() As Char = s.ToCharArray()
+                For i As Int32 = 0 To array_size_i(chars) - 1
+                    If chars(i).unreserved() Then
+                        o.Write(chars(i))
                     Else
                         Dim bs() As Byte = Nothing
-                        bs = e.GetBytes(s(i))
+                        If Char.IsSurrogatePair(s, i) Then
+                            bs = e.GetBytes(chars, i, 2)
+                            i += 1
+                        Else
+                            bs = e.GetBytes(chars, i, 1)
+                        End If
                         assert(Not isemptyarray(bs))
                         For j As Int32 = 0 To array_size_i(bs) - 1
                             o.Write(constants.uri.escape)
