@@ -52,6 +52,10 @@ Partial Public NotInheritable Class logic
                 assert(defs.emplace(name, anchor).second())
             End Sub
 
+            Public Sub undefine(ByVal name As String)
+                defs.erase(name)
+            End Sub
+
             Public Function find_decl(ByVal type As String, ByRef o As anchor_ref) As Boolean
                 Return decls.find(type, o)
             End Function

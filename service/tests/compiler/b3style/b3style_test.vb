@@ -397,6 +397,36 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "11,22")
     End Sub
 
+    <test>
+    Private Shared Sub undefine_and_redeclare_delegate_and_shadowing_local()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "delegate void func();", character.newline,
+                                   "void f1() { b2style::std_out(""A""); }", character.newline,
+                                   "void f2() { b2style::std_out(""B""); }", character.newline,
+                                   "void main() {", character.newline,
+                                   "  func d;", character.newline,
+                                   "  d = f1;", character.newline,
+                                   "  d();", character.newline,
+                                   "  undefine(d);", character.newline,
+                                   "  func d;", character.newline,
+                                   "  d = f2;", character.newline,
+                                   "  d();", character.newline,
+                                   "  {", character.newline,
+                                   "    int d = 7;", character.newline,
+                                   "    b2style::std_out(d);", character.newline,
+                                   "    undefine(d);", character.newline,
+                                   "  }", character.newline,
+                                   "  d();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "AB7B")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

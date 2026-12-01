@@ -378,6 +378,37 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "AB")
     End Sub
 
+    <test>
+    Private Sub undefine_and_redeclare_delegate_and_shadowing_local()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "delegate void func();", character.newline,
+                                   "void f1() { putchar(65); }", character.newline,
+                                   "void f2() { putchar(66); }", character.newline,
+                                   "void main() {", character.newline,
+                                   "  func d;", character.newline,
+                                   "  d = f1;", character.newline,
+                                   "  d();", character.newline,
+                                   "  undefine(d);", character.newline,
+                                   "  func d;", character.newline,
+                                   "  d = f2;", character.newline,
+                                   "  d();", character.newline,
+                                   "  {", character.newline,
+                                   "    int d;", character.newline,
+                                   "    d = 67;", character.newline,
+                                   "    putchar(d);", character.newline,
+                                   "    undefine(d);", character.newline,
+                                   "  }", character.newline,
+                                   "  d();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABCB")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

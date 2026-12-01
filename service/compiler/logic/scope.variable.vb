@@ -126,6 +126,7 @@ Partial Public NotInheritable Class logic
                 Dim s As scope = Me.s
                 While Not s Is Nothing
                     If s.v.undefine(name) Then
+                        s.ar.undefine(name)
                         Return True
                     End If
                     s = s.parent
