@@ -74,6 +74,45 @@ Namespace onebound
             assertion.more(selector.exponential(filtered_some, 0).affinity("c", "d"), 0)
         End Sub
 
+        <test>
+        Private Shared Sub add_and_combo_load_return_false_on_duplicate_keys()
+            Dim m1 As model = New trainer().accumulate("a", "b", 1).dump()
+            Dim m2 As model = New trainer().accumulate("c", "d", 2).dump()
+            Dim m_dup As model = New trainer().accumulate("a", "x", 3).dump()
+
+            assertion.is_true(m1.add(m2))
+            assertion.equal(m1.affinity("a", "b"), 1)
+            assertion.equal(m1.affinity("c", "d"), 2)
+            assertion.is_false(m1.add(m_dup))
+
+            Dim f1 As String = Path.Combine(Path.GetTempPath(), strcat("osi_onebound_m1_", guid_str(), ".bin"))
+            Dim f2 As String = Path.Combine(Path.GetTempPath(), strcat("osi_onebound_m2_", guid_str(), ".bin"))
+            Dim f_dup As String = Path.Combine(Path.GetTempPath(), strcat("osi_onebound_mdup_", guid_str(), ".bin"))
+            Try
+                assertion.is_true(New trainer().accumulate("a", "b", 1).dump().dump(f1))
+                assertion.is_true(m2.dump(f2))
+                assertion.is_true(m_dup.dump(f_dup))
+
+                Dim combined As model = Nothing
+                assertion.is_true(model.combo_load(combined, f1, f2))
+                assertion.equal(combined.affinity("a", "b"), 1)
+                assertion.equal(combined.affinity("c", "d"), 2)
+
+                Dim dup_combined As model = Nothing
+                assertion.is_false(model.combo_load(dup_combined, f1, f_dup))
+            Finally
+                If File.Exists(f1) Then
+                    File.Delete(f1)
+                End If
+                If File.Exists(f2) Then
+                    File.Delete(f2)
+                End If
+                If File.Exists(f_dup) Then
+                    File.Delete(f_dup)
+                End If
+            End Try
+        End Sub
+
         <command_line_specified>
         <test>
         Private Shared Sub combo_load()

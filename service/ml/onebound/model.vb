@@ -131,18 +131,16 @@ Partial Public NotInheritable Class onebound(Of K)
 
         Public Function add(ByVal other As model) As Boolean
             assert(Not other Is Nothing)
-            Try
-                other.m.
-                      stream().
-                      foreach(Sub(ByVal p As first_const_pair(Of K, unordered_map(Of K, Double)))
-                                  If Not m.emplace(p).second Then
-                                      break_lambda.at_here()
-                                  End If
-                              End Sub)
-                Return True
-            Catch ex As break_lambda
-                Return False
-            End Try
+            Dim ok As Boolean = True
+            other.m.
+                  stream().
+                  foreach(Sub(ByVal p As first_const_pair(Of K, unordered_map(Of K, Double)))
+                              If Not m.emplace(p).second Then
+                                  ok = False
+                                  break_lambda.at_here()
+                              End If
+                          End Sub)
+            Return ok
         End Function
 
         Public Overloads Function Equals(ByVal other As model) As Boolean Implements IEquatable(Of model).Equals
