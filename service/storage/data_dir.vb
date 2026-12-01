@@ -20,9 +20,10 @@ Public Class data_dir
             Return
         End Try
         assert(Not base_dir.null_or_empty())
-        If base_dir.EndsWith(Path.DirectorySeparatorChar) Then
+        Dim root As String = Path.GetPathRoot(base_dir)
+        While strlen(base_dir) > strlen(root) AndAlso base_dir.EndsWith(Path.DirectorySeparatorChar)
             base_dir = strleft(base_dir, strlen(base_dir) - strlen(Path.DirectorySeparatorChar))
-        End If
+        End While
         assert(Not create_directory(True) OrElse valid())
     End Sub
 
@@ -77,6 +78,10 @@ Public Class data_dir
     End Function
 
     Public Function relative_path(ByVal full_file_or_path As String) As String
-        Return strmid(full_file_or_path, strlen(base_dir) + strlen(Path.DirectorySeparatorChar))
+        Dim offset As UInt32 = strlen(base_dir)
+        If base_dir.null_or_empty() OrElse Not base_dir.EndsWith(Path.DirectorySeparatorChar) Then
+            offset += strlen(Path.DirectorySeparatorChar)
+        End If
+        Return strmid(full_file_or_path, offset)
     End Function
 End Class
