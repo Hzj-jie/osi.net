@@ -105,7 +105,7 @@ Public Module _compare
                                     ByRef o As _do_val_val_ref(Of T, T2, Int32, Boolean)) As Boolean
             ' Nullable<T> implements IComparable<T> in runtime.
             If type_info(Of T).is_nullable AndAlso
-               type_info(Of T, type_info_operators.is, T2).v Then
+               type_info(Of T, type_info_operators.equal, T2).v Then
                 o = always_succeed(AddressOf this_to_object)
                 Return True
             End If
@@ -260,7 +260,10 @@ Public Module _compare
     Private Function runtime_this_compare(Of T)(ByVal this As Object, ByVal that As T, ByRef o As Int32) As Boolean
         assert(Not this Is Nothing)
         assert(Not that Is Nothing)
-        Return type_comparer.compare(this.GetType(), GetType(T), this, that, o) OrElse
+        Dim t2 As Type = that.GetType()
+        Return type_comparer.compare(this.GetType(), t2, this, that, o) OrElse
+               (Not Object.ReferenceEquals(t2, GetType(T)) AndAlso
+                type_comparer.compare(this.GetType(), GetType(T), this, that, o)) OrElse
                runtime_this_to_t2(this, that, o) OrElse
                runtime_this_to_object(this, that, o)
     End Function
@@ -269,7 +272,10 @@ Public Module _compare
     Private Function runtime_that_compare(Of T)(ByVal this As T, ByVal that As Object, ByRef o As Int32) As Boolean
         assert(Not this Is Nothing)
         assert(Not that Is Nothing)
-        Return type_comparer.compare(GetType(T), that.GetType(), this, that, o) OrElse
+        Dim t1 As Type = this.GetType()
+        Return type_comparer.compare(t1, that.GetType(), this, that, o) OrElse
+               (Not Object.ReferenceEquals(t1, GetType(T)) AndAlso
+                type_comparer.compare(GetType(T), that.GetType(), this, that, o)) OrElse
                runtime_that_to_t(this, that, o) OrElse
                runtime_that_to_object(this, that, o)
     End Function

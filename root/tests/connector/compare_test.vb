@@ -431,3 +431,29 @@ Public NotInheritable Class comparer_registration_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class nullable_object_compare_test
+    <attributes.test>
+    Private Shared Sub nullable_vs_object_uses_type_comparer()
+        Dim n100 As Int32? = 100
+        Dim n200 As Int32? = 200
+        Dim nnull As Int32? = Nothing
+        assertion.equal(compare(n100, CObj(100L)), 0)
+        assertion.less(compare(n100, CObj(200L)), 0)
+        assertion.more(compare(n200, CObj(100L)), 0)
+        assertion.equal(compare(CObj(100L), n100), 0)
+        assertion.equal(compare(Of Object, Int32?)(CObj(100L), n100), 0)
+        assertion.more(compare(Of Object, Int32?)(CObj(200L), n100), 0)
+        assertion.equal(compare(n100, CObj(100)), 0)
+        assertion.equal(compare(n100, n100), 0)
+        assertion.less(compare(n100, n200), 0)
+        assertion.less(compare(nnull, CObj(100L)), 0)
+        assertion.more(compare(CObj(100L), nnull), 0)
+        assertion.more(compare(Of Object, Int32?)(CObj(100L), nnull), 0)
+        assertion.equal(compare(nnull, CType(Nothing, Object)), 0)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
