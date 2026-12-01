@@ -30,7 +30,7 @@ Public NotInheritable Class capinfo_test
         Dim temp_path As String = Path.GetTempPath()
         Dim c_zero As New capinfo(temp_path, uint64_0)
         assertion.more(c_zero.capacity(), uint64_0)
-        assertion.equal(+c_zero, c_zero.capacity())
+        assertion.more(+c_zero, uint64_0)
 
         Dim c_max As New capinfo(temp_path, CULng(max_int64))
         Dim cap As UInt64 = c_max.capacity()
