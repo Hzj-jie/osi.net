@@ -413,6 +413,60 @@ Public NotInheritable Class headers_extension_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub proxy_preserves_backend_status_code_and_body()
+        Dim backend_port As UInt16 = rnd_port()
+        Dim proxy_port As UInt16 = rnd_port()
+        Dim backend_url As String = strcat("http://127.0.0.1:", backend_port, "/")
+        Using backend As New HttpListener(),
+              front As New HttpListener()
+            backend.Prefixes.Add(backend_url)
+            front.Prefixes.Add(strcat("http://127.0.0.1:", proxy_port, "/"))
+            backend.Start()
+            front.Start()
+
+            Dim cases() As System.Tuple(Of Int32, String, String) = {
+                System.Tuple.Create(CInt(HttpStatusCode.Created), "Created", "created-body"),
+                System.Tuple.Create(CInt(HttpStatusCode.NotFound), "Not Found", "missing-body"),
+                System.Tuple.Create(CInt(HttpStatusCode.InternalServerError), "Internal Server Error", "error-body")
+            }
+            For Each item As System.Tuple(Of Int32, String, String) In cases
+                Dim code As Int32 = item.Item1
+                Dim desc As String = item.Item2
+                Dim body As String = item.Item3
+                Dim backend_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                    Sub()
+                        Dim bctx As HttpListenerContext = backend.GetContext()
+                        Try
+                            Dim resp() As Byte = Encoding.UTF8.GetBytes(body)
+                            bctx.Response().StatusCode() = code
+                            bctx.Response().StatusDescription() = desc
+                            bctx.Response().ContentLength64() = resp.Length()
+                            bctx.Response().OutputStream().Write(resp, 0, resp.Length())
+                        Finally
+                            bctx.Response().Close()
+                        End Try
+                    End Sub)
+                Dim front_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                    Sub()
+                        Dim fctx As HttpListenerContext = front.GetContext()
+                        assertion.is_true(async_sync(proxy(fctx, backend_url)))
+                    End Sub)
+                Dim resp_text As String = send_raw_http(proxy_port,
+                                                        "GET / HTTP/1.1" & vbCrLf &
+                                                        "Host: 127.0.0.1" & vbCrLf &
+                                                        "Connection: close" & vbCrLf & vbCrLf)
+                assertion.is_true(resp_text.StartsWith(strcat("HTTP/1.1 ", code, " ", desc)), resp_text)
+                assertion.is_true(resp_text.Contains(body), resp_text)
+                front_task.GetAwaiter().GetResult()
+                backend_task.GetAwaiter().GetResult()
+            Next
+
+            front.Stop()
+            backend.Stop()
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

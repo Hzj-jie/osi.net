@@ -75,6 +75,10 @@ Public Module _proxy
                             If ec.end_result() AndAlso
                                Not (+r) Is Nothing AndAlso
                                (+r).copy_headers_to(o) Then
+                                o.Response().StatusCode() = CInt((+r).StatusCode())
+                                If Not (+r).StatusDescription().null_or_empty() Then
+                                    o.Response().StatusDescription() = (+r).StatusDescription()
+                                End If
                                 ec = (+r).read_response_body(o.Response().OutputStream(),
                                                              comm,
                                                              comm)
