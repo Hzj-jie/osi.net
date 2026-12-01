@@ -50,19 +50,13 @@ Partial Public NotInheritable Class logic
 
         ' Forward parameters to scope_wrapper.
         Private Function define_parameters(ByVal anchor As scope.anchor,
+                                           ByVal vars() As variable,
                                            ByVal o As vector(Of String)) As Boolean
             assert(Not anchor Is Nothing)
+            assert(Not vars Is Nothing)
             assert(Not o Is Nothing)
-            If array_size(parameters) <> anchor.parameters.size() Then
-                errors.mismatch_callee_parameters(anchor.name, parameters)
-                Return False
-            End If
-            Dim vars(parameters.Length() - 1) As variable
-            For i As Int32 = 0 To parameters.Length() - 1
-                If Not variable.of(parameters(i), o, vars(i)) Then
-                    Return False
-                End If
-            Next
+            assert(array_size(parameters) = anchor.parameters.size())
+            assert(array_size(vars) = array_size(parameters))
             For i As Int32 = 0 To parameters.Length() - 1
                 Dim parameter_place_holder As String = parameter_place_holder_of(anchor, i)
                 If Not _define.export(parameter_place_holder, anchor.parameters(CUInt(i)).unrefed_type(), o) Then
@@ -88,20 +82,22 @@ Partial Public NotInheritable Class logic
         End Function
 
         ' Forward return-value from scope
-        Private Function forward_to_result(ByVal anchor As scope.anchor, ByVal o As vector(Of String)) As Boolean
+        Private Function forward_to_result(ByVal anchor As scope.anchor,
+                                           ByVal vars() As variable,
+                                           ByVal o As vector(Of String)) As Boolean
             assert(Not anchor Is Nothing)
+            assert(Not vars Is Nothing)
             assert(Not o Is Nothing)
-            ' The count of parameters should be checked already in define_parameter.
+            ' The count of parameters should be checked already before define_parameters.
             assert(array_size(parameters) = anchor.parameters.size())
+            assert(array_size(vars) = array_size(parameters))
             For i As Int32 = 0 To parameters.array_size_i() - 1
                 If Not anchor.parameters(CUInt(i)).ref Then
                     Continue For
                 End If
                 Dim parameter_place_holder As variable = Nothing
                 assert(variable.of(parameter_place_holder_of(anchor, i), o, parameter_place_holder))
-                Dim parameter As variable = Nothing
-                assert(variable.of(parameters(i), o, parameter))
-                If Not _move.export(parameter, parameter_place_holder, o) Then
+                If Not _move.export(vars(i), parameter_place_holder, o) Then
                     Return False
                 End If
             Next
@@ -127,16 +123,26 @@ Partial Public NotInheritable Class logic
                     Return False
                 End If
                 assert(Not anchor Is Nothing)
+                If array_size(parameters) <> anchor.parameters.size() Then
+                    errors.mismatch_callee_parameters(anchor.name, parameters)
+                    Return False
+                End If
+                Dim vars(parameters.Length() - 1) As variable
+                For i As Int32 = 0 To parameters.Length() - 1
+                    If Not variable.of(parameters(i), o, vars(i)) Then
+                        Return False
+                    End If
+                Next
 
                 If Not define_return_value(anchor, o) Then
                     Return False
                 End If
-                If Not define_parameters(anchor, o) Then
+                If Not define_parameters(anchor, vars, o) Then
                     Return False
                 End If
                 o.emplace_back(instruction_builder.str(command.stst))
                 o.emplace_back(instruction_builder.str(cmd, +anchor.begin))
-                If Not forward_to_result(anchor, o) Then
+                If Not forward_to_result(anchor, vars, o) Then
                     Return False
                 End If
             End Using

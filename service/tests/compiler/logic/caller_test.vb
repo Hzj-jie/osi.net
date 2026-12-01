@@ -3,8 +3,11 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.compiler.logic
 Imports osi.service.interpreter.primitive
 
@@ -41,6 +44,110 @@ Namespace logic
                 assertion.equal(e.get().access_as_uint32(data_ref.abs(2)), CUInt(10000))
                 assertion.equal(e.get().access_as_uint32(data_ref.abs(3)), CUInt(300))
             End If
+        End Sub
+    End Class
+
+    <test>
+    Public NotInheritable Class caller_heap_arg_test
+        Private Shared Function make_case(ByVal ParamArray lines() As String) As String
+            Dim v As New vector(Of String)()
+            assert(v.emplace_back(lines))
+            Return v.str(newline.incode())
+        End Function
+
+        <test>
+        Private Shared Sub heap_element_argument_preserves_return_value()
+            Dim code As String = make_case(
+                "type int 4",
+                "define out_root int",
+                "define out_scoped int",
+                "callee add_ten int ( x int ) {",
+                "define c int",
+                "copy_const c i10",
+                "define r int",
+                "add r x c",
+                "return add_ten r",
+                "}",
+                "define len int",
+                "copy_const len i3",
+                "define_heap arr int len",
+                "define idx int",
+                "copy_const idx i0",
+                "copy_const arr[idx] i11",
+                "copy_const idx i1",
+                "copy_const arr[idx] i22",
+                "copy_const idx i2",
+                "copy_const arr[idx] i33",
+                "copy_const idx i1",
+                "caller add_ten out_root ( arr[idx] )",
+                "start_scope {",
+                "define local_idx int",
+                "copy_const local_idx i2",
+                "define local_res int",
+                "caller add_ten local_res ( arr[local_idx] )",
+                "copy out_scoped local_res",
+                "}")
+            Dim e As executor = Nothing
+            If assertion.is_true(New importer().import(code, e)) AndAlso
+               assertion.is_not_null(e) Then
+                e.execute()
+                assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+                Dim sim As simulator = direct_cast(Of simulator)(e)
+                assertion.equal(sim.access_as_uint32(data_ref.abs(0)), CUInt(32))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(1)), CUInt(43))
+            End If
+        End Sub
+
+        <test>
+        Private Shared Sub ref_heap_element_and_index_writes_back_to_original_index()
+            Dim code As String = make_case(
+                "type int 4",
+                "define out_ret int",
+                "define out_idx int",
+                "define out_a0 int",
+                "define out_a1 int",
+                "callee bump_both int ( elem int& idx int& ) {",
+                "define c100 int",
+                "copy_const c100 i100",
+                "define c1 int",
+                "copy_const c1 i1",
+                "define ret int",
+                "add ret elem c1",
+                "add elem elem c100",
+                "add idx idx c1",
+                "return bump_both ret",
+                "}",
+                "define len int",
+                "copy_const len i3",
+                "define_heap arr int len",
+                "define k int",
+                "copy_const k i0",
+                "copy_const arr[k] i5",
+                "copy_const k i1",
+                "copy_const arr[k] i10",
+                "copy_const k i2",
+                "copy_const arr[k] i20",
+                "copy_const k i0",
+                "caller bump_both out_ret ( arr[k] k )",
+                "copy out_idx k",
+                "copy_const k i0",
+                "copy out_a0 arr[k]",
+                "copy_const k i1",
+                "copy out_a1 arr[k]")
+            Dim e As executor = Nothing
+            If assertion.is_true(New importer().import(code, e)) AndAlso
+               assertion.is_not_null(e) Then
+                e.execute()
+                assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+                Dim sim As simulator = direct_cast(Of simulator)(e)
+                assertion.equal(sim.access_as_uint32(data_ref.abs(0)), CUInt(6))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(1)), CUInt(1))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(2)), CUInt(105))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(3)), CUInt(10))
+            End If
+        End Sub
+
+        Private Sub New()
         End Sub
     End Class
 End Namespace
