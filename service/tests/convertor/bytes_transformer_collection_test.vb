@@ -53,6 +53,21 @@ Public Class bytes_transformer_collection_test
         Return trans(i, offset, count, 3, o)
     End Function
 
+    Private Shared Function fail_dirty(ByVal i() As Byte,
+                                       ByVal offset As Int32,
+                                       ByVal count As Int32,
+                                       ByRef o() As Byte) As Boolean
+        o = New Byte() {99}
+        Return False
+    End Function
+
+    Private Shared Function fail_clean(ByVal i() As Byte,
+                                       ByVal offset As Int32,
+                                       ByVal count As Int32,
+                                       ByRef o() As Byte) As Boolean
+        Return False
+    End Function
+
     Public Overrides Function run() As Boolean
         Dim bt As New bytes_transformer_collection()
         assertion.is_true(bt.chain(New bytes_transformer_wrapper(AddressOf trans0),
@@ -139,6 +154,36 @@ Public Class bytes_transformer_collection_test
         cnt = 1
         assertion.is_false(empty_bt.transform_forward(null_buf, off, cnt))
         assertion.is_false(empty_bt.transform_backward(null_buf, off, cnt))
+
+        For Each failing_stage As bytes_transformer In {New bytes_transformer_wrapper(AddressOf fail_clean),
+                                                        New bytes_transformer_wrapper(AddressOf fail_dirty)}
+            Dim fwd_fail As New bytes_transformer_collection()
+            assertion.is_true(fwd_fail.chain(New bytes_transformer_wrapper(AddressOf trans0), failing_stage))
+            Dim sentinel() As Byte = {7, 8, 9}
+            Dim out_buf() As Byte = sentinel
+            assertion.is_false(fwd_fail.transform_forward(sample, out_buf))
+            assertion.reference_equal(out_buf, sentinel)
+            assertion.array_equal(out_buf, New Byte() {7, 8, 9})
+
+            Dim aliased() As Byte = {4, 5, 6}
+            Dim orig() As Byte = aliased
+            assertion.is_false(fwd_fail.transform_forward(aliased, aliased))
+            assertion.reference_equal(aliased, orig)
+            assertion.array_equal(aliased, New Byte() {4, 5, 6})
+
+            Dim bwd_fail As New bytes_transformer_collection()
+            assertion.is_true(bwd_fail.chain(failing_stage, New bytes_transformer_wrapper(AddressOf trans0)))
+            out_buf = sentinel
+            assertion.is_false(bwd_fail.transform_backward(sample, out_buf))
+            assertion.reference_equal(out_buf, sentinel)
+            assertion.array_equal(out_buf, New Byte() {7, 8, 9})
+
+            aliased = New Byte() {4, 5, 6}
+            orig = aliased
+            assertion.is_false(bwd_fail.transform_backward(aliased, aliased))
+            assertion.reference_equal(aliased, orig)
+            assertion.array_equal(aliased, New Byte() {4, 5, 6})
+        Next
 
         Return True
     End Function

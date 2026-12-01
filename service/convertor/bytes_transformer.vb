@@ -226,14 +226,16 @@ Public Class bytes_transformer_collection
                 g = -1
             End If
             For j As Int32 = CInt(s) To CInt(e) Step g
-                If trans(CUInt(j)).transform(i, offset, count, o) Then
-                    i = o
+                Dim cur() As Byte = Nothing
+                If trans(CUInt(j)).transform(i, offset, count, cur) Then
+                    i = cur
                     offset = 0
                     count = array_size(i)
                 Else
                     Return False
                 End If
             Next
+            o = i
             Return True
         End If
     End Function
