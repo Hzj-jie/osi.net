@@ -689,6 +689,145 @@ Public NotInheritable Class istrkeyvt_extension_test
         assertion.is_true(async_sync(w.stop()))
     End Sub
 
+    Private NotInheritable Class mock_auto_heartbeat_ikeyvt_false
+        Implements ikeyvt(Of _false)
+
+        Public cap_value As Int64
+        Public full_value As Boolean
+        Public succeed_on_attempt As Int32
+        Public write_calls As Int32
+        Public heartbeat_calls As Int32
+
+        Public Sub reset(ByVal cap As Int64, ByVal is_full As Boolean, ByVal succeed_at As Int32)
+            cap_value = cap
+            full_value = is_full
+            succeed_on_attempt = succeed_at
+            write_calls = 0
+            heartbeat_calls = 0
+        End Sub
+
+        Private Function handle_write(ByVal result As ref(Of Boolean)) As event_comb
+            write_calls += 1
+            If succeed_on_attempt > 0 AndAlso write_calls >= succeed_on_attempt Then
+                Return sync_async(Sub()
+                                      result.set(True)
+                                  End Sub)
+            End If
+            Return event_comb.failed()
+        End Function
+
+        Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).append
+            Return handle_write(result)
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).capacity
+            Return sync_async(Sub()
+                                  result.set(cap_value)
+                              End Sub)
+        End Function
+
+        Public Function delete(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).delete
+            Return event_comb.failed()
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).empty
+            Return event_comb.failed()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).full
+            Return sync_async(Sub()
+                                  result.set(full_value)
+                              End Sub)
+        End Function
+
+        Public Function heartbeat() As event_comb Implements ikeyvt(Of _false).heartbeat
+            heartbeat_calls += 1
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).keycount
+            Return event_comb.failed()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvt(Of _false).list
+            Return event_comb.failed()
+        End Function
+
+        Public Function modify(ByVal key() As Byte, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).modify
+            Return handle_write(result)
+        End Function
+
+        Public Function read(ByVal key() As Byte, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).read
+            Return event_comb.failed()
+        End Function
+
+        Public Function retire() As event_comb Implements ikeyvt(Of _false).retire
+            Return event_comb.failed()
+        End Function
+
+        Public Function seek(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).seek
+            Return event_comb.failed()
+        End Function
+
+        Public Function sizeof(ByVal key() As Byte, ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).sizeof
+            Return event_comb.failed()
+        End Function
+
+        Public Function [stop]() As event_comb Implements ikeyvt(Of _false).stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function unique_write(ByVal key() As Byte, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).unique_write
+            Return handle_write(result)
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).valuesize
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub auto_heartbeat_not_full_retry_fails_when_full_and_retries_when_not_full()
+        Dim mock As New mock_auto_heartbeat_ikeyvt_false()
+        Dim wrapped As ikeyvt(Of _false) = adapter.auto_heartbeat(mock)
+        Dim ops() As Func(Of ikeyvt(Of _false), ref(Of Boolean), event_comb) = {
+            Function(w As ikeyvt(Of _false), r As ref(Of Boolean)) As event_comb
+                Return w.append({1}, {2}, 1L, r)
+            End Function,
+            Function(w As ikeyvt(Of _false), r As ref(Of Boolean)) As event_comb
+                Return w.modify({1}, {2}, 1L, r)
+            End Function,
+            Function(w As ikeyvt(Of _false), r As ref(Of Boolean)) As event_comb
+                Return w.unique_write({1}, {2}, 1L, r)
+            End Function
+        }
+        For Each op As Func(Of ikeyvt(Of _false), ref(Of Boolean), event_comb) In ops
+            Dim r As New ref(Of Boolean)()
+
+            mock.reset(0, False, 0)
+            assertion.is_false(async_sync(op(wrapped, r)))
+            assertion.equal(mock.write_calls, 1)
+            assertion.equal(mock.heartbeat_calls, 0)
+
+            mock.reset(100, True, 0)
+            assertion.is_false(async_sync(op(wrapped, r)))
+            assertion.equal(mock.write_calls, 1)
+            assertion.equal(mock.heartbeat_calls, 0)
+
+            mock.reset(100, False, 2)
+            r.clear()
+            assertion.is_true(async_sync(op(wrapped, r)))
+            assertion.is_true(+r)
+            assertion.equal(mock.write_calls, 2)
+            assertion.equal(mock.heartbeat_calls, 1)
+
+            mock.reset(100, False, 0)
+            assertion.is_false(async_sync(op(wrapped, r)))
+            assertion.equal(mock.write_calls, 2)
+            assertion.equal(mock.heartbeat_calls, 1)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

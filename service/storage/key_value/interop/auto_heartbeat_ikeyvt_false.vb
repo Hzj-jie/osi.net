@@ -43,45 +43,56 @@ Friend Class auto_heartbeat_ikeyvt_false
 
     Private Function not_full_retry(ByVal d As Func(Of event_comb)) As event_comb
         assert(Not d Is Nothing)
-        Return retry(Function() As event_comb
-                         Dim ec As event_comb = Nothing
-                         Dim b As ref(Of Boolean) = Nothing
-                         Dim i As ref(Of Int64) = Nothing
-                         Return New event_comb(Function() As Boolean
-                                                   ec = d()
-                                                   Return waitfor(ec) AndAlso
-                                                          goto_next()
-                                               End Function,
-                                               Function() As Boolean
-                                                   If ec.end_result() Then
-                                                       Return goto_end()
-                                                   Else
-                                                       i = New ref(Of Int64)()
-                                                       ec = impl.capacity(i)
-                                                       Return waitfor(ec) AndAlso
-                                                              goto_next()
-                                                   End If
-                                               End Function,
-                                               Function() As Boolean
-                                                   If ec.end_result() Then
-                                                       If (+i) <= 0 Then
-                                                           Return goto_end()
-                                                       Else
-                                                           b = New ref(Of Boolean)()
-                                                           ec = impl.full(b)
-                                                           Return waitfor(ec) AndAlso
-                                                                  goto_next()
-                                                       End If
-                                                   Else
-                                                       Return False
-                                                   End If
-                                               End Function,
-                                               Function() As Boolean
-                                                   Return ec.end_result() AndAlso
-                                                          (+b) AndAlso
-                                                          goto_end()
-                                               End Function)
-                     End Function)
+        Dim ec As event_comb = Nothing
+        Dim b As ref(Of Boolean) = Nothing
+        Dim i As ref(Of Int64) = Nothing
+        Dim retried As Boolean = False
+        Return New event_comb(Function() As Boolean
+                                  ec = d()
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  If ec.end_result() Then
+                                      Return goto_end()
+                                  ElseIf retried Then
+                                      Return False
+                                  Else
+                                      i = New ref(Of Int64)()
+                                      ec = impl.capacity(i)
+                                      Return waitfor(ec) AndAlso
+                                             goto_next()
+                                  End If
+                              End Function,
+                              Function() As Boolean
+                                  If ec.end_result() Then
+                                      If (+i) <= 0 Then
+                                          Return False
+                                      Else
+                                          b = New ref(Of Boolean)()
+                                          ec = impl.full(b)
+                                          Return waitfor(ec) AndAlso
+                                                 goto_next()
+                                      End If
+                                  Else
+                                      Return goto_next()
+                                  End If
+                              End Function,
+                              Function() As Boolean
+                                  If Not b Is Nothing AndAlso
+                                     ec.end_result() AndAlso
+                                     (+b) Then
+                                      Return False
+                                  End If
+                                  retried = True
+                                  ec = impl.heartbeat()
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  Return ec.end_result() AndAlso
+                                         goto_begin()
+                              End Function)
     End Function
 
     Public Function append(ByVal key() As Byte,
