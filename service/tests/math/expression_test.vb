@@ -148,6 +148,112 @@ Public NotInheritable Class binary_calculator_test
         assertion.equal(r2.str(), "-3")
     End Sub
 
+    <test>
+    Private Shared Sub extract_truncates_and_handles_negative_and_exact_roots()
+        Dim u As UInt32 = 8UI
+        Dim urem As UInt32 = 0UI
+        assertion.is_false(uint_binary_calculator.instance.extract(u, 2UI, urem).has_error())
+        assertion.equal(u, 2UI)
+        assertion.equal(urem, 4UI)
+
+        u = 3UI
+        assertion.is_false(uint_binary_calculator.instance.extract(u, 2UI, urem).has_error())
+        assertion.equal(u, 1UI)
+        assertion.equal(urem, 2UI)
+
+        u = 7UI
+        assertion.is_false(uint_binary_calculator.instance.extract(u, 2UI, urem).has_error())
+        assertion.equal(u, 2UI)
+        assertion.equal(urem, 3UI)
+
+        u = 64UI
+        assertion.is_false(uint_binary_calculator.instance.extract(u, 3UI, urem).has_error())
+        assertion.equal(u, 4UI)
+        assertion.equal(urem, 0UI)
+
+        u = 1000UI
+        assertion.is_false(uint_binary_calculator.instance.extract(u, 3UI, urem).has_error())
+        assertion.equal(u, 10UI)
+        assertion.equal(urem, 0UI)
+
+        u = max_uint32
+        assertion.is_false(uint_binary_calculator.instance.extract(u, 2UI, urem).has_error())
+        assertion.equal(u, 65535UI)
+        assertion.equal(urem, 131070UI)
+
+        u = 5UI
+        assertion.equal(uint_binary_calculator.instance.extract(u, 0UI, urem),
+                        calculator_error.divide_by_zero_error)
+
+        Dim v As Int32 = 8
+        Dim irem As Int32 = 0
+        assertion.is_false(int_binary_calculator.instance.extract(v, 2, irem).has_error())
+        assertion.equal(v, 2)
+        assertion.equal(irem, 4)
+
+        v = 3
+        assertion.is_false(int_binary_calculator.instance.extract(v, 2, irem).has_error())
+        assertion.equal(v, 1)
+        assertion.equal(irem, 2)
+
+        v = 64
+        assertion.is_false(int_binary_calculator.instance.extract(v, 3, irem).has_error())
+        assertion.equal(v, 4)
+        assertion.equal(irem, 0)
+
+        v = 1000
+        assertion.is_false(int_binary_calculator.instance.extract(v, 3, irem).has_error())
+        assertion.equal(v, 10)
+        assertion.equal(irem, 0)
+
+        v = -20
+        assertion.is_false(int_binary_calculator.instance.extract(v, 3, irem).has_error())
+        assertion.equal(v, -2)
+        assertion.equal(irem, -12)
+
+        v = min_int32
+        assertion.is_false(int_binary_calculator.instance.extract(v, 1, irem).has_error())
+        assertion.equal(v, min_int32)
+        assertion.equal(irem, 0)
+
+        v = 2
+        assertion.is_false(int_binary_calculator.instance.extract(v, -1, irem).has_error())
+        assertion.equal(v, 0)
+        assertion.equal(irem, 2)
+
+        v = -2
+        assertion.is_false(int_binary_calculator.instance.extract(v, -3, irem).has_error())
+        assertion.equal(v, 0)
+        assertion.equal(irem, -2)
+
+        v = 0
+        assertion.is_false(int_binary_calculator.instance.extract(v, -1, irem).has_error())
+        assertion.equal(v, 0)
+        assertion.equal(irem, 0)
+
+        v = 1
+        assertion.is_false(int_binary_calculator.instance.extract(v, -2, irem).has_error())
+        assertion.equal(v, 1)
+        assertion.equal(irem, 0)
+
+        v = -1
+        assertion.is_false(int_binary_calculator.instance.extract(v, -3, irem).has_error())
+        assertion.equal(v, -1)
+        assertion.equal(irem, 0)
+
+        v = -1
+        assertion.equal(int_binary_calculator.instance.extract(v, -2, irem),
+                        calculator_error.imaginary_number_error)
+
+        v = -4
+        assertion.equal(int_binary_calculator.instance.extract(v, 2, irem),
+                        calculator_error.imaginary_number_error)
+
+        v = 5
+        assertion.equal(int_binary_calculator.instance.extract(v, 0, irem),
+                        calculator_error.divide_by_zero_error)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
