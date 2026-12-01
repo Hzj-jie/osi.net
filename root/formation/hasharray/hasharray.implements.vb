@@ -40,6 +40,8 @@ Partial Public Class hasharray(Of T,
             Return Nothing
         End If
         Dim o As R = copy_constructor(Of R).invoke(const_array(Of vector(Of hasher_node)).move(v.v), v.s, v.c)
+        v.v = Nothing
+        v.c = 0
         v.clear()
         Return o
     End Function
