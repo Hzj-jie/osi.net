@@ -354,6 +354,30 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "ABC")
     End Sub
 
+    <test>
+    Private Sub struct_reusing_typedef_alias_preserves_primitive_type()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "typedef int INT;", character.newline,
+                                   "struct INT {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  INT i;", character.newline,
+                                   "  i.x = 65;", character.newline,
+                                   "  int a;", character.newline,
+                                   "  a = 66;", character.newline,
+                                   "  putchar(i.x);", character.newline,
+                                   "  putchar(a);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "AB")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

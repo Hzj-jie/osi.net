@@ -76,8 +76,8 @@ Public NotInheritable Class scope_struct_test
                                           End Function).
                                       collect_to(Of vector(Of String))(),
                                     vector.of("v.a.x",
-                                              "v.a.Inner__struct__type__id",
-                                              "v.Outer__struct__type__id"))
+                                              "v.a.::Inner__struct__type__id",
+                                              "v.::Outer__struct__type__id"))
                 End If
             End Using
         End Using

@@ -46,9 +46,9 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             assert(Not name.null_or_whitespace())
             assert(Not members Is Nothing)  ' Allow empty struct
             assert(Not define_type Is Nothing)
-            Dim full_type As String = normalized_type.parameter_type_of(name).full_type()
+            Dim full_type As String = current_namespace_t.of(name)
             assert(Not builders.parameter_type.is_ref_type(full_type))
-            Dim type_id As builders.parameter = create_type_id(name)
+            Dim type_id As builders.parameter = create_type_id(full_type)
             define_type(type_id.map_type(AddressOf normalized_type.of).non_ref_type(), uint32_1)
             members = members.CloneT().emplace_with(type_id)
             Dim d As New struct_def()

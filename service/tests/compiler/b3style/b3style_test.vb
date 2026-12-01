@@ -373,6 +373,30 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "2,11")
     End Sub
 
+    <test>
+    Private Shared Sub struct_reusing_typedef_alias_preserves_primitive_type()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "typedef int INT;", character.newline,
+                                   "struct INT {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  INT i;", character.newline,
+                                   "  i.x = 11;", character.newline,
+                                   "  int a = 22;", character.newline,
+                                   "  b2style::std_out(i.x);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(a);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "11,22")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
