@@ -188,6 +188,10 @@ Public Class direct_flower(Of T)
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
+                                      If (+transfered) Then
+                                          transfered_times += uint32_1
+                                          last_active_ms = nowadays.milliseconds()
+                                      End If
                                       If broken_pipe.in_use() Then
                                           Return goto_next()
                                       ElseIf (+eos) OrElse
@@ -196,9 +200,6 @@ Public Class direct_flower(Of T)
                                           Return (transfered_times > 0 OrElse
                                                   Not treat_no_flow_as_failure) AndAlso
                                                  goto_end()
-                                      ElseIf (+transfered) Then
-                                          transfered_times += uint32_1
-                                          last_active_ms = nowadays.milliseconds()
                                       End If
                                       Return goto_prev()
                                   Else

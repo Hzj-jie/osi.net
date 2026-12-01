@@ -51,6 +51,44 @@ Public NotInheritable Class direct_flower_behavior_test
         End Function
     End Class
 
+    Private NotInheritable Class stop_on_first_sender
+        Implements T_sender(Of Int32)
+
+        Private ReadOnly broken_pipe As ref(Of singleentry)
+
+        Public Sub New(ByVal broken_pipe As ref(Of singleentry))
+            assert(Not broken_pipe Is Nothing)
+            Me.broken_pipe = broken_pipe
+        End Sub
+
+        Public Function send(ByVal i As Int32) As event_comb Implements T_sender(Of Int32).send
+            broken_pipe.mark_in_use()
+            Return event_comb.succeeded()
+        End Function
+    End Class
+
+    Private NotInheritable Class slow_first_sender
+        Implements T_sender(Of Int32)
+
+        Private ReadOnly delay_ms As Int64
+        Private count As Int32
+
+        Public Sub New(ByVal delay_ms As Int64)
+            Me.delay_ms = delay_ms
+        End Sub
+
+        Public Function send(ByVal i As Int32) As event_comb Implements T_sender(Of Int32).send
+            count += 1
+            If count = 1 Then
+                Return New event_comb(Function() As Boolean
+                                          Return waitfor(delay_ms) AndAlso
+                                                 goto_end()
+                                      End Function)
+            End If
+            Return event_comb.succeeded()
+        End Function
+    End Class
+
     <test>
     Private Shared Sub failed_send_does_not_increment_result()
         Dim input As New mock_dev_int()
@@ -78,6 +116,41 @@ Public NotInheritable Class direct_flower_behavior_test
         Dim elapsed_ms As Int64 = nowadays.milliseconds() - start_ms
         assertion.more_or_equal(elapsed_ms, osi.service.streamer.constants.default_sense_timeout_ms * 2 - 4)
         assertion.equal(+res, 0L)
+    End Sub
+
+    <test>
+    Private Shared Sub stop_during_first_transfer_counts_transfer_and_succeeds()
+        Dim input As New mock_dev_int()
+        input.receive_pump.emplace(1)
+        Dim bp As New ref(Of singleentry)()
+        Dim res As New atomic_int64()
+        Dim f As New direct_flower(Of Int32)(input,
+                                             New stop_on_first_sender(bp),
+                                             sense_timeout_ms:=10,
+                                             broken_pipe:=bp,
+                                             idle_timeout_ms:=1000,
+                                             result:=res,
+                                             treat_no_flow_as_failure:=True)
+        assertion.is_true(async_sync(+f))
+        assertion.equal(+res, 1L)
+    End Sub
+
+    <test>
+    Private Shared Sub slow_transfer_exceeding_idle_timeout_counts_transfer_and_refreshes_idle_timer()
+        Dim input As New mock_dev_int()
+        input.receive_pump.emplace(1)
+        input.receive_pump.emplace(2)
+        input.receive_pump.emplace(max_int32)
+        Dim res As New atomic_int64()
+        Dim f As New direct_flower(Of Int32)(input,
+                                             New slow_first_sender(180),
+                                             sense_timeout_ms:=10,
+                                             broken_pipe:=Nothing,
+                                             idle_timeout_ms:=100,
+                                             result:=res,
+                                             treat_no_flow_as_failure:=True)
+        assertion.is_true(async_sync(+f))
+        assertion.equal(+res, 2L)
     End Sub
 
     Private Sub New()
