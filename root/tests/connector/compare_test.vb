@@ -379,3 +379,55 @@ Public Class compare_test
         End Function
     End Class
 End Class
+
+<attributes.test>
+Public NotInheritable Class comparer_registration_test
+    Private Class base_item
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private Class derived_item
+        Inherits base_item
+
+        Public Sub New(ByVal v As Int32)
+            MyBase.New(v)
+        End Sub
+    End Class
+
+    <attributes.test>
+    Private Shared Sub derived_base_and_min_int32_reverse()
+        comparer(Of derived_item, base_item).register(
+            Function(ByVal i As derived_item, ByVal j As base_item) As Int32
+                If i.v = min_int32 Then
+                    Return min_int32
+                End If
+                Return i.v.CompareTo(j.v)
+            End Function)
+        Try
+            assertion.is_true(comparer(Of derived_item, base_item).defined())
+            assertion.is_true(comparer(Of base_item, derived_item).defined())
+            assertion.is_true(type_comparer.defined(GetType(derived_item), GetType(base_item)))
+            assertion.is_true(type_comparer.defined(GetType(base_item), GetType(derived_item)))
+
+            assertion.equal(compare(New derived_item(1), New base_item(2)), -1)
+            assertion.equal(compare(New base_item(2), New derived_item(1)), 1)
+            assertion.equal(compare(New derived_item(3), New base_item(3)), 0)
+            assertion.equal(compare(New base_item(3), New derived_item(3)), 0)
+            assertion.equal(compare(New derived_item(min_int32), New base_item(0)), min_int32)
+            assertion.equal(compare(New base_item(0), New derived_item(min_int32)), max_int32)
+        Finally
+            comparer(Of derived_item, base_item).unregister()
+        End Try
+        assertion.is_false(comparer(Of derived_item, base_item).defined())
+        assertion.is_false(comparer(Of base_item, derived_item).defined())
+        assertion.is_false(type_comparer.defined(GetType(derived_item), GetType(base_item)))
+        assertion.is_false(type_comparer.defined(GetType(base_item), GetType(derived_item)))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

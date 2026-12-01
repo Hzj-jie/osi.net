@@ -32,9 +32,9 @@ Public NotInheritable Class comparer(Of T, T2)
     Public Shared Sub register(ByVal c As Func(Of T, T2, Int32))
         assert(Not c Is Nothing)
         register(Of T, T2)(c)
-        If Not type_info(Of T, type_info_operators.is, T2).v Then
+        If Not type_info(Of T, type_info_operators.equal, T2).v Then
             register(Of T2, T)(Function(i As T2, j As T) As Int32
-                                   Return -c(j, i)
+                                   Return comparer.reverse(c(j, i))
                                End Function)
         End If
     End Sub
@@ -48,7 +48,7 @@ Public NotInheritable Class comparer(Of T, T2)
 
     Public Shared Sub unregister()
         unregister(Of T, T2)()
-        If Not type_info(Of T, type_info_operators.is, T2).v Then
+        If Not type_info(Of T, type_info_operators.equal, T2).v Then
             unregister(Of T2, T)()
         End If
     End Sub
