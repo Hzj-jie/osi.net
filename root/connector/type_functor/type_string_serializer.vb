@@ -114,7 +114,8 @@ Public Class type_string_serializer(Of PROTECTOR)
                                       ByVal i As Object,
                                       ByVal [default] As String) As String
         Dim o As String = Nothing
-        If to_str(type, i, o) Then
+        Dim implemented As Boolean = False
+        If to_str(type, implemented, i, o) Then
             Return o
         End If
         Return [default]
@@ -125,11 +126,10 @@ Public Class type_string_serializer(Of PROTECTOR)
     End Function
 
     Public Function to_str_or_default(ByVal i As Object, ByVal [default] As String) As String
-        Dim o As String = Nothing
-        If to_str(i, o) Then
-            Return o
+        If i Is Nothing Then
+            Return [default]
         End If
-        Return [default]
+        Return to_str_or_default(i.GetType(), i, [default])
     End Function
 
     Public Function to_str_or_null(ByVal i As Object) As String
@@ -186,7 +186,8 @@ Public Class type_string_serializer(Of PROTECTOR)
                                         ByVal s As String,
                                         ByVal [default] As Object) As Object
         Dim o As Object = Nothing
-        If from_str(type, s, o) Then
+        Dim implemented As Boolean = False
+        If from_str(type, implemented, s, o) Then
             Return o
         End If
         Return [default]
