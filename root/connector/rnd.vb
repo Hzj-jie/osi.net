@@ -179,7 +179,7 @@ Public Module _rnd
     Public Function rnd_bool_trues(ByVal r As Random, ByVal times As Int32) As Boolean
         assert(Not r Is Nothing)
         For i As Int32 = 0 To times - 1
-            If Not rnd_bool() Then
+            If Not rnd_bool(r) Then
                 Return False
             End If
         Next

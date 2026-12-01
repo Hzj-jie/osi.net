@@ -1,6 +1,8 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 
 Public Class rnd_test
     Inherits repeat_case_wrapper
@@ -57,4 +59,37 @@ Public Class rnd_test
                    rnd_double_case()
         End Function
     End Class
+End Class
+
+<test>
+Public NotInheritable Class rnd_ops_test
+    <test>
+    Private Shared Sub rnd_bool_trues_uses_caller_random()
+        Dim r1 As New System.Random(123456)
+        Dim r2 As New System.Random(123456)
+        Dim true_count As Int32 = 0
+        Dim false_count As Int32 = 0
+        For i As Int32 = 0 To 255
+            Dim times As Int32 = (i Mod 4) + 1
+            Dim a As Boolean = rnd_bool_trues(r1, times)
+            ' Perturb thread-local Random state between calls.
+            rnd_bool()
+            rnd_bool()
+            Dim b As Boolean = rnd_bool_trues(r2, times)
+            assertion.equal(a, b)
+            If a Then
+                true_count += 1
+            Else
+                false_count += 1
+            End If
+        Next
+        assertion.more(true_count, 0)
+        assertion.more(false_count, 0)
+        assertion.equal(r1.Next(), r2.Next())
+        assertion.is_true(rnd_bool_trues(r1, 0))
+        assertion.equal(r1.Next(), r2.Next())
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
