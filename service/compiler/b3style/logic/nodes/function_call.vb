@@ -46,10 +46,18 @@ Partial Public NotInheritable Class b3style
             Using targets As read_scoped(Of vector(Of String)).ref = value_list.current_targets()
                 Dim parameters As vector(Of String) = +targets
                 Dim struct_func As tuple(Of String, String) = Nothing
-                ' The split_struct_function needs to be executed first, otherwise the
-                ' scope.current().variables().defined() will check is_heap_name which expects the [] to be at the end
-                ' or triggers an assertion failure.
-                If b2style.function_call.split_struct_function(raw_function_name, struct_func) Then
+                Dim is_struct_func As Boolean =
+                        b2style.function_call.split_struct_function(raw_function_name, struct_func)
+                ' Skip variables().defined() for heap-struct member calls (e.g. arr[0].f), where is_heap_name expects
+                ' the [] to be at the end and would trip an assertion.
+                If Not (is_struct_func AndAlso raw_function_name.Contains(character.left_mid_bracket)) AndAlso
+                   scope.current().variables().defined(raw_function_name) Then
+                    Dim p As builders.parameter = Nothing
+                    assert(scope.current().variables().resolve(raw_function_name, p, Nothing))
+                    assert(Not p Is Nothing)
+                    Return build_caller_ref(p.name, parameters)
+                End If
+                If is_struct_func Then
                     If Not name_builder.run(struct_func.first(), name_node, o) Then
                         raise_error(error_type.user, "Cannot find class instance ", struct_func.first())
                         Return False
@@ -64,12 +72,6 @@ Partial Public NotInheritable Class b3style
                     Return build_function_caller(scope.namespace_t.fully_qualified_name(struct_func.second()),
                                                  this_names + parameters,
                                                  build_caller)
-                End If
-                If scope.current().variables().defined(raw_function_name) Then
-                    Dim p As builders.parameter = Nothing
-                    assert(scope.current().variables().resolve(raw_function_name, p, Nothing))
-                    assert(Not p Is Nothing)
-                    Return build_caller_ref(p.name, parameters)
                 End If
                 Return build_function_caller(scope.fully_qualified_function_name.of(raw_function_name),
                                              parameters,

@@ -600,6 +600,47 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "4,3,14,23")
     End Sub
 
+    <test>
+    Private Shared Sub call_delegate_member_on_class_and_namespace_struct()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "delegate int Unary(int);", character.newline,
+                                   "delegate void Emit(int);", character.newline,
+                                   "int add1(int x) { return x + 1; }", character.newline,
+                                   "void show_int(int x) { b2style::std_out(x); }", character.newline,
+                                   "class C {", character.newline,
+                                   "  Unary fn;", character.newline,
+                                   "  Emit emit;", character.newline,
+                                   "  int v;", character.newline,
+                                   "  int get_v() { return this.v; }", character.newline,
+                                   "};", character.newline,
+                                   "namespace ns {", character.newline,
+                                   "  struct Holder {", character.newline,
+                                   "    ::Unary fn;", character.newline,
+                                   "  };", character.newline,
+                                   "  Holder s;", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  C c;", character.newline,
+                                   "  c.fn = add1;", character.newline,
+                                   "  c.emit = show_int;", character.newline,
+                                   "  c.emit(c.fn(10));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  ns::s.fn = add1;", character.newline,
+                                   "  b2style::std_out(ns::s.fn(20));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  C arr[1];", character.newline,
+                                   "  arr[0].v = 7;", character.newline,
+                                   "  b2style::std_out(arr[0].get_v());", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "11,21,7")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

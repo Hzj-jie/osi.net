@@ -551,6 +551,35 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "BAAB")
     End Sub
 
+    <test>
+    Private Sub call_delegate_member_on_struct()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "delegate int Pick(int, int);", character.newline,
+                                   "delegate void Emit(int);", character.newline,
+                                   "struct S { Pick fn; Emit emit; };", character.newline,
+                                   "int pick_second(int a, int b) {", character.newline,
+                                   "  return b;", character.newline,
+                                   "}", character.newline,
+                                   "void out_char(int x) {", character.newline,
+                                   "  putchar(x);", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  S s;", character.newline,
+                                   "  s.fn = pick_second;", character.newline,
+                                   "  s.emit = out_char;", character.newline,
+                                   "  int c;", character.newline,
+                                   "  c = s.fn(65, 66);", character.newline,
+                                   "  s.emit(c);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "B")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
