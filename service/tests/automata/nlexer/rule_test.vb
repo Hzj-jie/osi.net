@@ -152,6 +152,22 @@ Namespace nlexer
                             End Sub)
         End Sub
 
+        <test>
+        Private Shared Sub string_matcher_uses_ordinal_comparison()
+            Dim m As New string_matcher("ab")
+            assertions.of(m.match("ab", uint32_0)).has_value(CUInt(2))
+            assertions.of(m.match("a" & ChrW(&HAD) & "b", uint32_0)).is_empty()
+            assertions.of(m.match(ChrW(&HAD) & "ab", uint32_0)).is_empty()
+            assertions.of(m.match(ChrW(0) & "ab", uint32_0)).is_empty()
+            assertions.of(m.match("a" & ChrW(0) & "b", uint32_0)).is_empty()
+
+            Dim r As rule = Nothing
+            assertion.is_true(rule.of("ab", r))
+            assertions.of(r.match("ab")).has_value(CUInt(2))
+            assertions.of(r.match("a" & ChrW(&HAD) & "b")).is_empty()
+            assertions.of(r.match(ChrW(0) & "ab")).is_empty()
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

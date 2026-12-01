@@ -22,7 +22,7 @@ Partial Public NotInheritable Class nlexer
             assert(Not i Is Nothing)
             If pos <= strlen(i) AndAlso
                l <= strlen(i) - pos AndAlso
-               String.Compare(i, CInt(pos), s, 0, CInt(l)) = 0 Then
+               String.Compare(i, CInt(pos), s, 0, CInt(l), StringComparison.Ordinal) = 0 Then
                 Return [optional].of(pos + l)
             End If
             Return [optional].empty(Of UInt32)()
