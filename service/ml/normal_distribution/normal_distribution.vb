@@ -49,7 +49,16 @@ Partial Public NotInheritable Class normal_distribution
     End Function
 
     Public Function cumulative_distribute(ByVal v As Double, ByVal incremental As Double) As Double
-        Return range_possibility(mean - 8 * SysMath.Sqrt(variance), v, incremental)
+        assert(incremental > 0)
+        Dim sigma As Double = SysMath.Sqrt(variance)
+        Dim lower As Double = mean - 8 * sigma
+        If v <= lower Then
+            Return 0
+        End If
+        If v >= mean + 8 * sigma Then
+            Return 1
+        End If
+        Return range_possibility(lower, v, incremental)
     End Function
 
     Public Function cumulative_distribute(ByVal v As Double) As Double Implements distribution.cumulative_distribute
