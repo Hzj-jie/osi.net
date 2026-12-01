@@ -78,13 +78,76 @@ Public NotInheritable Class bytes_serializer_test
             assertion.array_equal(dst.ToArray(), New Byte() {10, 20, 30, 40, 50})
         End Using
 
-        ' read_from (consume = False) must restore Position when trailing bytes remain.
+        ' read_from (consume = False) must restore Position and preserve o when trailing bytes remain.
         Using ms As MemoryStream = New MemoryStream()
             assertion.is_true(bytes_serializer.append_to(123, ms))
             assertion.is_true(bytes_serializer.append_to(456, ms))
             ms.Position() = 0
-            Dim v As Int32 = 0
+            Dim v As Int32 = 999
             assertion.is_false(bytes_serializer.read_from(ms, v))
+            assertion.equal(v, 999)
+            assertion.equal(ms.Position(), 0L)
+        End Using
+
+        ' Failed consume_from and read_from must preserve caller o across Byte(), Decimal, and String.
+        Using ms As MemoryStream = New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(CUInt(10), ms))
+            ms.Write(New Byte() {1, 2}, 0, 2)
+            ms.Position() = 0
+            Dim keep_b() As Byte = {7, 8}
+            Dim b() As Byte = keep_b
+            assertion.is_false(bytes_serializer.consume_from(ms, b))
+            assertion.reference_equal(b, keep_b)
+            assertion.array_equal(b, New Byte() {7, 8})
+            assertion.equal(ms.Position(), 0L)
+
+            Dim s As String = "keep"
+            assertion.is_false(bytes_serializer.consume_from(ms, s))
+            assertion.equal(s, "keep")
+            assertion.equal(ms.Position(), 0L)
+        End Using
+
+        Using ms As MemoryStream = New MemoryStream()
+            ms.Write(New Byte() {1, 2}, 0, 2)
+            ms.Position() = 0
+            Dim keep_b() As Byte = {7, 8}
+            Dim b() As Byte = keep_b
+            assertion.is_false(bytes_serializer.consume_from(ms, b))
+            assertion.reference_equal(b, keep_b)
+            assertion.equal(ms.Position(), 0L)
+
+            Dim s As String = "keep"
+            assertion.is_false(bytes_serializer.consume_from(ms, s))
+            assertion.equal(s, "keep")
+            assertion.equal(ms.Position(), 0L)
+        End Using
+
+        Dim keep_null_b() As Byte = {7, 8}
+        Dim null_b() As Byte = keep_null_b
+        assertion.is_false(bytes_serializer.read_from(DirectCast(Nothing, MemoryStream), null_b))
+        assertion.reference_equal(null_b, keep_null_b)
+        Dim null_s As String = "keep"
+        assertion.is_false(bytes_serializer.read_from(DirectCast(Nothing, MemoryStream), null_s))
+        assertion.equal(null_s, "keep")
+
+        Using ms As MemoryStream = New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(uint64_0, ms))
+            ms.Position() = 0
+            Dim d As Decimal = 123.45D
+            assertion.is_false(bytes_serializer.consume_from(ms, d))
+            assertion.equal(d, 123.45D)
+            assertion.is_false(bytes_serializer.read_from(ms, d))
+            assertion.equal(d, 123.45D)
+            assertion.equal(ms.Position(), 0L)
+        End Using
+
+        Using ms As MemoryStream = New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(55.25D, ms))
+            assertion.is_true(bytes_serializer.append_to(CByte(1), ms))
+            ms.Position() = 0
+            Dim d As Decimal = 123.45D
+            assertion.is_false(bytes_serializer.read_from(ms, d))
+            assertion.equal(d, 123.45D)
             assertion.equal(ms.Position(), 0L)
         End Using
     End Sub

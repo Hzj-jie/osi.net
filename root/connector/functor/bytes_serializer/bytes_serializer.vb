@@ -79,8 +79,10 @@ Partial Public Class bytes_serializer(Of T)
         Dim p As UInt32 = 0
         i.assert_valid()
         p = CUInt(i.Position())
-        If do_from_bytes(i, o, consume) Then
+        Dim r As T = Nothing
+        If do_from_bytes(i, r, consume) Then
             If consume OrElse i.eos() Then
+                o = r
                 Return True
             End If
         End If
