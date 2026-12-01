@@ -12,20 +12,21 @@ Public NotInheritable Class match_any
     End Sub
 
     Public Function CompareTo(ByVal other As match_any) As Int32 Implements IComparable(Of match_any).CompareTo
-        assert(object_compare(other, instance) = 0)
-        Return 0
+        Dim cmp As Int32 = object_compare(Me, other)
+        assert(cmp <> object_compare_undetermined)
+        Return cmp
     End Function
 
-    Public Function CompareTo(obj As Object) As Int32 Implements IComparable.CompareTo
-        If Equals(obj) Then
-            Return 0
+    Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
+        Dim cmp As Int32 = object_compare(Me, obj)
+        If cmp <> object_compare_undetermined Then
+            Return cmp
         End If
-        Return -1
+        Return CompareTo(cast(Of match_any)(obj, False))
     End Function
 
     Public Overloads Function Equals(ByVal other As match_any) As Boolean Implements IEquatable(Of match_any).Equals
-        assert(object_compare(other, instance) = 0)
-        Return True
+        Return object_compare(Me, other) = 0
     End Function
 
     Public Overrides Function Equals(ByVal obj As Object) As Boolean

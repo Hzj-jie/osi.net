@@ -497,3 +497,34 @@ Public NotInheritable Class runtime_compare_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class match_any_compare_test
+    <attributes.test>
+    Private Shared Sub handles_self_null_and_unrelated_objects()
+        Dim m As match_any = match_any.instance
+        assertion.equal(m.CompareTo(m), 0)
+        assertion.more(m.CompareTo(CType(Nothing, match_any)), 0)
+        assertion.equal(m.CompareTo(CType(m, Object)), 0)
+        assertion.more(m.CompareTo(CType(Nothing, Object)), 0)
+        assertion.more(m.CompareTo(CObj("abc")), 0)
+
+        assertion.is_true(m.Equals(m))
+        assertion.is_false(m.Equals(CType(Nothing, match_any)))
+        assertion.is_true(m.Equals(CType(m, Object)))
+        assertion.is_false(m.Equals(CType(Nothing, Object)))
+        assertion.is_false(m.Equals(CObj("abc")))
+
+        assertion.equal(compare(m, m), 0)
+        assertion.more(compare(m, CType(Nothing, match_any)), 0)
+        assertion.less(compare(CType(Nothing, match_any), m), 0)
+        assertion.more(compare(m, CType(Nothing, Object)), 0)
+        assertion.is_true(equal(m, m))
+        assertion.is_false(equal(m, CType(Nothing, match_any)))
+        assertion.is_false(equal(m, CType(Nothing, Object)))
+        assertion.is_false(equal(m, CObj("abc")))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
