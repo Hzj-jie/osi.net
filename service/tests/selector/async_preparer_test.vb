@@ -111,6 +111,34 @@ Public NotInheritable Class async_preparer_publication_test
         Next
     End Sub
 
+    <attributes.test>
+    Private Shared Sub null_or_unwaitable_preparer_fails_without_deadlocking()
+        Using assertion.timelimited_operation(0, 2000)
+            Dim p_null As New async_preparer(Of String)(
+                Function(ByVal p As ref(Of String)) As event_comb
+                    Return Nothing
+                End Function)
+            p_null.wait_until_initialized()
+            assertion.equal(p_null.alive(), ternary.false)
+            Dim r As New ref(Of String)()
+            assertion.is_false(async_sync(p_null.get(r)))
+            Dim v As String = Nothing
+            assertion.is_false(p_null.get(v))
+
+            Dim ended As New event_comb(Function() As Boolean
+                                            Return goto_end()
+                                        End Function)
+            assertion.is_true(async_sync(ended))
+            Dim p_ended As New async_preparer(Of String)(
+                Function(ByVal p As ref(Of String)) As event_comb
+                    Return ended
+                End Function)
+            p_ended.wait_until_initialized()
+            assertion.equal(p_ended.alive(), ternary.false)
+            assertion.is_false(async_sync(p_ended.get(r)))
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

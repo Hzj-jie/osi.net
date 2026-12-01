@@ -213,6 +213,42 @@ Public NotInheritable Class async_thread_safe_lazier_behavior_test
         assertion.equal(+init_calls, 1)
     End Sub
 
+    <test>
+    Private Shared Sub null_or_unwaitable_initializer_fails_without_deadlocking()
+        Using assertion.timelimited_operation(0, 2000)
+            Dim l_null As New async_thread_safe_lazier(Of String)(
+                Function(ByVal p As ref(Of String)) As event_comb
+                    Return Nothing
+                End Function)
+            Dim r As New ref(Of String)()
+            assertion.is_false(async_sync(l_null.get(r)))
+            l_null.wait_until_initialized()
+            assertion.equal(l_null.alive(), ternary.false)
+            Dim v As String = Nothing
+            assertion.is_false(l_null.get(v))
+
+            Dim l_wait As New async_thread_safe_lazier(Of String)(
+                Function(ByVal p As ref(Of String)) As event_comb
+                    Return Nothing
+                End Function)
+            l_wait.wait_until_initialized()
+            assertion.equal(l_wait.alive(), ternary.false)
+            assertion.is_false(async_sync(l_wait.get(r)))
+
+            Dim ended As New event_comb(Function() As Boolean
+                                            Return goto_end()
+                                        End Function)
+            assertion.is_true(async_sync(ended))
+            Dim l_ended As New async_thread_safe_lazier(Of String)(
+                Function(ByVal p As ref(Of String)) As event_comb
+                    Return ended
+                End Function)
+            assertion.is_false(async_sync(l_ended.get(r)))
+            l_ended.wait_until_initialized()
+            assertion.equal(l_ended.alive(), ternary.false)
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

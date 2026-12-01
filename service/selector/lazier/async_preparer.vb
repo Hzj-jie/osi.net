@@ -59,8 +59,14 @@ Public Class async_preparer(Of T)
         assert_begin(New event_comb(Function() As Boolean
                                         r = New ref(Of T)()
                                         ec = prepare(r)
-                                        Return waitfor(ec) AndAlso
-                                               goto_next()
+                                        If Not waitfor(ec) Then
+                                            Thread.MemoryBarrier()
+                                            state = False
+                                            finish_get.mark()
+                                            assert(inited.Set())
+                                            Return False
+                                        End If
+                                        Return goto_next()
                                     End Function,
                                     Function() As Boolean
                                         If ec.end_result() Then

@@ -121,8 +121,13 @@ Public Class async_thread_unsafe_lazier(Of T)
         Return New event_comb(Function() As Boolean
                                   r.renew()
                                   ec = initialize(r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
+                                  If Not waitfor(ec) Then
+                                      state = False
+                                      finish_get.mark()
+                                      assert(inited.Set())
+                                      Return False
+                                  End If
+                                  Return goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
@@ -251,8 +256,14 @@ Public Class async_thread_safe_lazier(Of T)
         Return New event_comb(Function() As Boolean
                                   r.renew()
                                   ec = prepare(r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
+                                  If Not waitfor(ec) Then
+                                      Thread.MemoryBarrier()
+                                      state = False
+                                      finish_get.mark()
+                                      assert(inited.Set())
+                                      Return False
+                                  End If
+                                  Return goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then

@@ -5,6 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.event
+Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utt
@@ -94,6 +95,42 @@ Public NotInheritable Class async_thread_unsafe_lazier_test
         assertion.is_false(l.get(v))
         assertion.is_false(async_sync(l.get(async_r)))
         assertion.equal(+init_calls, 1)
+    End Sub
+
+    <test>
+    Private Shared Sub null_or_unwaitable_initializer_fails_without_deadlocking()
+        Using assertion.timelimited_operation(0, 2000)
+            Dim l_null As async_thread_unsafe_lazier(Of String) =
+                async_thread_unsafe_lazier.[New](Function(ByVal p As ref(Of String)) As event_comb
+                                                     Return Nothing
+                                                 End Function)
+            Dim r As New ref(Of String)()
+            assertion.is_false(async_sync(l_null.get(r)))
+            l_null.wait_until_initialized()
+            assertion.equal(l_null.alive(), ternary.false)
+            Dim v As String = Nothing
+            assertion.is_false(l_null.get(v))
+
+            Dim l_wait As async_thread_unsafe_lazier(Of String) =
+                async_thread_unsafe_lazier.[New](Function(ByVal p As ref(Of String)) As event_comb
+                                                     Return Nothing
+                                                 End Function)
+            l_wait.wait_until_initialized()
+            assertion.equal(l_wait.alive(), ternary.false)
+            assertion.is_false(async_sync(l_wait.get(r)))
+
+            Dim ended As New event_comb(Function() As Boolean
+                                            Return goto_end()
+                                        End Function)
+            assertion.is_true(async_sync(ended))
+            Dim l_ended As async_thread_unsafe_lazier(Of String) =
+                async_thread_unsafe_lazier.[New](Function(ByVal p As ref(Of String)) As event_comb
+                                                     Return ended
+                                                 End Function)
+            assertion.is_false(async_sync(l_ended.get(r)))
+            l_ended.wait_until_initialized()
+            assertion.equal(l_ended.alive(), ternary.false)
+        End Using
     End Sub
 
     Private Sub New()
