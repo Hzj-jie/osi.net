@@ -52,6 +52,11 @@ Partial Public NotInheritable Class logic
                 assert(defs.emplace(name, anchor).second())
             End Sub
 
+            Public Sub redefine(ByVal name As String, ByVal anchor As anchor_ref)
+                assert(Not anchor Is Nothing)
+                defs(name) = anchor
+            End Sub
+
             Public Sub undefine(ByVal name As String)
                 defs.erase(name)
             End Sub
@@ -79,10 +84,10 @@ Partial Public NotInheritable Class logic
                 Return s.ar.decl(type, return_type, parameters)
             End Function
 
-            Public Function declared(ByVal type As String) As Boolean
+            Public Function find_decl(ByVal type As String, ByRef o As anchor_ref) As Boolean
                 Dim s As scope = Me.s
                 While Not s Is Nothing
-                    If s.ar.find_decl(type, Nothing) Then
+                    If s.ar.find_decl(type, o) Then
                         Return True
                     End If
                     s = s.parent
@@ -90,16 +95,16 @@ Partial Public NotInheritable Class logic
                 Return False
             End Function
 
+            Public Function declared(ByVal type As String) As Boolean
+                Return find_decl(type, Nothing)
+            End Function
+
             Public Function define(ByVal type As String, ByVal name As String) As Boolean
                 Dim anchor As anchor_ref = Nothing
-                Dim s As scope = Me.s
-                While Not s Is Nothing
-                    If s.ar.find_decl(type, anchor) Then
-                        Me.s.ar.define(name, anchor)
-                        Return True
-                    End If
-                    s = s.parent
-                End While
+                If find_decl(type, anchor) Then
+                    Me.s.ar.define(name, anchor)
+                    Return True
+                End If
                 Return False
             End Function
 

@@ -1398,6 +1398,53 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "11,12,110,105,7,13")
     End Sub
 
+    <test>
+    Private Sub reinterpret_cast_delegate_types()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "delegate int Fn1(int);", character.newline,
+                                   "delegate int Fn2(int, int);", character.newline,
+                                   "int inc(int x) { return x + 1; }", character.newline,
+                                   "int add2(int a, int b) { return a + b; }", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int x = 0;", character.newline,
+                                   "  {", character.newline,
+                                   "    reinterpret_cast(x, Fn1);", character.newline,
+                                   "    x = inc;", character.newline,
+                                   "  }", character.newline,
+                                   "  b2style::std_out(x(4));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  reinterpret_cast(x, Fn2);", character.newline,
+                                   "  x = add2;", character.newline,
+                                   "  b2style::std_out(x(3, 7));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  reinterpret_cast(x, int);", character.newline,
+                                   "  x = 9;", character.newline,
+                                   "  b2style::std_out(x);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "5,10,9")
+
+        Dim invalid As String = strcat("#include <b2style.h>", character.newline,
+                                       "delegate int Fn1(int);", character.newline,
+                                       "int inc(int x) { return x + 1; }", character.newline,
+                                       "void main() {", character.newline,
+                                       "  Fn1 d = inc;", character.newline,
+                                       "  reinterpret_cast(d, int);", character.newline,
+                                       "  int r = d(1);", character.newline,
+                                       "}", character.newline)
+        error_event.capture_log(
+            error_type.user,
+            Sub()
+                Dim bad As executor = Nothing
+                assertion.is_false(parse(New console_io.test_wrapper(), invalid, bad))
+            End Sub)
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

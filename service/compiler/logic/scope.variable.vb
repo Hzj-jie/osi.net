@@ -135,10 +135,17 @@ Partial Public NotInheritable Class logic
                 Return False
             End Function
 
-            Public Function redefine(ByVal name As String, ByVal type As String) As Boolean
+            Public Function redefine(ByVal name As String,
+                                     ByVal type As String,
+                                     Optional ByVal anchor As anchor_ref = Nothing) As Boolean
                 Dim s As scope = Me.s
                 While Not s Is Nothing
                     If s.v.redefine(name, type) Then
+                        If anchor Is Nothing Then
+                            s.ar.undefine(name)
+                        Else
+                            s.ar.redefine(name, anchor)
+                        End If
                         Return True
                     End If
                     s = s.parent

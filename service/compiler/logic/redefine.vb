@@ -20,12 +20,17 @@ Partial Public NotInheritable Class logic
 
         Protected Overrides Function process(ByVal ptr As variable, ByVal o As vector(Of String)) As Boolean
             assert(Not ptr Is Nothing)
-            If Not scope.current().types().retrieve(type, Nothing) Then
-                errors.type_undefined(type, ptr.name)
-                Return False
+            If scope.current().types().retrieve(type, Nothing) Then
+                assert(scope.current().variables().redefine(ptr.name, type))
+                Return True
             End If
-            assert(scope.current().variables().redefine(ptr.name, type))
-            Return True
+            Dim anchor As scope.anchor_ref = Nothing
+            If scope.current().anchor_refs().find_decl(type, anchor) Then
+                assert(scope.current().variables().redefine(ptr.name, scope.type_t.ptr_type, anchor))
+                Return True
+            End If
+            errors.type_undefined(type, ptr.name)
+            Return False
         End Function
     End Class
 End Class

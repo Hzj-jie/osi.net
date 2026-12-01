@@ -180,6 +180,94 @@ Namespace logic
             assertions.of(non_delegate_err).contains("AnchorRef x is not defined.")
         End Sub
 
+        <test>
+        Private Shared Sub redefine_clears_and_updates_anchor_ref()
+            Dim cleared As String = make_case(
+                "type int 4",
+                "callee f type0 ( ) {",
+                "}",
+                "callee_ref func type0 ( )",
+                "define d func",
+                "address_of d f",
+                "redefine d int",
+                "caller_ref d ( )")
+            Dim cleared_err As String = error_event.capture_log(
+                error_type.user,
+                Sub()
+                    assertion.is_false(New importer().import(cleared, DirectCast(Nothing, executor)))
+                End Sub)
+            assertions.of(cleared_err).contains("AnchorRef d is not defined.")
+
+            Dim cleared_from_inner As String = make_case(
+                "type int 4",
+                "callee f type0 ( ) {",
+                "}",
+                "callee_ref func type0 ( )",
+                "define d func",
+                "address_of d f",
+                "start_scope {",
+                "redefine d int",
+                "}",
+                "caller_ref d ( )")
+            Dim inner_err As String = error_event.capture_log(
+                error_type.user,
+                Sub()
+                    assertion.is_false(New importer().import(cleared_from_inner, DirectCast(Nothing, executor)))
+                End Sub)
+            assertions.of(inner_err).contains("AnchorRef d is not defined.")
+
+            Dim to_delegate As String = make_case(
+                "type int 4",
+                "define out_a int",
+                "define out_b int",
+                "define out_outer int",
+                "callee add_ten int ( x int ) {",
+                "define c int",
+                "copy_const c i10",
+                "define r int",
+                "add r x c",
+                "return add_ten r",
+                "}",
+                "callee sum_two int ( a int b int ) {",
+                "define r int",
+                "add r a b",
+                "return sum_two r",
+                "}",
+                "callee_ref fn1 int ( int )",
+                "callee_ref fn2 int ( int int )",
+                "define x int",
+                "start_scope {",
+                "redefine x fn1",
+                "address_of x add_ten",
+                "}",
+                "define p1 int",
+                "copy_const p1 i15",
+                "caller_ref x out_a ( p1 )",
+                "redefine x fn2",
+                "address_of x sum_two",
+                "define p2 int",
+                "copy_const p2 i18",
+                "caller_ref x out_b ( p1 p2 )",
+                "define outer_d fn1",
+                "address_of outer_d add_ten",
+                "start_scope {",
+                "define outer_d int",
+                "redefine outer_d fn2",
+                "address_of outer_d sum_two",
+                "}",
+                "caller_ref outer_d out_outer ( p1 )")
+            Dim e As executor = Nothing
+            If assertion.is_true(New importer().import(to_delegate, e)) AndAlso
+               assertion.is_not_null(e) Then
+                e.execute()
+                assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+                Dim sim As simulator = direct_cast(Of simulator)(e)
+                assertion.equal(sim.access_as_uint32(data_ref.abs(0)), CUInt(25))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(1)), CUInt(33))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(2)), CUInt(25))
+            End If
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

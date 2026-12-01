@@ -580,6 +580,53 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "B")
     End Sub
 
+    <test>
+    Private Sub reinterpret_cast_delegate_types()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "delegate int Fn1(int);", character.newline,
+                                   "delegate int Fn2(int, int);", character.newline,
+                                   "int id(int x) { return x; }", character.newline,
+                                   "int pick_second(int a, int b) { return b; }", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int x;", character.newline,
+                                   "  {", character.newline,
+                                   "    reinterpret_cast(x, Fn1);", character.newline,
+                                   "    x = id;", character.newline,
+                                   "  }", character.newline,
+                                   "  putchar(x(65));", character.newline,
+                                   "  reinterpret_cast(x, Fn2);", character.newline,
+                                   "  x = pick_second;", character.newline,
+                                   "  putchar(x(65, 66));", character.newline,
+                                   "  reinterpret_cast(x, int);", character.newline,
+                                   "  x = 67;", character.newline,
+                                   "  putchar(x);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABC")
+
+        Dim invalid As String = strcat("#include <bstyle.h>", character.newline,
+                                       "delegate int Fn1(int);", character.newline,
+                                       "int id(int x) { return x; }", character.newline,
+                                       "void main() {", character.newline,
+                                       "  Fn1 d;", character.newline,
+                                       "  d = id;", character.newline,
+                                       "  reinterpret_cast(d, int);", character.newline,
+                                       "  int r;", character.newline,
+                                       "  r = d(65);", character.newline,
+                                       "}", character.newline)
+        error_event.capture_log(
+            error_type.user,
+            Sub()
+                Dim bad As executor = Nothing
+                assertion.is_false(parse(New console_io.test_wrapper(), invalid, bad))
+            End Sub)
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
