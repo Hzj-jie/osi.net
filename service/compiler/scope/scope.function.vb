@@ -23,7 +23,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             If s.emplace(name, type).second() Then
                 Return True
             End If
-            raise_error(error_type.user, "Function ", name, " has been defined already with return type ", type)
+            raise_error(error_type.user, "Function ", name, " has been defined already with return type ", s(name))
             Return False
         End Function
 

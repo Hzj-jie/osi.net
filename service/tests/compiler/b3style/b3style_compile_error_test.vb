@@ -67,6 +67,15 @@ Public NotInheritable Class b3style_compile_error_test
         run(str_bytes(src), "AnchorRef d is not defined.")
     End Sub
 
+    <test>
+    Private Sub duplicate_function_reports_existing_return_type()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "int dup_fn() { return 1; }", character.newline,
+                                   "string dup_fn() { return ""a""; }", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "dup_fn", "has been defined already with return type ::Integer")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return b3style.with_default_functions().compile(content, Nothing)
     End Function
