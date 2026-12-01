@@ -103,6 +103,15 @@ Public NotInheritable Class event_comb_lock_test
             started = False
         End Sub
 
+        Public Overrides Function prepare() As Boolean
+            If Not MyBase.prepare() Then
+                Return False
+            End If
+            i = 0
+            started = False
+            Return True
+        End Function
+
         Public Overrides Function create() As event_comb
             started = True
             Return New event_comb(Function() As Boolean
