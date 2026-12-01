@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.ComponentModel
+Imports System.Diagnostics
 Imports System.IO
 Imports osi.root.constants
 Imports osi.root.connector
@@ -56,6 +57,40 @@ Public NotInheritable Class shell_less_process_start_failure_test
             assertion.is_true(p3.start())
             assertion.is_true(p3.wait_for_exit(max_int64))
         End Using
+    End Sub
+
+    Private Shared Function process_exited_by_id(ByVal pid As Int32) As Boolean
+        Try
+            Using proc As Process = Process.GetProcessById(pid)
+                Return proc.HasExited()
+            End Using
+        Catch ex As ArgumentException
+            Return True
+        Catch ex As InvalidOperationException
+            Return True
+        End Try
+    End Function
+
+    <test>
+    Private Shared Sub dispose_terminates_running_process_and_handles_unstarted()
+        Using unstarted_false As New shell_less_process(False)
+        End Using
+        Using unstarted_true As New shell_less_process(True)
+        End Using
+
+        Dim p As New shell_less_process(False)
+        If osi.root.envs.os.is_windows Then
+            p.start_info().FileName() = "cmd.exe"
+            p.start_info().Arguments() = "/c ping -n 60 127.0.0.1 >nul"
+        Else
+            p.start_info().FileName() = "/bin/sleep"
+            p.start_info().Arguments() = "60"
+        End If
+        assertion.is_true(p.start())
+        Dim pid As Int32 = (+p).Id()
+        p.dispose()
+        assertion.is_true(p.disposed())
+        assertion.is_true(lazy_sleep_wait_until(Function() process_exited_by_id(pid), seconds_to_milliseconds(5)))
     End Sub
 
     Private Sub New()
