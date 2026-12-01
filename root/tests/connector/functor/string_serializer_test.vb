@@ -123,6 +123,21 @@ Public NotInheritable Class string_serializer_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub container_from_str_preserves_output_on_failure()
+        Dim keep_v As vector(Of Int32) = vector.of(42)
+        Dim v As vector(Of Int32) = keep_v
+        assertion.is_false(string_serializer.from_str("1,bad,3", v))
+        assertion.reference_equal(v, keep_v)
+        assertion.equal(v, vector.of(42))
+
+        Dim keep_s As [set](Of String) = [set].of("keep")
+        Dim s As [set](Of String) = keep_s
+        assertion.is_false(string_serializer.from_str("a,a", s))
+        assertion.reference_equal(s, keep_s)
+        assertion.equal(s, [set].of("keep"))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

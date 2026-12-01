@@ -32,16 +32,17 @@ Partial Public Class string_serializer(Of T)
                                            ' TODO: If it's possible to use strspliter in utils.
                                            Dim ss() As String = i.ReadToEnd().
                                                                   Split({sep}, StringSplitOptions.RemoveEmptyEntries)
-                                           o = alloc(Of T)()
+                                           Dim r As T = alloc(Of T)()
                                            For Each s As String In ss
                                                Dim c As E = Nothing
                                                If Not string_serializer.from_str(s, c) Then
                                                    Return False
                                                End If
-                                               If Not container_operator(Of T, E).r.emplace(o, c) Then
+                                               If Not container_operator(Of T, E).r.emplace(r, c) Then
                                                    Return False
                                                End If
                                            Next
+                                           o = r
                                            Return True
                                        End Function)
         End Sub
