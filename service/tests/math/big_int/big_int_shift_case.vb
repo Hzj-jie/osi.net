@@ -31,6 +31,6 @@ Friend Class big_int_shift_case
 
     Public Overrides Function run() As Boolean
         Return shift_case(rnd_uint64(min_uint64, max_uint64),
-                          rnd_uint64(max_uint8, max_uint8 << 2))
+                          rnd_uint64(max_uint8, CULng(max_uint8) << 2))
     End Function
 End Class

@@ -30,7 +30,7 @@ Public NotInheritable Class udp_sharedtransmitter_test
     Private Shared Function random_data() As Byte()
         Dim r() As Byte = Nothing
         Do
-            r = rnd_bytes(rnd_uint(max_uint8, max_uint8 << 2))
+            r = rnd_bytes(rnd_uint(max_uint8, CUInt(max_uint8) << 2))
         Loop While memcmp(r, end_bytes) = 0
         Return r
     End Function
