@@ -125,3 +125,52 @@ End Class
 Public Class unordered_map_string_test
     Inherits unordered_map_test(Of String, String)
 End Class
+
+<attributes.test>
+Public NotInheritable Class unordered_map_clone_test
+    <attributes.test>
+    Private Shared Sub clone_and_exclude_deep_copy_hasharray_nodes()
+        Dim m1 As New unordered_map(Of String, Int32)()
+        m1("a") = 1
+        Dim m2 As unordered_map(Of String, Int32) = m1.CloneT()
+        Dim m3 As unordered_map(Of String, Int32) = Nothing
+        assertion.is_true(copy(m3, m1))
+        Dim ex_null As unordered_map(Of String, Int32) = m1.exclude(Nothing)
+        Dim ex_empty As unordered_map(Of String, Int32) = m1.exclude(New unordered_map(Of String, Int32)())
+        m1("a") = 2
+        assertion.equal(m2("a"), 1)
+        assertion.equal(m3("a"), 1)
+        assertion.equal(ex_null("a"), 1)
+        assertion.equal(ex_empty("a"), 1)
+
+        Dim mv1 As New unordered_map(Of String, vector(Of Int32))()
+        mv1("k").emplace_back(10)
+        Dim mv2 As unordered_map(Of String, vector(Of Int32)) = mv1.CloneT()
+        mv1("k").emplace_back(20)
+        mv1("k")(0) = 99
+        assertion.equal(mv2("k"), vector.of(10))
+
+        Dim mn1 As New unordered_map(Of String, unordered_map(Of String, Double))()
+        mn1("a")("b") = 1.5
+        Dim mn2 As unordered_map(Of String, unordered_map(Of String, Double)) = mn1.CloneT()
+        mn1("a")("b") = 9.5
+        mn1("a")("c") = 2.5
+        assertion.equal(mn2("a")("b"), 1.5)
+        assertion.equal(mn2("a").find("c"), mn2("a").end())
+
+        Dim us1 As New unordered_set(Of vector(Of Int32))()
+        assertion.is_true(us1.emplace(vector.of(1, 2)).second)
+        Dim us2 As unordered_set(Of vector(Of Int32)) = us1.CloneT()
+        Call (+us1.begin()).emplace_back(3)
+        assertion.equal(+us2.begin(), vector.of(1, 2))
+
+        Dim ha1 As New hasharray(Of vector(Of Int32))()
+        assertion.is_true(ha1.emplace(vector.of(4, 5)).second)
+        Dim ha2 As hasharray(Of vector(Of Int32)) = ha1.CloneT()
+        Call (+ha1.begin()).emplace_back(6)
+        assertion.equal(+ha2.begin(), vector.of(4, 5))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

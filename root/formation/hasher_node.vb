@@ -15,7 +15,9 @@ Public Class hasher_node(Of T,
                             _COMPARER As _comparer(Of T))
     Implements IComparable,
                IComparable(Of hasher_node(Of T, _HASHER, _EQUALER, _COMPARER)),
-               IEquatable(Of hasher_node(Of T, _HASHER, _EQUALER, _COMPARER))
+               IEquatable(Of hasher_node(Of T, _HASHER, _EQUALER, _COMPARER)),
+               ICloneable,
+               ICloneable(Of hasher_node(Of T, _HASHER, _EQUALER, _COMPARER))
 
     Private Const uninitialized_hash_value As UInt32 = max_uint32
     Private Shared ReadOnly hasher As _HASHER = alloc(Of _HASHER)()
@@ -25,10 +27,20 @@ Public Class hasher_node(Of T,
     Private hash_value As UInt32
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Sub New(ByVal v As T)
+    Protected Sub New(ByVal v As T, ByVal hash_value As UInt32)
         Me.v = v
-        Me.hash_value = uninitialized_hash_value
+        Me.hash_value = hash_value
     End Sub
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Sub New(ByVal v As T)
+        Me.New(v, uninitialized_hash_value)
+    End Sub
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Protected Function raw_hash_value() As UInt32
+        Return hash_value
+    End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function [get]() As T
@@ -114,5 +126,16 @@ Public Class hasher_node(Of T,
             Return False
         End If
         Return equal_to(other)
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Function Clone() As Object Implements ICloneable.Clone
+        Return CloneT()
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Function CloneT() As hasher_node(Of T, _HASHER, _EQUALER, _COMPARER) _
+                             Implements ICloneable(Of hasher_node(Of T, _HASHER, _EQUALER, _COMPARER)).Clone
+        Return New hasher_node(Of T, _HASHER, _EQUALER, _COMPARER)(copy_no_error(v), hash_value)
     End Function
 End Class
