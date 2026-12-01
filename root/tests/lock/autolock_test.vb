@@ -71,3 +71,53 @@ Public NotInheritable Class autolock_test
         End Function
     End Class
 End Class
+
+<attributes.test>
+Public NotInheritable Class autolock_idempotent_dispose_test
+    Private NotInheritable Class counting_lock
+        Implements slimlock.islimlock
+
+        Public waits As Int32
+        Public releases As Int32
+
+        Public Sub wait() Implements slimlock.islimlock.wait
+            waits += 1
+        End Sub
+
+        Public Sub release() Implements slimlock.islimlock.release
+            releases += 1
+        End Sub
+
+        Public Function can_thread_owned() As Boolean Implements slimlock.islimlock.can_thread_owned
+            Return True
+        End Function
+
+        Public Function can_cross_thread() As Boolean Implements slimlock.islimlock.can_cross_thread
+            Return True
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub double_dispose_releases_once()
+        Dim cl As New counting_lock()
+        Dim d1 As IDisposable = make_autolock(cl)
+        assertion.equal(cl.waits, 1)
+        assertion.equal(cl.releases, 0)
+        d1.Dispose()
+        d1.Dispose()
+        assertion.equal(cl.releases, 1)
+
+        Dim sl As New ref(Of lock(Of slimlock.spinlock))()
+        Dim d2 As IDisposable = make_autolock(sl)
+        d2.Dispose()
+        Dim d3 As IDisposable = make_autolock(sl)
+        ' A second Dispose on the already-disposed d2 must not release d3's lock.
+        d2.Dispose()
+        assertion.is_true(sl.p.held())
+        d3.Dispose()
+        assertion.is_false(sl.p.held())
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

@@ -1,14 +1,17 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
-Imports osi.root.delegates
 Imports osi.root.lock.slimlock
 
 Public Module _autolock
-    ' Just in case we can have value type reference one day
-    Private Structure ref_autolock(Of T As {islimlock, Class})
+    Private NotInheritable Class ref_autolock(Of T As {islimlock, Class})
         Implements IDisposable
 
         Private ReadOnly i As T
+        Private disposed As singleentry
 
         Public Sub New(ByRef i As T)
             assert(Not i Is Nothing)
@@ -17,14 +20,17 @@ Public Module _autolock
         End Sub
 
         Public Sub Dispose() Implements IDisposable.Dispose
-            Me.i.release()
+            If disposed.mark_in_use() Then
+                Me.i.release()
+            End If
         End Sub
-    End Structure
+    End Class
 
-    Private Structure wrapper_autolock(Of T As {islimlock, Structure})
+    Private NotInheritable Class wrapper_autolock(Of T As {islimlock, Structure})
         Implements IDisposable
 
         Private ReadOnly i As ref(Of T)
+        Private disposed As singleentry
 
         Public Sub New(ByRef i As ref(Of T))
             assert(Not i Is Nothing)
@@ -33,9 +39,11 @@ Public Module _autolock
         End Sub
 
         Public Sub Dispose() Implements IDisposable.Dispose
-            Me.i.p.release()
+            If disposed.mark_in_use() Then
+                Me.i.p.release()
+            End If
         End Sub
-    End Structure
+    End Class
 
     Public Function make_autolock(Of T As {islimlock, Class})(ByRef i As T) As IDisposable
         Return New ref_autolock(Of T)(i)
