@@ -98,6 +98,27 @@ Public NotInheritable Class check_array_test
         assertion.is_false(silent_checks.of(CType(Nothing, String)).starts_with(Nothing))
     End Sub
 
+    <test>
+    Private Shared Sub str_contains_and_not_contains_handle_empty_and_null()
+        assertion.is_true(silent_check.str_contains("abc", New String() {}))
+        assertion.is_true(silent_checks.of("abc").contains())
+        assertion.is_true(silent_check.str_not_contains("abc", New String() {}))
+        assertion.is_true(silent_checks.of("abc").not_contains())
+
+        assertion.is_false(silent_check.str_contains(Nothing, New String() {}))
+        assertion.is_false(silent_checks.of(CType(Nothing, String)).contains())
+        assertion.is_false(silent_check.str_not_contains(Nothing, New String() {}))
+        assertion.is_false(silent_checks.of(CType(Nothing, String)).not_contains())
+
+        assertion.is_false(silent_check.str_contains("abc", DirectCast(Nothing, String())))
+        assertion.is_false(silent_check.str_not_contains("abc", DirectCast(Nothing, String())))
+
+        assertion.is_true(silent_check.str_contains("abcdef", New String() {"ab", "ef"}))
+        assertion.is_false(silent_check.str_contains("abcdef", New String() {"ab", "zz"}))
+        assertion.is_true(silent_check.str_not_contains("abcdef", New String() {"xx", "yy"}))
+        assertion.is_false(silent_check.str_not_contains("abcdef", New String() {"xx", "cd"}))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

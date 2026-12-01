@@ -273,23 +273,25 @@ Partial Public Class check(Of IS_TRUE_FUNC As __void(Of Boolean, Object()))
     Public Shared Function str_contains(ByVal origin As String,
                                         ByVal exps() As String,
                                         ByVal ParamArray msg() As Object) As Boolean
-        Return is_not_null(exps, "exps", msg) AndAlso
+        Return is_not_null(origin, "origin", msg) AndAlso
+               is_not_null(exps, "exps", msg) AndAlso
                streams.of(exps).
                        map(Function(ByVal exp As String) As Boolean
                                Return str_contains(origin, exp, msg)
                            End Function).
-                       aggregate(bool_stream.aggregators.all_true)
+                       aggregate(bool_stream.aggregators.all_true, True)
     End Function
 
     Public Shared Function str_not_contains(ByVal origin As String,
                                             ByVal not_exps() As String,
                                             ByVal ParamArray msg() As Object) As Boolean
-        Return is_not_null(not_exps, "not_exps", msg) AndAlso
+        Return is_not_null(origin, "origin", msg) AndAlso
+               is_not_null(not_exps, "not_exps", msg) AndAlso
                streams.of(not_exps).
                        map(Function(ByVal not_exp As String) As Boolean
                                Return str_not_contains(origin, not_exp, msg)
                            End Function).
-                       aggregate(bool_stream.aggregators.all_true)
+                       aggregate(bool_stream.aggregators.all_true, True)
     End Function
 
     Protected Sub New()
