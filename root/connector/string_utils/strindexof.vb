@@ -13,9 +13,8 @@ Public Module _strindexof
     Private ReadOnly strlastindexof_impl As _do_val_val_ref(Of String, String, UInt32, Int32) =
         AddressOf _strlastindexof
 
-    'will fail when s contains some invalid characters
     Private Function _strindexof(ByVal s As String, ByVal search As String, ByRef start As UInt32) As Int32
-        Dim rtn As Int32 = s.IndexOf(search, CInt(start))
+        Dim rtn As Int32 = s.IndexOf(search, CInt(start), StringComparison.Ordinal)
         If rtn <> npos Then
             start = CUInt(rtn) + strlen(search)
         End If
@@ -24,7 +23,7 @@ Public Module _strindexof
     End Function
 
     Private Function _strlastindexof(ByVal s As String, ByVal search As String, ByRef start As UInt32) As Int32
-        Dim rtn As Int32 = s.LastIndexOf(search, CInt(start))
+        Dim rtn As Int32 = s.LastIndexOf(search, CInt(start), StringComparison.Ordinal)
         If rtn <> npos Then
             If rtn < strlen(search) Then
                 start = max_uint32
