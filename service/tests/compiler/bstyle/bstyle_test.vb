@@ -327,6 +327,33 @@ Public MustInherit Class bstyle_test_runner
                         strcat(character.quote, "|", character.quote, "hello", character.quote, "||"))
     End Sub
 
+    <test>
+    Private Sub duplicate_define_is_idempotent()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "#define FOO", character.newline,
+                                   "#define FOO", character.newline,
+                                   "#define BSTYLE", character.newline,
+                                   "#define B3STYLE", character.newline,
+                                   "void main() {", character.newline,
+                                   "  #ifdef FOO", character.newline,
+                                   "    putchar(65);", character.newline,
+                                   "  #endif", character.newline,
+                                   "  #ifdef BSTYLE", character.newline,
+                                   "    putchar(66);", character.newline,
+                                   "  #endif", character.newline,
+                                   "  #ifdef B3STYLE", character.newline,
+                                   "    putchar(67);", character.newline,
+                                   "  #endif", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABC")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

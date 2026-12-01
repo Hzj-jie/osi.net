@@ -17,7 +17,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         Private ReadOnly d As New unordered_set(Of String)()
 
         Public Sub define(ByVal s As String)
-            assert(d.emplace(s).second())
+            d.emplace(s)
         End Sub
 
         Public Function is_defined(ByVal s As String) As Boolean

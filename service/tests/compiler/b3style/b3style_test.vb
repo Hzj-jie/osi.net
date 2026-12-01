@@ -326,6 +326,29 @@ Public NotInheritable Class b3style_test
         assertions.of(err_log).contains("g_val")
     End Sub
 
+    <test>
+    Private Shared Sub duplicate_define_is_idempotent()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "#define FOO", character.newline,
+                                   "#define FOO", character.newline,
+                                   "#define B3STYLE", character.newline,
+                                   "void main() {", character.newline,
+                                   "  #ifdef FOO", character.newline,
+                                   "    b2style::std_out(""A"");", character.newline,
+                                   "  #endif", character.newline,
+                                   "  #ifdef B3STYLE", character.newline,
+                                   "    b2style::std_out(""B"");", character.newline,
+                                   "  #endif", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "AB")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
