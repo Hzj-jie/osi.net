@@ -18,7 +18,10 @@ Public Class qless(Of T, lock_t As islimlock)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function size() As UInt32
-        Return _size
+        l.wait()
+        Dim r As UInt32 = _size
+        l.release()
+        Return r
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
