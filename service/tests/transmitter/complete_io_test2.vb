@@ -7,8 +7,11 @@ Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.envs
+Imports osi.root.lock
 Imports osi.root.procedure
+Imports osi.root.template
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.transmitter
 
 Public Class complete_io_test2
@@ -74,4 +77,43 @@ Public MustInherit Class complete_io_test2(Of T As flow)
         assertion.equal(memcmp(b1, b2), 0)
         Return True
     End Function
+End Class
+
+<test>
+Public NotInheritable Class pending_io_punishment_test
+    <test>
+    Private Shared Sub thread_safe_idle_timeout_reset_and_concurrent_invoke()
+        Dim p As New pending_io_punishment(Of _true)(80)
+        assertion.is_true(async_sync(p(False)))
+        sleep(100)
+        assertion.is_false(async_sync(p(False)))
+
+        assertion.is_true(async_sync(p(True)))
+        assertion.is_true(async_sync(p(False)))
+
+        sleep(100)
+        assertion.is_false(async_sync(p(False)))
+        p.reset()
+        assertion.is_true(async_sync(p(False)))
+
+        Dim concurrent As New pending_io_punishment(Of _true)(1000)
+        Dim done As New atomic_bool()
+        Dim resetter As New Thread(Sub()
+                                       While Not (+done)
+                                           concurrent.reset()
+                                       End While
+                                   End Sub)
+        resetter.Start()
+        Try
+            For i As Int32 = 0 To 31
+                assertion.is_true(async_sync(concurrent(False)))
+            Next
+        Finally
+            done.set(True)
+            resetter.Join()
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

@@ -48,11 +48,12 @@ Public Class pending_io_punishment(Of _THREAD_SAFE As _boolean)
         Get
             Return New event_comb(Function() As Boolean
                                       Dim pending_time_ms As Int64 = 0
-                                      If Not record(has_data_this_round, pending_time_ms) Then
+                                      Dim last_ms As Int64 = 0
+                                      If Not record(has_data_this_round, pending_time_ms, last_ms) Then
                                           Return goto_end()
                                       End If
                                       If idle_timeout_ms >= 0 AndAlso
-                                         nowadays.milliseconds() - last_active_ms >= idle_timeout_ms Then
+                                         nowadays.milliseconds() - last_ms >= idle_timeout_ms Then
                                           Return False
                                       End If
                                       Return waitfor(pending_time_ms) AndAlso
@@ -61,16 +62,18 @@ Public Class pending_io_punishment(Of _THREAD_SAFE As _boolean)
         End Get
     End Property
 
-    Public Function record(ByVal has_data_this_round As Boolean,
-                           ByRef pending_time_ms As Int64) As Boolean
+    Private Function record(ByVal has_data_this_round As Boolean,
+                            ByRef pending_time_ms As Int64,
+                            ByRef last_ms As Int64) As Boolean
         If has_data_this_round Then
             reset()
             Return False
         End If
+        lock.wait()
+        last_ms = last_active_ms
         If suppress.pending_io_punishment.true_() Then
             pending_time_ms = 0
         Else
-            lock.wait()
             If pending_counter < constants.max_pending_punishment Then
                 pending_counter += uint32_1
             End If
@@ -79,9 +82,15 @@ Public Class pending_io_punishment(Of _THREAD_SAFE As _boolean)
                 pending_time_ms += (pending_counter - constants.min_pending_punishment) *
                                    max(timeslice_length_ms \ 2, 1)
             End If
-            lock.release()
         End If
+        lock.release()
         Return True
+    End Function
+
+    Public Function record(ByVal has_data_this_round As Boolean,
+                           ByRef pending_time_ms As Int64) As Boolean
+        Dim last_ms As Int64 = 0
+        Return record(has_data_this_round, pending_time_ms, last_ms)
     End Function
 
     Public Sub reset()
