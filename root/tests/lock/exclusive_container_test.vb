@@ -114,3 +114,61 @@ Public Class exclusive_container_test
         End Function
     End Class
 End Class
+
+<attributes.test>
+Public NotInheritable Class exclusive_container_concurrent_test
+    Private NotInheritable Class box
+        Public count As Int32
+    End Class
+
+    <attributes.test>
+    Private Shared Sub atomic_read_visibility_between_create_get_and_clear()
+        Dim ec As New exclusive_container(Of box)()
+        assertion.is_false(ec.has_value())
+        assertion.is_false(ec.clear())
+        assertion.is_true(assertion.death(Sub()
+                                              Dim unused As box = ec.get()
+                                              GC.KeepAlive(unused)
+                                          End Sub))
+
+        Const rounds As Int32 = 64
+        Const readers As Int32 = 4
+        For r As Int32 = 0 To rounds - 1
+            Using seen_value As New CountdownEvent(readers),
+                  seen_clear As New CountdownEvent(readers)
+                Dim threads(readers - 1) As Thread
+                For i As Int32 = 0 To readers - 1
+                    threads(i) = New Thread(Sub()
+                                                While Not ec.has_value()
+                                                    Thread.Yield()
+                                                End While
+                                                Dim b As box = ec.get()
+                                                If assertion.is_not_null(b) Then
+                                                    Interlocked.Increment(b.count)
+                                                End If
+                                                seen_value.Signal()
+                                                While ec.has_value()
+                                                    Thread.Yield()
+                                                End While
+                                                seen_clear.Signal()
+                                            End Sub)
+                    threads(i).Start()
+                Next
+
+                assertion.is_true(ec.create(Of box)())
+                assertion.is_false(ec.create(Of box)())
+                assertion.is_true(seen_value.Wait(5000))
+                assertion.equal(atomic.read(ec.get().count), readers)
+                assertion.is_true(ec.clear())
+                assertion.is_false(ec.clear())
+                assertion.is_true(seen_clear.Wait(5000))
+                For i As Int32 = 0 To readers - 1
+                    threads(i).Join()
+                Next
+            End Using
+        Next
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

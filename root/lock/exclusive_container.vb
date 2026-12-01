@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Threading
 Imports osi.root.connector
 
@@ -6,12 +10,13 @@ Public Class exclusive_container(Of T As Class)
     Private v As T
 
     Public Function has_value() As Boolean
-        Return Not v Is Nothing
+        Return Not atomic.read(v) Is Nothing
     End Function
 
     Public Function [get]() As T
-        assert(has_value())
-        Return v
+        Dim r As T = atomic.read(v)
+        assert(Not r Is Nothing)
+        Return r
     End Function
 
     Public Function clear() As Boolean
@@ -26,7 +31,9 @@ Public Class exclusive_container(Of T As Class)
         'Both following patterns trigger an N to T conversion, and break atomic
         'Return atomic.create_if_nothing(Of N)(v, destroy)
         'Return atomic.create_if_nothing(v, Function() New N(), destroy)
-        Return create(Function() New N(),
+        Return create(Function() As T
+                          Return New N()
+                      End Function,
                       Sub(x As T)
                           If Not destroy Is Nothing Then
                               destroy(cast(Of N)(x))
