@@ -66,41 +66,58 @@ Public NotInheritable Class ref_instance(Of T)
     Public Function ref() As UInt32
         Dim v As UInt32 = 0
         l.wait()
-        r += 1
-        assert(r > 0)
-        v = CUInt(r)
-        If r = 1 Then
-            assert(p Is Nothing)
-            p = New disposer(Of T)([New](), disposer)
-            RaiseEvent created()
-        End If
-        l.release()
+        Try
+            r += 1
+            assert(r > 0)
+            v = CUInt(r)
+            If r = 1 Then
+                assert(p Is Nothing)
+                Try
+                    p = New disposer(Of T)([New](), disposer)
+                Catch
+                    r -= 1
+                    Throw
+                End Try
+                RaiseEvent created()
+            End If
+        Finally
+            l.release()
+        End Try
         Return v
     End Function
 
     Public Function unref() As UInt32
         Dim v As UInt32 = 0
         l.wait()
-        assert(r > 0)
-        r -= 1
-        v = CUInt(r)
-        If v = 0 Then
-            assert(Not p Is Nothing)
-            p.dispose()
-            p = Nothing
-            RaiseEvent disposed()
-        End If
-        l.release()
+        Try
+            assert(r > 0)
+            r -= 1
+            v = CUInt(r)
+            If v = 0 Then
+                assert(Not p Is Nothing)
+                Try
+                    p.dispose()
+                Finally
+                    p = Nothing
+                End Try
+                RaiseEvent disposed()
+            End If
+        Finally
+            l.release()
+        End Try
         Return v
     End Function
 
     Public Function [get]() As T
         Dim r As T = Nothing
         l.wait()
-        If Not p Is Nothing Then
-            r = p.get()
-        End If
-        l.release()
+        Try
+            If Not p Is Nothing Then
+                r = p.get()
+            End If
+        Finally
+            l.release()
+        End Try
         Return r
     End Function
 

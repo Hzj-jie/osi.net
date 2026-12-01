@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.Runtime.CompilerServices
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
@@ -126,6 +127,98 @@ Public NotInheritable Class ref_instance_test2
         garbage_collector.waitfor_collect()
 
         assertion.more(cd_object(Of joint_type(Of ref_instance_test2, _0)).disposed(), uint32_0)
+    End Sub
+
+    <test>
+    Private Shared Sub throwing_new_rolls_back_ref_count_and_releases_lock()
+        Dim calls As Int32 = 0
+        Dim r As ref_instance(Of cycle_item) = ref_instance.[New](
+            Function() As cycle_item
+                calls += 1
+                If calls = 1 Then
+                    Throw New InvalidOperationException("ctor failed")
+                End If
+                Return New cycle_item(calls)
+            End Function,
+            ref:=uint32_0,
+            disposer:=Sub(ByVal x As cycle_item)
+                      End Sub)
+        Dim caught As Boolean = False
+        Try
+            r.ref()
+        Catch ex As InvalidOperationException
+            caught = True
+        End Try
+        assertion.is_true(caught)
+        assertion.equal(r.ref_count(), uint32_0)
+        assertion.is_null(r.get())
+
+        Dim other_ref As UInt32 = 0
+        Dim other_cycle As Int32 = 0
+        Dim t As New Thread(Sub()
+                                other_ref = r.ref()
+                                Dim item As cycle_item = r.get()
+                                If Not item Is Nothing Then
+                                    other_cycle = item.cycle
+                                End If
+                                assertion.equal(r.unref(), uint32_0)
+                            End Sub)
+        t.Start()
+        assertion.is_true(t.Join(5000))
+        assertion.equal(other_ref, uint32_1)
+        assertion.equal(other_cycle, 2)
+        assertion.equal(r.ref_count(), uint32_0)
+        assertion.is_null(r.get())
+    End Sub
+
+    <test>
+    Private Shared Sub throwing_disposed_handler_releases_lock()
+        Dim created As Int32 = 0
+        Dim disposed As Int32 = 0
+        Dim event_calls As Int32 = 0
+        Dim r As ref_instance(Of cycle_item) = ref_instance.[New](
+            Function() As cycle_item
+                created += 1
+                Return New cycle_item(created)
+            End Function,
+            ref:=uint32_1,
+            disposer:=Sub(ByVal x As cycle_item)
+                          disposed += 1
+                      End Sub)
+        AddHandler r.disposed, Sub()
+                                   event_calls += 1
+                                   If event_calls = 1 Then
+                                       Throw New InvalidOperationException("disposed event failed")
+                                   End If
+                               End Sub
+        Dim caught As Boolean = False
+        Try
+            r.unref()
+        Catch ex As InvalidOperationException
+            caught = True
+        End Try
+        assertion.is_true(caught)
+        assertion.equal(r.ref_count(), uint32_0)
+        assertion.is_null(r.get())
+
+        Dim other_ref As UInt32 = 0
+        Dim other_cycle As Int32 = 0
+        Dim t As New Thread(Sub()
+                                other_ref = r.ref()
+                                Dim item As cycle_item = r.get()
+                                If Not item Is Nothing Then
+                                    other_cycle = item.cycle
+                                End If
+                                assertion.equal(r.unref(), uint32_0)
+                            End Sub)
+        t.Start()
+        assertion.is_true(t.Join(5000))
+        assertion.equal(other_ref, uint32_1)
+        assertion.equal(other_cycle, 2)
+        assertion.equal(disposed, 2)
+        assertion.equal(event_calls, 2)
+        assertion.equal(r.ref_count(), uint32_0)
+        assertion.is_null(r.get())
     End Sub
 
     Private Sub New()
