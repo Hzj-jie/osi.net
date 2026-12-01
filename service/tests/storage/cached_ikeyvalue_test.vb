@@ -125,6 +125,45 @@ Public NotInheritable Class cached_ikeyvalue_large_value_test
         assertion.array_equal(+got, val)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub mutating_caller_value_buffer_does_not_corrupt_cache()
+        Dim backing As isynckeyvalue = New memory()
+        Dim kv As ikeyvalue = adapter.cached(backing, CULng(32), CULng(64))
+        Dim ok As New ref(Of Boolean)()
+        Dim got As New ref(Of Byte())()
+        Dim k1() As Byte = str_bytes("val_k1")
+        Dim expected1() As Byte = {10, 20, 30, 40}
+        Dim write_buf() As Byte = {10, 20, 30, 40}
+
+        assertion.is_true(async_sync(kv.modify(k1, write_buf, ok)))
+        assertion.is_true(+ok)
+        write_buf(0) = 99
+        assertion.is_true(async_sync(kv.read(k1, got)))
+        assertion.array_equal(+got, expected1)
+
+        got.get()(1) = 88
+        assertion.is_true(async_sync(kv.read(k1, got)))
+        assertion.array_equal(+got, expected1)
+
+        ' Cold read populating the cache must also isolate returned value buffers.
+        Dim k2() As Byte = str_bytes("val_k2")
+        Dim expected2() As Byte = {5, 6, 7}
+        Dim sync_ok As Boolean = False
+        assertion.is_true(backing.modify(k2, expected2, sync_ok))
+        assertion.is_true(sync_ok)
+        assertion.is_true(async_sync(kv.read(k2, got)))
+        assertion.array_equal(+got, expected2)
+        got.get()(2) = 77
+        assertion.is_true(async_sync(kv.read(k2, got)))
+        assertion.array_equal(+got, expected2)
+
+        ' Negative-cached missing key remains Nothing.
+        assertion.is_true(async_sync(kv.read(str_bytes("missing"), got)))
+        assertion.is_null(+got)
+        assertion.is_true(async_sync(kv.read(str_bytes("missing"), got)))
+        assertion.is_null(+got)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -22,6 +22,7 @@ Partial Friend Class cached_ikeyvalue
 
         Public Function read_get(ByVal key() As Byte, ByRef value() As Byte) As Boolean
             If v.get(array_ref.of(key), value) Then
+                value = copy(value)
                 Return True
             ElseIf havenot(key) Then
                 value = Nothing
@@ -90,7 +91,7 @@ Partial Friend Class cached_ikeyvalue
         Public Sub read_set(ByVal key() As Byte, ByVal result() As Byte)
             Dim k As array_ref(Of Byte) = array_ref.of(copy(key))
             If result Is Nothing OrElse array_size(result) < max_value_size Then
-                v.set(k, result)
+                v.set(k, copy(result))
             Else
                 v.erase(array_ref.of(key))
             End If
