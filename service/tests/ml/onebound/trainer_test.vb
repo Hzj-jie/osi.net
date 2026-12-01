@@ -29,6 +29,26 @@ Namespace onebound
             assertion.equal(m.affinity("b", "c"), 1.0)
         End Sub
 
+        <test>
+        Private Shared Sub dump_does_not_alias_trainer_state()
+            Dim t As New trainer()
+            t.accumulate("a", "b", 1.0)
+            Dim dumped As model = t.dump()
+
+            t.accumulate("a", "b", 5.0)
+            t.accumulate("a", "c", 2.0)
+            t.accumulate("x", "y", 3.0)
+
+            assertion.equal(dumped.affinity("a", "b"), 1.0)
+            assertion.equal(dumped.affinity("a", "c"), 0.0)
+            assertion.equal(dumped.affinity("x", "y"), 0.0)
+
+            Dim latest As model = t.dump()
+            assertion.equal(latest.affinity("a", "b"), 6.0)
+            assertion.equal(latest.affinity("a", "c"), 2.0)
+            assertion.equal(latest.affinity("x", "y"), 3.0)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

@@ -143,7 +143,7 @@ Partial Public NotInheritable Class onebound(Of K)
             other.m.
                   stream().
                   foreach(Sub(ByVal p As first_const_pair(Of K, unordered_map(Of K, Double)))
-                              assert(m.emplace(p).second)
+                              assert(m.insert(p).second)
                           End Sub)
             Return True
         End Function

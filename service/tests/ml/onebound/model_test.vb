@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.Collections.Generic
 Imports System.IO
+Imports System.Reflection
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.delegates
@@ -175,6 +176,40 @@ Namespace onebound
             assertion.not_equal(us.find(m2), us.end())
             assertion.is_true(us.insert(m3).second)
             assertion.equal(us.size(), CUInt(2))
+        End Sub
+
+        <test>
+        Private Shared Sub add_does_not_mutate_trainers_or_alias_inner_maps()
+            Dim t1 As New trainer()
+            t1.accumulate("a", "b", 1.0)
+            Dim t2 As New trainer()
+            t2.accumulate("c", "d", 2.0)
+
+            Dim m1 As model = t1.dump()
+            Dim m2 As model = t2.dump()
+            assertion.is_true(m1.add(m2))
+            assertion.equal(m1.affinity("a", "b"), 1.0)
+            assertion.equal(m1.affinity("c", "d"), 2.0)
+
+            assertion.equal(t1.dump().affinity("c", "d"), 0.0)
+            assertion.equal(t2.dump().affinity("a", "b"), 0.0)
+
+            t2.accumulate("c", "d", 10.0)
+            t2.accumulate("c", "e", 4.0)
+            assertion.equal(m2.affinity("c", "d"), 2.0)
+            assertion.equal(m2.affinity("c", "e"), 0.0)
+            assertion.equal(m1.affinity("c", "d"), 2.0)
+            assertion.equal(m1.affinity("c", "e"), 0.0)
+
+            Dim field As FieldInfo = GetType(model).GetField("m", BindingFlags.NonPublic Or BindingFlags.Instance)
+            assertion.is_not_null(field)
+            Dim map1 As unordered_map(Of String, unordered_map(Of String, Double)) =
+                direct_cast(Of unordered_map(Of String, unordered_map(Of String, Double)))(field.GetValue(m1))
+            Dim map2 As unordered_map(Of String, unordered_map(Of String, Double)) =
+                direct_cast(Of unordered_map(Of String, unordered_map(Of String, Double)))(field.GetValue(m2))
+            assertion.is_false(Object.ReferenceEquals(map1("c"), map2("c")))
+            map2("c")("d") = 99.0
+            assertion.equal(m1.affinity("c", "d"), 2.0)
         End Sub
 
         <command_line_specified>

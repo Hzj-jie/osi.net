@@ -22,7 +22,7 @@ Partial Public NotInheritable Class onebound(Of K)
         End Function
 
         Public Function dump() As model
-            Return New model(m)
+            Return New model(copy(m))
         End Function
     End Class
 End Class
