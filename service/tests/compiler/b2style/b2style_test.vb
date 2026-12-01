@@ -1445,6 +1445,80 @@ Public MustInherit Class b2style_test_runner_b3style_supported
             End Sub)
     End Sub
 
+    <test>
+    Private Sub single_statement_control_flow_scopes_and_destructors()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "#define KEEP_LOCAL", character.newline,
+                                   "class Tracker {", character.newline,
+                                   "  int id;", character.newline,
+                                   "  void construct(int id) {", character.newline,
+                                   "    this.id = id;", character.newline,
+                                   "    ::b2style::std_out(""+"");", character.newline,
+                                   "    ::b2style::std_out(id);", character.newline,
+                                   "  }", character.newline,
+                                   "  void destruct() {", character.newline,
+                                   "    ::b2style::std_out(""-"");", character.newline,
+                                   "    ::b2style::std_out(this.id);", character.newline,
+                                   "  }", character.newline,
+                                   "};", character.newline,
+                                   "bool step(int& w) {", character.newline,
+                                   "  b2style::std_out(""s"");", character.newline,
+                                   "  w = w + 1;", character.newline,
+                                   "  return w <= 2;", character.newline,
+                                   "}", character.newline,
+                                   "void bump(int& i) {", character.newline,
+                                   "  b2style::std_out(""i"");", character.newline,
+                                   "  i = i + 1;", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  if (true) int x = 1;", character.newline,
+                                   "  else int x = 2;", character.newline,
+                                   "  int x = 9;", character.newline,
+                                   "  b2style::std_out(x);", character.newline,
+                                   "  if (false) int ec = 1;", character.newline,
+                                   "  else if (true) int ec = 2;", character.newline,
+                                   "  else int ec = 3;", character.newline,
+                                   "  int ec = 8;", character.newline,
+                                   "  b2style::std_out(ec);", character.newline,
+                                   "  if (false) Tracker t(1);", character.newline,
+                                   "  b2style::std_out(""|"");", character.newline,
+                                   "  if (true) Tracker t(2);", character.newline,
+                                   "  b2style::std_out(""|"");", character.newline,
+                                   "  if (false) Tracker t(3);", character.newline,
+                                   "  else Tracker t(4);", character.newline,
+                                   "  b2style::std_out(""|"");", character.newline,
+                                   "  int w = 0;", character.newline,
+                                   "  while (step(w)) Tracker t(w);", character.newline,
+                                   "  b2style::std_out(""|"");", character.newline,
+                                   "  for (int i = 0; i < 2; bump(i)) Tracker t(i);", character.newline,
+                                   "  b2style::std_out(""|"");", character.newline,
+                                   "  for (int i = 0; i < 2; ++i) int i = 99;", character.newline,
+                                   "  #ifdef KEEP_LOCAL", character.newline,
+                                   "    int kept = 7;", character.newline,
+                                   "  #endif", character.newline,
+                                   "  b2style::std_out(kept);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "98|+2-2|+4-4|s+1-1s+2-2s|+0-0i+1-1i|7")
+
+        Dim leaked As String = strcat("#include <b2style.h>", character.newline,
+                                      "void main() {", character.newline,
+                                      "  if (true) int x = 1;", character.newline,
+                                      "  int y = x;", character.newline,
+                                      "}", character.newline)
+        error_event.capture_log(
+            error_type.user,
+            Sub()
+                Dim bad As executor = Nothing
+                assertion.is_false(parse(New console_io.test_wrapper(), leaked, bad))
+            End Sub)
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

@@ -627,6 +627,51 @@ Public MustInherit Class bstyle_test_runner
             End Sub)
     End Sub
 
+    <test>
+    Private Sub single_statement_control_flow_scopes()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "#define KEEP_LOCAL", character.newline,
+                                   "void main() {", character.newline,
+                                   "  if (true) int x = 1;", character.newline,
+                                   "  else int x = 2;", character.newline,
+                                   "  int x;", character.newline,
+                                   "  x = 65;", character.newline,
+                                   "  putchar(x);", character.newline,
+                                   "  while (false) int y = 1;", character.newline,
+                                   "  int y;", character.newline,
+                                   "  y = 66;", character.newline,
+                                   "  putchar(y);", character.newline,
+                                   "  for (int i = 0; false; ) int z = 1;", character.newline,
+                                   "  int z;", character.newline,
+                                   "  z = 67;", character.newline,
+                                   "  putchar(z);", character.newline,
+                                   "  #ifdef KEEP_LOCAL", character.newline,
+                                   "    int kept;", character.newline,
+                                   "    kept = 68;", character.newline,
+                                   "  #endif", character.newline,
+                                   "  putchar(kept);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABCD")
+
+        Dim leaked As String = strcat("#include <bstyle.h>", character.newline,
+                                      "void main() {", character.newline,
+                                      "  if (true) int x = 1;", character.newline,
+                                      "  int y = x;", character.newline,
+                                      "}", character.newline)
+        error_event.capture_log(
+            error_type.user,
+            Sub()
+                Dim bad As executor = Nothing
+                assertion.is_false(parse(New console_io.test_wrapper(), leaked, bad))
+            End Sub)
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

@@ -53,7 +53,12 @@ Partial Public NotInheritable Class bstyle
                    builders.of_while_then(condition,
                                           Function() As Boolean
                                               Dim cur_condition As String = Nothing
-                                              Return code_gen_of(n.child(4)).build(o) AndAlso
+                                              Return builders.start_scope(o).of(
+                                                         Function() As Boolean
+                                                             Using scope.current().start_scope()
+                                                                 Return code_gen_of(n.child(4)).build(o)
+                                                             End Using
+                                                         End Function) AndAlso
                                                      while_value(n, o, cur_condition) AndAlso
                                                      builders.of_copy(condition, cur_condition).to(o)
                                           End Function).to(o)

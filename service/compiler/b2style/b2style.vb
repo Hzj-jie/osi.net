@@ -147,9 +147,31 @@ Partial Public NotInheritable Class b2style
                                          End Function).
                            with(code_gen.of_input(Of typed_node_writer)("kw-func")).
                            with(code_gen.of_input(Of typed_node_writer)("kw-line")).
+                           with_delegate("paragraph",
+                                         Function(ByVal n As typed_node, ByVal o As typed_node_writer) As Boolean
+                                             assert(Not n Is Nothing)
+                                             assert(Not o Is Nothing)
+                                             assert(n.child_count() = 1)
+                                             If n.child().type_name.Equals("sentence") AndAlso
+                                                (n.immediate_descentdant_of("condition") OrElse
+                                                 n.immediate_descentdant_of("else-condition") OrElse
+                                                 n.immediate_descentdant_of("while") OrElse
+                                                 n.immediate_descentdant_of("for-loop")) Then
+                                                 If Not o.append("{") Then
+                                                     Return False
+                                                 End If
+                                                 ' Ensure the scope.end_scope executes before "}".
+                                                 Using scope.current().start_scope()
+                                                     If Not code_gen_of(n.child()).build(o) Then
+                                                         Return False
+                                                     End If
+                                                 End Using
+                                                 Return o.append("}")
+                                             End If
+                                             Return code_gen_of(n.child()).build(o)
+                                         End Function).
                            with_of_only_childs(
                                "base-root-type",
-                               "paragraph",
                                "sentence-with-semi-colon",
                                "ignore-result-function-call",
                                "ignore-result-heap-struct-function-call",

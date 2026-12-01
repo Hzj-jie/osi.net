@@ -111,7 +111,12 @@ Partial Public NotInheritable Class b3style
                                Return builders.of_while_then(
                                           condition,
                                           Function() As Boolean
-                                              If Not code_gen_of(ref.paragraph).build(o) OrElse
+                                              If Not builders.start_scope(o).of(
+                                                         Function() As Boolean
+                                                             Using scope.current().start_scope()
+                                                                 Return code_gen_of(ref.paragraph).build(o)
+                                                             End Using
+                                                         End Function) OrElse
                                                  (Not ref.third Is Nothing AndAlso
                                                   Not code_gen_of(ref.third).build(o)) Then
                                                   Return False
