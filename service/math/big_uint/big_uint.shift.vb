@@ -123,12 +123,19 @@ Partial Public NotInheritable Class big_uint
 
     <MethodImpl(math_debug.aggressive_inlining)>
     Public Function left_shift(ByVal size As big_uint, ByRef overflow As Boolean) As big_uint
-        If size Is Nothing OrElse size.is_zero() Then
+        overflow = False
+        If size Is Nothing OrElse size.is_zero() OrElse is_zero() Then
             Return Me
         End If
         Dim u As UInt64 = size.as_uint64(overflow)
         If Not overflow Then
-            left_shift(u)
+            Dim slots As UInt64 = u >> bit_count_in_uint32_shift
+            Dim extra As UInt64 = If((u And bit_count_in_uint32_mask) = 0, uint64_0, uint64_1)
+            If slots + CULng(v.size()) + extra > CULng(v.max_size()) Then
+                overflow = True
+            Else
+                left_shift(u)
+            End If
         End If
         Return Me
     End Function
@@ -161,6 +168,7 @@ Partial Public NotInheritable Class big_uint
 
     <MethodImpl(math_debug.aggressive_inlining)>
     Public Function right_shift(ByVal size As big_uint, ByRef overflow As Boolean) As big_uint
+        overflow = False
         If size Is Nothing OrElse size.is_zero() Then
             Return Me
         End If

@@ -186,6 +186,87 @@ Public NotInheritable Class big_int_other_tests
         assert_valid_zero((New big_int(-12345)).right_shift(New big_uint(100)))
     End Sub
 
+    <test>
+    Private Shared Sub shift_overflow_handles_stale_flag_negative_and_huge_counts()
+        Dim overflow As Boolean = True
+        Dim x As New big_int(5)
+        x.left_shift(CType(Nothing, big_int), overflow)
+        assertion.is_false(overflow)
+        assertion.equal(x, New big_int(5))
+
+        overflow = True
+        x.left_shift(CType(Nothing, big_uint), overflow)
+        assertion.is_false(overflow)
+
+        overflow = True
+        x.left_shift(big_int.zero(), overflow)
+        assertion.is_false(overflow)
+
+        overflow = True
+        x.right_shift(CType(Nothing, big_int), overflow)
+        assertion.is_false(overflow)
+
+        overflow = True
+        x.right_shift(CType(Nothing, big_uint), overflow)
+        assertion.is_false(overflow)
+
+        overflow = True
+        x.right_shift(big_int.zero(), overflow)
+        assertion.is_false(overflow)
+
+        Dim pow64_u As New big_uint(max_uint64)
+        pow64_u.add(uint32_1)
+        Dim pow64_i As New big_int(pow64_u)
+
+        overflow = True
+        Dim z1 As big_int = big_int.zero()
+        z1.left_shift(New big_int(1UL << 37), overflow)
+        assertion.is_false(overflow)
+        assert_valid_zero(z1)
+
+        overflow = True
+        Dim z2 As big_int = big_int.zero()
+        z2.left_shift(pow64_i, overflow)
+        assertion.is_false(overflow)
+        assert_valid_zero(z2)
+
+        overflow = False
+        Dim pos1 As New big_int(1)
+        pos1.left_shift(New big_int(1UL << 37), overflow)
+        assertion.is_true(overflow)
+        assertion.equal(pos1, New big_int(1))
+
+        overflow = False
+        Dim neg1 As New big_int(-1)
+        neg1.left_shift(New big_uint(1UL << 36), overflow)
+        assertion.is_true(overflow)
+        assertion.equal(neg1, New big_int(-1))
+
+        overflow = False
+        Dim neg_shift_l As New big_int(5)
+        neg_shift_l.left_shift(New big_int(-1), overflow)
+        assertion.is_true(overflow)
+        assertion.equal(neg_shift_l, New big_int(5))
+
+        overflow = False
+        Dim neg_shift_r As New big_int(5)
+        neg_shift_r.right_shift(New big_int(-1), overflow)
+        assertion.is_true(overflow)
+        assertion.equal(neg_shift_r, New big_int(5))
+
+        overflow = True
+        Dim neg5_a As New big_int(-5)
+        neg5_a.right_shift(New big_int(10), overflow)
+        assertion.is_false(overflow)
+        assert_valid_zero(neg5_a)
+
+        overflow = True
+        Dim neg5_b As New big_int(-5)
+        neg5_b.right_shift(New big_uint(10), overflow)
+        assertion.is_false(overflow)
+        assert_valid_zero(neg5_b)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

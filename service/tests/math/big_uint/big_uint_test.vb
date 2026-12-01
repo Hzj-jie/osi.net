@@ -403,6 +403,75 @@ Public NotInheritable Class big_uint_cast_test
         assertion.equal(aligned.bit_count(), 3UL)
     End Sub
 
+    <test>
+    Private Shared Sub shift_overflow_clears_stale_flag_and_bounds_limbs()
+        Dim overflow As Boolean = True
+        Dim a As New big_uint(5)
+        a.left_shift(Nothing, overflow)
+        assertion.is_false(overflow)
+        assertion.equal(a, New big_uint(5))
+
+        overflow = True
+        a.left_shift(big_uint.zero(), overflow)
+        assertion.is_false(overflow)
+        assertion.equal(a, New big_uint(5))
+
+        overflow = True
+        a.right_shift(Nothing, overflow)
+        assertion.is_false(overflow)
+        assertion.equal(a, New big_uint(5))
+
+        overflow = True
+        a.right_shift(big_uint.zero(), overflow)
+        assertion.is_false(overflow)
+        assertion.equal(a, New big_uint(5))
+
+        Dim pow64 As New big_uint(max_uint64)
+        pow64.add(uint32_1)
+
+        overflow = True
+        Dim z1 As big_uint = big_uint.zero()
+        z1.left_shift(New big_uint(1UL << 37), overflow)
+        assertion.is_false(overflow)
+        assertion.is_true(z1.is_zero())
+
+        overflow = True
+        Dim z2 As big_uint = big_uint.zero()
+        z2.left_shift(pow64, overflow)
+        assertion.is_false(overflow)
+        assertion.is_true(z2.is_zero())
+
+        overflow = False
+        Dim one1 As New big_uint(1)
+        one1.left_shift(New big_uint(1UL << 37), overflow)
+        assertion.is_true(overflow)
+        assertion.equal(one1, big_uint.one())
+
+        overflow = False
+        Dim one2 As New big_uint(1)
+        one2.left_shift(New big_uint(1UL << 36), overflow)
+        assertion.is_true(overflow)
+        assertion.equal(one2, big_uint.one())
+
+        overflow = False
+        Dim one3 As New big_uint(1)
+        one3.left_shift(pow64, overflow)
+        assertion.is_true(overflow)
+        assertion.equal(one3, big_uint.one())
+
+        overflow = False
+        Dim five1 As New big_uint(5)
+        five1.right_shift(pow64, overflow)
+        assertion.is_true(overflow)
+        assertion.equal(five1, New big_uint(5))
+
+        overflow = True
+        Dim five2 As New big_uint(5)
+        five2.right_shift(New big_uint(1UL << 37), overflow)
+        assertion.is_false(overflow)
+        assertion.is_true(five2.is_zero())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
