@@ -48,8 +48,13 @@ Public NotInheritable Class big_uint_from_double_test
 
     <test>
     Private Shared Sub max_decimal()
-        Dim b As New big_uint(Decimal.MaxValue)
-        assertion.equal(b.ToString(), "79228162514264337597838917631")
+        assertion.equal(New big_uint(Decimal.MaxValue).ToString(), "79228162514264337593543950335")
+        assertion.equal(New big_uint(Decimal.MaxValue).ToString(), Decimal.MaxValue.ToString())
+        assertion.equal(New big_uint(Decimal.MaxValue - 1D).ToString(), "79228162514264337593543950334")
+        assertion.equal(New big_uint(39614081257132168796771975167D).ToString(), "39614081257132168796771975167")
+        assertion.equal(New big_uint(7922816251426433759354395033.5D).ToString(), "7922816251426433759354395033")
+        assertion.equal(New big_uint(7922816251426433759354395032.9D).ToString(), "7922816251426433759354395032")
+        assertion.equal(New big_uint(18446744073709551615.999999999D).ToString(), "18446744073709551615")
     End Sub
 
     <test>

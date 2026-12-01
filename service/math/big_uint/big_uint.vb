@@ -193,15 +193,16 @@ Partial Public NotInheritable Class big_uint
         If d < 0 Then
             Return False
         End If
+        d = System.Math.Truncate(d)
         If d < 1 Then
             set_zero()
             Return True
         End If
         Dim v As New vector(Of UInt32)()
         While d >= 1
-            v.emplace_back(assert_which.of(d Mod max_uint32_plus_1).can_truncate_to_uint32())
-            d /= max_uint32_plus_1
-            d = System.Math.Truncate(d)
+            Dim r As Decimal = d Mod max_uint32_plus_1
+            v.emplace_back(assert_which.of(r).can_truncate_to_uint32())
+            d = (d - r) / max_uint32_plus_1
         End While
         assert(replace_by_little_endian(+v))
         Return True
