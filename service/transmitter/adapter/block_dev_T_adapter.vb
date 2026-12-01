@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utils
@@ -44,7 +45,7 @@ Public Class block_dev_T_adapter(Of T)
                               Function() As Boolean
                                   Dim r As T = Nothing
                                   Return ec.end_result() AndAlso
-                                         bytes_serializer.from_bytes(+p, r) AndAlso
+                                         bytes_serializer.from_bytes(If(+p, default_array(Of Byte).empty), r) AndAlso
                                          eva(o, r) AndAlso
                                          goto_end()
                               End Function)

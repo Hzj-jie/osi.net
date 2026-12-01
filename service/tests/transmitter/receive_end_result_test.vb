@@ -82,6 +82,29 @@ Public NotInheritable Class receive_end_result_test
     End Sub
 
     <test>
+    Private Shared Sub block_dev_T_adapter_roundtrips_zero_byte_payload_over_flow_block_adapter()
+        Dim a As New mock_block()
+        Dim b As mock_block = a.the_other_end()
+        Dim sender As New block_dev_T_adapter(Of String)(New flow_block_adapter(New block_flow_adapter(a)))
+        Dim receiver As New block_dev_T_adapter(Of String)(New flow_block_adapter(New block_flow_adapter(b)))
+
+        assertion.is_true(async_sync(sender.send("")))
+        Dim received As New ref(Of String)("stale")
+        assertion.is_true(async_sync(receiver.receive(received)))
+        assertion.equal(+received, "")
+
+        Dim empty_str_stub As New block_dev_T_adapter(Of String)(New stub_block(Nothing, True))
+        Dim stub_out As New ref(Of String)("stale")
+        assertion.is_true(async_sync(empty_str_stub.receive(stub_out)))
+        assertion.equal(+stub_out, "")
+
+        Dim empty_int_stub As New block_dev_T_adapter(Of Int32)(New stub_block(Nothing, True))
+        Dim int_out As New ref(Of Int32)(7)
+        assertion.is_false(async_sync(empty_int_stub.receive(int_out)))
+        assertion.equal(+int_out, 7)
+    End Sub
+
+    <test>
     Private Shared Sub text_pump_receive_T_checks_underlying_end_result()
         Dim failing As text_pump = New stub_text_pump("42", False)
         Dim o1 As New ref(Of Int32)(99)
