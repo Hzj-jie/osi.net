@@ -96,7 +96,7 @@ Public NotInheritable Class request_builder
         If ms Is Nothing Then
             Return without_body()
         Else
-            Dim r As Int64 = ms.Length()
+            Dim r As Int64 = ms.Length() - ms.Position()
             If r < 0 Then
                 ' Odd, this should not happen.
                 Return without_body()
@@ -123,7 +123,11 @@ Public NotInheritable Class request_builder
     End Function
 
     Public Function with_body(ByVal s As String, Optional ByVal encoder As Encoding = Nothing) As request_builder
-        Return with_body(memory_stream.[of](s, encoder))
+        If s Is Nothing Then
+            Return without_body()
+        Else
+            Return with_body(memory_stream.[of](s, encoder))
+        End If
     End Function
 
     Public Function with_body(ByVal s As String,

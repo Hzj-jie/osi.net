@@ -39,6 +39,8 @@ Public NotInheritable Class request_builder_test
         Dim received_obj As vector(Of String) = Nothing
         Dim received_vec As vector(Of String) = Nothing
         Dim received_body As String = Nothing
+        Dim received_content_length As Int64 = -1
+        Dim received_method As String = Nothing
         AddHandler http_listener_context_handle.[New](s).handle_context,
             Sub(ByVal ctx As HttpListenerContext, ByRef ec As event_comb)
                 ec = New event_comb(Function() As Boolean
@@ -47,6 +49,8 @@ Public NotInheritable Class request_builder_test
                                         received_b = header_values(ctx.Request().Headers(), "X-Test-B")
                                         received_obj = header_values(ctx.Request().Headers(), "X-Test-Obj")
                                         received_vec = header_values(ctx.Request().Headers(), "X-Test-Vec")
+                                        received_content_length = ctx.Request().ContentLength64()
+                                        received_method = ctx.Request().HttpMethod()
                                         Using ms As New MemoryStream()
                                             ctx.Request().InputStream().CopyTo(ms)
                                             received_body = Encoding.UTF8().GetString(ms.ToArray())
@@ -83,6 +87,38 @@ Public NotInheritable Class request_builder_test
                 assertion.equal(received_obj, vector.of("42"))
                 assertion.equal(received_vec, vector.of("x", "y"))
                 assertion.equal(received_body, "hello")
+                assertion.equal(received_content_length, 5L)
+
+                Dim piece_resp As New client.string_response()
+                Dim slice As New piece(Encoding.UTF8().GetBytes("XXpayloadYY"), 2, 7)
+                Dim piece_req As request_builder = request_builder.[New]().
+                    with_url(generate_url("localhost", port, "/piece")).
+                    with_body(slice)
+                assertion.is_true(async_sync(piece_req.request(piece_resp)))
+                assertion.equal(piece_resp.status(), HttpStatusCode.OK)
+                assertion.equal(received_body, "payload")
+                assertion.equal(received_content_length, 7L)
+
+                Dim ms_resp As New client.string_response()
+                Using seeked_ms As New MemoryStream(Encoding.UTF8().GetBytes("12345world"))
+                    seeked_ms.Position() = 5
+                    Dim ms_req As request_builder = request_builder.[New]().
+                        with_url(generate_url("localhost", port, "/seeked")).
+                        with_body(seeked_ms)
+                    assertion.is_true(async_sync(ms_req.request(ms_resp)))
+                End Using
+                assertion.equal(ms_resp.status(), HttpStatusCode.OK)
+                assertion.equal(received_body, "world")
+                assertion.equal(received_content_length, 5L)
+
+                Dim null_resp As New client.string_response()
+                Dim null_req As request_builder = request_builder.[New]().
+                    with_url(generate_url("localhost", port, "/null")).
+                    with_body(CType(Nothing, String))
+                assertion.is_true(async_sync(null_req.request(null_resp)))
+                assertion.equal(null_resp.status(), HttpStatusCode.OK)
+                assertion.equal(received_method, "GET")
+                assertion.equal(received_body, "")
             Finally
                 s.stop(CUInt(seconds_to_milliseconds(30)))
             End Try
