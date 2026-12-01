@@ -22,6 +22,13 @@ Namespace binomial_distribution
             assertion.near_match(b.possibility(3), 4 / 16, 0.000001)
             assertion.near_match(b.possibility(4), 1 / 16, 0.000001)
             assertion.equal(b.possibility(5), 0)
+            assertion.equal(b.possibility(0.5), 0)
+            assertion.equal(b.possibility(1.5), 0)
+            assertion.equal(b.possibility(3.9), 0)
+            assertion.equal(b.possibility(1.0E+30), 0)
+            assertion.equal(b.possibility(Double.MaxValue), 0)
+            assertion.equal(b.possibility(Double.PositiveInfinity), 0)
+            assertion.equal(b.possibility(Double.NaN), 0)
 
             assertion.equal(b.cumulative_distribute(-1), 0)
             assertion.near_match(b.cumulative_distribute(0), 1 / 16, 0.000001)
@@ -31,6 +38,10 @@ Namespace binomial_distribution
             assertion.near_match(b.cumulative_distribute(3), 15 / 16, 0.000001)
             assertion.equal(b.cumulative_distribute(4), 1)
             assertion.equal(b.cumulative_distribute(5), 1)
+            assertion.equal(b.cumulative_distribute(1.0E+30), 1)
+            assertion.equal(b.cumulative_distribute(Double.MaxValue), 1)
+            assertion.equal(b.cumulative_distribute(Double.PositiveInfinity), 1)
+            assertion.equal(b.cumulative_distribute(Double.NaN), 0)
         End Sub
 
         <test>

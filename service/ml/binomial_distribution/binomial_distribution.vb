@@ -35,8 +35,11 @@ Partial Public NotInheritable Class binomial_distribution
     End Sub
 
     Public Function cumulative_distribute(ByVal v As Double) As Double Implements distribution.cumulative_distribute
-        If v < 0 Then
+        If Double.IsNaN(v) OrElse v < 0 Then
             Return 0
+        End If
+        If v >= n Then
+            Return 1
         End If
         Dim v2 As UInt64 = assert_which.of(v).can_floor_to_uint64()
         If v2 >= n Then
@@ -50,7 +53,7 @@ Partial Public NotInheritable Class binomial_distribution
     End Function
 
     Public Function possibility(ByVal v As Double) As Double Implements distribution.possibility
-        If v < 0 Then
+        If Double.IsNaN(v) OrElse v < 0 OrElse v > n OrElse v >= CDbl(max_uint64) OrElse SysMath.Floor(v) <> v Then
             Return 0
         End If
         Dim v2 As UInt64 = assert_which.of(v).can_floor_to_uint64()
