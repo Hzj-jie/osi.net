@@ -38,7 +38,16 @@ Partial Public Class rlexer
         Public Sub define(ByVal macro As String, ByVal expanded As String)
             assert(Not macro.null_or_empty())
             assert(Not expanded.null_or_empty())
-            vs.emplace_back(pair.emplace_of(characters.macro_escape + macro, expanded))
+            Dim key As String = characters.macro_escape + macro
+            Dim i As UInt32 = 0
+            While i < vs.size()
+                If strsame(vs(i).first, key) Then
+                    vs(i) = pair.emplace_of(key, expanded)
+                    Return
+                End If
+                i += uint32_1
+            End While
+            vs.emplace_back(pair.emplace_of(key, expanded))
         End Sub
 
         Public Sub define(ByVal pairs()() As String)
@@ -75,7 +84,10 @@ Partial Public Class rlexer
                 Dim id As UInt32 = 0
                 For i As UInt32 = 0 To vs.size() - uint32_1
                     Dim x As Int32 = strindexof(s, vs(i).first)
-                    If x <> npos AndAlso (matched = npos OrElse x < matched) Then
+                    If x <> npos AndAlso
+                       (matched = npos OrElse
+                        x < matched OrElse
+                        (x = matched AndAlso strlen(vs(i).first) > strlen(vs(id).first))) Then
                         matched = x
                         id = i
                     End If

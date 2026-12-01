@@ -8,6 +8,7 @@ Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
+Imports osi.service.automata
 Imports osi.service.automata.rlexer
 
 Namespace rlexer
@@ -51,8 +52,27 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function prefix_overlapping_define_case() As Boolean
+            Dim r As New rule()
+            Dim content As String = strcat("DEFINE word [\w]+", character.newline,
+                                           "id \word", character.newline)
+            assertion.is_true(r.parse_content(content))
+            Dim e As rule.exporter = Nothing
+            Dim m As macros = Nothing
+            If Not assertion.is_true(r.export(e, m)) OrElse Not assertion.is_not_null(e) Then
+                Return False
+            End If
+            assertion.equal(m.expand("\word"), "[" + macros.default.expand("\w") + "]+")
+            Dim words As vector(Of typed_word) = Nothing
+            assertion.is_true(e.rlexer.match("hello", words))
+            If assertion.equal(words.size(), uint32_1) Then
+                assertion.equal(words(0).str(), "hello")
+            End If
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
-            If Not invalid_define_case() Then
+            If Not invalid_define_case() OrElse Not prefix_overlapping_define_case() Then
                 Return False
             End If
 
