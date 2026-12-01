@@ -65,12 +65,13 @@ Public NotInheritable Class synchronize_invoke_test
     <test>
     Private Shared Sub end_invoke_disposes_async_result_without_disposing_null_wait_handle()
         Dim is_sync As Boolean = True
+        Dim last_thread As Thread = Nothing
         Dim s As New test_synchronize_invoke(Function() As Boolean
                                                  Return is_sync
                                              End Function,
                                              Sub(ByVal v As Action)
-                                                 Dim th As New Thread(Sub() v())
-                                                 th.Start()
+                                                 last_thread = New Thread(Sub() v())
+                                                 last_thread.Start()
                                              End Sub)
         For i As Int32 = 0 To 9
             Dim expected As New Object()
@@ -91,6 +92,7 @@ Public NotInheritable Class synchronize_invoke_test
         is_sync = False
         For i As Int32 = 0 To 4
             Dim expected As New Object()
+            last_thread = Nothing
             Dim ar As IAsyncResult = s.BeginInvoke(Function() As Object
                                                        Return expected
                                                    End Function,
@@ -101,6 +103,9 @@ Public NotInheritable Class synchronize_invoke_test
                 assertion.is_not_null(wh)
                 assertion.is_false(Object.ReferenceEquals(wh, null_wait_handle.instance))
                 assertion.reference_equal(s.EndInvoke(ar), expected)
+                If assertion.is_not_null(last_thread) Then
+                    last_thread.Join()
+                End If
                 assertion.thrown(Of ObjectDisposedException)(Sub() wh.WaitOne(0))
             End If
             assertion.is_true(null_wait_handle.instance.wait())
