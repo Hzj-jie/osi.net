@@ -146,7 +146,7 @@ Partial Public NotInheritable Class streams
             End Function
 
             Public Function [end]() As Boolean Implements container_operator(Of T).enumerator.end
-                Return e.end() OrElse v = c
+                Return v = c OrElse e.end()
             End Function
         End Structure
 

@@ -118,6 +118,31 @@ Public NotInheritable Class stream_filter_test
         assertion.is_true(e.end())
     End Sub
 
+    <test>
+    Private Shared Sub filter_limit_does_not_evaluate_predicate_past_limit()
+        Dim calls As Int32 = 0
+        assertion.array_equal(streams.range(1, 11).
+                                      filter(Function(ByVal i As Int32) As Boolean
+                                                 calls += 1
+                                                 Return (i Mod 2) = 0
+                                             End Function).
+                                      limit(0).
+                                      to_array(),
+                              New Int32() {})
+        assertion.equal(calls, 0)
+
+        calls = 0
+        assertion.array_equal(streams.range(1, 11).
+                                      filter(Function(ByVal i As Int32) As Boolean
+                                                 calls += 1
+                                                 Return (i Mod 2) = 0
+                                             End Function).
+                                      limit(2).
+                                      to_array(),
+                              {2, 4})
+        assertion.equal(calls, 4)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
