@@ -13,7 +13,7 @@ Public NotInheritable Class responder
     Public Shared Function respond(ByVal s As server,
                                    ByVal e As executor,
                                    Optional ByVal ls As link_status = Nothing) As Boolean
-        If s Is Nothing Then
+        If s Is Nothing OrElse e Is Nothing Then
             Return False
         Else
             AddHandler http_listener_context_handle.[New](s).handle_context_async,

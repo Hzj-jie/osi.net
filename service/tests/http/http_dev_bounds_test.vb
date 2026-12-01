@@ -114,6 +114,16 @@ Public NotInheritable Class http_dev_bounds_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub http_responder_rejects_null_server_or_executor()
+        Dim s As New server()
+        Dim e As New osi.service.commander.dispatcher()
+        assertion.is_false(osi.service.http.responder.respond(Nothing, e))
+        assertion.is_false(osi.service.http.responder.respond(s, Nothing))
+        assertion.is_false(osi.service.http.responder.respond(Nothing, Nothing))
+        assertion.is_true(osi.service.http.responder.respond(s, e))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
