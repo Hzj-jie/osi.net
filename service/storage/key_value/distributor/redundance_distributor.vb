@@ -85,7 +85,6 @@ Partial Public Class redundance_distributor
     End Function
 
     Private Function compare_int64(ByVal d As Func(Of istrkeyvt, ref(Of Int64), event_comb),
-                                   ByVal init_value As Int64,
                                    ByVal choose As Func(Of Int64, Int64, Boolean),
                                    ByVal result As ref(Of Int64)) As event_comb
         assert(Not choose Is Nothing)
@@ -93,16 +92,18 @@ Partial Public Class redundance_distributor
                           d,
                           result,
                           Function(ecs() As event_comb, rs() As ref(Of Int64), ByRef r As Int64) As Boolean
-                              Dim m As Int64 = init_value
+                              Dim has_value As Boolean = False
+                              Dim m As Int64 = npos
                               For i As Int32 = 0 To container.size() - 1
-                                  If ecs(i).end_result() Then
-                                      If m = init_value OrElse
+                                  If ecs(i).end_result() AndAlso (+(rs(i))) >= npos Then
+                                      If Not has_value OrElse
                                          choose(+(rs(i)), m) Then
                                           m = (+(rs(i)))
+                                          has_value = True
                                       End If
                                   End If
                               Next
-                              Return m <> init_value AndAlso
+                              Return has_value AndAlso
                                      eva(r, m)
                           End Function)
     End Function
@@ -110,15 +111,13 @@ Partial Public Class redundance_distributor
     Private Function min(ByVal d As Func(Of istrkeyvt, ref(Of Int64), event_comb),
                          ByVal result As ref(Of Int64)) As event_comb
         Return compare_int64(d,
-                             npos,
-                             Function(x, y) x < y,
+                             Function(x, y) x <> npos AndAlso (y = npos OrElse x < y),
                              result)
     End Function
 
     Private Function max(ByVal d As Func(Of istrkeyvt, ref(Of Int64), event_comb),
                          ByVal result As ref(Of Int64)) As event_comb
         Return compare_int64(d,
-                             npos,
                              Function(x, y) x > y,
                              result)
     End Function

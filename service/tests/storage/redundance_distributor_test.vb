@@ -477,6 +477,142 @@ Public NotInheritable Class redundance_distributor_list_test
         assertion.equal(+synced_ts, 10L)
     End Sub
 
+    Private NotInheritable Class stub_stats_istrkeyvt
+        Implements istrkeyvt
+
+        Private ReadOnly impl As istrkeyvt
+        Private ReadOnly succeed As Boolean
+        Private ReadOnly value As Int64
+
+        Public Sub New(ByVal impl As istrkeyvt, ByVal succeed As Boolean, ByVal value As Int64)
+            Me.impl = impl
+            Me.succeed = succeed
+            Me.value = value
+        End Sub
+
+        Private Function respond(ByVal result As ref(Of Int64)) As event_comb
+            Return sync_async(Function() As Boolean
+                                  If Not succeed Then
+                                      Return False
+                                  End If
+                                  result.set(value)
+                                  Return True
+                              End Function)
+        End Function
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return impl.append(key, value, ts, result)
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return respond(result)
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return impl.delete(key, result)
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return impl.empty(result)
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return impl.full(result)
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return impl.heartbeat()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return respond(result)
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return impl.list(result)
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return impl.modify(key, value, ts, result)
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Return impl.read(key, result, ts)
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return impl.retire()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Return impl.seek(key, result)
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return impl.sizeof(key, result)
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            Return impl.stop()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return impl.unique_write(key, value, ts, result)
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return respond(result)
+        End Function
+    End Class
+
+    Private Shared Sub verify_stat(ByVal s0_ok As Boolean,
+                                   ByVal s0_val As Int64,
+                                   ByVal s1_ok As Boolean,
+                                   ByVal s1_val As Int64,
+                                   ByVal op As Func(Of istrkeyvt, ref(Of Int64), event_comb),
+                                   ByVal expect_ok As Boolean,
+                                   ByVal expected As Int64)
+        Dim d As istrkeyvt = redundance_distributor.ctor(
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(DirectCast(New stub_stats_istrkeyvt(memory.ctor(), s0_ok, s0_val), istrkeyvt), "n0"),
+                                  pair.emplace_of(DirectCast(New stub_stats_istrkeyvt(memory.ctor(), s1_ok, s1_val), istrkeyvt), "n1"))))
+        Try
+            Dim r As New ref(Of Int64)(77L)
+            If expect_ok Then
+                assertion.is_true(async_sync(op(d, r)))
+                assertion.equal(+r, expected)
+            Else
+                assertion.is_false(async_sync(op(d, r)))
+                assertion.equal(+r, 77L)
+            End If
+        Finally
+            assertion.is_true(async_sync(d.stop()))
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub capacity_keycount_and_valuesize_handle_npos_and_invalid_values()
+        Dim cap_op As Func(Of istrkeyvt, ref(Of Int64), event_comb) = Function(x, y) x.capacity(y)
+        verify_stat(True, 100L, True, CLng(npos), cap_op, True, 100L)
+        verify_stat(True, CLng(npos), True, 100L, cap_op, True, 100L)
+        verify_stat(True, 100L, True, 50L, cap_op, True, 50L)
+        verify_stat(True, 0L, True, CLng(npos), cap_op, True, 0L)
+        verify_stat(True, CLng(npos), True, CLng(npos), cap_op, True, CLng(npos))
+        verify_stat(True, -2L, True, CLng(npos), cap_op, True, CLng(npos))
+        verify_stat(False, 0L, True, CLng(npos), cap_op, True, CLng(npos))
+        verify_stat(True, -2L, True, -5L, cap_op, False, 0L)
+        verify_stat(False, 0L, False, 0L, cap_op, False, 0L)
+
+        For Each max_op As Func(Of istrkeyvt, ref(Of Int64), event_comb) In
+                New Func(Of istrkeyvt, ref(Of Int64), event_comb)() {Function(x, y) x.keycount(y),
+                                                                     Function(x, y) x.valuesize(y)}
+            verify_stat(True, CLng(npos), True, CLng(npos), max_op, True, CLng(npos))
+            verify_stat(True, CLng(npos), True, 0L, max_op, True, 0L)
+            verify_stat(False, 0L, True, 42L, max_op, True, 42L)
+            verify_stat(True, -2L, False, 0L, max_op, False, 0L)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
