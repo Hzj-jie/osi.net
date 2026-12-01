@@ -92,6 +92,128 @@ Public NotInheritable Class hasharray_test2
         assertion.equal(moved_mp.find("k3"), moved_mp.end())
     End Sub
 
+    <test>
+    Private Shared Sub equals_and_get_hash_code_unique_hasharray()
+        Dim one As New hasharray(Of Int32)()
+        assertion.is_true(one.emplace(42).second)
+        assertion.is_true(one.Equals(one))
+        assertion.is_true(one.Equals(DirectCast(one, Object)))
+        assertion.is_false(one.Equals(DirectCast(Nothing, hasharray(Of Int32))))
+        assertion.is_false(one.Equals(DirectCast("wrong", Object)))
+        assertion.is_false(TypeOf one Is IComparable)
+
+        Dim a As New hasharray(Of Int32)()
+        a.emplace(1)
+        a.emplace(2)
+        a.emplace(3)
+
+        Dim b As New hasharray(Of Int32)()
+        b.emplace(3)
+        b.emplace(1)
+        b.emplace(2)
+
+        assertion.is_true(a.Equals(b))
+        assertion.is_true(b.Equals(a))
+        assertion.equal(a.GetHashCode(), b.GetHashCode())
+
+        Dim rehashed As New hasharray(Of Int32)()
+        For i As Int32 = 0 To 999
+            rehashed.emplace(i)
+        Next
+        assertion.equal(rehashed.erase(0), uint32_1)
+        For i As Int32 = 4 To 999
+            assertion.equal(rehashed.erase(i), uint32_1)
+        Next
+        assertion.equal(rehashed.size(), CUInt(3))
+        assertion.is_true(a.Equals(rehashed))
+        assertion.is_true(rehashed.Equals(a))
+        assertion.equal(a.GetHashCode(), rehashed.GetHashCode())
+
+        Dim diff_val As New hasharray(Of Int32)()
+        diff_val.emplace(1)
+        diff_val.emplace(2)
+        diff_val.emplace(4)
+        assertion.is_false(a.Equals(diff_val))
+        assertion.is_false(diff_val.Equals(a))
+
+        Dim diff_size As New hasharray(Of Int32)()
+        diff_size.emplace(1)
+        diff_size.emplace(2)
+        assertion.is_false(a.Equals(diff_size))
+        assertion.is_false(diff_size.Equals(a))
+
+        rehashed.erase(1)
+        rehashed.erase(2)
+        rehashed.erase(3)
+        Dim fresh_empty As New hasharray(Of Int32)()
+        assertion.is_true(fresh_empty.Equals(rehashed))
+        assertion.is_true(rehashed.Equals(fresh_empty))
+        assertion.equal(fresh_empty.GetHashCode(), rehashed.GetHashCode())
+
+        Dim s1 As New unordered_set(Of Int32)()
+        s1.emplace(10)
+        s1.emplace(20)
+        Dim s2 As New unordered_set(Of Int32)()
+        For i As Int32 = 0 To 500
+            s2.emplace(i)
+        Next
+        For i As Int32 = 0 To 500
+            If i <> 10 AndAlso i <> 20 Then
+                s2.erase(i)
+            End If
+        Next
+        assertion.is_true(s1.Equals(s2))
+        assertion.is_true(s2.Equals(s1))
+        assertion.equal(s1.GetHashCode(), s2.GetHashCode())
+    End Sub
+
+    <test>
+    Private Shared Sub equals_and_get_hash_code_multi_hasharray()
+        Dim a As New multi_hasharray(Of Int32)()
+        a.emplace(1)
+        a.emplace(2)
+        a.emplace(1)
+        assertion.is_true(a.Equals(a))
+        assertion.is_false(a.Equals(DirectCast(Nothing, multi_hasharray(Of Int32))))
+        assertion.is_false(a.Equals(DirectCast("wrong", Object)))
+
+        Dim b As New multi_hasharray(Of Int32)()
+        b.emplace(2)
+        b.emplace(1)
+        b.emplace(1)
+        assertion.is_true(a.Equals(b))
+        assertion.is_true(b.Equals(a))
+        assertion.equal(a.GetHashCode(), b.GetHashCode())
+
+        Dim diff_mult As New multi_hasharray(Of Int32)()
+        diff_mult.emplace(1)
+        diff_mult.emplace(2)
+        diff_mult.emplace(2)
+        assertion.is_false(a.Equals(diff_mult))
+        assertion.is_false(diff_mult.Equals(a))
+
+        Dim rehashed As New multi_hasharray(Of Int32)()
+        For i As Int32 = 0 To 999
+            rehashed.emplace(i)
+        Next
+        For i As Int32 = 0 To 999
+            rehashed.erase(i)
+        Next
+        rehashed.emplace(1)
+        rehashed.emplace(2)
+        rehashed.emplace(1)
+        assertion.is_true(a.Equals(rehashed))
+        assertion.is_true(rehashed.Equals(a))
+        assertion.equal(a.GetHashCode(), rehashed.GetHashCode())
+
+        Dim pair_ones As New multi_hasharray(Of Int32)()
+        pair_ones.emplace(1)
+        pair_ones.emplace(1)
+        Dim empty_mh As New multi_hasharray(Of Int32)()
+        assertion.is_false(pair_ones.Equals(empty_mh))
+        assertion.not_equal(pair_ones.GetHashCode(), empty_mh.GetHashCode())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

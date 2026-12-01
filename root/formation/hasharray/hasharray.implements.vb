@@ -14,8 +14,6 @@ Partial Public Class hasharray(Of T,
                                   _EQUALER As _equaler(Of T))
     Implements ICloneable,
                ICloneable(Of hasharray(Of T, _UNIQUE, _HASHER, _EQUALER)),
-               IComparable,
-               IComparable(Of hasharray(Of T, _UNIQUE, _HASHER, _EQUALER)),
                IEquatable(Of hasharray(Of T, _UNIQUE, _HASHER, _EQUALER))
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -83,8 +81,35 @@ Partial Public Class hasharray(Of T,
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
+    Private Function count_node(ByVal n As hasher_node) As UInt32
+        Dim column As UInt32 = hash(n)
+        Dim rc As UInt32 = row_count(column)
+        Dim count As UInt32 = 0
+        Dim row As UInt32 = 0
+        While row < rc
+            If cell_is(column, row, n) Then
+                count += uint32_1
+            End If
+            row += uint32_1
+        End While
+        Return count
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Overrides Function GetHashCode() As Int32
-        Return v.GetHashCode()
+        Dim h As UInt64 = size()
+        For i As UInt32 = 0 To v.size() - uint32_1
+            Dim rc As UInt32 = row_count(i)
+            Dim j As UInt32 = 0
+            While j < rc
+                Dim n As hasher_node = v(i)(j)
+                If Not n Is Nothing Then
+                    h = (h + (CULng(n.hash_code()) * 2654435761UL)) And max_uint32
+                End If
+                j += uint32_1
+            End While
+        Next
+        Return uint32_int32(CUInt(h))
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -93,20 +118,33 @@ Partial Public Class hasharray(Of T,
         If other Is Nothing Then
             Return False
         End If
-        Return v.Equals(other.v)
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(from_obj_or_null(obj))
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Function CompareTo(ByVal other As hasharray(Of T, _UNIQUE, _HASHER, _EQUALER)) As Int32 _
-                             Implements IComparable(Of hasharray(Of T, _UNIQUE, _HASHER, _EQUALER)).CompareTo
-        If other Is Nothing Then
-            Return 1
+        If object_compare(Me, other) = 0 Then
+            Return True
         End If
-        Return v.CompareTo(other.v)
+        If size() <> other.size() Then
+            Return False
+        End If
+        If empty() Then
+            Return True
+        End If
+        For i As UInt32 = 0 To v.size() - uint32_1
+            Dim rc As UInt32 = row_count(i)
+            Dim j As UInt32 = 0
+            While j < rc
+                Dim n As hasher_node = v(i)(j)
+                If Not n Is Nothing Then
+                    If unique Then
+                        Dim row As UInt32 = 0
+                        If Not other.find_first_cell(n, other.hash(n), row) Then
+                            Return False
+                        End If
+                    ElseIf count_node(n) <> other.count_node(n) Then
+                        Return False
+                    End If
+                End If
+                j += uint32_1
+            End While
+        Next
+        Return True
     End Function
 End Class
