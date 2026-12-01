@@ -38,11 +38,6 @@ Partial Public NotInheritable Class client
             Return MyBase.eva(status, headers) AndAlso
                    _eva.eva(result, Me.ms)
         End Function
-
-        Protected Overrides Sub Finalize()
-            close()
-            MyBase.Finalize()
-        End Sub
     End Class
 
     Public Shared Function request(ByVal url As String,

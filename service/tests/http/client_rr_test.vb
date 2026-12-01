@@ -6,6 +6,7 @@ Option Strict On
 Imports System.IO
 Imports System.IO.Compression
 Imports System.Net
+Imports System.Runtime.CompilerServices
 Imports System.Text
 Imports System.Threading
 Imports osi.root.connector
@@ -384,6 +385,76 @@ Public NotInheritable Class client_rr_behavior_test
             Dim decoded As String = Nothing
             assertion.is_true(parse_response_body(h_meta, compressed_meta, decoded))
             assertion.equal(decoded, expected_meta)
+        End Using
+    End Sub
+
+    <MethodImpl(MethodImplOptions.NoInlining)>
+    Private Shared Function create_ms_from_wrapper(ByVal payload As String) As MemoryStream
+        Dim r As New client.memory_stream_response()
+        Dim raw() As Byte = Encoding.UTF8.GetBytes(payload)
+        r.ms.Write(raw, 0, raw.Length())
+        r.ms.Position() = 0
+        Return r.ms
+    End Function
+
+    <test>
+    Private Shared Sub memory_stream_response_survives_wrapper_gc()
+        Const expected As String = "memory stream survives gc"
+        Using ms As MemoryStream = create_ms_from_wrapper(expected)
+            GC.Collect()
+            GC.WaitForPendingFinalizers()
+            GC.Collect()
+
+            assertion.is_true(ms.CanRead())
+            assertion.equal(ms.Length(), CLng(Encoding.UTF8.GetByteCount(expected)))
+            assertion.equal(ms.Seek(0, SeekOrigin.Begin), 0L)
+            Dim buf(CInt(ms.Length()) - 1) As Byte
+            assertion.equal(ms.Read(buf, 0, buf.Length()), buf.Length())
+            assertion.equal(Encoding.UTF8.GetString(buf), expected)
+        End Using
+
+        Dim port As UInt16 = rnd_port()
+        Dim url As String = strcat("http://127.0.0.1:", port, "/")
+        Using listener As New HttpListener()
+            listener.Prefixes.Add(url)
+            listener.Start()
+            Dim server_task As Tasks.Task = Tasks.Task.Run(
+                Sub()
+                    Dim ctx As HttpListenerContext = listener.GetContext()
+                    Dim raw() As Byte = Encoding.UTF8.GetBytes(expected)
+                    ctx.Response().StatusCode() = CInt(HttpStatusCode.OK)
+                    ctx.Response().ContentLength64() = raw.Length()
+                    ctx.Response().OutputStream().Write(raw, 0, raw.Length())
+                    ctx.Response().Close()
+                End Sub)
+            Dim status As New ref(Of HttpStatusCode)()
+            Dim headers As New ref(Of WebHeaderCollection)()
+            Dim result As New ref(Of MemoryStream)()
+            assertion.is_true(async_sync(client.request(url,
+                                                        osi.service.http.constants.request_method.GET,
+                                                        Nothing,
+                                                        Nothing,
+                                                        uint64_0,
+                                                        status,
+                                                        headers,
+                                                        result)))
+            server_task.GetAwaiter().GetResult()
+            listener.Stop()
+
+            GC.Collect()
+            GC.WaitForPendingFinalizers()
+            GC.Collect()
+
+            If assertion.is_not_null(+result) Then
+                Using ms As MemoryStream = (+result)
+                    assertion.is_true(ms.CanRead())
+                    assertion.equal(ms.Length(), CLng(Encoding.UTF8.GetByteCount(expected)))
+                    assertion.equal(ms.Seek(0, SeekOrigin.Begin), 0L)
+                    Dim buf(CInt(ms.Length()) - 1) As Byte
+                    assertion.equal(ms.Read(buf, 0, buf.Length()), buf.Length())
+                    assertion.equal(Encoding.UTF8.GetString(buf), expected)
+                End Using
+            End If
         End Using
     End Sub
 
