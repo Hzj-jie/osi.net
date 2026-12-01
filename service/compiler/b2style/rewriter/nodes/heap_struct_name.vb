@@ -29,22 +29,16 @@ Partial Public NotInheritable Class b2style
         End Function
 
         ' Convert heap_name[index].value to heap_name.value[index]
-        Private Shared Function bstyle_format(ByVal n As typed_node) As String
-            Dim t As tuple(Of String, typed_node) = logic_order(n)
-            Return String.Concat(t.first(),
-                                 streams.of(n.child(0).child(1), t.second(), n.child(0).child(3)).
-                                         map(Function(ByVal x As typed_node) As String
-                                                 assert(Not x Is Nothing)
-                                                 Return x.input_without_ignored()
-                                             End Function).
-                                         collect_by(stream(Of String).collectors.to_str("")).
-                                         ToString())
-        End Function
-
         Private Function build(ByVal n As typed_node, ByVal o As typed_node_writer) As Boolean _
                 Implements code_gen(Of typed_node_writer).build
             assert(Not o Is Nothing)
-            o.append(bstyle_format(n))
+            Dim t As tuple(Of String, typed_node) = logic_order(n)
+            o.append(_namespace.bstyle_format.of(t.first()))
+            o.append(n.child(0).child(1).input_without_ignored())
+            If Not code_gen_of(t.second()).build(o) Then
+                Return False
+            End If
+            o.append(n.child(0).child(3).input_without_ignored())
             Return True
         End Function
     End Class
