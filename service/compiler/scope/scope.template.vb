@@ -26,14 +26,19 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                 template = t
             End Sub
 
-            Public Function apply(ByVal types As vector(Of String), ByRef o As String) As Boolean
+            Private Shared Function normalize_types(ByVal types As vector(Of String)) As vector(Of String)
                 assert(Not types.null_or_empty())
                 If current().features().with_type_alias() Then
-                    types = types.stream().
-                                  map(AddressOf normalized_type.parameter_type_of).
-                                  map(AddressOf builders.parameter_type.full_type).
-                                  collect_to(Of vector(Of String))()
+                    Return types.stream().
+                                 map(AddressOf normalized_type.parameter_type_of).
+                                 map(AddressOf builders.parameter_type.full_type).
+                                 collect_to(Of vector(Of String))()
                 End If
+                Return types
+            End Function
+
+            Public Function apply(ByVal types As vector(Of String), ByRef o As String) As Boolean
+                types = normalize_types(types)
                 If injected_types.emplace(types).second() Then
                     Return template.apply(types, o)
                 End If
@@ -43,7 +48,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             End Function
 
             Public Function extended_type_name(ByVal types As vector(Of String)) As String
-                Return template.extended_type_name(types)
+                Return template.extended_type_name(normalize_types(types))
             End Function
         End Class
 

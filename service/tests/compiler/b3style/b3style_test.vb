@@ -349,6 +349,30 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "AB")
     End Sub
 
+    <test>
+    Private Shared Sub template_function_normalizes_typedef_alias_in_b3style()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "typedef int my_int;", character.newline,
+                                   "template <T>", character.newline,
+                                   "T inc(T x) {", character.newline,
+                                   "  return ++x;", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int a = 1;", character.newline,
+                                   "  my_int b = 10;", character.newline,
+                                   "  b2style::std_out(inc<int>(a));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(inc<my_int>(b));", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "2,11")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
