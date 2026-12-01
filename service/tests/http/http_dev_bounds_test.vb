@@ -12,9 +12,11 @@ Imports osi.root.constants
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
+Imports osi.service.argument
 Imports osi.service.commander
 Imports osi.service.device
 Imports osi.service.http
+Imports osi.service.transmitter
 
 <test>
 Public NotInheritable Class http_dev_bounds_test
@@ -155,6 +157,41 @@ Public NotInheritable Class http_dev_bounds_test
         assertion.is_not_null(post_pool)
         assertion.is_true(post_pool.identity().StartsWith("http-post@127.0.0.1:8080"))
         post_pool.close()
+    End Sub
+
+    <test>
+    Private Shared Sub registry_http_post_and_http_get_creators_match_modes()
+        Dim post_creator As idevice_creator(Of text) = Nothing
+        assertion.is_true(osi.service.device.constructor.resolve(
+                              New var("--type=http-post --host=127.0.0.1 --port=8080 --mode=get"),
+                              post_creator))
+        If assertion.is_not_null(post_creator) Then
+            Dim d As idevice(Of text) = Nothing
+            assertion.is_true(post_creator.create(d))
+            If assertion.is_not_null(d) Then
+                Try
+                    assertion.is_true(TypeOf d.get() Is client_post_dev)
+                Finally
+                    d.close()
+                End Try
+            End If
+        End If
+
+        Dim get_creator As idevice_creator(Of text) = Nothing
+        assertion.is_true(osi.service.device.constructor.resolve(
+                              New var("--type=http-get --host=127.0.0.1 --port=8080 --mode=post"),
+                              get_creator))
+        If assertion.is_not_null(get_creator) Then
+            Dim d As idevice(Of text) = Nothing
+            assertion.is_true(get_creator.create(d))
+            If assertion.is_not_null(d) Then
+                Try
+                    assertion.is_true(TypeOf d.get() Is client_get_dev)
+                Finally
+                    d.close()
+                End Try
+            End If
+        End If
     End Sub
 
     Private Sub New()

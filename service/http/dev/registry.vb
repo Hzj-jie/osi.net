@@ -208,7 +208,7 @@ Friend Module _registry
                                     End Function))
         assert(constructor.register("http-post",
                                     Function(ByVal v As var) As idevice_creator(Of text)
-                                        Return create(v)
+                                        Return create_post(v)
                                     End Function))
     End Sub
 
