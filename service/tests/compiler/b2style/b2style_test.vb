@@ -1089,6 +1089,45 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "1239")
     End Sub
 
+    <test>
+    Private Sub class_template_method_global_and_namespace()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "class Box {", character.newline,
+                                   "  template <T>", character.newline,
+                                   "  T echo(T x) { return x; }", character.newline,
+                                   "};", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  class NBox {", character.newline,
+                                   "    template <T>", character.newline,
+                                   "    T id(T x) { return x; }", character.newline,
+                                   "  };", character.newline,
+                                   "  NBox gnb;", character.newline,
+                                   "  ::void run() {", character.newline,
+                                   "    NBox lnb;", character.newline,
+                                   "    ::b2style::std_out(lnb.id<::int>(10));", character.newline,
+                                   "    ::b2style::std_out("","");", character.newline,
+                                   "    ::b2style::std_out(gnb.id<::string>(""ok""));", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Box b;", character.newline,
+                                   "  b2style::std_out(b.echo<int>(7));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(b.echo<string>(""hi""));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  N::run();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(N::gnb.id<int>(42));", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "7,hi,10,ok,42")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

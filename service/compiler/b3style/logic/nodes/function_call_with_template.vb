@@ -45,10 +45,11 @@ Partial Public NotInheritable Class b3style
             End If
             Dim extended_type As String = Nothing
             Return scope.template_t.resolve(n.child(0), extended_type) AndAlso
-                   function_call_build(scope.namespace_t.fully_qualified_name(
-                                           If(t.is_null(),
-                                              extended_type,
-                                              b2style.function_call.build_struct_function(t.first(), extended_type))),
+                   function_call_build(If(t.is_null(),
+                                          scope.namespace_t.fully_qualified_name(extended_type),
+                                          b2style.function_call.build_struct_function(
+                                              t.first(),
+                                              scope.namespace_t.fully_qualified_name(extended_type))),
                                        n,
                                        o)
         End Function
@@ -67,7 +68,7 @@ Partial Public NotInheritable Class b3style
                                                End Function
             Dim t As tuple(Of String, String) = Nothing
             If b2style.function_call.split_struct_function(scope.function_name.of(n.child(0)), t) Then
-                o = f(t.second())
+                o = f(scope.namespace_t.fully_qualified_name(t.second()))
             Else
                 o = f(scope.function_name.of(n.child(0)))
             End If
