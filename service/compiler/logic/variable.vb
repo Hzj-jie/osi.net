@@ -85,8 +85,17 @@ Partial Public NotInheritable Class logic
                     errors.invalid_variable_name(name, "Closing bracket is before openning bracket.")
                     Return False
                 End If
+                If index_start = 0 Then
+                    errors.invalid_variable_name(name, "Empty array name.")
+                    Return False
+                End If
                 If index_start = name.Length() - 2 Then
                     errors.invalid_variable_name(name, "Empty index string.")
+                    Return False
+                End If
+                Dim base_name As String = name.Substring(0, index_start)
+                If Not scope.current().variables().export(base_name, Nothing) Then
+                    errors.variable_undefined(base_name)
                     Return False
                 End If
                 Dim index As variable = Nothing
@@ -98,10 +107,7 @@ Partial Public NotInheritable Class logic
                 assert(_define.export(ptr_name, scope.type_t.ptr_type, v))
                 Dim d As data_ref = scope.current().variables().export(ptr_name).data_ref
                 Dim r As scope.exported_ref = Nothing
-                If Not scope.current().variables().export(name.Substring(0, index_start), r) Then
-                    errors.variable_undefined(name.Substring(0, index_start))
-                    Return False
-                End If
+                assert(scope.current().variables().export(base_name, r))
                 v.emplace_back(instruction_builder.str(
                     command.add,
                     d,

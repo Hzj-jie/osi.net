@@ -167,6 +167,46 @@ Namespace logic
             assertion.array_equal(+v, {"push", "push", "pop", "pop"})
         End Sub
 
+        <test>
+        Private Shared Sub heap_invalid_base_does_not_leak_temp_or_instructions()
+            Dim v As New vector(Of String)()
+            Using s As New scope()
+                assertion.is_true(s.variables().define("abc", scope.type_t.variable_type))
+                assertion.is_true(s.variables().define("i", scope.type_t.ptr_type))
+                Dim o As variable = Nothing
+
+                Dim empty_base_err As String = error_event.capture_log(
+                    error_type.user,
+                    Sub()
+                        assertion.is_false(variable.of("[i]", v, o))
+                    End Sub)
+                assertions.of(empty_base_err).contains("[i]", "invalid")
+                assertion.is_true(v.empty())
+
+                Dim missing_base_err As String = error_event.capture_log(
+                    error_type.user,
+                    Sub()
+                        assertion.is_false(variable.of("missing[i]", v, o))
+                    End Sub)
+                assertions.of(missing_base_err).contains("Variable missing is undefined.")
+                assertion.is_true(v.empty())
+
+                Dim nested_missing_err As String = error_event.capture_log(
+                    error_type.user,
+                    Sub()
+                        assertion.is_false(variable.of("missing[abc[i]]", v, o))
+                    End Sub)
+                assertions.of(nested_missing_err).contains("Variable missing is undefined.")
+                assertion.is_true(v.empty())
+
+                ' Verify no stray temp variable was pushed into the scope.
+                assertion.is_true(s.variables().define("next_var", scope.type_t.variable_type))
+                assertion.is_true(variable.of("next_var", v, o))
+                assertion.equal(o.ToString(), "abs2")
+            End Using
+            assertion.is_true(v.empty())
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
