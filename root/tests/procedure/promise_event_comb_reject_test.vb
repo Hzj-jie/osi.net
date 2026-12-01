@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -62,6 +63,40 @@ Public NotInheritable Class promise_event_comb_edge_test
             assertion.is_true(async_sync(event_comb.from(promise.resolve(Nothing), s)))
         End Using
         assertion.is_null(+s)
+    End Sub
+
+    <test>
+    Private Shared Sub unwaitable_event_comb_rejects_promise_without_hanging()
+        Dim ended_ec As New event_comb(Function() As Boolean
+                                           Return goto_end()
+                                       End Function)
+        assertion.is_true(async_sync(ended_ec))
+        Using assertion.timelimited_operation(0, 2000)
+            assertion.is_false(async_sync(CType(CType(ended_ec, promise), event_comb)))
+        End Using
+
+        Dim gate As New Threading.ManualResetEvent(False)
+        Dim busy_ec As New event_comb(Function() As Boolean
+                                          Return waitfor(gate) AndAlso
+                                                 goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return goto_end()
+                                      End Function)
+        assert_begin(busy_ec)
+        Try
+            Using assertion.timelimited_operation(0, 2000)
+                assertion.is_false(async_sync(CType(CType(busy_ec, promise), event_comb)))
+            End Using
+        Finally
+            gate.Set()
+            assertion.is_true(sleep_wait_until(Function() As Boolean
+                                                   Return busy_ec.end()
+                                               End Function,
+                                               1,
+                                               2000))
+            gate.Dispose()
+        End Try
     End Sub
 
     Private Sub New()

@@ -50,8 +50,11 @@ Partial Public NotInheritable Class promise
         End If
         Return New promise(Sub(ByVal resolve As Action(Of Object), ByVal reject As Action(Of Object))
                                assert_begin(New event_comb(Function() As Boolean
-                                                               Return waitfor(this) AndAlso
-                                                                      goto_next()
+                                                               If Not waitfor(this) Then
+                                                                   reject(Nothing)
+                                                                   Return False
+                                                               End If
+                                                               Return goto_next()
                                                            End Function,
                                                            Function() As Boolean
                                                                If this.end_result() Then
