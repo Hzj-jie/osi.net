@@ -239,7 +239,9 @@ Partial Public NotInheritable Class fces
         Dim r1 As ref(Of Boolean) = Nothing
         Dim r2 As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
-                                  If m.size() >= max_key_count Then
+                                  If isemptyarray(key) Then
+                                      Return False
+                                  ElseIf m.size() >= max_key_count Then
                                       Return eva(result, False) AndAlso
                                              goto_end()
                                   Else
@@ -263,7 +265,15 @@ Partial Public NotInheritable Class fces
                                       Return waitfor(ec1, ec2) AndAlso
                                              goto_next()
                                   Else
-                                      Return False
+                                      Dim d1 As event_comb = If(ec1.end_result(), index.delete(+iid, Nothing), Nothing)
+                                      Dim d2 As event_comb = If(ec2.end_result(), content.delete(+cid, Nothing), Nothing)
+                                      If d1 Is Nothing AndAlso d2 Is Nothing Then
+                                          Return False
+                                      End If
+                                      Return If(d1 Is Nothing,
+                                                waitfor(d2),
+                                                If(d2 Is Nothing, waitfor(d1), waitfor(d1, d2))) AndAlso
+                                             goto_last()
                                   End If
                               End Function,
                               Function() As Boolean
@@ -272,11 +282,17 @@ Partial Public NotInheritable Class fces
                                      (+r1) AndAlso
                                      (+r2) Then
                                       inject_index(key, +iid, +cid)
-                                      Return eva(result, (+r1) AndAlso (+r2)) AndAlso
+                                      Return eva(result, True) AndAlso
                                              goto_end()
                                   Else
-                                      Return False
+                                      ec1 = index.delete(+iid, Nothing)
+                                      ec2 = content.delete(+cid, Nothing)
+                                      Return waitfor(ec1, ec2) AndAlso
+                                             goto_next()
                                   End If
+                              End Function,
+                              Function() As Boolean
+                                  Return False
                               End Function)
     End Function
 End Class
