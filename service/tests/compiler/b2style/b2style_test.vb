@@ -1350,6 +1350,54 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "15,16,22,19,9")
     End Sub
 
+    <test>
+    Private Sub namespace_qualified_delegate_assignments()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "delegate int Op(int);", character.newline,
+                                   "int global_fn(int x) { return x + 100; }", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  ::int fn1(::int x) { return x + 1; }", character.newline,
+                                   "  ::int fn2(::int x) { return x + 2; }", character.newline,
+                                   "  namespace Sub {", character.newline,
+                                   "    ::int fn3(::int x) { return x + 3; }", character.newline,
+                                   "  }", character.newline,
+                                   "  ::void run_rel() {", character.newline,
+                                   "    ::Op r = Sub::fn3;", character.newline,
+                                   "    ::b2style::std_out(r(10));", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "namespace M {", character.newline,
+                                   "  ::void run() {", character.newline,
+                                   "    ::Op g = ::global_fn;", character.newline,
+                                   "    ::b2style::std_out(g(5));", character.newline,
+                                   "    ::b2style::std_out("","");", character.newline,
+                                   "    g = ::N::fn2;", character.newline,
+                                   "    ::b2style::std_out(g(5));", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Op f = N::fn1;", character.newline,
+                                   "  b2style::std_out(f(10));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  f = ::N::fn2;", character.newline,
+                                   "  b2style::std_out(f(10));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  f = ::global_fn;", character.newline,
+                                   "  b2style::std_out(f(10));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  M::run();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  N::run_rel();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "11,12,110,105,7,13")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

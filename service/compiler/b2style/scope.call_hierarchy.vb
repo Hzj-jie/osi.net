@@ -19,8 +19,15 @@ Partial Public NotInheritable Class b2style
                            assert(n.child_count() = 3 OrElse n.child_count() = 4)
                            ' TODO: This is a very simple solution with noticable amount of false-positive cases. But it
                            ' won't impact the result, cause bstyle will do the function cleanup again.
-                           If n.last_child().only_descendant(n) AndAlso n.type_name.Equals("raw-name") Then
-                               scope.current().call_hierarchy().to(n.word().str())
+                           Dim cur As typed_node = n.last_child()
+                           While Not cur.type_name.Equals("name") AndAlso cur.child_count() = 1
+                               cur = cur.child()
+                           End While
+                           If cur.type_name.Equals("name") Then
+                               Dim s As String = cur.input_without_ignored()
+                               If Not s.Contains(".") Then
+                                   scope.current().call_hierarchy().to(s)
+                               End If
                            End If
                            Return True
                        End Function
