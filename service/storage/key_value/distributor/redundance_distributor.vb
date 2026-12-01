@@ -514,6 +514,9 @@ Partial Public Class redundance_distributor
                                       Dim max As Int64 = 0
                                       Dim has_invalid As Boolean = False
                                       sizeof_result(ecs, i, has_invalid, min, max)
+                                      If max < npos Then
+                                          Return False
+                                      End If
                                       If max > npos AndAlso (min <> max OrElse has_invalid OrElse has_fail) Then
                                           sq.push_to_prepare_sync_queue(key)
                                       End If
