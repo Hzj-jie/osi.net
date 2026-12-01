@@ -121,6 +121,60 @@ Public NotInheritable Class map_test3
         assertion.equal(nested2("v").size(), 2UI)
     End Sub
 
+    <test>
+    Private Shared Sub swap_preserves_size_and_allows_erase()
+        Dim m1 As New map(Of Int32, String)()
+        m1(1) = "one"
+        m1(2) = "two"
+        Dim m2 As New map(Of Int32, String)()
+
+        assertion.is_false(map.swap(m1, DirectCast(Nothing, map(Of Int32, String))))
+        assertion.is_true(map.swap(m1, m2))
+        assertion.equal(m1.size(), 0UI)
+        assertion.is_true(m1.empty())
+        assertion.equal(m2.size(), 2UI)
+        assertion.is_false(m2.empty())
+        assertion.equal(m2(1), "one")
+        assertion.equal(m2(2), "two")
+        assertion.is_true(m2.erase(1))
+        assertion.is_true(m2.erase(2))
+        assertion.equal(m2.size(), 0UI)
+        assertion.is_true(m2.empty())
+
+        Dim bm1 As New bmap(Of Int32, Int32)()
+        bm1(10) = 100
+        bm1(20) = 200
+        bm1(30) = 300
+        Dim bm2 As New bmap(Of Int32, Int32)()
+        bm2(40) = 400
+        assertion.is_true(bmap(Of Int32, Int32).swap(bm1, bm2))
+        assertion.equal(bm1.size(), 1UI)
+        assertion.equal(bm1(40), 400)
+        assertion.equal(bm2.size(), 3UI)
+        assertion.is_true(bm2.erase(10))
+        assertion.is_true(bm2.erase(20))
+        assertion.is_true(bm2.erase(30))
+        assertion.equal(bm2.size(), 0UI)
+
+        Dim om1 As New omap(Of Int32, Int32)()
+        om1(1) = 1
+        Dim om2 As New omap(Of Int32, Int32)()
+        assertion.is_true(omap(Of Int32, Int32).swap(om1, om2))
+        assertion.equal(om1.size(), 0UI)
+        assertion.equal(om2.size(), 1UI)
+        assertion.is_true(om2.erase(1))
+        assertion.equal(om2.size(), 0UI)
+
+        Dim sm1 As New smap(Of Int32, Int32)()
+        sm1(1) = 1
+        Dim sm2 As New smap(Of Int32, Int32)()
+        assertion.is_true(smap(Of Int32, Int32).swap(sm1, sm2))
+        assertion.equal(sm1.size(), 0UI)
+        assertion.equal(sm2.size(), 1UI)
+        assertion.is_true(sm2.erase(1))
+        assertion.equal(sm2.size(), 0UI)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

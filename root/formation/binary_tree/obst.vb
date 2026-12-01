@@ -58,6 +58,15 @@ Public Class obst(Of T)
     End Sub
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Shared Shadows Function swap(ByVal i As obst(Of T), ByVal j As obst(Of T)) As Boolean
+        If Not bt(Of T).swap(i, j) Then
+            Return False
+        End If
+        _swap.swap(i.s, j.s)
+        Return True
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function clone() As obst(Of T)
         Dim r As New obst(Of T)()
         clone_to(Me, r)
