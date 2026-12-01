@@ -453,7 +453,17 @@ Public Module _time
         If rate_sec = 0 Then
             Return npos
         End If
-        Return max(CLng(seconds_to_milliseconds(min(If(count = 0, uint64_1, count), CULng(max_int64))) \ rate_sec),
-                   min_value)
+        Dim c As UInt64 = If(count = 0, uint64_1, count)
+        Dim q As UInt64 = c \ rate_sec
+        Dim r As UInt64 = ((c Mod rate_sec) * CULng(second_milli)) \ rate_sec
+        Const max_q As UInt64 = CULng(max_int64) \ CULng(second_milli)
+        Const max_r As UInt64 = CULng(max_int64) Mod CULng(second_milli)
+        Dim ms As Int64 = 0
+        If q > max_q OrElse (q = max_q AndAlso r > max_r) Then
+            ms = max_int64
+        Else
+            ms = CLng(q * CULng(second_milli) + r)
+        End If
+        Return max(ms, min_value)
     End Function
 End Module

@@ -1,6 +1,7 @@
 
 Imports System.Threading
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt
 Imports osi.root.utils
 
@@ -78,7 +79,29 @@ Public Class time_test
         Return True
     End Function
 
+    Private Shared Function rate_to_ms_cases() As Boolean
+        assertion.equal(0UI.rate_to_ms(100UL, 0), npos)
+        assertion.equal(1UI.rate_to_ms(0UL, 0), 1000L)
+        assertion.equal(1000UI.rate_to_ms(500UL, 0), 500L)
+        assertion.equal(1000UI.rate_to_ms(500UL, 256), 500L)
+        assertion.equal(1000UI.rate_to_ms(10UL, 256), 256L)
+
+        assertion.equal(1000UI.rate_to_ms(CULng(max_int64), 0), max_int64)
+        assertion.equal(2000UI.rate_to_ms(CULng(max_int64), 0), max_int64 \ 2)
+        assertion.equal(1000UI.rate_to_ms(CULng(max_int64 \ 500), 0), max_int64 \ 500)
+        Dim expected_1024 As Int64 = CLng((CULng(max_int64) \ 1024UL) * 1000UL +
+                                          ((CULng(max_int64) Mod 1024UL) * 1000UL) \ 1024UL)
+        assertion.equal(1024UI.rate_to_ms(CULng(max_int64), 0), expected_1024)
+
+        assertion.equal(1UI.rate_to_ms(CULng(max_int64), 0), max_int64)
+        assertion.equal(1UI.rate_to_ms(max_uint64, 0), max_int64)
+        assertion.equal(500UI.rate_to_ms(CULng(max_int64), 0), max_int64)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
-        Return this() AndAlso low_res_concurrent_revise()
+        Return this() AndAlso
+               low_res_concurrent_revise() AndAlso
+               rate_to_ms_cases()
     End Function
 End Class
