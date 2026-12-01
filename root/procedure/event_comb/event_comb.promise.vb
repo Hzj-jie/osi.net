@@ -22,20 +22,23 @@ Partial Public Class event_comb
         Dim restore As Action = Nothing
         Return New event_comb(Function() As Boolean
                                   restore = event_comb.wait()
-                                  this.then(Sub(ByVal r As Object)
-                                                If Not result Is Nothing Then
-                                                    result.set(direct_cast(Of T)(r))
-                                                End If
-                                                succeeded = True
-                                                restore()
-                                            End Sub,
-                                            Sub()
-                                                If Not result Is Nothing Then
-                                                    result.set([default](Of T).null)
-                                                End If
-                                                succeeded = False
-                                                restore()
-                                            End Sub)
+                                  If this.then(Sub(ByVal r As Object)
+                                                   Dim v As T = Nothing
+                                                   succeeded = direct_cast(r, v)
+                                                   If Not result Is Nothing Then
+                                                       result.set(If(succeeded, v, [default](Of T).null))
+                                                   End If
+                                                   restore()
+                                               End Sub,
+                                               Sub()
+                                                   If Not result Is Nothing Then
+                                                       result.set([default](Of T).null)
+                                                   End If
+                                                   succeeded = False
+                                                   restore()
+                                               End Sub) Is Nothing Then
+                                      Return False
+                                  End If
                                   Return goto_next()
                               End Function,
                                   Function() As Boolean
