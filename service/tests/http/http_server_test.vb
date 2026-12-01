@@ -237,4 +237,21 @@ Public NotInheritable Class http_server_max_connection_count_test
             assertion.more(+handled, 0)
         End If
     End Sub
+
+    <test>
+    Private Shared Sub stop_wakes_sleeping_listeners_and_allows_restart()
+        Dim port As UInt16 = rnd_port()
+        Dim s As New server(New server.configuration() With {
+            .ls = New link_status(seconds_to_milliseconds(5)),
+            .max_connection_count = 1
+        })
+        For i As Int32 = 0 To 1
+            If assertion.is_true(s.add_port(port)) AndAlso assertion.is_true(s.start()) Then
+                sleep(50)
+                s.stop(CUInt(seconds_to_milliseconds(5)))
+                assertion.is_false(s.alive())
+                assertion.equal(s.connection_count(), 0)
+            End If
+        Next
+    End Sub
 End Class

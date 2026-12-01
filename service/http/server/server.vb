@@ -26,6 +26,8 @@ Partial Public NotInheritable Class server
 
     Private ReadOnly listener As HttpListener
     Private ReadOnly cc As atomic_int
+    Private stop_signal As ref(Of singleentry)
+    Private listener_ecs() As event_comb
 
     Public NotInheritable Class configuration
         Public max_connection_count As Int32 = constants.default_value.max_connection_count
@@ -147,36 +149,43 @@ Partial Public NotInheritable Class server
     End Sub
 
     Private Sub listen()
-        For i As Int32 = 0 To min(CInt(thread_pool.thread_count()), Environment.ProcessorCount()) - 1
+        Dim stopped As New ref(Of singleentry)()
+        stop_signal = stopped
+        Dim count As Int32 = min(CInt(thread_pool.thread_count()), Environment.ProcessorCount())
+        Dim ecs(count - 1) As event_comb
+        For i As Int32 = 0 To count - 1
             Dim ctx As ref(Of HttpListenerContext) = Nothing
             Dim ec As event_comb = Nothing
-            assert_begin(New event_comb(Function() As Boolean
-                                            If listener.IsListening() Then
-                                                ec = Nothing
-                                                ctx.renew()
-                                                If cc.increment() <= max_connection_count Then
-                                                    ec = listener.get_context(ctx)
-                                                    Return waitfor(ec) AndAlso
-                                                           goto_next()
-                                                Else
-                                                    assert(cc.decrement() >= 0)
-                                                    Return waitfor(over_max_connection_count_wait_time)
-                                                End If
-                                            Else
-                                                Return goto_end()
-                                            End If
-                                        End Function,
-                                        Function() As Boolean
-                                            If Not ec Is Nothing AndAlso
-                                               ec.end_result() AndAlso
-                                               Not +ctx Is Nothing Then
-                                                RaiseEvent context_received(New context(Me, +ctx, ls, encoder))
-                                            Else
-                                                assert(cc.decrement() >= 0)
-                                            End If
-                                            Return goto_prev()
-                                        End Function))
+            Dim listener_ec As New event_comb(Function() As Boolean
+                                                  If listener.IsListening() AndAlso Not stopped.in_use() Then
+                                                      ec = Nothing
+                                                      ctx.renew()
+                                                      If cc.increment() <= max_connection_count Then
+                                                          ec = listener.get_context(ctx)
+                                                          Return waitfor(ec) AndAlso
+                                                                 goto_next()
+                                                      Else
+                                                          assert(cc.decrement() >= 0)
+                                                          Return waitfor(stopped, over_max_connection_count_wait_time)
+                                                      End If
+                                                  Else
+                                                      Return goto_end()
+                                                  End If
+                                              End Function,
+                                              Function() As Boolean
+                                                  If Not ec Is Nothing AndAlso
+                                                     ec.end_result() AndAlso
+                                                     Not +ctx Is Nothing Then
+                                                      RaiseEvent context_received(New context(Me, +ctx, ls, encoder))
+                                                  Else
+                                                      assert(cc.decrement() >= 0)
+                                                  End If
+                                                  Return goto_prev()
+                                              End Function)
+            ecs(i) = listener_ec
+            assert_begin(listener_ec)
         Next
+        listener_ecs = ecs
     End Sub
 
     Public Function start() As Boolean
@@ -196,9 +205,29 @@ Partial Public NotInheritable Class server
 
     Public Sub [stop](Optional ByVal wait_connections_ms As UInt32 = 0)
         If listener.IsListening() Then
+            Dim stopped As ref(Of singleentry) = stop_signal
+            Dim ecs() As event_comb = listener_ecs
+            If Not stopped Is Nothing Then
+                stopped.mark_in_use()
+            End If
             listener.Stop()
             listener.Prefixes().Clear()
-            timeslice_sleep_wait_until(Function() connection_count() = 0, wait_connections_ms)
+            queue_runner.trigger()
+            sleep_wait_until(Function() As Boolean
+                                 If connection_count() <> 0 Then
+                                     Return False
+                                 End If
+                                 If Not ecs Is Nothing Then
+                                     For i As Int32 = 0 To ecs.Length() - 1
+                                         If Not ecs(i).end() Then
+                                             Return False
+                                         End If
+                                     Next
+                                 End If
+                                 Return True
+                             End Function,
+                             1,
+                             wait_connections_ms)
         End If
     End Sub
 
