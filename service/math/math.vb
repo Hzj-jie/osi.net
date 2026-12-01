@@ -121,12 +121,21 @@ Public Module _math
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function sqrt(ByVal i As Int64) As Int64
-        Return CDbl(i).integeral_sqrt()
+        assert(i >= 0)
+        Return CLng(CULng(i).sqrt())
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function sqrt(ByVal i As UInt64) As UInt64
-        Return CULng(CDbl(i).integeral_sqrt())
+        Dim d As Double = System.Math.Truncate(System.Math.Sqrt(CDbl(i)))
+        Dim r As UInt64 = If(d >= max_uint32, CULng(max_uint32), CULng(d))
+        While r > uint64_0 AndAlso r > i \ r
+            r -= uint64_1
+        End While
+        While r < max_uint32 AndAlso (r + uint64_1) <= i \ (r + uint64_1)
+            r += uint64_1
+        End While
+        Return r
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

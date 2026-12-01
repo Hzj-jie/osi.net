@@ -45,3 +45,50 @@ Public NotInheritable Class div_rem_uint64_uint32_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class sqrt_test
+    Private Shared Sub verify_int64_around(ByVal k As Int64)
+        Dim sq As Int64 = k * k
+        assertion.equal((sq - 1L).sqrt(), k - 1L)
+        assertion.equal(sq.sqrt(), k)
+        assertion.equal((sq + 1L).sqrt(), k)
+    End Sub
+
+    Private Shared Sub verify_uint64_around(ByVal k As UInt64)
+        Dim sq As UInt64 = k * k
+        assertion.equal((sq - uint64_1).sqrt(), k - uint64_1)
+        assertion.equal(sq.sqrt(), k)
+        assertion.equal((sq + uint64_1).sqrt(), k)
+    End Sub
+
+    <test>
+    Private Shared Sub int64_and_uint64_exact_and_large_values()
+        assertion.equal(0L.sqrt(), 0L)
+        assertion.equal(1L.sqrt(), 1L)
+        assertion.equal(2L.sqrt(), 1L)
+        assertion.equal(3L.sqrt(), 1L)
+        assertion.equal(4L.sqrt(), 2L)
+        assertion.equal(max_int64.sqrt(), 3037000499L)
+
+        assertion.equal(uint64_0.sqrt(), uint64_0)
+        assertion.equal(uint64_1.sqrt(), uint64_1)
+        assertion.equal(CULng(2).sqrt(), uint64_1)
+        assertion.equal(CULng(3).sqrt(), uint64_1)
+        assertion.equal(CULng(4).sqrt(), CULng(2))
+        assertion.equal(max_uint64.sqrt(), CULng(max_uint32))
+
+        verify_int64_around(100000001L)
+        verify_int64_around(134217728L)
+        verify_int64_around(134217729L)
+        verify_int64_around(3037000499L)
+
+        verify_uint64_around(67108865UL)
+        verify_uint64_around(134217729UL)
+        verify_uint64_around(3037000500UL)
+        verify_uint64_around(CULng(max_uint32))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
