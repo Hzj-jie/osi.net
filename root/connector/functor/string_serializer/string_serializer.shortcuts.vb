@@ -63,7 +63,12 @@ Partial Public Class string_serializer(Of T, PROTECTOR)
             Return False
         End If
         Using sr As StringReader = New StringReader(i)
-            Return from_str(sr, o) AndAlso sr.Peek() = npos
+            Dim r As T = Nothing
+            If from_str(sr, r) AndAlso sr.Peek() = npos Then
+                o = r
+                Return True
+            End If
+            Return False
         End Using
     End Function
 

@@ -97,7 +97,9 @@ Partial Public Class string_serializer(Of T, PROTECTOR)
         End If
 
         Dim p As UInt32 = i.position()
-        If do_from_str(i, o) Then
+        Dim r As T = Nothing
+        If do_from_str(i, r) Then
+            o = r
             Return True
         End If
         i.position(p)

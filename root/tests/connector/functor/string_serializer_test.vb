@@ -138,6 +138,72 @@ Public NotInheritable Class string_serializer_test
         assertion.equal(s, [set].of("keep"))
     End Sub
 
+    Private NotInheritable Class partial_reader_type
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            string_serializer.register(Of partial_reader_type)(
+                Function(ByVal i As StringReader, ByRef o As partial_reader_type) As Boolean
+                    Dim ch As Int32 = i.Read()
+                    If ch = AscW("a"c) Then
+                        o = New partial_reader_type(1)
+                        Return True
+                    End If
+                    o = New partial_reader_type(-1)
+                    Return False
+                End Function)
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub from_str_preserves_output_on_failure_and_trailing_chars()
+        Dim iv As Int32 = 42
+        assertion.is_false(string_serializer.from_str("abc", iv))
+        assertion.equal(iv, 42)
+        Using sr As New StringReader("abc")
+            assertion.is_false(string_serializer.from_str(sr, iv))
+            assertion.equal(iv, 42)
+            assertion.equal(sr.position(), CUInt(0))
+        End Using
+
+        Dim bv As Boolean = True
+        assertion.is_false(string_serializer.from_str("notabool", bv))
+        assertion.is_true(bv)
+        Using sr As New StringReader("notabool")
+            assertion.is_false(string_serializer.from_str(sr, bv))
+            assertion.is_true(bv)
+            assertion.equal(sr.position(), CUInt(0))
+        End Using
+
+        Dim dv As Double = 3.5
+        assertion.is_false(string_serializer.from_str("notadouble", dv))
+        assertion.equal(dv, 3.5)
+        Using sr As New StringReader("notadouble")
+            assertion.is_false(string_serializer.from_str(sr, dv))
+            assertion.equal(dv, 3.5)
+            assertion.equal(sr.position(), CUInt(0))
+        End Using
+
+        Dim keep_p As New partial_reader_type(77)
+        Dim p As partial_reader_type = keep_p
+        assertion.is_false(string_serializer.from_str("a_extra", p))
+        assertion.reference_equal(p, keep_p)
+        assertion.is_false(string_serializer.from_str("x", p))
+        assertion.reference_equal(p, keep_p)
+        Using sr As New StringReader("x")
+            assertion.is_false(string_serializer.from_str(sr, p))
+            assertion.reference_equal(p, keep_p)
+            assertion.equal(sr.position(), CUInt(0))
+        End Using
+        assertion.is_true(string_serializer.from_str("a", p))
+        assertion.is_not_null(p)
+        assertion.equal(p.v, 1)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
