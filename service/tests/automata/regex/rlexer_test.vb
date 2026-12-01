@@ -248,13 +248,49 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function full_match_exits_outer_rule_loop_case() As Boolean
+            Dim r_ab As regex = Nothing
+            Dim r_ab_plus As regex = Nothing
+            Dim r_ab_opt As regex = Nothing
+            Dim r_a As regex = Nothing
+            Dim r_b As regex = Nothing
+            assertion.is_true(regex.create("[a][b]", r_ab))
+            assertion.is_true(regex.create("[a,b]+", r_ab_plus))
+            assertion.is_true(regex.create("[a][b]?", r_ab_opt))
+            assertion.is_true(regex.create("[a]", r_a))
+            assertion.is_true(regex.create("[b]", r_b))
+
+            Dim tie_rules As vector(Of regex) = vector.emplace_of(r_ab, r_ab_plus)
+            For Each wc As match_choice In {match_choice.multipath, match_choice.first_defined}
+                Dim l As New lexer(tie_rules, match_choice.multipath, wc)
+                Dim v As vector(Of typed_word) = Nothing
+                assertion.is_true(l.match("ab", v))
+                If assertion.is_not_null(v) AndAlso assertion.equal(v.size(), CUInt(1)) Then
+                    assertion.equal(v(0).str(), "ab")
+                    assertion.equal(v(0).type, CUInt(0))
+                End If
+            Next
+
+            Dim l_single As New lexer(vector.emplace_of(r_ab_opt, r_a, r_b),
+                                      match_choice.multipath,
+                                      match_choice.multipath)
+            Dim v_single As vector(Of typed_word) = Nothing
+            assertion.is_true(l_single.match("ab", v_single))
+            If assertion.is_not_null(v_single) AndAlso assertion.equal(v_single.size(), CUInt(1)) Then
+                assertion.equal(v_single(0).str(), "ab")
+                assertion.equal(v_single(0).type, CUInt(0))
+            End If
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             If Not empty_rlexer_case() OrElse
                Not zero_length_regex_case() OrElse
                Not create_from_rule_file_case() OrElse
                Not bounded_greedy_match_case() OrElse
                Not multipath_backtracking_does_not_leak_tokens_case() OrElse
-               Not word_multipath_with_first_defined_and_greedy_type_choice_case() Then
+               Not word_multipath_with_first_defined_and_greedy_type_choice_case() OrElse
+               Not full_match_exits_outer_rule_loop_case() Then
                 Return False
             End If
             Dim r As New rule()

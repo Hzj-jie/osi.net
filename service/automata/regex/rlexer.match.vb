@@ -36,9 +36,6 @@ Partial Public NotInheritable Class rlexer
                     If rs(k).longest_match(i, j, [end], new_pos) Then
                         assert(new_pos > j AndAlso new_pos <= [end])
                         matches.emplace_back(pair.emplace_of(k, new_pos))
-                        If new_pos = [end] Then
-                            Exit For
-                        End If
                     End If
                 Else
                     Dim v As vector(Of UInt32) = Nothing
@@ -53,7 +50,8 @@ Partial Public NotInheritable Class rlexer
                         Next
                     End If
                 End If
-                If type_choice = match_choice.first_defined AndAlso Not matches.empty() Then
+                If Not matches.empty() AndAlso
+                   (type_choice = match_choice.first_defined OrElse matches.back().second = [end]) Then
                     Exit For
                 End If
             Next
