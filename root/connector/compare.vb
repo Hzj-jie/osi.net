@@ -301,8 +301,7 @@ Public Module _compare
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function non_null_runtime_compare(ByVal this As Object, ByVal that As Object, ByRef o As Int32) As Boolean
-        Return runtime_this_to_object(this, that, o) OrElse
-               runtime_that_to_object(this, that, o)
+        Return runtime_object_compare(this, that, o)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

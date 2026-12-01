@@ -457,3 +457,43 @@ Public NotInheritable Class nullable_object_compare_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class runtime_compare_test
+    Private Class rc_a
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private Class rc_b
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    <attributes.test>
+    Private Shared Sub runtime_compare_uses_type_comparer()
+        assertion.equal(runtime_compare(CObj(1), CObj(1L)), 0)
+        assertion.less(runtime_compare(CObj(1L), CObj(2)), 0)
+        assertion.more(runtime_compare(CObj(2), CObj(1L)), 0)
+
+        comparer(Of rc_a, rc_b).register(Function(ByVal i As rc_a, ByVal j As rc_b) As Int32
+                                             Return i.v.CompareTo(j.v)
+                                         End Function)
+        Try
+            assertion.equal(runtime_compare(CObj(New rc_a(3)), CObj(New rc_b(5))), -1)
+            assertion.equal(runtime_compare(CObj(New rc_b(5)), CObj(New rc_a(3))), 1)
+            assertion.equal(runtime_compare(CObj(New rc_a(4)), CObj(New rc_b(4))), 0)
+        Finally
+            comparer(Of rc_a, rc_b).unregister()
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
