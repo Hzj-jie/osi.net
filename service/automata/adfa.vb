@@ -1,7 +1,12 @@
 
-Imports osi.root.template
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.template
 Imports osi.root.utils
 
 'acyclic deterministic finite automaton
@@ -39,7 +44,7 @@ Public Class adfa(Of KEY_T,
             'inserting an empty array is supported by trie
             Return False
         Else
-            Return trie.insert(key, value) <> trie.end()
+            Return trie.insert(key, value).second
         End If
     End Function
 
@@ -56,7 +61,7 @@ Public Class adfa(Of KEY_T,
         If isemptyarray(kvs) Then
             Return False
         Else
-            For i As Int32 = 0 To array_size(kvs) - 1
+            For i As Int32 = 0 To array_size_i(kvs) - 1
                 If kvs(i) Is Nothing OrElse Not insert(kvs(i).first, kvs(i).second) Then
                     Return False
                 End If
@@ -72,8 +77,8 @@ Public Class adfa(Of KEY_T,
         If isemptyarray(s) Then
             Return False
         Else
-            Dim i As Int32 = 0
-            Dim l As Int32 = array_size(s)
+            Dim i As UInt32 = uint32_0
+            Dim l As UInt32 = array_size(s)
             While i < l
                 Dim it As trie(Of KEY_T,
                                   Func(Of KEY_T(), UInt32, RESULT_T, Boolean),
@@ -83,7 +88,7 @@ Public Class adfa(Of KEY_T,
                 assert(Not it.is_null() AndAlso (it = trie.end() OrElse Not (+it) Is Nothing))
                 If it = trie.end() Then
                     If mismatch Is Nothing OrElse mismatch(s, i) Then
-                        i += 1
+                        i += uint32_1
                     Else
                         Return False
                     End If
@@ -92,7 +97,7 @@ Public Class adfa(Of KEY_T,
                     If (match Is Nothing OrElse match(s, i)) AndAlso
                        (+it).value(s, i, r) Then
                         If (+it).is_root() Then
-                            i += 1
+                            i += uint32_1
                         Else
                             i += (+it).length()
                             assert(i <= l)

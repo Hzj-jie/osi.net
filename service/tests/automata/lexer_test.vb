@@ -26,6 +26,34 @@ Public NotInheritable Class lexer_byte_255_test
         assertion.is_true(matched)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub adfa_and_lexer_reject_duplicate_keys()
+        Dim a As New adfa(Of Byte, _256, _byte_to_uint32)()
+        Dim hit As Int32 = 0
+        assertion.is_true(a.insert(New Byte() {1, 2},
+                                   Function(ByVal s() As Byte, ByVal i As UInt32, ByVal r As Int32) As Boolean
+                                       hit = 1
+                                       Return True
+                                   End Function))
+        assertion.is_false(a.insert(New Byte() {1, 2},
+                                    Function(ByVal s() As Byte, ByVal i As UInt32, ByVal r As Int32) As Boolean
+                                        hit = 2
+                                        Return True
+                                    End Function))
+        assertion.is_true(a.parse(New Byte() {1, 2}, 0))
+        assertion.equal(hit, 1)
+
+        Dim l As New lexer(False, False)
+        assertion.is_true(l.define("foo", lexer.first_user_type))
+        assertion.is_false(l.define("foo", lexer.first_user_type + uint32_1))
+        Dim words As vector(Of lexer.word) = Nothing
+        assertion.is_true(l.parse("foo", words))
+        If assertion.is_not_null(words) AndAlso assertion.more(words.size(), uint32_0) Then
+            assertion.equal(words(0).text, "foo")
+            assertion.equal(words(0).type, lexer.first_user_type)
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

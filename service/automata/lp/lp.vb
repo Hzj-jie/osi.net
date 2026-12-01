@@ -17,7 +17,7 @@ Partial Public Class lp(Of MAX_TYPE As _int64, RESULT_T)
     Private ReadOnly i As input
 
     Protected Sub New()
-        l = New lexer()
+        l = New lexer(False, False)
         p = New parser(Of MAX_TYPE, RESULT_T)()
         i = New input()
     End Sub
