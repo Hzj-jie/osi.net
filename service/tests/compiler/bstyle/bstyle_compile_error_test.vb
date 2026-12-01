@@ -98,6 +98,23 @@ Public NotInheritable Class bstyle_compile_error_test
         run(str_bytes(src), "Unexpected return value of", "f")
     End Sub
 
+    <test>
+    Private Sub static_cast_rejects_undefined_and_heap_element()
+        Dim undef As String = strcat("#include <bstyle.h>", character.newline,
+                                     "void main() {", character.newline,
+                                     "  static_cast(missing_var, type_ptr);", character.newline,
+                                     "}", character.newline)
+        run(str_bytes(undef), "missing_var")
+
+        Dim heap_elem As String = strcat("#include <bstyle.h>", character.newline,
+                                         "struct Pair { int a; };", character.newline,
+                                         "void main() {", character.newline,
+                                         "  type_ptr p[1];", character.newline,
+                                         "  static_cast(p[0], Pair);", character.newline,
+                                         "}", character.newline)
+        run(str_bytes(heap_elem), "Cannot static_cast heap element")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return bstyle.with_default_functions().compile(content, Nothing)
     End Function

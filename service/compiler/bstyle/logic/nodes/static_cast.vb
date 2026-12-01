@@ -19,6 +19,16 @@ Partial Public NotInheritable Class bstyle
             assert(Not o Is Nothing)
             assert(n.child_count() = 6)
             Dim name As String = scope.fully_qualified_variable_name.of(n.child(2))
+            If compiler.logic.variable.is_heap_name(name) Then
+                raise_error(error_type.user, "Cannot static_cast heap element ", name)
+                Return False
+            End If
+            Dim p As builders.parameter = Nothing
+            If Not scope.current().variables().resolve(name, p, Nothing) Then
+                Return False
+            End If
+            assert(Not p Is Nothing)
+            name = p.name
             Dim type As String = scope.normalized_type.parameter_type_of(n.child(4)).full_type()
             If scope.current().structs().types().defined(type) AndAlso
                scope.current().structs().variables().defined(name) Then

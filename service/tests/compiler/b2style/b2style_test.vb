@@ -1174,6 +1174,37 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "2,1,12,21")
     End Sub
 
+    <test>
+    Private Sub static_cast_namespace_global_struct()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "namespace ns {", character.newline,
+                                   "  struct Pair {", character.newline,
+                                   "    ::int a;", character.newline,
+                                   "    ::int b;", character.newline,
+                                   "  };", character.newline,
+                                   "  Pair gp[1];", character.newline,
+                                   "  ::void roundtrip() {", character.newline,
+                                   "    gp[0].a = 12;", character.newline,
+                                   "    gp[0].b = 34;", character.newline,
+                                   "    static_cast(gp, ::type_ptr);", character.newline,
+                                   "    static_cast(gp, Pair);", character.newline,
+                                   "    ::b2style::std_out(gp[0].a);", character.newline,
+                                   "    ::b2style::std_out("","");", character.newline,
+                                   "    ::b2style::std_out(gp[0].b);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  ns::roundtrip();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "12,34")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
