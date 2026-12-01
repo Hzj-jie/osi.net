@@ -1,6 +1,11 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Net.Sockets
 Imports osi.root.connector
+Imports osi.root.lock
 Imports osi.root.utils
 Imports osi.service.transmitter
 Imports envs = osi.root.envs
@@ -44,7 +49,7 @@ Public Class ref_client
     End Operator
 
     Public Function last_refer_ms() As Int64
-        Return lrm
+        Return atomic.read(lrm)
     End Function
 
     Public Function client() As TcpClient
@@ -58,6 +63,6 @@ Public Class ref_client
     End Function
 
     Public Sub update_refer_ms()
-        lrm = nowadays.milliseconds()
+        atomic.eva(lrm, nowadays.milliseconds())
     End Sub
 End Class

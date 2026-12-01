@@ -5,8 +5,10 @@ Option Strict On
 
 Imports System.Net
 Imports System.Net.Sockets
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.lock
 Imports osi.root.template
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -246,6 +248,49 @@ Public NotInheritable Class powerpoint_create_test
                 p_unlimited.close()
             End If
         End Try
+    End Sub
+
+    <test>
+    Private Shared Sub ref_client_refer_ms_updates_and_reads_synchronously()
+        Dim t0 As Int64 = nowadays.milliseconds()
+        Using tcp As New TcpClient()
+            Dim rc As New ref_client(tcp)
+            Dim t1 As Int64 = rc.last_refer_ms()
+            assertion.more_or_equal(t1, t0)
+            assertion.less_or_equal(t1, nowadays.milliseconds())
+
+            sleep(20)
+            Dim before_update As Int64 = nowadays.milliseconds()
+            rc.update_refer_ms()
+            Dim t2 As Int64 = rc.last_refer_ms()
+            assertion.more_or_equal(t2, before_update)
+            assertion.more(t2, t1)
+
+            sleep(20)
+            assertion.reference_equal(rc.no_refer_client(), tcp)
+            assertion.equal(rc.last_refer_ms(), t2)
+
+            Dim before_client As Int64 = nowadays.milliseconds()
+            assertion.reference_equal(rc.client(), tcp)
+            assertion.more_or_equal(rc.last_refer_ms(), before_client)
+
+            Dim done As New atomic_bool()
+            Dim writer As New Thread(Sub()
+                                         For i As Int32 = 0 To 10000
+                                             rc.update_refer_ms()
+                                         Next
+                                         done.set(True)
+                                     End Sub)
+            writer.Start()
+            Dim prev As Int64 = rc.last_refer_ms()
+            While Not (+done)
+                Dim cur As Int64 = rc.last_refer_ms()
+                assertion.more_or_equal(cur, prev)
+                prev = cur
+            End While
+            writer.Join()
+            assertion.more_or_equal(rc.last_refer_ms(), prev)
+        End Using
     End Sub
 
     Private Sub New()
