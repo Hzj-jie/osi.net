@@ -3,6 +3,8 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.automata
@@ -109,6 +111,45 @@ Namespace nlexer
             assertion.is_null(o)
             assertion.is_false(osi.service.automata.nlexer.of("# comment", o))
             assertion.is_null(o)
+        End Sub
+
+        <test>
+        Private Shared Sub empty_input_produces_empty_str_results_and_typed_words()
+            Dim nl As osi.service.automata.nlexer = Nothing
+            assertion.is_true(osi.service.automata.nlexer.of("word abc", nl))
+            assertion.is_not_null(nl)
+
+            Dim r As vector(Of result) = Nothing
+            assertion.is_true(nl.match("", r))
+            assertion.is_not_null(r)
+            assertion.is_true(r.empty())
+
+            Dim sr As vector(Of str_result) = str_result.of("", r)
+            assertion.is_not_null(sr)
+            assertion.is_true(sr.empty())
+
+            Dim tw As vector(Of typed_word) = result.typed_words("", r, nl.str_type_mapping())
+            assertion.is_not_null(tw)
+            assertion.is_true(tw.empty())
+
+            Dim matched_tw As vector(Of typed_word) = Nothing
+            assertion.is_true(nl.match("", matched_tw))
+            assertion.is_not_null(matched_tw)
+            assertion.is_true(matched_tw.empty())
+
+            assertion.death(Sub()
+                                str_result.of(DirectCast(Nothing, String), r)
+                            End Sub)
+            assertion.death(Sub()
+                                result.typed_words(Nothing, r, nl.str_type_mapping())
+                            End Sub)
+            Dim non_empty As vector(Of result) = vector.of(New result(uint32_0, uint32_1, "word", uint32_0))
+            assertion.death(Sub()
+                                str_result.of("", non_empty)
+                            End Sub)
+            assertion.death(Sub()
+                                result.typed_words("", non_empty, nl.str_type_mapping())
+                            End Sub)
         End Sub
 
         Private Sub New()

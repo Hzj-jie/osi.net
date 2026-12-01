@@ -39,8 +39,9 @@ Partial Public NotInheritable Class nlexer
         Public Shared Function typed_words(ByVal str As String,
                                            ByVal v As vector(Of result),
                                            ByVal c As syntax_collection) As vector(Of typed_word)
-            assert(Not str.null_or_empty())
+            assert(Not str Is Nothing)
             assert(Not v Is Nothing)
+            assert(v.empty() OrElse Not str.null_or_empty())
             assert(Not c Is Nothing)
             Return v.stream().
                      map(Function(ByVal r As result) As typed_word
@@ -72,8 +73,9 @@ Partial Public NotInheritable Class nlexer
         End Function
 
         Public Shared Function [of](ByVal raw As String, ByVal v As vector(Of result)) As vector(Of str_result)
-            assert(Not raw.null_or_empty())
+            assert(Not raw Is Nothing)
             assert(Not v Is Nothing)
+            assert(v.empty() OrElse Not raw.null_or_empty())
             Return v.stream().
                      map(Function(ByVal r As result) As str_result
                              assert(r.end <= strlen(raw))
