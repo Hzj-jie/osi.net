@@ -34,11 +34,13 @@ End Class
 Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
     Implements attachable_event
     Private e As EVENT_TYPE
+    Private ReadOnly raising As vector(Of EVENT_TYPE)
     Private l As lock_t
     Private s As UInt32
 
     Public Sub New(ByVal init_value As UInt32)
         e = New EVENT_TYPE()
+        raising = New vector(Of EVENT_TYPE)()
         s = init_value
     End Sub
 
@@ -52,7 +54,7 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
         Else
             Dim attached As Boolean = False
             l.wait()
-            If unlocked_marked() Then
+            If unlocked_marked() AndAlso raising.empty() Then
                 attached = False
             Else
                 attached = True
@@ -70,6 +72,16 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
         Return s = uint32_0
     End Function
 
+    Private Sub unlocked_remove_raising(ByVal to_raise As EVENT_TYPE)
+        For i As Int32 = CInt(raising.size()) - 1 To 0 Step -1
+            If Object.ReferenceEquals(raising(CUInt(i)), to_raise) Then
+                raising.erase(CUInt(i))
+                Return
+            End If
+        Next
+        assert(False)
+    End Sub
+
     Public Function marked() As Boolean Implements attachable_event.marked
         l.wait()
         Dim r As Boolean = unlocked_marked()
@@ -80,13 +92,24 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
     Public Function attached() As Boolean
         l.wait()
         Dim r As Boolean = e.attached()
+        If Not r Then
+            For i As Int32 = 0 To CInt(raising.size()) - 1
+                If raising(CUInt(i)).attached() Then
+                    r = True
+                    Exit For
+                End If
+            Next
+        End If
         l.release()
         Return r
     End Function
 
     Public Function attached_count() As Int32
         l.wait()
-        Dim r As Int32 = e.attached_count()
+        Dim r As Int32 = CInt(e.attached_count())
+        For i As Int32 = 0 To CInt(raising.size()) - 1
+            r += CInt(raising(CUInt(i)).attached_count())
+        Next
         l.release()
         Return r
     End Function
@@ -112,26 +135,45 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
         Dim r As Boolean = False
         Dim to_raise As EVENT_TYPE = Nothing
         l.wait()
-        Try
-            If unlocked_marked() Then
-                r = False
-            Else
-                r = True
-                If s = uint32_1 Then
-                    s = uint32_0
+        If unlocked_marked() Then
+            r = False
+        Else
+            r = True
+            If s = uint32_1 Then
+                s = uint32_0
+                If e.attached() Then
                     to_raise = e
                     e = New EVENT_TYPE()
-                Else
-                    s -= uint32_1
+                    raising.emplace_back(to_raise)
                 End If
+            Else
+                s -= uint32_1
             End If
-            decremented_value = s
-        Finally
-            l.release()
-        End Try
-        If Not to_raise Is Nothing Then
-            to_raise.raise()
         End If
+        decremented_value = s
+        l.release()
+
+        Try
+            While Not to_raise Is Nothing
+                to_raise.raise()
+                l.wait()
+                unlocked_remove_raising(to_raise)
+                If unlocked_marked() AndAlso e.attached() Then
+                    to_raise = e
+                    e = New EVENT_TYPE()
+                    raising.emplace_back(to_raise)
+                Else
+                    to_raise = Nothing
+                End If
+                l.release()
+            End While
+        Finally
+            If Not to_raise Is Nothing Then
+                l.wait()
+                unlocked_remove_raising(to_raise)
+                l.release()
+            End If
+        End Try
         Return r
     End Function
 
@@ -144,6 +186,9 @@ Public Class count_event(Of EVENT_TYPE As {action_event(Of _true), New})
     Public Sub clear()
         l.wait()
         e.clear()
+        For i As Int32 = 0 To CInt(raising.size()) - 1
+            raising(CUInt(i)).clear()
+        Next
         l.release()
     End Sub
 
