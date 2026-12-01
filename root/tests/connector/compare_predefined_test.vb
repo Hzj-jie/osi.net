@@ -87,6 +87,91 @@ Public Class compare_predefined_test
         Return True
     End Function
 
+    Private Shared Function numeric_cross_type_compare() As Boolean
+        Dim ones() As Object = {CSByte(1), CByte(1), CShort(1), CUShort(1), CInt(1), CUInt(1),
+                                CLng(1), CULng(1), 1.0F, 1.0, 1D}
+        Dim twos() As Object = {CSByte(2), CByte(2), CShort(2), CUShort(2), CInt(2), CUInt(2),
+                                CLng(2), CULng(2), 2.0F, 2.0, 2D}
+        For i As Int32 = 0 To ones.Length - 1
+            For j As Int32 = 0 To ones.Length - 1
+                If i <> j Then
+                    Dim r As Int32 = 0
+                    assertion.is_true(compare(ones(i), ones(j), r))
+                    assertion.equal(r, 0)
+                    assertion.is_true(compare(ones(i), twos(j), r))
+                    assertion.less(r, 0)
+                    assertion.is_true(compare(twos(i), ones(j), r))
+                    assertion.more(r, 0)
+                End If
+            Next
+        Next
+
+        assertion.less(compare(CSByte(-1), 0UI), 0)
+        assertion.more(compare(0UI, CSByte(-1)), 0)
+        assertion.less(compare(CSByte(-128), UInt32.MaxValue), 0)
+        assertion.more(compare(UInt32.MaxValue, CSByte(-128)), 0)
+        assertion.equal(compare(CSByte(127), 127UI), 0)
+        assertion.equal(compare(127UI, CSByte(127)), 0)
+        assertion.less(compare(CSByte(127), UInt32.MaxValue), 0)
+
+        assertion.less(compare(Double.NaN, 0D), 0)
+        assertion.more(compare(0D, Double.NaN), 0)
+        assertion.less(compare(Single.NaN, 0D), 0)
+        assertion.more(compare(0D, Single.NaN), 0)
+        assertion.less(compare(Double.NaN, Decimal.MinValue), 0)
+
+        assertion.more(compare(Double.PositiveInfinity, Decimal.MaxValue), 0)
+        assertion.less(compare(Decimal.MaxValue, Double.PositiveInfinity), 0)
+        assertion.less(compare(Double.NegativeInfinity, Decimal.MinValue), 0)
+        assertion.more(compare(Decimal.MinValue, Double.NegativeInfinity), 0)
+        assertion.more(compare(Single.PositiveInfinity, Decimal.MaxValue), 0)
+        assertion.less(compare(Single.NegativeInfinity, Decimal.MinValue), 0)
+
+        assertion.equal(compare(0.0, 0D), 0)
+        assertion.equal(compare(-0.0, 0D), 0)
+        assertion.equal(compare(0.0F, 0D), 0)
+        assertion.equal(compare(-0.0F, 0D), 0)
+        assertion.less(compare(0.0, 1D), 0)
+        assertion.more(compare(0.0, -1D), 0)
+        assertion.more(compare(1.0, 0D), 0)
+        assertion.less(compare(-1.0, 0D), 0)
+
+        assertion.more(compare(79228162514264337593543950336.0, Decimal.MaxValue), 0)
+        assertion.less(compare(-79228162514264337593543950336.0, Decimal.MinValue), 0)
+        assertion.less(compare(79228162514264328797450928128.0, Decimal.MaxValue), 0)
+        assertion.equal(compare(79228162514264328797450928128.0, 79228162514264328797450928128D), 0)
+        assertion.more(compare(79228162514264328797450928128.0, 79228162514264328797450928127D), 0)
+        assertion.more(compare(-79228162514264328797450928128.0, Decimal.MinValue), 0)
+        assertion.equal(compare(-79228162514264328797450928128.0, -79228162514264328797450928128D), 0)
+
+        assertion.equal(compare(9007199254740991.0, 9007199254740991D), 0)
+        assertion.more(compare(9007199254740991.0, 9007199254740990D), 0)
+        assertion.equal(compare(-9007199254740991.0, -9007199254740991D), 0)
+        assertion.less(compare(-9007199254740991.0, -9007199254740990D), 0)
+
+        Dim one_plus_ulp As Double = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(1.0) + 1L)
+        assertion.more(compare(one_plus_ulp, 1D), 0)
+        assertion.less(compare(1D, one_plus_ulp), 0)
+
+        assertion.more(compare(0.1, 0.1D), 0)
+        assertion.less(compare(0.1D, 0.1), 0)
+        assertion.more(compare(0.1F, 0.1D), 0)
+        assertion.less(compare(0.1D, 0.1F), 0)
+        assertion.less(compare(0.3, 0.3D), 0)
+        assertion.more(compare(0.3D, 0.3), 0)
+        assertion.equal(compare(0.5, 0.5D), 0)
+        assertion.equal(compare(0.5F, 0.5D), 0)
+        assertion.less(compare(0.5, 0.5000000000000000000000000001D), 0)
+        assertion.less(compare(-0.1, -0.1D), 0)
+
+        assertion.less(compare(Double.Epsilon, 0.0000000000000000000000000001D), 0)
+        assertion.less(compare(Single.Epsilon, 0.0000000000000000000000000001D), 0)
+        assertion.less(compare(Math.Pow(2.0, -70), 0.000000000000000000001D), 0)
+        assertion.less(compare(Math.Pow(2.0, -100), 0.0000000000000000000000000001D), 0)
+        assertion.more(compare(Math.Pow(2.0, -93), 0.0000000000000000000000000001D), 0)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Using scoped.atomic_bool(suppress.compare_error)
             Return value_type_with_null() AndAlso
@@ -94,7 +179,8 @@ Public Class compare_predefined_test
                    value_with_reference_compare() AndAlso
                    nullable_compare() AndAlso
                    int32_to_int64() AndAlso
-                   array_compare()
+                   array_compare() AndAlso
+                   numeric_cross_type_compare()
         End Using
     End Function
 End Class
