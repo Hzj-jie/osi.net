@@ -70,7 +70,8 @@ Partial Public NotInheritable Class onebound(Of K)
                 Return False
             End If
 
-            If Not load(files(0), o) Then
+            Dim r As model = Nothing
+            If Not load(files(0), r) Then
                 Return False
             End If
 
@@ -79,10 +80,11 @@ Partial Public NotInheritable Class onebound(Of K)
                 If Not load(files(i), m) Then
                     Return False
                 End If
-                If Not o.add(m) Then
+                If Not r.add(m) Then
                     Return False
                 End If
             Next
+            o = r
             Return True
         End Function
 
@@ -131,16 +133,19 @@ Partial Public NotInheritable Class onebound(Of K)
 
         Public Function add(ByVal other As model) As Boolean
             assert(Not other Is Nothing)
-            Dim ok As Boolean = True
+            Dim it As unordered_map(Of K, unordered_map(Of K, Double)).iterator = other.m.begin()
+            While it <> other.m.end()
+                If m.find((+it).first) <> m.end() Then
+                    Return False
+                End If
+                it += 1
+            End While
             other.m.
                   stream().
                   foreach(Sub(ByVal p As first_const_pair(Of K, unordered_map(Of K, Double)))
-                              If Not m.emplace(p).second Then
-                                  ok = False
-                                  break_lambda.at_here()
-                              End If
+                              assert(m.emplace(p).second)
                           End Sub)
-            Return ok
+            Return True
         End Function
 
         Public Overloads Function Equals(ByVal other As model) As Boolean Implements IEquatable(Of model).Equals

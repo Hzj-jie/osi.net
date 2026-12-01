@@ -115,6 +115,47 @@ Namespace onebound
         End Sub
 
         <test>
+        Private Shared Sub add_and_combo_load_are_atomic_on_failure()
+            Dim expected As model = New trainer().accumulate("dup", "x", 1).dump()
+            Dim m1 As model = New trainer().accumulate("dup", "x", 1).dump()
+            Dim other_trainer As New trainer()
+            For i As Int32 = 0 To 15
+                other_trainer.accumulate(strcat("k", i), "y", i + 2)
+            Next
+            other_trainer.accumulate("dup", "z", 99)
+            assertion.is_false(m1.add(other_trainer.dump()))
+            assertion.equal(m1, expected)
+            For i As Int32 = 0 To 15
+                assertion.equal(m1.affinity(strcat("k", i), "y"), 0)
+            Next
+
+            Dim f1 As String = Path.Combine(Path.GetTempPath(), strcat("osi_onebound_atomic1_", guid_str(), ".bin"))
+            Dim f_dup As String = Path.Combine(Path.GetTempPath(), strcat("osi_onebound_atomic_dup_", guid_str(), ".bin"))
+            Dim f_missing As String = Path.Combine(Path.GetTempPath(), strcat("osi_onebound_missing_", guid_str(), ".bin"))
+            Try
+                assertion.is_true(New trainer().accumulate("a", "b", 1).dump().dump(f1))
+                assertion.is_true(New trainer().accumulate("a", "x", 3).dump().dump(f_dup))
+
+                Dim existing As model = New trainer().accumulate("keep", "val", 9).dump()
+                Dim target As model = existing
+                assertion.is_false(model.combo_load(target, f1, f_dup))
+                assertion.reference_equal(target, existing)
+                assertion.equal(target.affinity("keep", "val"), 9)
+
+                assertion.is_false(model.combo_load(target, f1, f_missing))
+                assertion.reference_equal(target, existing)
+                assertion.equal(target.affinity("keep", "val"), 9)
+            Finally
+                If File.Exists(f1) Then
+                    File.Delete(f1)
+                End If
+                If File.Exists(f_dup) Then
+                    File.Delete(f_dup)
+                End If
+            End Try
+        End Sub
+
+        <test>
         Private Shared Sub get_hash_code_matches_equality_and_hash_lookup()
             Dim m1 As model = New trainer().accumulate("a", "b", 1).accumulate("c", "d", 2).dump()
             Dim m2 As model = New trainer().accumulate("c", "d", 2).accumulate("a", "b", 1).dump()
