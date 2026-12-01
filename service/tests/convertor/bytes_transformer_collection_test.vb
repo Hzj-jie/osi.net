@@ -1,5 +1,6 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.service.convertor
@@ -96,6 +97,48 @@ Public Class bytes_transformer_collection_test
         If assertion.equal(array_size(o), array_size(i) + 1) Then
             assertion.equal(o(array_size(i)), CByte(1))
         End If
+
+        Dim empty_bt As New bytes_transformer_collection()
+        Dim sample() As Byte = {1, 2, 3}
+        Dim off As UInt32 = 1
+        Dim cnt As UInt32 = 2
+        assertion.is_true(empty_bt.transform_forward(sample, off, cnt))
+        assertion.equal(off, CUInt(1))
+        assertion.equal(cnt, CUInt(2))
+        assertion.is_true(empty_bt.transform_backward(sample, off, cnt))
+        assertion.equal(off, CUInt(1))
+        assertion.equal(cnt, CUInt(2))
+
+        off = 4
+        cnt = 0
+        assertion.is_false(empty_bt.transform_forward(sample, off, cnt))
+        assertion.is_false(empty_bt.transform_backward(sample, off, cnt))
+        off = 2
+        cnt = 2
+        assertion.is_false(empty_bt.transform_forward(sample, off, cnt))
+        assertion.is_false(empty_bt.transform_backward(sample, off, cnt))
+        off = max_uint32
+        cnt = 1
+        assertion.is_false(empty_bt.transform_forward(sample, off, cnt))
+        assertion.is_false(empty_bt.transform_backward(sample, off, cnt))
+        off = 1
+        cnt = max_uint32
+        assertion.is_false(empty_bt.transform_forward(sample, off, cnt))
+        assertion.is_false(empty_bt.transform_backward(sample, off, cnt))
+
+        Dim null_buf() As Byte = Nothing
+        off = 0
+        cnt = 0
+        assertion.is_true(empty_bt.transform_forward(null_buf, off, cnt))
+        assertion.is_true(empty_bt.transform_backward(null_buf, off, cnt))
+        off = 1
+        cnt = 0
+        assertion.is_false(empty_bt.transform_forward(null_buf, off, cnt))
+        assertion.is_false(empty_bt.transform_backward(null_buf, off, cnt))
+        off = 0
+        cnt = 1
+        assertion.is_false(empty_bt.transform_forward(null_buf, off, cnt))
+        assertion.is_false(empty_bt.transform_backward(null_buf, off, cnt))
 
         Return True
     End Function

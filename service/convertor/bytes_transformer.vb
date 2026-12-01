@@ -48,7 +48,7 @@ Public Module _bytes_transformer
                                ByRef count As UInt32) As Boolean
         assert(Not bt Is Nothing)
         If bt.empty() Then
-            Return True
+            Return piece.valid(i, offset, count)
         ElseIf forward Then
             Return transform(AddressOf bt.transform_forward, i, offset, count)
         Else
