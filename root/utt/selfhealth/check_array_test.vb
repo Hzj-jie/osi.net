@@ -22,6 +22,13 @@ Public NotInheritable Class check_array_test
         End Sub
     End Class
 
+    Private NotInheritable Class silent_checks
+        Inherits checks(Of noop_is_true)
+
+        Private Sub New()
+        End Sub
+    End Class
+
     Private NotInheritable Class eq_only
         Implements IEquatable(Of eq_only)
 
@@ -79,6 +86,16 @@ Public NotInheritable Class check_array_test
         assertion.is_false(silent_check.near_match(Double.PositiveInfinity, Double.PositiveInfinity))
         assertion.is_false(silent_check.near_match(Double.NegativeInfinity, Double.NegativeInfinity))
         assertion.is_false(silent_check.near_match(Double.PositiveInfinity, Double.NegativeInfinity))
+    End Sub
+
+    <test>
+    Private Shared Sub string_starts_with_handles_null_expected()
+        assertion.is_true(silent_checks.of("hello").starts_with("he"))
+        assertion.is_true(silent_checks.of("hello").starts_with(""))
+        assertion.is_false(silent_checks.of("hello").starts_with("lo"))
+        assertion.is_false(silent_checks.of("hello").starts_with(Nothing))
+        assertion.is_false(silent_checks.of(CType(Nothing, String)).starts_with("he"))
+        assertion.is_false(silent_checks.of(CType(Nothing, String)).starts_with(Nothing))
     End Sub
 
     Private Sub New()
