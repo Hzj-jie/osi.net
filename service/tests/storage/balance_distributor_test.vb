@@ -138,6 +138,51 @@ Public NotInheritable Class balance_distributor_behavior_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub failing_backend_seek_propagates_failure_across_ops()
+        Dim n0 As String = guid_str()
+        Dim n1 As String = guid_str()
+        Dim s0 As istrkeyvt = adapt(New memory())
+        Dim s1_inner As istrkeyvt = adapt(New memory())
+        Dim seed_ok As New ref(Of Boolean)()
+        assertion.is_true(async_sync(s1_inner.modify("k_existing", New Byte() {7, 8}, 100, seed_ok)))
+        assertion.is_true(+seed_ok)
+        Dim s1 As istrkeyvt = New disable_istrkeyvt(False, False, False, False, False, False, False, False,
+                                                    False, False, False, True, False, False, False, False,
+                                                    s1_inner)
+        assertion.is_true(manager.register(n0, s0))
+        assertion.is_true(manager.register(n1, s1))
+        Dim bd As New balance_distributor(New String() {n0, n1}, 20)
+        Try
+            For Each k As String In {"k_existing", "k_missing"}
+                Dim val As New ref(Of Byte())()
+                Dim ts As New ref(Of Int64)()
+                assertion.is_false(async_sync(bd.read(k, val, ts)), k)
+
+                Dim exists As New ref(Of Boolean)()
+                assertion.is_false(async_sync(bd.seek(k, exists)), k)
+
+                Dim sz As New ref(Of Int64)()
+                assertion.is_false(async_sync(bd.sizeof(k, sz)), k)
+
+                Dim ok As New ref(Of Boolean)()
+                assertion.is_false(async_sync(bd.modify(k, New Byte() {1, 2}, 200, ok)), k)
+                assertion.is_false(async_sync(bd.append(k, New Byte() {3, 4}, 201, ok)), k)
+                assertion.is_false(async_sync(bd.unique_write(k, New Byte() {5, 6}, 202, ok)), k)
+            Next
+
+            Dim dup As New ref(Of Boolean)()
+            assertion.is_true(async_sync(s0.seek("k_existing", dup)))
+            assertion.is_false(+dup)
+            assertion.is_true(async_sync(s0.seek("k_missing", dup)))
+            assertion.is_false(+dup)
+        Finally
+            assertion.is_true(async_sync(bd.stop()))
+            assertion.is_true(manager.erase(n0, [default](Of istrkeyvt).null))
+            assertion.is_true(manager.erase(n1, [default](Of istrkeyvt).null))
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

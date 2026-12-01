@@ -105,16 +105,15 @@ Public Class balance_distributor
                               Return keyvt.seek(key, existing)
                           End Function,
                           o,
-                          Function(existings() As ref(Of Boolean),
-                                   ByRef result As vector(Of istrkeyvt)) As Boolean
+                          Function(existings() As ref(Of Boolean)) As vector(Of istrkeyvt)
                               assert(array_size(existings) = container.size())
-                              result = New vector(Of istrkeyvt)()
+                              Dim result As New vector(Of istrkeyvt)()
                               For i As Int32 = 0 To array_size_i(existings) - 1
                                   If +(existings(i)) Then
                                       result.push_back(container(i))
                                   End If
                               Next
-                              Return Not result.empty()
+                              Return result
                           End Function)
     End Function
 
@@ -131,10 +130,11 @@ Public Class balance_distributor
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         Not (+p) Is Nothing AndAlso
-                                         Not (+p).empty() AndAlso
-                                         eva(o, (+p)(0)) AndAlso
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
+                                  assert(Not (+p) Is Nothing)
+                                  Return eva(o, If((+p).empty(), Nothing, (+p)(0))) AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -152,8 +152,10 @@ Public Class balance_distributor
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If ec.end_result() Then
-                                      assert(Not (+i) Is Nothing)
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
+                                  If Not (+i) Is Nothing Then
                                       ec = d(+i)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
@@ -209,7 +211,10 @@ Public Class balance_distributor
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If ec.end_result() Then
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
+                                  If Not (+o) Is Nothing Then
                                       Return goto_end()
                                   Else
                                       Dim i As istrkeyvt = Nothing
