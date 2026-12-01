@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Net
 Imports osi.root.template
 Imports osi.root.delegates
@@ -14,14 +18,14 @@ Public MustInherit Class _46_collection(Of T, __NEW As __do(Of powerpoint, UInt1
 
     Shared Sub New()
         _new = +alloc(Of __NEW)()
-        v4 = New arrayless(Of T)(port_count)
-        v6 = New arrayless(Of T)(port_count)
+        v4 = New arrayless(Of T)(CUInt(port_count))
+        v6 = New arrayless(Of T)(CUInt(port_count))
     End Sub
 
     Private Shared Function _new_T(ByVal p As powerpoint) As Func(Of UInt32, T)
         Return Function(ByVal local_port As UInt32) As T
                    Dim r As T = Nothing
-                   If _new(unref(p), unref(local_port), r) Then
+                   If _new(unref(p), unref(CUShort(local_port)), r) Then
                        Return r
                    Else
                        Return Nothing
@@ -37,7 +41,7 @@ Public MustInherit Class _46_collection(Of T, __NEW As __do(Of powerpoint, UInt1
             If local_port = socket_invalid_port Then
                 Return False
             Else
-                Return assert(If(p.ipv4, v4, v6).[New](local_port, _new_T(p), o))
+                Return If(p.ipv4, v4, v6).[New](local_port, _new_T(p), o)
             End If
         Else
             Return False
@@ -62,7 +66,12 @@ Public MustInherit Class _46_collection(Of T, __NEW As __do(Of powerpoint, UInt1
 
     Public Shared Function [next](ByVal p As powerpoint, ByRef port As UInt16, ByRef o As T) As Boolean
         If Not p Is Nothing Then
-            Return If(p.ipv4, v4, v6).next(_new_T(p), port, o)
+            Dim p32 As UInt32 = port
+            If If(p.ipv4, v4, v6).next(_new_T(p), p32, o) Then
+                port = CUShort(p32)
+                Return True
+            End If
+            Return False
         Else
             Return False
         End If
