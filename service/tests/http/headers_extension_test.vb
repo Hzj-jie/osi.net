@@ -337,6 +337,82 @@ Public NotInheritable Class headers_extension_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub copy_headers_to_handles_negative_response_content_length()
+        Dim backend_port As UInt16 = rnd_port()
+        Dim front_port As UInt16 = rnd_port()
+        Dim backend_url As String = strcat("http://127.0.0.1:", backend_port, "/")
+        Dim raw_backend As New TcpListener(IPAddress.Loopback, backend_port)
+        raw_backend.Start()
+        Try
+            Using front As New HttpListener()
+                front.Prefixes.Add(strcat("http://127.0.0.1:", front_port, "/"))
+                front.Start()
+
+                Dim verify_case As Action(Of String, String, String) =
+                    Sub(ByVal raw_resp_str As String, ByVal hdr_name As String, ByVal hdr_val As String)
+                        Dim backend_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                            Sub()
+                                Using client As TcpClient = raw_backend.AcceptTcpClient()
+                                    Dim ns As NetworkStream = client.GetStream()
+                                    Dim buf(1023) As Byte
+                                    ns.Read(buf, 0, buf.Length)
+                                    Dim raw_resp() As Byte = Encoding.ASCII.GetBytes(raw_resp_str)
+                                    ns.Write(raw_resp, 0, raw_resp.Length)
+                                    ns.Flush()
+                                End Using
+                            End Sub)
+                        Dim front_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                            Sub()
+                                Dim fctx As HttpListenerContext = front.GetContext()
+                                Try
+                                    Dim req As HttpWebRequest = Nothing
+                                    assertion.is_true(try_create_http_web_request(backend_url, req))
+                                    Dim r As New ref(Of HttpWebResponse)()
+                                    assertion.is_true(async_sync(req.get_response(r)))
+                                    If assertion.is_not_null(+r) Then
+                                        Try
+                                            assertion.less((+r).ContentLength(), 0L)
+                                            assertion.is_false((+r).Headers().chunked_transfer())
+                                            assertion.is_true((+r).copy_headers_to(fctx))
+                                            assertion.equal(fctx.Response().Headers()(hdr_name), hdr_val)
+                                        Finally
+                                            r.close()
+                                        End Try
+                                    End If
+                                Finally
+                                    fctx.Response().Close()
+                                End Try
+                            End Sub)
+                        send_raw_http(front_port,
+                                      "GET / HTTP/1.1" & vbCrLf &
+                                      "Host: 127.0.0.1" & vbCrLf &
+                                      "Connection: close" & vbCrLf & vbCrLf)
+                        front_task.GetAwaiter().GetResult()
+                        backend_task.GetAwaiter().GetResult()
+                    End Sub
+
+                verify_case("HTTP/1.0 200 OK" & vbCrLf &
+                            "Connection: close" & vbCrLf &
+                            "X-Test: close-delimited" & vbCrLf &
+                            vbCrLf &
+                            "close-delimited-body",
+                            "X-Test",
+                            "close-delimited")
+                verify_case("HTTP/1.1 204 No Content" & vbCrLf &
+                            "Connection: close" & vbCrLf &
+                            "X-Test: no-content" & vbCrLf &
+                            vbCrLf,
+                            "X-Test",
+                            "no-content")
+
+                front.Stop()
+            End Using
+        Finally
+            raw_backend.Stop()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

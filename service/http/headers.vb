@@ -154,7 +154,7 @@ Public Module _headers
         ElseIf i.Headers().copy_to(o.Headers()) Then
             If i.Headers().chunked_transfer() Then
                 o.SendChunked() = True
-            Else
+            ElseIf i.ContentLength() >= 0 Then
                 o.ContentLength64() = i.ContentLength()
             End If
             o.KeepAlive() = i.Headers().keep_alive()
