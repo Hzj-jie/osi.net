@@ -94,13 +94,18 @@ public static class Program {
         return true;
     }
 
+    private static string normalize_path(string p) {
+        return p.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+    }
+
     private static bool handle_include(string current_file, string l, TextWriter writer) {
         const string include_start = "##INCLUDE ";
         l = l.TrimStart();
         if (l.StartsWith(include_start)) {
-            l = l.Substring(include_start.Length);
+            l = normalize_path(l.Substring(include_start.Length).Trim());
             debug_output("include ", l);
-            handle(Path.Combine(Path.GetDirectoryName(current_file), l), writer);
+            string dir = Path.GetDirectoryName(current_file);
+            handle(string.IsNullOrEmpty(dir) ? l : Path.Combine(dir, l), writer);
             return true;
         }
         return false;
@@ -171,6 +176,7 @@ public static class Program {
     }
 
     private static void handle(string filename, TextWriter writer) {
+        filename = normalize_path(filename);
         using(StreamReader r = new StreamReader(filename)) {
             handle(filename, r, writer);
         }
