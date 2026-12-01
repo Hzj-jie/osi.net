@@ -3,8 +3,11 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.compiler.logic
 Imports osi.service.interpreter.primitive
 
@@ -36,6 +39,81 @@ Namespace logic
             assertion.equal(e.get().access_as_uint32(data_ref.abs(2)), CUInt(51))
             assertion.equal(e.get().access_as_uint32(data_ref.abs(3)), CUInt(1))
             assertion.equal(e.get().access_as_uint32(data_ref.abs(4)), CUInt(50))
+        End Sub
+    End Class
+
+    <test>
+    Public NotInheritable Class while_then_heap_condition_test
+        Private Shared Function make_case(ByVal ParamArray lines() As String) As String
+            Dim v As New vector(Of String)()
+            assert(v.emplace_back(lines))
+            Return v.str(newline.incode())
+        End Function
+
+        <test>
+        Private Shared Sub reevaluates_heap_condition_inside_non_root_scope()
+            Dim code As String = make_case(
+                "type int 4",
+                "type bool 1",
+                "define out_count int",
+                "define out_sum int",
+                "define zero_count int",
+                "define len int",
+                "copy_const len i4",
+                "define_heap arr bool len",
+                "define i int",
+                "copy_const i i0",
+                "copy_const arr[i] a01",
+                "copy_const i i1",
+                "copy_const arr[i] a01",
+                "copy_const i i2",
+                "copy_const arr[i] a01",
+                "copy_const i i3",
+                "copy_const arr[i] a00",
+                "start_scope {",
+                "define idx int",
+                "copy_const idx i0",
+                "define step int",
+                "copy_const step i1",
+                "define acc int",
+                "copy_const acc i0",
+                "while_then arr[idx] {",
+                "add idx idx step",
+                "add acc acc idx",
+                "}",
+                "copy out_count idx",
+                "copy out_sum acc",
+                "while_then arr[idx] {",
+                "add idx idx step",
+                "}",
+                "copy zero_count idx",
+                "}")
+            Dim e As executor = Nothing
+            If assertion.is_true(New importer().import(code, e)) AndAlso
+               assertion.is_not_null(e) Then
+                e.execute()
+                assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+                Dim sim As simulator = direct_cast(Of simulator)(e)
+                assertion.equal(sim.access_as_uint32(data_ref.abs(0)), CUInt(3))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(1)), CUInt(6))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(2)), CUInt(3))
+            End If
+        End Sub
+
+        <test>
+        Private Shared Sub malformed_heap_condition_returns_false()
+            Dim code As String = make_case(
+                "type int 4",
+                "define len int",
+                "copy_const len i2",
+                "define_heap arr int len",
+                "while_then arr[ { }")
+            Dim e As executor = Nothing
+            assertion.is_false(New importer().import(code, e))
+            assertion.is_null(e)
+        End Sub
+
+        Private Sub New()
         End Sub
     End Class
 End Namespace
