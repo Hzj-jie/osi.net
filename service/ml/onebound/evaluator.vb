@@ -49,18 +49,22 @@ Partial Public NotInheritable Class onebound(Of K)
             assert(Not splitters Is Nothing)
             assert(Not cache Is Nothing)
             assert(v.size() > i)
-            If If(splitters.empty(), i + uint32_1, i - splitters.back()) > longest_sequence Then
-                Return New result(splitters, 0)
-            End If
+            Dim cur_len As UInt32 = If(splitters.empty(), i + uint32_1, i - splitters.back())
+            assert(cur_len <= longest_sequence)
 
-            If i = v.size() - 1 OrElse possibility = 0 Then
+            If i = v.size() - uint32_1 Then
                 Return New result(splitters, possibility)
             End If
 
+            Dim aff As Double = m.affinity(v(i), v(i + uint32_1))
+            Dim r As result = Nothing
+            If cur_len < longest_sequence AndAlso aff > 0 Then
+                r = evaluate(v, i + uint32_1, splitters.CloneT(), aff * possibility, cache)
+            End If
+
             Dim l As result = Nothing
-            Dim d As Double = m.affinity(v(i), v(i + uint32_1))
-            d = 1 - d
-            If d > 0 Then
+            Dim split_p As Double = If(aff < 1, 1 - aff, 0)
+            If split_p > 0 OrElse r Is Nothing Then
                 If Not cache(i) Is Nothing Then
                     l = cache(i)
                 Else
@@ -70,13 +74,7 @@ Partial Public NotInheritable Class onebound(Of K)
                     assert(cache(i) Is Nothing)
                     cache(i) = l
                 End If
-                l = l.muliply(splitters.CloneT(), d * possibility)
-            End If
-
-            Dim r As result = Nothing
-            d = 1 - d
-            If d > 0 Then
-                r = evaluate(v, i + uint32_1, splitters.CloneT(), d * possibility, cache)
+                l = l.muliply(splitters.CloneT(), split_p * possibility)
             End If
 
             assert(Not (l Is Nothing AndAlso r Is Nothing))

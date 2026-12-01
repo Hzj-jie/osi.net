@@ -92,6 +92,38 @@ Namespace onebound
                             vector.of(vector.of("a".c_str()),
                                       vector.of("b".c_str()),
                                       vector.of("c".c_str())))
+
+            For Each aff As Double In {1.0, 2.0}
+                Dim strong As model = New trainer().
+                                          accumulate("a"c, "b"c, aff).
+                                          accumulate("b"c, "c"c, aff).
+                                          accumulate("c"c, "d"c, aff).
+                                          accumulate("d"c, "e"c, aff).
+                                          dump()
+                For Each limit As UInt32 In {1UI, 2UI}
+                    Dim ev As New evaluator(strong, limit)
+                    For Each s As String In {"ab", "abcd", "abcde"}
+                        Dim r As vector(Of vector(Of Char)) = ev(vector.of(s.c_str()))
+                        Dim joined As New vector(Of Char)()
+                        For i As UInt32 = 0 To r.size() - uint32_1
+                            assertion.less_or_equal(r(i).size(), limit)
+                            joined.emplace_back(r(i))
+                        Next
+                        assertion.equal(New String(+joined), s)
+                    Next
+                Next
+                assertion.equal((New evaluator(strong, 2))(vector.of("abcd".c_str())),
+                                vector.of(vector.of("ab".c_str()), vector.of("cd".c_str())))
+                assertion.equal((New evaluator(strong, 2))(vector.of("abcde".c_str())),
+                                vector.of(vector.of("ab".c_str()), vector.of("cd".c_str()), vector.of("e".c_str())))
+            Next
+
+            Dim mixed As model = New trainer().
+                                     accumulate("a"c, "b"c, 0.5).
+                                     accumulate("b"c, "c"c, 1.0).
+                                     dump()
+            assertion.equal((New evaluator(mixed, 2))(vector.of("abc".c_str())),
+                            vector.of(vector.of("a".c_str()), vector.of("bc".c_str())))
         End Sub
 
         Private Sub New()
