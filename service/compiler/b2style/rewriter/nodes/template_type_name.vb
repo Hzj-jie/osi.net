@@ -18,6 +18,11 @@ Partial Public NotInheritable Class b2style
             If Not scope.template_t.resolve(n, extended_type) Then
                 Return False
             End If
+            If n.descentdant_of("class-inheritance") OrElse
+               (n.descentdant_of("paramtype") AndAlso
+                (n.descentdant_of("template-type-name") OrElse n.descentdant_of("function-name-with-template"))) Then
+                Return o.append(extended_type)
+            End If
             Return o.append(_namespace.bstyle_format.of(extended_type))
         End Function
     End Class

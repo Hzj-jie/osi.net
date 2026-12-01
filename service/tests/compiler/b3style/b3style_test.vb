@@ -460,6 +460,62 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "11,22,33")
     End Sub
 
+    <test>
+    Private Shared Sub namespace_inheritance_and_nested_templates_via_b2style_b3style()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  class B {", character.newline,
+                                   "    ::int x;", character.newline,
+                                   "    ::void show() { ::b2style::std_out(this.x); }", character.newline,
+                                   "  };", character.newline,
+                                   "  class C : B {", character.newline,
+                                   "    ::int y;", character.newline,
+                                   "    ::void sum() { ::b2style::std_out(this.x + this.y); }", character.newline,
+                                   "  };", character.newline,
+                                   "  template <T> class TB {", character.newline,
+                                   "    T v;", character.newline,
+                                   "    ::void show_tb() { ::b2style::std_out(this.v); }", character.newline,
+                                   "  };", character.newline,
+                                   "  class TC : TB<::int> {", character.newline,
+                                   "    ::int extra;", character.newline,
+                                   "    ::void show_tc() { ::b2style::std_out(this.v + this.extra); }", character.newline,
+                                   "  };", character.newline,
+                                   "  template <T> class Inner { T x; };", character.newline,
+                                   "  template <T> class Outer { T inner; };", character.newline,
+                                   "  ::void use_nested() {", character.newline,
+                                   "    Outer<Inner<::int>> o;", character.newline,
+                                   "    o.inner.x = 55;", character.newline,
+                                   "    ::b2style::std_out(o.inner.x);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "class D : N::B {", character.newline,
+                                   "  int z;", character.newline,
+                                   "  void show_d() { b2style::std_out(this.x + this.z); }", character.newline,
+                                   "};", character.newline,
+                                   "namespace M {", character.newline,
+                                   "  class E : ::N::B {", character.newline,
+                                   "    ::int w;", character.newline,
+                                   "    ::void show_e() { ::b2style::std_out(this.x + this.w); }", character.newline,
+                                   "  };", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  N::C c; c.x = 2; c.y = 3; c.sum(); b2style::std_out("","");", character.newline,
+                                   "  reinterpret_cast(c, N::B); c.show(); b2style::std_out("","");", character.newline,
+                                   "  D d; d.x = 4; d.z = 5; d.show_d(); b2style::std_out("","");", character.newline,
+                                   "  M::E e; e.x = 6; e.w = 7; e.show_e(); b2style::std_out("","");", character.newline,
+                                   "  N::TC tc; tc.v = 8; tc.extra = 9; tc.show_tc(); b2style::std_out("","");", character.newline,
+                                   "  reinterpret_cast(tc, N::TB<int>); tc.show_tb(); b2style::std_out("","");", character.newline,
+                                   "  N::use_nested();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(New b2style.compile_wrapper_b3style(New interrupts(+io)).compile(src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "5,2,9,13,17,8,55")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

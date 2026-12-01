@@ -20,9 +20,10 @@ Partial Public NotInheritable Class b2style
                 Return True
             End If
             If n.type_name.Equals("raw-type-name") AndAlso
-               n.descentdant_of("paramtype") AndAlso
-               (n.descentdant_of("template-type-name") OrElse n.descentdant_of("function-name-with-template")) Then
-                ' Local type name should be used when expanding templates.
+               (n.descentdant_of("class-inheritance") OrElse
+                (n.descentdant_of("paramtype") AndAlso
+                 (n.descentdant_of("template-type-name") OrElse n.descentdant_of("function-name-with-template")))) Then
+                ' Local type name should be used when expanding templates or resolving inherited classes.
                 o.append(scope.current_namespace_t.of(scope.variable_name.of(n)))
                 Return True
             End If

@@ -24,8 +24,6 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                 override
             End Enum
 
-            ' TODO: A better way to check the return type.
-            Private Shared ReadOnly void_type As String = normalized_type.parameter_type_of("void").non_ref_type()
             Private ReadOnly class_def As class_def
             Private ReadOnly return_type As name_with_namespace
             Private ReadOnly signature As vector(Of name_with_namespace)
@@ -91,7 +89,9 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                 content.Append("reinterpret_cast(this,").
                         Append(other.name.fully_qualified_name()).
                         Append(");")
-                If Not return_type.fully_qualified_name().Equals(void_type) Then
+                If Not return_type.fully_qualified_name().Equals(
+                           normalized_type.parameter_type_of(
+                               class_def.void_type.fully_qualified_name()).non_ref_type()) Then
                     content.Append("return ")
                 End If
                 content.Append(name().fully_qualified_name()).

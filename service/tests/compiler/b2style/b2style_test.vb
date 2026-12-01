@@ -900,6 +900,71 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "ABC")
     End Sub
 
+    <test>
+    Private Sub class_inheritance_in_and_across_namespaces()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  class B {", character.newline,
+                                   "    ::int x;", character.newline,
+                                   "    ::void show() {", character.newline,
+                                   "      ::b2style::std_out(this.x);", character.newline,
+                                   "    }", character.newline,
+                                   "  };", character.newline,
+                                   "  class C : B {", character.newline,
+                                   "    ::int y;", character.newline,
+                                   "    ::void sum() {", character.newline,
+                                   "      ::b2style::std_out(this.x + this.y);", character.newline,
+                                   "    }", character.newline,
+                                   "  };", character.newline,
+                                   "}", character.newline,
+                                   "class D : N::B {", character.newline,
+                                   "  int z;", character.newline,
+                                   "  void show_d() {", character.newline,
+                                   "    b2style::std_out(this.x + this.z);", character.newline,
+                                   "  }", character.newline,
+                                   "};", character.newline,
+                                   "namespace M {", character.newline,
+                                   "  class E : ::N::B {", character.newline,
+                                   "    ::int w;", character.newline,
+                                   "    ::void show_e() {", character.newline,
+                                   "      ::b2style::std_out(this.x + this.w);", character.newline,
+                                   "    }", character.newline,
+                                   "  };", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  N::C c;", character.newline,
+                                   "  c.x = 3;", character.newline,
+                                   "  c.y = 4;", character.newline,
+                                   "  c.sum();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  reinterpret_cast(c, N::B);", character.newline,
+                                   "  c.show();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  D d;", character.newline,
+                                   "  d.x = 10;", character.newline,
+                                   "  d.z = 5;", character.newline,
+                                   "  d.show_d();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  reinterpret_cast(d, N::B);", character.newline,
+                                   "  d.show();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  M::E e;", character.newline,
+                                   "  e.x = 20;", character.newline,
+                                   "  e.w = 6;", character.newline,
+                                   "  e.show_e();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  reinterpret_cast(e, N::B);", character.newline,
+                                   "  e.show();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "7,3,15,10,26,20")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
@@ -1058,6 +1123,61 @@ Public MustInherit Class b2style_test_runner
         assertion.is_not_null(e)
         e.assert_execute_without_errors()
         assertion.equal(io.output(), "24")
+    End Sub
+
+    <test>
+    Private Sub template_inheritance_and_nested_templates_in_namespace()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  template <T>", character.newline,
+                                   "  class TB {", character.newline,
+                                   "    T v;", character.newline,
+                                   "    ::void show_tb() {", character.newline,
+                                   "      ::b2style::std_out(this.v);", character.newline,
+                                   "    }", character.newline,
+                                   "  };", character.newline,
+                                   "  class TC : TB<::int> {", character.newline,
+                                   "    ::int extra;", character.newline,
+                                   "    ::void show_tc() {", character.newline,
+                                   "      ::b2style::std_out(this.v + this.extra);", character.newline,
+                                   "    }", character.newline,
+                                   "  };", character.newline,
+                                   "  template <T>", character.newline,
+                                   "  class Inner {", character.newline,
+                                   "    T x;", character.newline,
+                                   "  };", character.newline,
+                                   "  template <T>", character.newline,
+                                   "  class Outer {", character.newline,
+                                   "    T inner;", character.newline,
+                                   "  };", character.newline,
+                                   "  ::void use_nested() {", character.newline,
+                                   "    Outer<Inner<::int>> o;", character.newline,
+                                   "    o.inner.x = 99;", character.newline,
+                                   "    ::b2style::std_out(o.inner.x);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  N::TC tc;", character.newline,
+                                   "  tc.v = 30;", character.newline,
+                                   "  tc.extra = 7;", character.newline,
+                                   "  tc.show_tc();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  reinterpret_cast(tc, N::TB<int>);", character.newline,
+                                   "  tc.show_tb();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  N::use_nested();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  N::Outer<N::Inner<int>> o2;", character.newline,
+                                   "  o2.inner.x = 88;", character.newline,
+                                   "  b2style::std_out(o2.inner.x);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "37,30,99,88")
     End Sub
 
     <test>
