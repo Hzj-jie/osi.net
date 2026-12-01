@@ -208,7 +208,8 @@ Public Module _memory_stream
 
     <Extension()> Public Function clone(ByVal this As MemoryStream) As MemoryStream
         this.assert_valid()
-        Dim r As New MemoryStream(this.ToArray())
+        Dim r As New MemoryStream(CInt(this.Length()))
+        this.WriteTo(r)
         r.Position() = this.Position()
         Return r
     End Function

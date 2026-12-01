@@ -63,8 +63,45 @@ Public Class memory_stream_behavior_test
         Return True
     End Function
 
+    Private Shared Function clone_is_exposable_and_expandable() As Boolean
+        Using ms As New MemoryStream()
+            Dim src() As Byte = {1, 2, 3, 4, 5}
+            ms.Write(src, 0, array_size_i(src))
+            ms.Position() = 2
+            Using c As MemoryStream = ms.clone()
+                c.assert_valid()
+                assertion.equal(c.Position(), 2L)
+                assertion.equal(c.Length(), 5L)
+                assertion.array_equal(c.ToArray(), src)
+                assertion.equal(c.unread_compare_to(ms), 0)
+
+                Dim buf() As Byte = Nothing
+                Dim off As UInt32 = 0
+                Dim len As UInt32 = 0
+                c.get_buffer(buf, off, len)
+                assertion.is_not_null(buf)
+                assertion.equal(off, CUInt(2))
+                assertion.equal(len, CUInt(5))
+
+                Using c2 As MemoryStream = c.clone()
+                    c2.assert_valid()
+                    assertion.equal(c2.unread_compare_to(c), 0)
+                    assertion.array_equal(c2.read_to_end(), New Byte() {3, 4, 5})
+                End Using
+
+                c.Position() = c.Length()
+                c.Write(New Byte() {6, 7}, 0, 2)
+                assertion.array_equal(c.fit_buffer(), New Byte() {1, 2, 3, 4, 5, 6, 7})
+            End Using
+            assertion.equal(ms.Position(), 2L)
+            assertion.array_equal(ms.ToArray(), src)
+        End Using
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return write_after_shrink() AndAlso
-               new_overflow_bounds()
+               new_overflow_bounds() AndAlso
+               clone_is_exposable_and_expandable()
     End Function
 End Class
