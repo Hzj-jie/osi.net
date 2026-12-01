@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 
@@ -33,6 +34,22 @@ Public NotInheritable Class math_test
         assertion.is_true(Double.NegativeInfinity.is_not_integral())
         assertion.is_false(Double.PositiveInfinity.is_int())
         assertion.is_false(Double.NegativeInfinity.is_int())
+    End Sub
+
+    <test>
+    Private Shared Sub assert_which_can_truncate_to_uint32()
+        assertion.equal(assert_which.of(0.9).can_truncate_to_uint32(), uint32_0)
+        assertion.equal(assert_which.of(1.5).can_truncate_to_uint32(), uint32_1)
+        assertion.equal(assert_which.of(1.9).can_truncate_to_uint32(), uint32_1)
+        assertion.equal(assert_which.of(2.5).can_truncate_to_uint32(), CUInt(2))
+        assertion.equal(assert_which.of(4294967295.9).can_truncate_to_uint32(), max_uint32)
+
+        assertion.equal(assert_which.of(0.9D).can_truncate_to_uint32(), uint32_0)
+        assertion.equal(assert_which.of(1.5D).can_truncate_to_uint32(), uint32_1)
+        assertion.equal(assert_which.of(1.9D).can_truncate_to_uint32(), uint32_1)
+        assertion.equal(assert_which.of(2.5D).can_truncate_to_uint32(), CUInt(2))
+        assertion.equal(assert_which.of(4294967295.9D).can_truncate_to_uint32(), max_uint32)
+        assertion.equal(assert_which.of(4294967295.999999999999D).can_truncate_to_uint32(), max_uint32)
     End Sub
 
     Private Sub New()

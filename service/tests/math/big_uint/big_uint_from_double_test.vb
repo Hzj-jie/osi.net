@@ -80,6 +80,15 @@ Public NotInheritable Class big_uint_from_double_test
         assertion.is_true(b.is_zero())
     End Sub
 
+    <test>
+    Private Shared Sub truncate_fractional_and_max_uint32_boundary()
+        assertion.equal(New big_uint(1.9).ToString(), "1")
+        assertion.equal(New big_uint(1.9D).ToString(), "1")
+        assertion.equal(New big_uint(4294967295.9).ToString(), "4294967295")
+        assertion.equal(New big_uint(4294967295.9D).ToString(), "4294967295")
+        assertion.equal(New big_uint(4294967295.999999999999D).ToString(), "4294967295")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

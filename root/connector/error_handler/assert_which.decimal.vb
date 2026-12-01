@@ -30,14 +30,7 @@ Partial Public NotInheritable Class assert_which
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Function can_truncate_to_uint32() As UInt32
-            Try
-                Return CUInt(i)
-            Catch ex As OverflowException
-                assert(i <= max_uint32, ex)
-                assert(i >= 0, ex)
-                assert(False, ex)
-                Return 0
-            End Try
+            Return assert_which.of(Math.Truncate(i)).can_cast_to_uint32()
         End Function
     End Structure
 End Class
