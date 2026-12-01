@@ -293,6 +293,65 @@ Public NotInheritable Class powerpoint_create_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub herald_creator_and_exporters_are_cached_and_disposed()
+        Dim p_out As powerpoint = Nothing
+        Dim p_in As powerpoint = Nothing
+        assertion.is_true(powerpoint.creator.[New]().
+                              with_host_or_ip("127.0.0.1").
+                              with_port(rnd_port()).
+                              create(p_out))
+        assertion.is_true(powerpoint.creator.[New]().
+                              with_port(rnd_port()).
+                              create(p_in))
+        Try
+            Dim hc1 As osi.service.device.idevice_creator(Of herald) = p_out.herald_creator()
+            Dim hc2 As osi.service.device.idevice_creator(Of herald) = Nothing
+            assertion.is_true(p_out.herald_creator(hc2))
+            assertion.reference_equal(hc1, p_out.herald_creator())
+            assertion.reference_equal(hc1, hc2)
+
+            Dim ha1 As osi.service.device.iauto_device_exporter(Of herald) = p_out.herald_auto_device_exporter()
+            Dim ha2 As osi.service.device.iauto_device_exporter(Of herald) = Nothing
+            assertion.is_true(p_out.herald_auto_device_exporter(ha2))
+            assertion.reference_equal(ha1, p_out.herald_auto_device_exporter())
+            assertion.reference_equal(ha1, ha2)
+
+            Dim hm_out As osi.service.device.imanual_device_exporter(Of herald) = Nothing
+            assertion.is_false(p_out.herald_manual_device_exporter(hm_out))
+
+            assertion.is_true(ha1.start())
+            ha1.wait_for_start()
+            assertion.is_true(ha1.started())
+            p_out.close()
+            ha1.wait_for_stop()
+            assertion.is_true(ha1.stopped())
+
+            Dim hm1 As osi.service.device.imanual_device_exporter(Of herald) = p_in.herald_manual_device_exporter()
+            Dim hm2 As osi.service.device.imanual_device_exporter(Of herald) = Nothing
+            assertion.is_true(p_in.herald_manual_device_exporter(hm2))
+            assertion.reference_equal(hm1, p_in.herald_manual_device_exporter())
+            assertion.reference_equal(hm1, hm2)
+
+            Dim hc_in As osi.service.device.idevice_creator(Of herald) = Nothing
+            Dim ha_in As osi.service.device.iauto_device_exporter(Of herald) = Nothing
+            assertion.is_false(p_in.herald_creator(hc_in))
+            assertion.is_false(p_in.herald_auto_device_exporter(ha_in))
+
+            assertion.is_true(hm1.start())
+            assertion.is_true(hm1.started())
+            p_in.close()
+            assertion.is_true(hm1.stopped())
+        Finally
+            If Not p_out Is Nothing Then
+                p_out.close()
+            End If
+            If Not p_in Is Nothing Then
+                p_in.close()
+            End If
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

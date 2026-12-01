@@ -40,6 +40,9 @@ Partial Public Class powerpoint
     Private ReadOnly _flow_creator As idevice_creator(Of flow)
     Private ReadOnly _flow_auto_device_exporter As iauto_device_exporter(Of flow)
     Private ReadOnly _flow_manual_device_exporter As imanual_device_exporter(Of flow)
+    Private ReadOnly _herald_creator As idevice_creator(Of herald)
+    Private ReadOnly _herald_auto_device_exporter As iauto_device_exporter(Of herald)
+    Private ReadOnly _herald_manual_device_exporter As imanual_device_exporter(Of herald)
     Private ReadOnly closer As disposer
 
     Private Sub New(ByVal token As String,
@@ -95,18 +98,24 @@ Partial Public Class powerpoint
             _ref_client_auto_device_exporter = auto_device_exporter_new(_ref_client_creator)
             _flow_creator = device_creator_adapter.[New](_ref_client_creator, AddressOf ref_client_to_flow)
             _flow_auto_device_exporter = auto_device_exporter_new(_flow_creator)
+            _herald_creator = device_creator_adapter.[New](_flow_creator, AddressOf flow_to_herald)
+            _herald_auto_device_exporter = auto_device_exporter_new(_herald_creator)
             closer = New disposer(Sub()
                                       ref_client_auto_device_exporter().dispose()
                                       flow_auto_device_exporter().dispose()
+                                      herald_auto_device_exporter().dispose()
                                   End Sub)
         Else
             _ref_client_manual_device_exporter = New manual_device_exporter(Of ref_client)(identity)
             _flow_manual_device_exporter = manual_device_exporter_adapter.[New](_ref_client_manual_device_exporter,
                                                                                 AddressOf ref_client_to_flow)
+            _herald_manual_device_exporter = manual_device_exporter_adapter.[New](_flow_manual_device_exporter,
+                                                                                  AddressOf flow_to_herald)
             accepter.listen(Me)
             closer = New disposer(Sub()
                                       ref_client_manual_device_exporter().dispose()
                                       flow_manual_device_exporter().dispose()
+                                      herald_manual_device_exporter().dispose()
                                   End Sub)
         End If
 
@@ -133,6 +142,10 @@ Partial Public Class powerpoint
 
     Public Function ref_client_to_flow(ByVal i As ref_client) As flow
         Return New client_flow_adapter(i, Me)
+    End Function
+
+    Public Function flow_to_herald(ByVal i As flow) As herald
+        Return flow_herald_adapter.[New](i)
     End Function
 
     Public Function send_timeout_ms(ByVal count As Int64) As Int64
@@ -232,73 +245,45 @@ Partial Public Class powerpoint
     End Function
 
     Public Function herald_creator(ByRef o As idevice_creator(Of herald)) As Boolean
-        Dim c As idevice_creator(Of flow) = Nothing
-        If flow_creator(c) Then
-            o = device_creator_adapter.[New](c, Function(i As flow) As herald
-                                                    Return flow_herald_adapter.[New](i)
-                                                End Function)
-            Return True
-        Else
+        If _herald_creator Is Nothing Then
             Return False
+        Else
+            o = _herald_creator
+            Return True
         End If
-    End Function
-
-    Private Function _herald_creator() As idevice_creator(Of herald)
-        Dim o As idevice_creator(Of herald) = Nothing
-        herald_creator(o)
-        Return o
     End Function
 
     Public Function herald_creator() As idevice_creator(Of herald)
-        Dim o As idevice_creator(Of herald) = Nothing
-        assert(herald_creator(o))
-        Return o
+        assert(Not _herald_creator Is Nothing)
+        Return _herald_creator
     End Function
 
     Public Function herald_manual_device_exporter(ByRef o As imanual_device_exporter(Of herald)) As Boolean
-        Dim e As imanual_device_exporter(Of flow) = Nothing
-        If flow_manual_device_exporter(e) Then
-            o = manual_device_exporter_adapter.[New](e, Function(i As flow) As herald
-                                                            Return flow_herald_adapter.[New](i)
-                                                        End Function)
-            Return True
-        Else
+        If _herald_manual_device_exporter Is Nothing Then
             Return False
+        Else
+            o = _herald_manual_device_exporter
+            Return True
         End If
-    End Function
-
-    Private Function _herald_manual_device_exporter() As imanual_device_exporter(Of herald)
-        Dim o As imanual_device_exporter(Of herald) = Nothing
-        herald_manual_device_exporter(o)
-        Return o
     End Function
 
     Public Function herald_manual_device_exporter() As imanual_device_exporter(Of herald)
-        Dim o As imanual_device_exporter(Of herald) = Nothing
-        assert(herald_manual_device_exporter(o))
-        Return o
+        assert(Not _herald_manual_device_exporter Is Nothing)
+        Return _herald_manual_device_exporter
     End Function
 
     Public Function herald_auto_device_exporter(ByRef o As iauto_device_exporter(Of herald)) As Boolean
-        Dim c As idevice_creator(Of herald) = Nothing
-        If herald_creator(c) Then
-            o = auto_device_exporter_new(c)
-            Return True
-        Else
+        If _herald_auto_device_exporter Is Nothing Then
             Return False
+        Else
+            o = _herald_auto_device_exporter
+            Return True
         End If
     End Function
 
-    Private Function _herald_auto_device_exporter() As iauto_device_exporter(Of herald)
-        Dim o As iauto_device_exporter(Of herald) = Nothing
-        herald_auto_device_exporter(o)
-        Return o
-    End Function
-
     Public Function herald_auto_device_exporter() As iauto_device_exporter(Of herald)
-        Dim o As iauto_device_exporter(Of herald) = Nothing
-        assert(herald_auto_device_exporter(o))
-        Return o
+        assert(Not _herald_auto_device_exporter Is Nothing)
+        Return _herald_auto_device_exporter
     End Function
 
     Private Function device_pool_new(Of T)(ByVal c As idevice_creator(Of T),
@@ -327,7 +312,7 @@ Partial Public Class powerpoint
     End Function
 
     Public Function herald_device_pool() As idevice_pool(Of herald)
-        Return device_pool_new(_herald_creator(), _herald_auto_device_exporter(), _herald_manual_device_exporter())
+        Return device_pool_new(_herald_creator, _herald_auto_device_exporter, _herald_manual_device_exporter)
     End Function
 
     Public Sub close()
