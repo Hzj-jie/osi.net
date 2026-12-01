@@ -175,4 +175,39 @@ Partial Public Class constructor_test
             c.constructor(Of test_concurrent_default_class).clear()
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub resolve_preserves_output_on_failure_and_accepts_nothing_ref()
+        Const fail_type As String = "resolve_preserves_output_fail_type"
+        Const ok_type As String = "resolve_preserves_output_ok_type"
+        assertion.is_true(c.constructor(Of test_class).register(
+                              fail_type,
+                              Function(ByVal v As var, ByVal o As ref(Of test_class)) As event_comb
+                                  Return sync_async(Function() As Boolean
+                                                        o.set(New test_class())
+                                                        Return False
+                                                    End Function)
+                              End Function))
+        assertion.is_true(c.constructor.register(
+                              ok_type,
+                              Function(ByVal v As var) As test_class
+                                  Return New test_class()
+                              End Function))
+        Try
+            Dim keep As New test_class()
+            Dim r As New ref(Of test_class)(keep)
+            assertion.is_false(async_sync(c.constructor(Of test_class).resolve(New var(strcat("--type=", fail_type)), r)))
+            assertion.reference_equal(+r, keep)
+
+            assertion.is_false(async_sync(c.constructor(Of test_class).resolve(
+                                              New var(strcat("--type=", ok_type, " --wrapper=unregistered_wrapper_", guid_str())),
+                                              r)))
+            assertion.reference_equal(+r, keep)
+
+            assertion.is_true(async_sync(c.constructor(Of test_class).resolve(New var(strcat("--type=", ok_type)), Nothing)))
+        Finally
+            assertion.is_true(c.constructor(Of test_class).erase(fail_type))
+            assertion.is_true(c.constructor(Of test_class).erase(ok_type))
+        End Try
+    End Sub
 End Class

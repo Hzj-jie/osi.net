@@ -49,6 +49,7 @@ Public NotInheritable Class constructor(Of T)
 
     Public Shared Function resolve(ByVal v As var, ByVal o As ref(Of T)) As event_comb
         Dim ec As event_comb = Nothing
+        Dim p As ref(Of T) = Nothing
         Return New event_comb(Function() As Boolean
                                   If v Is Nothing Then
                                       Return False
@@ -60,8 +61,8 @@ Public NotInheritable Class constructor(Of T)
                                       allocator = atomic.read(l)
                                   End If
                                   If Not allocator Is Nothing Then
-                                      o.renew()
-                                      ec = allocator(v, o)
+                                      p = New ref(Of T)()
+                                      ec = allocator(v, p)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End If
@@ -70,7 +71,7 @@ Public NotInheritable Class constructor(Of T)
                               Function() As Boolean
                                   Dim r As T = Nothing
                                   Return ec.end_result() AndAlso
-                                         wrapper.wrap(v, +o, r) AndAlso
+                                         wrapper.wrap(v, +p, r) AndAlso
                                          eva(o, r) AndAlso
                                          goto_end()
                               End Function)
