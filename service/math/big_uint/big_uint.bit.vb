@@ -57,7 +57,13 @@ Partial Public NotInheritable Class big_uint
     '1. if that is longer than me, ignore the overlength bits
     '2. if that is shorter than me, treat all the bits left as 0
     Private Function bit_wise_operation(ByVal that As big_uint, ByVal op As bit_wise_operator) As big_uint
-        If that Is Nothing OrElse is_zero() Then
+        If is_zero() Then
+            Return Me
+        End If
+        If that Is Nothing Then
+            If op = bit_wise_operator.and Then
+                set_zero()
+            End If
             Return Me
         End If
         For i As UInt32 = 0 To v.size() - uint32_1

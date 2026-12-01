@@ -74,6 +74,11 @@ Friend NotInheritable Class big_uint_predefined_case
         assertion.is_true(z.and(New big_uint(5)).is_zero())
         assertion.is_true(z.or(New big_uint(5)).is_zero())
         assertion.is_true(z.xor(New big_uint(5)).is_zero())
+        assertion.is_true(z.or(Nothing).is_zero())
+        assertion.is_true((New big_uint(5)).and(Nothing).is_zero())
+        assertion.is_true((New big_uint(5)).and(big_uint.zero()).is_zero())
+        assertion.equal((New big_uint(5)).or(Nothing), New big_uint(5))
+        assertion.equal((New big_uint(5)).xor(Nothing), New big_uint(5))
 
         Dim m As New big_uint(max_uint32)
         assertion.is_true(m.not().is_zero())
