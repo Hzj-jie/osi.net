@@ -3,6 +3,9 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Net
+Imports System.Net.Sockets
+Imports System.Text
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.procedure
@@ -60,6 +63,55 @@ Public NotInheritable Class http_dev_bounds_test
         Dim ctd As New test_client_text_dev()
         assertion.is_false(async_sync(ctd.send("ab", uint32_1, max_uint32)))
         assertion.is_true(async_sync(ctd.send("ab", uint32_1, uint32_1)))
+    End Sub
+
+    Private Shared Sub verify_server_dev_get(ByVal listener As HttpListener,
+                                             ByVal port As UInt16,
+                                             ByVal path_and_query As String,
+                                             ByVal expect_ok As Boolean,
+                                             Optional ByVal expected As String = Nothing)
+        Dim ctx_task As Threading.Tasks.Task(Of HttpListenerContext) = listener.GetContextAsync()
+        Using client As New TcpClient("127.0.0.1", port)
+            Dim raw As String = strcat("GET ", path_and_query, " HTTP/1.1", vbCrLf,
+                                       "Host: 127.0.0.1", vbCrLf,
+                                       "Connection: close", vbCrLf, vbCrLf)
+            Dim b() As Byte = Encoding.ASCII.GetBytes(raw)
+            client.GetStream().Write(b, 0, b.Length())
+            client.GetStream().Flush()
+            Dim ctx As HttpListenerContext = ctx_task.GetAwaiter().GetResult()
+            Try
+                Dim sd As New server_dev(ctx)
+                Dim r As New ref(Of String)()
+                If expect_ok Then
+                    assertion.is_true(async_sync(sd.receive(r)), path_and_query)
+                    assertion.equal(+r, expected, path_and_query)
+                Else
+                    assertion.is_false(async_sync(sd.receive(r)), path_and_query)
+                End If
+            Finally
+                ctx.Response().Close()
+            End Try
+        End Using
+    End Sub
+
+    <test>
+    Private Shared Sub server_dev_receive_validates_get_prefix_and_base64()
+        Dim port As UInt16 = rnd_port()
+        Using listener As New HttpListener()
+            listener.Prefixes.Add(strcat("http://127.0.0.1:", port, "/"))
+            listener.Start()
+
+            verify_server_dev_get(listener, port, "/", True, "")
+            verify_server_dev_get(listener, port, "/?", True, "")
+            Dim encoded As String = Convert.ToBase64String(osi.service.http.constants.dev_enc.GetBytes("hello world"))
+            verify_server_dev_get(listener, port, strcat("/?", encoded), True, "hello world")
+
+            verify_server_dev_get(listener, port, "/x", False)
+            verify_server_dev_get(listener, port, "/favicon.ico", False)
+            verify_server_dev_get(listener, port, "/?!!!", False)
+
+            listener.Stop()
+        End Using
     End Sub
 
     Private Sub New()

@@ -116,13 +116,30 @@ Public Class server_dev
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
-                                          Dim s As String = strmid(ctx.Request().Url().PathAndQuery(), uint32_2)
-                                          Return eva(r,
-                                                     If(s.null_or_empty(),
-                                                        s,
-                                                        constants.dev_enc.GetString(
-                                                            Convert.FromBase64String(s)))) AndAlso
-                                                 goto_end()
+                                          Dim pq As String = ctx.Request().Url().PathAndQuery()
+                                          If pq = CStr(constants.uri.path_separator) Then
+                                              Return eva(r, "") AndAlso
+                                                     goto_end()
+                                          End If
+                                          If pq Is Nothing OrElse
+                                             Not pq.StartsWith(strcat(constants.uri.path_separator,
+                                                                      constants.uri.query_mark),
+                                                               StringComparison.Ordinal) Then
+                                              Return False
+                                          End If
+                                          Dim s As String = strmid(pq, uint32_2)
+                                          If s.null_or_empty() Then
+                                              Return eva(r, "") AndAlso
+                                                     goto_end()
+                                          End If
+                                          Try
+                                              Return eva(r,
+                                                         constants.dev_enc.GetString(
+                                                             Convert.FromBase64String(s))) AndAlso
+                                                     goto_end()
+                                          Catch ex As FormatException
+                                              Return False
+                                          End Try
                                       End If
                                   End If
                               End Function,
