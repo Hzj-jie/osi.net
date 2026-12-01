@@ -52,6 +52,42 @@ Public NotInheritable Class compress_bounds_test
         assertion.is_false(b.deflate(CUInt(2), max_uint32, o))
     End Sub
 
+    <test>
+    Private Shared Sub null_and_empty_inputs_round_trip()
+        Dim inputs()() As Byte = {CType(Nothing, Byte()), New Byte() {}}
+        For Each src() As Byte In inputs
+            Dim zipped() As Byte = Nothing
+            Dim unzipped() As Byte = Nothing
+
+            assertion.is_true(src.gzip(zipped))
+            assertion.is_true(zipped.ungzip(unzipped))
+            assertion.is_true(isemptyarray(unzipped))
+
+            zipped = Nothing
+            unzipped = Nothing
+            assertion.is_true(src.gzip(uint32_0, uint32_0, zipped))
+            assertion.is_true(zipped.ungzip(unzipped))
+            assertion.is_true(isemptyarray(unzipped))
+
+            zipped = Nothing
+            unzipped = Nothing
+            assertion.is_true(src.deflate(zipped))
+            assertion.is_true(zipped.undeflate(unzipped))
+            assertion.is_true(isemptyarray(unzipped))
+
+            zipped = Nothing
+            unzipped = Nothing
+            assertion.is_true(src.deflate(uint32_0, uint32_0, zipped))
+            assertion.is_true(zipped.undeflate(unzipped))
+            assertion.is_true(isemptyarray(unzipped))
+
+            assertion.is_false(src.gzip(uint32_1, uint32_0, zipped))
+            assertion.is_false(src.gzip(uint32_0, uint32_1, zipped))
+            assertion.is_false(src.deflate(uint32_1, uint32_0, zipped))
+            assertion.is_false(src.deflate(uint32_0, uint32_1, zipped))
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

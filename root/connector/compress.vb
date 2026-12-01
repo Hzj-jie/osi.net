@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.IO
 Imports System.IO.Compression
 Imports System.Runtime.CompilerServices
@@ -12,14 +16,18 @@ Public Module _compress
                               ByVal ctor As Func(Of MemoryStream, Stream)) As Boolean
         assert(Not ctor Is Nothing)
         If offset > array_size(i) OrElse
-           count > array_size(i) - offset Then
+           count > array_size(i) - offset OrElse
+           offset > max_int32 OrElse
+           count > max_int32 Then
             Return False
         Else
             Using os As MemoryStream = New MemoryStream()
                 Try
                     Using gs As Stream = ctor(os)
                         assert(Not gs Is Nothing)
-                        gs.Write(i, offset, count)
+                        If count > 0 Then
+                            gs.Write(i, CInt(offset), CInt(count))
+                        End If
                     End Using
                 Catch ex As Exception
                     raise_error(error_type.warning,
@@ -49,7 +57,7 @@ Public Module _compress
     <Extension()> Public Function gzip(ByVal i() As Byte,
                                        ByVal count As UInt32,
                                        ByRef o() As Byte) As Boolean
-        Return gzip(i, 0, count, o)
+        Return gzip(i, uint32_0, count, o)
     End Function
 
     <Extension()> Public Function gzip(ByVal i() As Byte,
