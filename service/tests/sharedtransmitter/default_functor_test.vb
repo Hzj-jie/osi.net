@@ -3,12 +3,15 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.selector
 Imports osi.service.sharedtransmitter
+Imports osi.service.transmitter
 
 <test>
 Public NotInheritable Class default_functor_test
@@ -122,6 +125,63 @@ Public NotInheritable Class default_functor_test
                 with_functor(f)
         assertion.is_false(dev_no_remote.valid())
         assertion.is_false(dev_no_remote.create().is_valid())
+    End Sub
+
+    Private NotInheritable Class recording_accepter
+        Inherits dispenser(Of Int32, const_pair(Of Byte, Byte)).accepter
+
+        Public Overrides Function accept(ByVal remote As const_pair(Of Byte, Byte)) As Boolean
+            Return True
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub disposer_detaches_and_unsubscribes_before_disposing_component()
+        Dim pump As New slimqless2_event_sync_T_pump(Of pair(Of Int32, const_pair(Of Byte, Byte)))()
+        Dim disp As dispenser(Of Int32, const_pair(Of Byte, Byte)) =
+            dispenser.[New](event_sync_T_pump_T_receiver_adapter.[New](pump), 10)
+        Dim acc As New recording_accepter()
+        Dim remote As const_pair(Of Byte, Byte) = const_pair.emplace_of(CByte(1), CByte(2))
+
+        Dim component_disposed As Boolean = False
+        Dim binding_count_at_dispose As UInt32 = max_uint32
+        Dim dev As ref_instance(Of Object) = ref_instance.[New](
+            Function() As Object
+                Return New Object()
+            End Function,
+            uint32_0,
+            Sub(ByVal o As Object)
+                component_disposed = True
+                binding_count_at_dispose = disp.binding_count()
+            End Sub)
+
+        Dim st As sharedtransmitter(Of Byte, Byte, Object, Int32, Int32) =
+            sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).creator.[New]().
+                with_component_ref(dev).
+                with_local_port(CByte(1)).
+                with_remote(remote).
+                with_sender(New dummy_sender(dev, remote)).
+                with_accepter(acc).
+                with_dispenser(disp).
+                create()
+        assertion.is_true(st.is_valid())
+        assertion.equal(disp.binding_count(), uint32_1)
+
+        acc.raise(42, remote)
+        assertion.is_true(async_sync(st.receiver.sense(0)))
+        Dim received As New ref(Of Int32)()
+        assertion.is_true(async_sync(st.receiver.receive(received)))
+        assertion.equal(+received, 42)
+
+        st.dispose()
+        disp.wait_for_stop()
+
+        assertion.is_true(component_disposed)
+        assertion.equal(binding_count_at_dispose, uint32_0)
+        assertion.equal(disp.binding_count(), uint32_0)
+
+        acc.raise(99, remote)
+        assertion.is_false(async_sync(st.receiver.sense(0)))
     End Sub
 
     Private Sub New()
