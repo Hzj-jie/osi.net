@@ -194,6 +194,100 @@ Public NotInheritable Class http_dev_bounds_test
         End If
     End Sub
 
+    Private NotInheritable Class http_client_block_dev
+        Inherits client_block_dev
+
+        Public Sub New(ByVal host As String, ByVal port As UInt16)
+            MyBase.New(host, port)
+        End Sub
+
+        Protected Overrides Function store_request(ByVal buff() As Byte,
+                                                   ByVal offset As UInt32,
+                                                   ByVal count As UInt32) As Boolean
+            Return True
+        End Function
+
+        Protected Overrides Function issue_request(ByVal r As client.memory_stream_response) As event_comb
+            Return request_builder.[New]().
+                       with_url(generate_url(host, port)).
+                       request(r)
+        End Function
+    End Class
+
+    Private Shared Function serve_once(ByVal listener As HttpListener,
+                                       ByVal status_code As Int32,
+                                       ByVal content_type As String,
+                                       ByVal body As String) As Threading.Tasks.Task
+        Return Threading.Tasks.Task.Run(
+            Sub()
+                Dim ctx As HttpListenerContext = listener.GetContext()
+                Try
+                    Dim b() As Byte = osi.service.http.constants.dev_enc.GetBytes(body)
+                    ctx.Response().StatusCode() = status_code
+                    ctx.Response().ContentType() = content_type
+                    ctx.Response().ContentLength64() = b.Length()
+                    ctx.Response().OutputStream().Write(b, 0, b.Length())
+                Finally
+                    ctx.Response().Close()
+                End Try
+            End Sub)
+    End Function
+
+    <test>
+    Private Shared Sub client_dev_receive_preserves_result_on_invalid_status_or_content_type()
+        Dim port As UInt16 = rnd_port()
+        Using listener As New HttpListener()
+            listener.Prefixes.Add(strcat("http://127.0.0.1:", port, "/"))
+            listener.Start()
+            Try
+                Dim get_dev As New client_get_dev("127.0.0.1", port)
+                assertion.is_true(async_sync(get_dev.send("", uint32_0, uint32_0)))
+
+                Dim text_res As New ref(Of String)("keep")
+                Dim t As Threading.Tasks.Task = serve_once(listener,
+                                                           500,
+                                                           osi.service.http.constants.commander_content_type,
+                                                           "server-error")
+                assertion.is_false(async_sync(get_dev.receive(text_res)))
+                t.GetAwaiter().GetResult()
+                assertion.equal(+text_res, "keep")
+
+                t = serve_once(listener, 200, "text/plain", "wrong-type")
+                assertion.is_false(async_sync(get_dev.receive(text_res)))
+                t.GetAwaiter().GetResult()
+                assertion.equal(+text_res, "keep")
+
+                t = serve_once(listener, 200, osi.service.http.constants.commander_content_type, "ok-text")
+                assertion.is_true(async_sync(get_dev.receive(text_res)))
+                t.GetAwaiter().GetResult()
+                assertion.equal(+text_res, "ok-text")
+
+                Dim block_dev As New http_client_block_dev("127.0.0.1", port)
+                Dim sentinel() As Byte = {9, 8}
+                Dim block_res As New ref(Of Byte())(sentinel)
+                t = serve_once(listener,
+                               500,
+                               osi.service.http.constants.commander_content_type,
+                               "server-error")
+                assertion.is_false(async_sync(block_dev.receive(block_res)))
+                t.GetAwaiter().GetResult()
+                assertion.reference_equal(+block_res, sentinel)
+
+                t = serve_once(listener, 200, "text/plain", "wrong-type")
+                assertion.is_false(async_sync(block_dev.receive(block_res)))
+                t.GetAwaiter().GetResult()
+                assertion.reference_equal(+block_res, sentinel)
+
+                t = serve_once(listener, 200, osi.service.http.constants.commander_content_type, "ok-bytes")
+                assertion.is_true(async_sync(block_dev.receive(block_res)))
+                t.GetAwaiter().GetResult()
+                assertion.array_equal(+block_res, osi.service.http.constants.dev_enc.GetBytes("ok-bytes"))
+            Finally
+                listener.Stop()
+            End Try
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

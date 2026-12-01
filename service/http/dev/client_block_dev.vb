@@ -64,17 +64,10 @@ Public MustInherit Class client_block_dev
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
         Return question(Function(ByVal r As client.memory_stream_response) As event_comb
                             assert(Not r Is Nothing)
-                            Dim ec As event_comb = Nothing
-                            Return New event_comb(Function() As Boolean
-                                                      ec = issue_request(r)
-                                                      Return waitfor(ec) AndAlso
-                                                             goto_next()
-                                                  End Function,
-                                                  Function() As Boolean
-                                                      Return ec.end_result() AndAlso
-                                                             eva(result, r.ms.ToArray()) AndAlso
-                                                             goto_end()
-                                                  End Function)
+                            Return issue_request(r)
+                        End Function,
+                        Function(ByVal r As client.memory_stream_response) As Boolean
+                            Return eva(result, r.ms.ToArray())
                         End Function)
     End Function
 

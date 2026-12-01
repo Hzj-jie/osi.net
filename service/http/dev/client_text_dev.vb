@@ -73,17 +73,10 @@ Public MustInherit Class client_text_dev
     Public Function receive(ByVal result As ref(Of String)) As event_comb Implements text_pump.receive
         Return question(Function(ByVal r As client.string_response) As event_comb
                             assert(Not r Is Nothing)
-                            Dim ec As event_comb = Nothing
-                            Return New event_comb(Function() As Boolean
-                                                      ec = issue_request(r)
-                                                      Return waitfor(ec) AndAlso
-                                                             goto_next()
-                                                  End Function,
-                                                  Function() As Boolean
-                                                      Return ec.end_result() AndAlso
-                                                             eva(result, r.result()) AndAlso
-                                                             goto_end()
-                                                  End Function)
+                            Return issue_request(r)
+                        End Function,
+                        Function(ByVal r As client.string_response) As Boolean
+                            Return eva(result, r.result())
                         End Function)
     End Function
 

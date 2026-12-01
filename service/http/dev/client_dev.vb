@@ -71,7 +71,8 @@ Public Class client_dev
                                max_content_length))
     End Sub
 
-    Public Function question(Of R As {client.response, New})(ByVal sr As Func(Of R, event_comb)) As event_comb
+    Public Function question(Of R As {client.response, New})(ByVal sr As Func(Of R, event_comb),
+                                                             ByVal on_success As Func(Of R, Boolean)) As event_comb
         Dim ec As event_comb = Nothing
         Dim result As R = Nothing
         Return New event_comb(Function() As Boolean
@@ -92,8 +93,13 @@ Public Class client_dev
                                                  constants.commander_content_type,
                                                  strlen(constants.commander_content_type),
                                                  False) AndAlso
+                                         (on_success Is Nothing OrElse on_success(result)) AndAlso
                                          goto_end()
                               End Function)
+    End Function
+
+    Public Function question(Of R As {client.response, New})(ByVal sr As Func(Of R, event_comb)) As event_comb
+        Return question(sr, Nothing)
     End Function
 
     Protected Shared Function identity(ByVal c As client_dev) As String
