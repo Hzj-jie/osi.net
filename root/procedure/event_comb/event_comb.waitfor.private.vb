@@ -79,18 +79,6 @@ Partial Public Class event_comb
         Return True
     End Function
 
-    Private Function _waitone(ByVal ecs() As event_comb) As Boolean
-        assert_in_lock()
-        If Not _waitfor(ecs) Then
-            Return False
-        End If
-        assert(Not ecs Is Nothing AndAlso ecs.Length() > 0)
-        For i As Int64 = 1 To ecs.Length() - 1
-            dec_pends()
-        Next
-        Return True
-    End Function
-
     Private Function _waitfor(ByVal [try] As Func(Of Boolean),
                               ByVal w As Func(Of Func(Of Boolean), Action, Boolean)) As Boolean
         assert_in_lock()

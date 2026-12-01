@@ -38,16 +38,6 @@ Public Module _waitfor
     End Sub
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Function waitone(ByVal ParamArray ecs() As event_comb) As Boolean
-        Return event_comb.waitone(ecs)
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Sub assert_waitone(ByVal ParamArray ecs() As event_comb)
-        assert(waitone(ecs))
-    End Sub
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function waitfor(ByVal action As callback_action, ByVal timeout_ms As Int64) As Boolean
         Return event_comb.waitfor(action, timeout_ms)
     End Function

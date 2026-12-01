@@ -38,11 +38,6 @@ Partial Public Class event_comb
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Shared Function waitone(ByVal ParamArray ecs() As event_comb) As Boolean
-        Return current()._waitone(ecs)
-    End Function
-
-    <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function waitfor(ByVal action As callback_action, ByVal timeout_ms As Int64) As Boolean
         Return current()._waitfor(action, timeout_ms)
     End Function
