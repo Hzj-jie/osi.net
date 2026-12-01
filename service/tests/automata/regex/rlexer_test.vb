@@ -183,12 +183,78 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function word_multipath_with_first_defined_and_greedy_type_choice_case() As Boolean
+            Dim r_ab_opt As regex = Nothing
+            Dim r_bc As regex = Nothing
+            Dim r_c As regex = Nothing
+            Dim r_a As regex = Nothing
+            assertion.is_true(regex.create("[a][b]?", r_ab_opt))
+            assertion.is_true(regex.create("[b][c]", r_bc))
+            assertion.is_true(regex.create("[c]", r_c))
+            assertion.is_true(regex.create("[a]", r_a))
+
+            Dim rs_backtrack As vector(Of regex) = vector.emplace_of(r_ab_opt, r_bc)
+            For Each tc As match_choice In {match_choice.first_defined, match_choice.greedy}
+                Dim l As New lexer(rs_backtrack, tc, match_choice.multipath)
+                Dim v As vector(Of typed_word) = Nothing
+                assertion.is_true(l.match("abc", v))
+                If assertion.is_not_null(v) AndAlso assertion.equal(v.size(), CUInt(2)) Then
+                    assertion.equal(v(0).str(), "a")
+                    assertion.equal(v(0).type, CUInt(0))
+                    assertion.equal(v(1).str(), "bc")
+                    assertion.equal(v(1).type, CUInt(1))
+                End If
+            Next
+
+            ' Also exercise the longer candidate of [a][b]? under first_defined + multipath so backtracking is required
+            ' regardless of candidate enumeration order.
+            Dim l_fd_long As New lexer(vector.emplace_of(r_ab_opt, r_c),
+                                       match_choice.first_defined,
+                                       match_choice.multipath)
+            Dim v_fd_long As vector(Of typed_word) = Nothing
+            assertion.is_true(l_fd_long.match("abc", v_fd_long))
+            If assertion.is_not_null(v_fd_long) AndAlso assertion.equal(v_fd_long.size(), CUInt(2)) Then
+                assertion.equal(v_fd_long(0).str(), "ab")
+                assertion.equal(v_fd_long(0).type, CUInt(0))
+                assertion.equal(v_fd_long(1).str(), "c")
+                assertion.equal(v_fd_long(1).type, CUInt(1))
+            End If
+
+            ' Greedy type_choice prefers the longest candidate of the winning rule first.
+            Dim l_greedy_pref As New lexer(vector.emplace_of(r_ab_opt, r_bc, r_c),
+                                           match_choice.greedy,
+                                           match_choice.multipath)
+            Dim v_greedy_pref As vector(Of typed_word) = Nothing
+            assertion.is_true(l_greedy_pref.match("abc", v_greedy_pref))
+            If assertion.is_not_null(v_greedy_pref) AndAlso assertion.equal(v_greedy_pref.size(), CUInt(2)) Then
+                assertion.equal(v_greedy_pref(0).str(), "ab")
+                assertion.equal(v_greedy_pref(0).type, CUInt(0))
+                assertion.equal(v_greedy_pref(1).str(), "c")
+                assertion.equal(v_greedy_pref(1).type, CUInt(2))
+            End If
+
+            ' Greedy type_choice keeps winning_type when backtracking shorter match lengths.
+            Dim l_greedy_win As New lexer(vector.emplace_of(r_ab_opt, r_a, r_bc),
+                                          match_choice.greedy,
+                                          match_choice.multipath)
+            Dim v_greedy_win As vector(Of typed_word) = Nothing
+            assertion.is_true(l_greedy_win.match("abc", v_greedy_win))
+            If assertion.is_not_null(v_greedy_win) AndAlso assertion.equal(v_greedy_win.size(), CUInt(2)) Then
+                assertion.equal(v_greedy_win(0).str(), "a")
+                assertion.equal(v_greedy_win(0).type, CUInt(0))
+                assertion.equal(v_greedy_win(1).str(), "bc")
+                assertion.equal(v_greedy_win(1).type, CUInt(2))
+            End If
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             If Not empty_rlexer_case() OrElse
                Not zero_length_regex_case() OrElse
                Not create_from_rule_file_case() OrElse
                Not bounded_greedy_match_case() OrElse
-               Not multipath_backtracking_does_not_leak_tokens_case() Then
+               Not multipath_backtracking_does_not_leak_tokens_case() OrElse
+               Not word_multipath_with_first_defined_and_greedy_type_choice_case() Then
                 Return False
             End If
             Dim r As New rule()

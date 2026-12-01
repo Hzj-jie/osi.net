@@ -68,23 +68,21 @@ Partial Public NotInheritable Class rlexer
                                               matches.back().first))
                 Return True
             End If
-            If matches.size() = uint32_1 OrElse type_choice = match_choice.first_defined Then
+            If matches.size() = uint32_1 Then
                 o.emplace_back(New typed_word(i, j, matches(0).second, matches(0).first))
                 j = matches(0).second
+            ElseIf type_choice = match_choice.multipath OrElse type_choice = match_choice.first_defined Then
+                Dim branch_size As UInt32 = o.size()
+                For k As UInt32 = 0 To matches.size() - uint32_1
+                    o.emplace_back(New typed_word(i, j, matches(k).second, matches(k).first))
+                    If match(i, matches(k).second, [end], o) Then
+                        Return True
+                    End If
+                    o.resize(branch_size)
+                Next
+                o.resize(saved_size)
+                Return False
             Else
-                If type_choice = match_choice.multipath Then
-                    Dim branch_size As UInt32 = o.size()
-                    For k As UInt32 = 0 To matches.size() - uint32_1
-                        o.emplace_back(New typed_word(i, j, matches(k).second, matches(k).first))
-                        If match(i, matches(k).second, [end], o) Then
-                            Return True
-                        Else
-                            o.resize(branch_size)
-                        End If
-                    Next
-                    o.resize(saved_size)
-                    Return False
-                End If
                 assert(type_choice = match_choice.greedy)
                 Dim max_id As UInt32 = 0
                 For k As UInt32 = uint32_1 To matches.size() - uint32_1
@@ -92,6 +90,29 @@ Partial Public NotInheritable Class rlexer
                         max_id = k
                     End If
                 Next
+                If word_choice = match_choice.multipath Then
+                    Dim winning_type As UInt32 = matches(max_id).first
+                    Dim candidates As New vector(Of UInt32)()
+                    For k As UInt32 = 0 To matches.size() - uint32_1
+                        If matches(k).first = winning_type AndAlso candidates.find(matches(k).second) = npos Then
+                            candidates.emplace_back(matches(k).second)
+                        End If
+                    Next
+                    If candidates.size() > uint32_1 Then
+                        Dim ordered() As UInt32 = candidates.stream().to_array()
+                        System.Array.Sort(ordered)
+                        Dim branch_size As UInt32 = o.size()
+                        For k As Int32 = ordered.Length() - 1 To 0 Step -1
+                            o.emplace_back(New typed_word(i, j, ordered(k), winning_type))
+                            If match(i, ordered(k), [end], o) Then
+                                Return True
+                            End If
+                            o.resize(branch_size)
+                        Next
+                        o.resize(saved_size)
+                        Return False
+                    End If
+                End If
                 o.emplace_back(New typed_word(i, j, matches(max_id).second, matches(max_id).first))
                 j = matches(max_id).second
             End If
