@@ -114,14 +114,14 @@ Public Module _byte
         If buff_start < 0 OrElse buff_len < 0 Then
             Return False
         End If
-        If str_len = 0 Then
-            Return True
-        End If
         If str_start > strlen_i(s) OrElse
            str_len > strlen_i(s) - str_start OrElse
            buff_start > array_size_i(buff) OrElse
            buff_len > array_size_i(buff) - buff_start Then
             Return False
+        End If
+        If str_len = 0 Then
+            Return True
         End If
         If str_len Mod expected_hex_byte_length <> 0 Then
             Return False
