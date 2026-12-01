@@ -42,10 +42,23 @@ Public Class concurrency_event(Of AutoReset As _boolean)
     End Sub
 
     Private Sub try_raise()
-        If i.increment() > concurrency OrElse
-           Not e.raise_one() Then
+        While True
+            Dim cur As Int32 = +i
+            assert(cur >= 0)
+            If CUInt(cur) >= concurrency Then
+                Return
+            End If
+            If i.compare_exchange(cur + 1, cur) <> cur Then
+                Continue While
+            End If
+            If e.raise_one() Then
+                Return
+            End If
             i.decrement()
-        End If
+            If Not e.attached() Then
+                Return
+            End If
+        End While
     End Sub
 
     Private Sub after_run()

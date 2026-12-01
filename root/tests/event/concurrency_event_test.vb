@@ -1,4 +1,5 @@
 
+Imports System.Threading
 Imports osi.root.template
 Imports osi.root.event
 Imports osi.root.lock
@@ -129,6 +130,100 @@ Public NotInheritable Class manual_reset_concurrency_event_test
 
         e.release()
         assertion.is_false(e.attached())
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub auto_reset_concurrency_1_high_contention_never_strands_actions()
+        Const thread_count As Int32 = 4
+        Const per_thread As Int32 = 500
+        Const total As Int32 = thread_count * per_thread
+
+        Dim e As New auto_reset_concurrency_event(1)
+        Dim active As New atomic_int()
+        Dim executed As New atomic_int()
+        Using done As New ManualResetEvent(False)
+            Using go As New ManualResetEvent(False)
+                Dim threads(thread_count - 1) As Thread
+                For t As Int32 = 0 To thread_count - 1
+                    threads(t) = New Thread(Sub()
+                                                assert(go.WaitOne())
+                                                For k As Int32 = 0 To per_thread - 1
+                                                    assertion.is_true(e.attach(Sub()
+                                                                                   Dim cur As Int32 = active.increment()
+                                                                                   assertion.equal(cur, 1)
+                                                                                   active.decrement()
+                                                                                   If executed.increment() = total Then
+                                                                                       done.Set()
+                                                                                   End If
+                                                                               End Sub))
+                                                Next
+                                            End Sub)
+                    threads(t).Start()
+                Next
+                assert(go.Set())
+                For t As Int32 = 0 To thread_count - 1
+                    threads(t).Join()
+                Next
+                assertion.is_true(done.WaitOne(10000))
+                assertion.equal(+executed, total)
+                assertion.equal(+active, 0)
+                assertion.is_false(e.attached())
+                assertion.equal(e.attach_count(), 0UI)
+            End Using
+        End Using
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub manual_reset_concurrency_1_high_contention_never_strands_actions()
+        Const thread_count As Int32 = 4
+        Const per_thread As Int32 = 300
+        Const total As Int32 = thread_count * per_thread
+
+        Dim e As New manual_reset_concurrency_event(1)
+        Dim active As New atomic_int()
+        Dim executed As New atomic_int()
+        Dim releasers_pending As New atomic_int()
+        Using done As New ManualResetEvent(False)
+            Using go As New ManualResetEvent(False)
+                Dim threads(thread_count - 1) As Thread
+                For t As Int32 = 0 To thread_count - 1
+                    threads(t) = New Thread(Sub()
+                                                assert(go.WaitOne())
+                                                For k As Int32 = 0 To per_thread - 1
+                                                    assertion.is_true(e.attach(Sub()
+                                                                                   Dim cur As Int32 = active.increment()
+                                                                                   assertion.equal(cur, 1)
+                                                                                   releasers_pending.increment()
+                                                                                   managed_thread_pool.push(Sub()
+                                                                                                                active.decrement()
+                                                                                                                Dim n As Int32 = executed.increment()
+                                                                                                                e.release()
+                                                                                                                releasers_pending.decrement()
+                                                                                                                If n = total Then
+                                                                                                                    done.Set()
+                                                                                                                End If
+                                                                                                            End Sub)
+                                                                               End Sub))
+                                                Next
+                                            End Sub)
+                    threads(t).Start()
+                Next
+                assert(go.Set())
+                For t As Int32 = 0 To thread_count - 1
+                    threads(t).Join()
+                Next
+                assertion.is_true(done.WaitOne(10000))
+                assertion.is_true(sleep_wait_until(Function() As Boolean
+                                                       Return +releasers_pending = 0
+                                                   End Function,
+                                                   1,
+                                                   5000))
+                assertion.equal(+executed, total)
+                assertion.equal(+active, 0)
+                assertion.is_false(e.attached())
+                assertion.equal(e.attach_count(), 0UI)
+            End Using
+        End Using
     End Sub
 
     Private Sub New()
