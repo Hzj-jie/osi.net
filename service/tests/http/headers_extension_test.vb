@@ -467,6 +467,109 @@ Public NotInheritable Class headers_extension_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub read_response_body_and_proxy_handle_unknown_content_length()
+        Dim backend_port As UInt16 = rnd_port()
+        Dim proxy_port As UInt16 = rnd_port()
+        Dim backend_url As String = strcat("http://127.0.0.1:", backend_port, "/")
+        Dim raw_backend As New TcpListener(IPAddress.Loopback, backend_port)
+        raw_backend.Start()
+        Try
+            Dim serve_raw As Func(Of String, Threading.Tasks.Task) =
+                Function(ByVal raw_resp_str As String) As Threading.Tasks.Task
+                    Return Threading.Tasks.Task.Run(
+                        Sub()
+                            Using c As TcpClient = raw_backend.AcceptTcpClient()
+                                Dim ns As NetworkStream = c.GetStream()
+                                Dim buf(1023) As Byte
+                                ns.Read(buf, 0, buf.Length)
+                                Dim raw_resp() As Byte = Encoding.ASCII.GetBytes(raw_resp_str)
+                                ns.Write(raw_resp, 0, raw_resp.Length)
+                                ns.Flush()
+                            End Using
+                        End Sub)
+                End Function
+
+            Dim close_resp As String = "HTTP/1.0 200 OK" & vbCrLf &
+                                       "Connection: close" & vbCrLf &
+                                       "X-Mode: close" & vbCrLf &
+                                       vbCrLf &
+                                       "close-delimited-body"
+            Dim no_content_resp As String = "HTTP/1.1 204 No Content" & vbCrLf &
+                                            "Connection: close" & vbCrLf &
+                                            "X-Mode: empty" & vbCrLf &
+                                            vbCrLf
+
+            ' 1. Direct read_response_body on HTTP/1.0 close-delimited 200 and HTTP/1.1 204.
+            Dim verify_read_body As Action(Of String, String) =
+                Sub(ByVal raw_resp_str As String, ByVal expected_body As String)
+                    Dim backend_task As Threading.Tasks.Task = serve_raw(raw_resp_str)
+                    Dim req As HttpWebRequest = Nothing
+                    assertion.is_true(try_create_http_web_request(backend_url, req))
+                    Dim r As New ref(Of HttpWebResponse)()
+                    assertion.is_true(async_sync(req.get_response(r)))
+                    If assertion.is_not_null(+r) Then
+                        Try
+                            assertion.less((+r).ContentLength(), 0L)
+                            assertion.is_false((+r).Headers().chunked_transfer())
+                            Using ms As New MemoryStream()
+                                Dim read_len As New ref(Of UInt64)(CULng(999))
+                                assertion.is_true(async_sync((+r).read_response_body(ms,
+                                                                                     link_status.null,
+                                                                                     link_status.null,
+                                                                                     read_len)))
+                                assertion.equal(+read_len, CULng(expected_body.Length()))
+                                assertion.equal(Encoding.ASCII.GetString(ms.ToArray()), expected_body)
+                            End Using
+                        Finally
+                            r.close()
+                        End Try
+                    End If
+                    backend_task.GetAwaiter().GetResult()
+                End Sub
+
+            verify_read_body(close_resp, "close-delimited-body")
+            verify_read_body(no_content_resp, "")
+
+            ' 2. End-to-end proxy on HTTP/1.0 close-delimited 200 and HTTP/1.1 204.
+            Using front As New HttpListener()
+                front.Prefixes.Add(strcat("http://127.0.0.1:", proxy_port, "/"))
+                front.Start()
+
+                Dim verify_proxy As Action(Of String, String, String, String) =
+                    Sub(ByVal raw_resp_str As String,
+                        ByVal expected_status As String,
+                        ByVal expected_header As String,
+                        ByVal expected_body As String)
+                        Dim backend_task As Threading.Tasks.Task = serve_raw(raw_resp_str)
+                        Dim front_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                            Sub()
+                                Dim fctx As HttpListenerContext = front.GetContext()
+                                assertion.is_true(async_sync(proxy(fctx, backend_url)))
+                            End Sub)
+                        Dim resp_text As String = send_raw_http(proxy_port,
+                                                                "GET / HTTP/1.1" & vbCrLf &
+                                                                "Host: 127.0.0.1" & vbCrLf &
+                                                                "Connection: close" & vbCrLf & vbCrLf)
+                        assertion.is_true(resp_text.StartsWith(expected_status), resp_text)
+                        assertion.is_true(resp_text.Contains(expected_header), resp_text)
+                        If Not expected_body.null_or_empty() Then
+                            assertion.is_true(resp_text.Contains(expected_body), resp_text)
+                        End If
+                        front_task.GetAwaiter().GetResult()
+                        backend_task.GetAwaiter().GetResult()
+                    End Sub
+
+                verify_proxy(close_resp, "HTTP/1.1 200 OK", "X-Mode: close", "close-delimited-body")
+                verify_proxy(no_content_resp, "HTTP/1.1 204 No Content", "X-Mode: empty", "")
+
+                front.Stop()
+            End Using
+        Finally
+            raw_backend.Stop()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

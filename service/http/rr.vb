@@ -163,34 +163,27 @@ Public Module _rr
                                   If i Is Nothing OrElse o Is Nothing Then
                                       Return False
                                   Else
-                                      Dim chunked_transfer As Boolean = False
-                                      chunked_transfer = fetch_headers(i).chunked_transfer()
-                                      If chunked_transfer Then
+                                      Dim content_length As Int64 = get_content_length(i)
+                                      If fetch_headers(i).chunked_transfer() OrElse content_length < 0 Then
+                                          eva(result, uint64_0)
                                           ec = fetch_stream(i).copy_to(o,
                                                                        buff_size,
                                                                        receive_rate_sec,
                                                                        send_rate_sec,
                                                                        result:=result)
+                                      ElseIf content_length = 0 Then
+                                          eva(result, uint64_0)
+                                          Return goto_end()
+                                      ElseIf max_content_length = 0 OrElse
+                                             CULng(content_length) <= max_content_length Then
+                                          ec = fetch_stream(i).copy_to(o,
+                                                                       CULng(content_length),
+                                                                       buff_size,
+                                                                       receive_rate_sec,
+                                                                       send_rate_sec)
+                                          eva(result, CULng(content_length))
                                       Else
-                                          Dim content_length As Int64 = get_content_length(i)
-                                          If content_length < 0 Then
-                                              Return False
-                                          ElseIf content_length = 0 Then
-                                              eva(result, uint64_0)
-                                              Return goto_end()
-                                          Else
-                                              If max_content_length = 0 OrElse
-                                                 CULng(content_length) <= max_content_length Then
-                                                  ec = fetch_stream(i).copy_to(o,
-                                                                               CULng(content_length),
-                                                                               buff_size,
-                                                                               receive_rate_sec,
-                                                                               send_rate_sec)
-                                                  eva(result, CULng(content_length))
-                                              Else
-                                                  Return False
-                                              End If
-                                          End If
+                                          Return False
                                       End If
                                       assert(Not ec Is Nothing)
                                       Return waitfor(ec) AndAlso
