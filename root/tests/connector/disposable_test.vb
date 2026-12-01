@@ -84,9 +84,84 @@ Public Class disposable_test
         Return True
     End Function
 
+    Private NotInheritable Class tracking_stream
+        Inherits MemoryStream
+
+        Private ReadOnly writable As Boolean
+        Private ReadOnly throw_on_flush As Boolean
+        Public flush_called As Boolean
+        Public close_called As Boolean
+        Public dispose_called As Boolean
+
+        Public Sub New(ByVal writable As Boolean, ByVal throw_on_flush As Boolean)
+            Me.writable = writable
+            Me.throw_on_flush = throw_on_flush
+        End Sub
+
+        Public Overrides ReadOnly Property CanWrite() As Boolean
+            Get
+                Return writable
+            End Get
+        End Property
+
+        Public Overrides Sub Flush()
+            flush_called = True
+            If throw_on_flush Then
+                Throw New InvalidOperationException("flush failed")
+            End If
+            MyBase.Flush()
+        End Sub
+
+        Public Overrides Sub Close()
+            close_called = True
+            MyBase.Close()
+        End Sub
+
+        Protected Overrides Sub Dispose(ByVal disposing As Boolean)
+            dispose_called = True
+            MyBase.Dispose(disposing)
+        End Sub
+    End Class
+
+    Private Shared Function stream_dispose_case() As Boolean
+        Dim path As String = IO.Path.Combine(IO.Path.GetTempPath(),
+                                             strcat("osi_disposable_test_", Guid.NewGuid().ToString("N"), ".tmp"))
+        Try
+            Dim fs As New FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None)
+            fs.WriteByte(42)
+            disposable.dispose(fs)
+            assertion.is_false(fs.CanWrite())
+            disposable.dispose(fs)
+        Finally
+            If File.Exists(path) Then
+                File.Delete(path)
+            End If
+        End Try
+
+        Dim throwing As New tracking_stream(writable:=True, throw_on_flush:=True)
+        Dim threw As Boolean = False
+        Try
+            disposable.dispose(throwing)
+        Catch ex As InvalidOperationException
+            threw = True
+        End Try
+        assertion.is_true(threw)
+        assertion.is_true(throwing.flush_called)
+        assertion.is_true(throwing.close_called)
+        assertion.is_true(throwing.dispose_called)
+
+        Dim ro As New tracking_stream(writable:=False, throw_on_flush:=True)
+        disposable.dispose(ro)
+        assertion.is_false(ro.flush_called)
+        assertion.is_true(ro.close_called)
+        assertion.is_true(ro.dispose_called)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return default_case() AndAlso
                register_case() AndAlso
-               register_type_case()
+               register_type_case() AndAlso
+               stream_dispose_case()
     End Function
 End Class

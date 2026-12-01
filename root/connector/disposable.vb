@@ -32,9 +32,17 @@ Public NotInheritable Class disposable
 
     Public Shared Sub dispose(ByVal s As Stream)
         If Not s Is Nothing Then
-            s.Flush()
-            s.Close()
-            s.Dispose()
+            Try
+                If s.CanWrite() Then
+                    s.Flush()
+                End If
+            Finally
+                Try
+                    s.Close()
+                Finally
+                    s.Dispose()
+                End Try
+            End Try
         End If
     End Sub
 
