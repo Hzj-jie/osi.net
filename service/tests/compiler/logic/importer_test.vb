@@ -295,6 +295,25 @@ Namespace logic
             assertions.of(err_log).contains("UndefinedType")
         End Sub
 
+        <test>
+        Private Shared Sub typed_parameters_rejects_odd_token_count()
+            For Each bad As String In {
+                make_case("type int 4", "callee f int ( int ) { }"),
+                make_case("type int 4", "callee f int ( int a int ) { }"),
+                make_case("type int 4", "callee f int ( a ) { }"),
+                make_case("type int 4", "callee f int ( a int b ) { }"),
+                make_case("type int 4", "callee f int ( a ) { }", "define y int")
+            }
+                Dim e As executor = Nothing
+                assertion.is_false(New importer().import(bad, e), bad)
+                assertion.is_null(e, bad)
+            Next
+
+            Dim ok As executor = Nothing
+            assertion.is_true(New importer().import(make_case("type int 4", "callee f int ( a int ) { }"), ok))
+            assertion.is_not_null(ok)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

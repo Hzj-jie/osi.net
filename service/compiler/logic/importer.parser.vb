@@ -28,7 +28,7 @@ Partial Public NotInheritable Class logic
                     Return True
                 End If
 
-                If p = v.size() - uint32_1 Then
+                If p = v.size() - uint32_1 OrElse strsame(v(p + uint32_1), ")") Then
                     Return False
                 End If
 
