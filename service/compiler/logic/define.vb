@@ -43,9 +43,7 @@ Partial Public NotInheritable Class logic
 
         Private Function define_variable(ByVal type As String, ByVal o As vector(Of String)) As Boolean
             assert(Not o Is Nothing)
-            If Not scope.current().types().retrieve(type, Nothing) Then
-                Return False
-            End If
+            assert(scope.current().types().retrieve(type, Nothing))
             If Not scope.current().variables().define(name, type) Then
                 Return False
             End If
@@ -58,14 +56,13 @@ Partial Public NotInheritable Class logic
             Return True
         End Function
 
-        Private Function define_callee_ref(ByVal o As vector(Of String)) As Boolean
-            Return define_variable(scope.type_t.ptr_type, o) AndAlso
-                   scope.current().anchor_refs().define(type, name)
-        End Function
-
         Private Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
-            If define_variable(type, o) OrElse define_callee_ref(o) Then
-                Return True
+            If scope.current().types().retrieve(type, Nothing) Then
+                Return define_variable(type, o)
+            End If
+            If scope.current().anchor_refs().declared(type) Then
+                Return define_variable(scope.type_t.ptr_type, o) AndAlso
+                       scope.current().anchor_refs().define(type, name)
             End If
             errors.type_undefined(type, name)
             Return False

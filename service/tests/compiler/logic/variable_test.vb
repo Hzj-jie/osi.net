@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -114,6 +115,56 @@ Namespace logic
                 assertion.equal((+(+o.index).index).type, scope.type_t.ptr_type)
                 assertions.of((+(+o.index).index).size).equal(sizeof_uint64)
             End Using
+        End Sub
+
+        <test>
+        Private Shared Sub define_unknown_type_does_not_pollute_scope_or_emit_instructions()
+            Dim v As New vector(Of String)()
+            Using s As New scope()
+                Dim err_log As String = error_event.capture_log(
+                                            error_type.user,
+                                            Sub()
+                                                assertion.is_false(_define.export("foo", "unknown_type", v))
+                                            End Sub)
+                assertions.of(err_log).contains("Type unknown_type referred by target foo is undefined.")
+                assertion.is_true(v.empty())
+                assertion.is_false(s.variables().export("foo", Nothing))
+            End Using
+            assertion.is_true(v.empty())
+        End Sub
+
+        <test>
+        Private Shared Sub define_duplicate_variable_reports_only_redefine_error()
+            Dim v As New vector(Of String)()
+            Using s As New scope()
+                assertion.is_true(_define.export("x", scope.type_t.variable_type, v))
+                assertion.equal(v.size(), uint32_1)
+                Dim err_log As String = error_event.capture_log(
+                                            error_type.user,
+                                            Sub()
+                                                assertion.is_false(_define.export("x", scope.type_t.variable_type, v))
+                                            End Sub)
+                assertions.of(err_log).contains("Variable x [")
+                assertions.of(err_log).contains("redefined")
+                assertions.of(err_log).not_contains("is undefined")
+                assertion.equal(err_log.IndexOf("redefined"), err_log.LastIndexOf("redefined"))
+                assertion.equal(v.size(), uint32_1)
+
+                assertion.is_true(s.anchor_refs().decl("fn_t", scope.type_t.zero_type, {}))
+                assertion.is_true(_define.export("fn", "fn_t", v))
+                assertion.equal(v.size(), uint32_2)
+                Dim fn_err_log As String = error_event.capture_log(
+                                               error_type.user,
+                                               Sub()
+                                                   assertion.is_false(_define.export("fn", "fn_t", v))
+                                               End Sub)
+                assertions.of(fn_err_log).contains("Variable fn [")
+                assertions.of(fn_err_log).contains("redefined")
+                assertions.of(fn_err_log).not_contains("is undefined")
+                assertion.equal(fn_err_log.IndexOf("redefined"), fn_err_log.LastIndexOf("redefined"))
+                assertion.equal(v.size(), uint32_2)
+            End Using
+            assertion.array_equal(+v, {"push", "push", "pop", "pop"})
         End Sub
 
         Private Sub New()
