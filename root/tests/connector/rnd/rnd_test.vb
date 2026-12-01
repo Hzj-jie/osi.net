@@ -143,6 +143,22 @@ Public NotInheritable Class rnd_ops_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub rnd_byte_covers_full_byte_range()
+        Dim low_count As Int32 = 0
+        Dim high_count As Int32 = 0
+        For i As Int32 = 0 To 4095
+            Dim b As Byte = rnd_byte()
+            If b < 128 Then
+                low_count += 1
+            Else
+                high_count += 1
+            End If
+        Next
+        assertion.more(low_count, 0)
+        assertion.more(high_count, 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

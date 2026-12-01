@@ -440,7 +440,7 @@ Public Module _rnd
     End Function
 
     Public Function rnd_byte() As Byte
-        Return CByte(rnd(0, max_int8 + 1, True))
+        Return CByte(rnd(0, max_uint8 + 1, True))
     End Function
 
     Public Function rnd_bytes(Optional ByVal size As UInt32 = 1024) As Byte()
