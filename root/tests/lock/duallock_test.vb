@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.envs
 Imports osi.root.lock
@@ -65,4 +66,53 @@ Public NotInheritable Class duallock_test
             Return True
         End Function
     End Class
+End Class
+
+<attributes.test>
+Public NotInheritable Class duallock_contention_test
+    <attributes.test>
+    Private Shared Sub writer_and_reader_mutual_exclusion_under_tight_contention()
+        Dim l As duallock = Nothing
+        Dim active_readers As Int32 = 0
+        Dim active_writers As Int32 = 0
+        Const reader_threads As Int32 = 4
+        Const writer_threads As Int32 = 2
+        Const iterations As Int32 = 2000
+
+        Dim threads(reader_threads + writer_threads - 1) As Thread
+        For i As Int32 = 0 To reader_threads - 1
+            threads(i) = New Thread(Sub()
+                                        For k As Int32 = 0 To iterations - 1
+                                            l.reader_wait()
+                                            Interlocked.Increment(active_readers)
+                                            assertion.equal(atomic.read(active_writers), 0)
+                                            Interlocked.Decrement(active_readers)
+                                            l.reader_release()
+                                        Next
+                                    End Sub)
+        Next
+        For i As Int32 = 0 To writer_threads - 1
+            threads(reader_threads + i) = New Thread(Sub()
+                                                         For k As Int32 = 0 To iterations - 1
+                                                             l.writer_wait()
+                                                             assertion.equal(atomic.read(active_readers), 0)
+                                                             assertion.equal(Interlocked.Increment(active_writers), 1)
+                                                             assertion.equal(atomic.read(active_readers), 0)
+                                                             assertion.equal(Interlocked.Decrement(active_writers), 0)
+                                                             l.writer_release()
+                                                         Next
+                                                     End Sub)
+        Next
+        For i As Int32 = 0 To threads.Length - 1
+            threads(i).Start()
+        Next
+        For i As Int32 = 0 To threads.Length - 1
+            assertion.is_true(threads(i).Join(30000))
+        Next
+        assertion.equal(atomic.read(active_readers), 0)
+        assertion.equal(atomic.read(active_writers), 0)
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

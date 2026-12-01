@@ -42,12 +42,12 @@ Public Structure duallock
 #If USE_CROSS_THREAD_LOCK Then
         sz.wait()
 #Else
-        lazy_wait_when(Function(ByRef x) x > 0, sl)
+        lazy_wait_when(Function(ByRef x) atomic.read(x) > 0, sl)
 #End If
     End Sub
 
     Public Sub unlock()
-        assert(sl = 0)
+        assert(atomic.read(sl) = 0)
 #If USE_CROSS_THREAD_LOCK Then
         sz.release()
 #End If
