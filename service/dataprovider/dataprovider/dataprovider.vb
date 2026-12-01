@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.IO
 Imports System.Text
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.event
 Imports osi.root.formation
@@ -43,7 +44,8 @@ Public Class dataprovider(Of T)
 
     Private Sub update(ByVal v As T)
         Me.v = v
-        Me.lu = nowadays.ticks()
+        Thread.MemoryBarrier()
+        atomic.eva(Me.lu, nowadays.ticks())
         Me.on_update.raise()
     End Sub
 
@@ -95,11 +97,11 @@ Public Class dataprovider(Of T)
     End Function
 
     Public Function last_refered_ticks() As Int64 Implements idataprovider.last_refered_ticks
-        Return lr
+        Return atomic.read(lr)
     End Function
 
     Public Function last_updated_ticks() As Int64 Implements idataprovider.last_updated_ticks
-        Return lu
+        Return atomic.read(lu)
     End Function
 
     Public Function [get]() As T
@@ -108,9 +110,12 @@ Public Class dataprovider(Of T)
     End Function
 
     Public Function valid() As Boolean Implements idataprovider.valid
-        lr = nowadays.ticks()
-        Return Not Me.v Is Nothing AndAlso
-               Me.lu > 0
+        atomic.eva(lr, nowadays.ticks())
+        If atomic.read(Me.lu) > 0 Then
+            Thread.MemoryBarrier()
+            Return Not Me.v Is Nothing
+        End If
+        Return False
     End Function
 
     Public Sub expire() Implements idataprovider.expire
