@@ -90,6 +90,14 @@ Public NotInheritable Class bstyle_compile_error_test
         run(str_bytes(src), "dup_fn", "has been defined already with return type Integer")
     End Sub
 
+    <test>
+    Private Sub void_function_returning_value_fails()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "void f() { return 1; }", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "Unexpected return value of", "f")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return bstyle.with_default_functions().compile(content, Nothing)
     End Function

@@ -29,7 +29,7 @@ Partial Public NotInheritable Class bstyle
                 If n.child_count() <> 1 Then
                     raise_error(error_type.user,
                                 "Unexpected return value of ",
-                                scope.current().current_function().return_type(),
+                                scope.current().current_function().name(),
                                 n.child(1).trace_back_str())
                     Return False
                 End If
