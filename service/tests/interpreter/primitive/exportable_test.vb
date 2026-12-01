@@ -5,6 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.interpreter.primitive
 
 Namespace primitive
@@ -32,5 +33,28 @@ Namespace primitive
             Next
             Return True
         End Function
+    End Class
+
+    <test>
+    Public NotInheritable Class exportable_import_test
+        <test>
+        Private Shared Sub import_rejects_empty_whitespace_and_comment_only_strings()
+            Dim e As exportable = New osi.service.interpreter.primitive.instructions.[push]()
+            Dim sim As exportable = New simulator()
+            For Each s As String In {Nothing,
+                                     "",
+                                     "   ",
+                                     vbTab & vbCrLf,
+                                     "## comment",
+                                     "## comment" & vbLf & "   ",
+                                     "## comment" & vbCrLf & "   "}
+                assertion.is_false(e.import(s))
+                assertion.is_false(sim.import(s))
+            Next
+            assertion.is_true(e.import("## comment" & vbLf & "push"))
+        End Sub
+
+        Private Sub New()
+        End Sub
     End Class
 End Namespace

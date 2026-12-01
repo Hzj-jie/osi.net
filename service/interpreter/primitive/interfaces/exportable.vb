@@ -59,7 +59,6 @@ Namespace primitive
             s.kick_between(comment_start, comment_end, recursive:=False)
             Dim v As vector(Of String) = Nothing
             Return strsplit(s, separators, surround_strs, v) AndAlso
-                   assert(Not v.null_or_empty()) AndAlso
                    e.import(v)
         End Function
 
