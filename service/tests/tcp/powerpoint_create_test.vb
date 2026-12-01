@@ -214,6 +214,40 @@ Public NotInheritable Class powerpoint_create_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub send_and_receive_timeout_ms_handle_max_int64_and_negative_count()
+        Dim p As powerpoint = Nothing
+        Dim p_unlimited As powerpoint = Nothing
+        assertion.is_true(powerpoint.creator.[New]().
+                              with_port(rnd_port()).
+                              with_send_rate_sec(1024).
+                              with_receive_rate_sec(1024).
+                              create(p))
+        assertion.is_true(powerpoint.creator.[New]().
+                              with_port(rnd_port()).
+                              with_send_rate_sec(0).
+                              with_receive_rate_sec(0).
+                              create(p_unlimited))
+        Try
+            Dim overhead As UInt32 = CUInt(If(p.ipv4, 40, 60))
+            Dim expected_max As Int64 = rate_to_ms(1024UI, CULng(max_int64) + overhead)
+            assertion.equal(p.send_timeout_ms(max_int64), expected_max)
+            assertion.equal(p.receive_timeout_ms(max_int64), expected_max)
+            assertion.equal(p.send_timeout_ms(-1L), p.send_timeout_ms(0L))
+            assertion.equal(p.receive_timeout_ms(min_int64), p.receive_timeout_ms(0L))
+
+            assertion.equal(p_unlimited.send_timeout_ms(max_int64), npos)
+            assertion.equal(p_unlimited.receive_timeout_ms(max_int64), npos)
+        Finally
+            If Not p Is Nothing Then
+                p.close()
+            End If
+            If Not p_unlimited Is Nothing Then
+                p_unlimited.close()
+            End If
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

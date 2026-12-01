@@ -136,11 +136,11 @@ Partial Public Class powerpoint
     End Function
 
     Public Function send_timeout_ms(ByVal count As Int64) As Int64
-        Return rate_to_ms(send_rate_sec, CULng(If(count < 0, 0, count) + overhead))
+        Return rate_to_ms(send_rate_sec, CULng(If(count < 0, 0, count)) + overhead)
     End Function
 
     Public Function receive_timeout_ms(ByVal count As Int64) As Int64
-        Return rate_to_ms(receive_rate_sec, CULng(If(count < 0, 0, count) + overhead))
+        Return rate_to_ms(receive_rate_sec, CULng(If(count < 0, 0, count)) + overhead)
     End Function
 
     Public Function transceive_timeout() As transceive_timeout

@@ -453,6 +453,7 @@ Public Module _time
         If rate_sec = 0 Then
             Return npos
         End If
-        Return max(CLng(seconds_to_milliseconds(If(count = 0, uint64_1, count)) \ rate_sec), min_value)
+        Return max(CLng(seconds_to_milliseconds(min(If(count = 0, uint64_1, count), CULng(max_int64))) \ rate_sec),
+                   min_value)
     End Function
 End Module
