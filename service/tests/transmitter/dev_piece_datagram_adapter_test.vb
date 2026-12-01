@@ -41,6 +41,30 @@ Public NotInheritable Class dev_piece_datagram_adapter_test
         assertion.is_false(async_sync(sender.send(payload, 1UI, max_uint32, sent)))
     End Sub
 
+    <test>
+    Private Shared Sub dev_piece_block_adapter_send_validates_bounds_for_zero_count()
+        Dim d As New mock_dev_T(Of piece)()
+        Dim sender As New dev_piece_block_adapter(d)
+        Dim receiver As New dev_piece_block_adapter(d.the_other_end())
+        Dim payload() As Byte = {1, 2, 3, 4}
+
+        assertion.is_false(async_sync(sender.send(payload, 5UI, 0UI)))
+        assertion.is_false(async_sync(sender.send(Nothing, 1UI, 0UI)))
+        assertion.is_false(async_sync(sender.send(payload, 3UI, 2UI)))
+        assertion.is_false(async_sync(sender.send(payload, 1UI, max_uint32)))
+        assertion.is_false(async_sync(sender.send(Nothing, 0UI, 1UI)))
+
+        assertion.is_true(async_sync(sender.send(payload, 2UI, 0UI)))
+        assertion.is_true(async_sync(sender.send(payload, 4UI, 0UI)))
+        assertion.is_true(async_sync(sender.send(Nothing, 0UI, 0UI)))
+        assertion.is_true(d.send_pump_empty())
+
+        assertion.is_true(async_sync(sender.send(payload, 1UI, 2UI)))
+        Dim received As New ref(Of Byte())()
+        assertion.is_true(async_sync(receiver.receive(received)))
+        assertion.array_equal(+received, New Byte() {2, 3})
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

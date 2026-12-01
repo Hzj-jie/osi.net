@@ -23,6 +23,9 @@ Public Class dev_piece_block_adapter
         Dim p As piece = Nothing
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
+                                  If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
+                                      Return False
+                                  End If
                                   If count = 0 Then
                                       Return goto_end()
                                   ElseIf piece.create(buff, offset, count, p) Then
