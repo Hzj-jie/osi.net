@@ -231,3 +231,60 @@ Public NotInheritable Class command_rreceiver_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class receivers_test
+    Private NotInheritable Class reentrant_receiver
+        Implements ireceiver(Of String)
+
+        Public ReadOnly received As New vector(Of String)()
+        Private ReadOnly owner As receivers(Of String)
+        Private ReadOnly next_receiver As ireceiver(Of String)
+
+        Public Sub New(ByVal owner As receivers(Of String), ByVal next_receiver As ireceiver(Of String))
+            Me.owner = owner
+            Me.next_receiver = next_receiver
+        End Sub
+
+        Public Function receive(ByVal c As String) As event_comb Implements ireceiver(Of String).receive
+            received.emplace_back(c)
+            assertion.is_true(owner.ignore(Me))
+            If Not next_receiver Is Nothing Then
+                assertion.is_true(owner.notice(next_receiver))
+            End If
+            Return event_comb.succeeded()
+        End Function
+    End Class
+
+    Private NotInheritable Class collecting_receiver
+        Implements ireceiver(Of String)
+
+        Public ReadOnly received As New vector(Of String)()
+
+        Public Function receive(ByVal c As String) As event_comb Implements ireceiver(Of String).receive
+            received.emplace_back(c)
+            Return event_comb.succeeded()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub ignore_and_notice_inside_receive_do_not_deadlock()
+        Dim rs As New receivers(Of String)()
+        Dim second As New collecting_receiver()
+        Dim first As New reentrant_receiver(rs, second)
+        assertion.is_true(rs.notice(first))
+
+        assertion.is_true(async_sync(rs.send("first"), seconds_to_milliseconds(5)))
+        assertion.equal(first.received, vector.of("first"))
+        assertion.is_true(second.received.empty())
+        assertion.is_false(rs.ignore(first))
+
+        assertion.is_true(async_sync(rs.send("second"), seconds_to_milliseconds(5)))
+        assertion.equal(first.received, vector.of("first"))
+        assertion.equal(second.received, vector.of("second"))
+        assertion.is_true(rs.ignore(second))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

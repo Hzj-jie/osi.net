@@ -65,13 +65,19 @@ Public Class receivers(Of T As Class)
     Public Function send(ByVal c As T) As event_comb Implements T_sender(Of T).send
         Dim ecs As vector(Of event_comb) = Nothing
         Return New event_comb(Function() As Boolean
-                                  ecs = New vector(Of event_comb)()
+                                  Dim snapshot As New vector(Of ireceiver(Of T))()
                                   s.foreach(Sub(ByVal r As ireceiver(Of T))
-                                                Dim ec As event_comb = r.receive(c)
-                                                If Not ec Is Nothing Then
-                                                    ecs.emplace_back(ec)
-                                                End If
+                                                snapshot.emplace_back(r)
                                             End Sub)
+                                  ecs = New vector(Of event_comb)()
+                                  Dim i As UInt32 = 0
+                                  While i < snapshot.size()
+                                      Dim ec As event_comb = snapshot(i).receive(c)
+                                      If Not ec Is Nothing Then
+                                          ecs.emplace_back(ec)
+                                      End If
+                                      i += uint32_1
+                                  End While
                                   Return If(Not ecs.empty(),
                                             waitfor(+ecs) AndAlso goto_next(),
                                             goto_end())
