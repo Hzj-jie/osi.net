@@ -63,7 +63,7 @@ Public Module _invocable_post_alloc_raw_bind
         End If
         If invoker.pre_binding() Then
             o = Function(ByVal parameters() As Object) As Object
-                    Return invoker.invoke(Nothing, parameters)
+                    Return invoker.pre_invoke(parameters)
                 End Function
             Return True
         End If

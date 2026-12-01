@@ -221,6 +221,12 @@ Partial Public NotInheritable Class invoker(Of delegate_t)
         Return post_bind(obj, d, suppress.invoker_error)
     End Function
 
+    Public Overrides Function pre_invoke(ByVal ParamArray params() As Object) As Object
+        assert(pre_binding())
+        assert([static]() OrElse Not obj Is Nothing)
+        Return invoke(If([static](), Nothing, obj), params)
+    End Function
+
     Public Overrides Function invoke(ByVal obj As Object, ByVal ParamArray params() As Object) As Object
         ' Allow sending null for instance invoke.
         Return mi.Invoke(obj, params)

@@ -83,6 +83,12 @@ Public NotInheritable Class invoker
         Return False
     End Function
 
+    Public Overrides Function pre_invoke(ByVal ParamArray params() As Object) As Object
+        assert(pre_binding())
+        assert(Not m Is Nothing)
+        Return m(params)
+    End Function
+
     Public Overrides Function invoke(ByVal obj As Object, ParamArray params() As Object) As Object
         Return impl.invoke(obj, params)
     End Function

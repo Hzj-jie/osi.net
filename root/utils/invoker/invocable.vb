@@ -12,6 +12,7 @@ Public MustInherit Class invocable(Of delegate_t)
     Public MustOverride Function post_binding() As Boolean
     Public MustOverride Function pre_bind(ByRef d As delegate_t) As Boolean
     Public MustOverride Function post_bind(ByVal obj As Object, ByRef d As delegate_t) As Boolean
+    Public MustOverride Function pre_invoke(ByVal ParamArray params() As Object) As Object
     Public MustOverride Function invoke(ByVal obj As Object, ByVal ParamArray params() As Object) As Object
     Public MustOverride Function method_info() As MethodInfo
 

@@ -40,6 +40,27 @@ Public NotInheritable Class invoker_test2
         End Function
     End Class
 
+    Private NotInheritable Class stateful_instance
+        Private ReadOnly tag As String
+
+        Public Sub New(ByVal tag As String)
+            Me.tag = tag
+        End Sub
+
+        Public Function echo(ByVal x As Int32) As String
+            Return strcat(tag, ":", x)
+        End Function
+    End Class
+
+    Private NotInheritable Class private_ctor_static
+        Private Sub New()
+        End Sub
+
+        Public Shared Function greet(ByVal x As Int32) As String
+            Return strcat("static:", x)
+        End Function
+    End Class
+
     <test>
     Private Shared Sub with_object_without_type()
         Dim f As invoker(Of Func(Of Boolean)) = Nothing
@@ -175,6 +196,69 @@ Public NotInheritable Class invoker_test2
         assertion.is_true(fs_obj.pre_or_post_alloc_raw_bind(bound_obj))
         assertion.equal(direct_cast(Of String)(bound_obj({})), "s_world")
         assertion.is_false(fs_obj.pre_or_post_alloc_raw_bind(bound_str))
+    End Sub
+
+    <test>
+    Private Shared Sub pre_bound_instance_and_static_invoke_only_invokers()
+        Dim r As Object = Nothing
+        Dim bound_obj As Func(Of Object(), Object) = Nothing
+        Dim bound_str As Func(Of Object(), String) = Nothing
+
+        Dim f_inst As invoker = Nothing
+        assertion.is_true(invoker.of(f_inst).
+                          with_object(New stateful_instance("inst1")).
+                          with_binding_flags(binding_flags.instance_public_method).
+                          with_name("echo").
+                          build(f_inst))
+        assertion.is_true(f_inst.pre_binding())
+        assertion.is_false(f_inst.post_alloc_invoke(r, 7))
+        assertion.is_true(f_inst.pre_or_post_alloc_invoke(r, 7))
+        assertion.equal(direct_cast(Of String)(r), "inst1:7")
+        assertion.is_true(f_inst.pre_or_post_alloc_raw_bind(bound_obj))
+        assertion.equal(direct_cast(Of String)(bound_obj({8})), "inst1:8")
+        assertion.is_true(f_inst.pre_or_post_alloc_raw_bind(bound_str))
+        assertion.equal(bound_str({9}), "inst1:9")
+
+        Dim ft_inst As invoker(Of Func(Of Int32, String)) = Nothing
+        assertion.is_true(invoker.of(ft_inst).
+                          with_object(New stateful_instance("inst2")).
+                          with_binding_flags(binding_flags.instance_public_method).
+                          with_name("echo").
+                          build(ft_inst))
+        assertion.is_true(ft_inst.pre_binding())
+        assertion.is_false(ft_inst.post_alloc_invoke(r, 10))
+        assertion.is_true(ft_inst.pre_or_post_alloc_invoke(r, 10))
+        assertion.equal(direct_cast(Of String)(r), "inst2:10")
+        assertion.is_true(ft_inst.pre_or_post_alloc_raw_bind(bound_obj))
+        assertion.equal(direct_cast(Of String)(bound_obj({11})), "inst2:11")
+        assertion.is_true(ft_inst.pre_or_post_alloc_raw_bind(bound_str))
+        assertion.equal(bound_str({12}), "inst2:12")
+
+        Dim fs_invoke_only As invoker(Of Func(Of Boolean)) = Nothing
+        assertion.is_true(invoker.of(fs_invoke_only).
+                          with_type(Of private_ctor_static)().
+                          with_binding_flags(binding_flags.static_public_method).
+                          with_name("greet").
+                          build(fs_invoke_only))
+        assertion.is_true(fs_invoke_only.static())
+        assertion.is_false(fs_invoke_only.pre_binding())
+        assertion.is_false(fs_invoke_only.post_binding())
+        assertion.is_true(fs_invoke_only.invoke_only())
+        assertion.is_false(fs_invoke_only.post_alloc_invoke(r, 13))
+        assertion.is_true(fs_invoke_only.pre_or_post_alloc_invoke(r, 13))
+        assertion.equal(direct_cast(Of String)(r), "static:13")
+
+        Dim fs_typed As invoker(Of Func(Of Int32, String)) = Nothing
+        assertion.is_true(invoker.of(fs_typed).
+                          with_type(Of private_ctor_static)().
+                          with_binding_flags(binding_flags.static_public_method).
+                          with_name("greet").
+                          build(fs_typed))
+        assertion.is_true(fs_typed.pre_binding())
+        assertion.is_true(fs_typed.pre_or_post_alloc_invoke(r, 14))
+        assertion.equal(direct_cast(Of String)(r), "static:14")
+        assertion.is_true(fs_typed.pre_or_post_alloc_raw_bind(bound_str))
+        assertion.equal(bound_str({15}), "static:15")
     End Sub
 
     Private Sub New()
