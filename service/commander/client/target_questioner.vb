@@ -49,7 +49,7 @@ Public NotInheritable Class target_questioner
             Return False
         End If
         Dim target As String = Nothing
-        If v.value("target", target) Then
+        If v.value("target", target) AndAlso Not target.null_or_empty() Then
             o = ctor(target, q)
             Return True
         End If

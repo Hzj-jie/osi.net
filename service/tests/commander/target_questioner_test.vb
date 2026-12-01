@@ -6,12 +6,17 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
+Imports osi.root.template
 Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
+Imports osi.service.argument
 Imports osi.service.commander
+Imports osi.service.device
+Imports osi.service.selector
 Imports osi.service.transmitter
 Imports commander_constants = osi.service.commander.constants
+Imports constructor = osi.service.device.constructor
 
 <test>
 Public NotInheritable Class target_questioner_test
@@ -73,6 +78,26 @@ Public NotInheritable Class target_questioner_test
                         "svc-target")
         assertion.is_not_null(+resp)
         assertion.is_true((+resp).action_is(commander_constants.response.success))
+    End Sub
+
+    <test>
+    Private Shared Sub create_rejects_empty_or_missing_target()
+        Dim h As New recording_herald()
+        Dim q As questioner(Of _true) = New questioner(h)
+        For Each args As String In {"--target=", "~target", "--target", "", "--other=1"}
+            Dim tq As target_questioner = Nothing
+            assertion.is_false(parameter_resolve(AddressOf constructor.resolve, New var(args), q, tq), args)
+            assertion.is_null(tq, args)
+        Next
+
+        Dim ok As target_questioner = Nothing
+        assertion.is_true(parameter_resolve(AddressOf constructor.resolve, New var("--target=foo"), q, ok))
+        assertion.is_not_null(ok)
+        Dim resp As New ref(Of command)()
+        assertion.is_true(async_sync(ok(command.[New]("ping"), resp)))
+        assertion.equal(h.last_request.parameter(Of commander_constants.parameter, String)(
+                            commander_constants.parameter.name),
+                        "foo")
     End Sub
 
     Private Sub New()
