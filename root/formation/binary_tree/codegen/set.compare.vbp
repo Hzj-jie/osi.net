@@ -33,3 +33,14 @@
         Return Equals(cast(Of [##FILENAME##](Of T))(that, False))
     End Function
 
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overrides Function GetHashCode() As Int32
+        Dim h As UInt64 = size()
+        Dim it As [##FILENAME##](Of T).iterator = begin()
+        While it <> [end]()
+            h = (h + (CULng(fast_to_uint32(Of T).[on](+it)) * 2654435761UL)) And max_uint32
+            it += 1
+        End While
+        Return uint32_int32(CUInt(h))
+    End Function
+

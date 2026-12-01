@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
@@ -173,6 +174,108 @@ Public NotInheritable Class map_test3
         assertion.equal(sm2.size(), 1UI)
         assertion.is_true(sm2.erase(1))
         assertion.equal(sm2.size(), 0UI)
+    End Sub
+
+    <test>
+    Private Shared Sub get_hash_code_matches_equality_and_distinguishes_values()
+        Dim m1 As New map(Of Int32, Int32)()
+        m1(1) = 10
+        m1(2) = 20
+        m1(3) = 30
+        Dim m2 As New map(Of Int32, Int32)()
+        m2(3) = 30
+        m2(2) = 20
+        m2(1) = 10
+        assertion.is_true(m1.Equals(m2))
+        assertion.equal(m1.GetHashCode(), m2.GetHashCode())
+        assertion.equal((New map(Of Int32, Int32)()).GetHashCode(), (New map(Of Int32, Int32)()).GetHashCode())
+
+        Dim us As New unordered_set(Of map(Of Int32, Int32))()
+        assertion.is_true(us.insert(m1).second)
+        assertion.not_equal(us.find(m2), us.end())
+        Dim um_outer As New unordered_map(Of map(Of Int32, Int32), String)()
+        um_outer(m1) = "found"
+        assertion.not_equal(um_outer.find(m2), um_outer.end())
+        assertion.equal(um_outer(m2), "found")
+        Dim hs As New HashSet(Of map(Of Int32, Int32))()
+        assertion.is_true(hs.Add(m1))
+        assertion.is_true(hs.Contains(m2))
+        Dim dict As New Dictionary(Of map(Of Int32, Int32), String)()
+        dict(m1) = "ok"
+        assertion.is_true(dict.ContainsKey(m2))
+        assertion.equal(dict(m2), "ok")
+
+        Dim bm1 As New bmap(Of Int32, Int32)()
+        bm1(1) = 10
+        bm1(2) = 20
+        Dim bm2 As New bmap(Of Int32, Int32)()
+        bm2(2) = 20
+        bm2(1) = 10
+        assertion.is_true(bm1.Equals(bm2))
+        assertion.equal(bm1.GetHashCode(), bm2.GetHashCode())
+
+        Dim om1 As New omap(Of Int32, Int32)()
+        om1(1) = 10
+        om1(2) = 20
+        Dim om2 As New omap(Of Int32, Int32)()
+        om2(2) = 20
+        om2(1) = 10
+        assertion.is_true(om1.Equals(om2))
+        assertion.equal(om1.GetHashCode(), om2.GetHashCode())
+
+        Dim sm1 As New smap(Of Int32, Int32)()
+        sm1(1) = 10
+        sm1(2) = 20
+        Dim sm2 As New smap(Of Int32, Int32)()
+        sm2(2) = 20
+        sm2(1) = 10
+        assertion.is_true(sm1.Equals(sm2))
+        assertion.equal(sm1.GetHashCode(), sm2.GetHashCode())
+
+        Dim um1 As New unordered_map(Of Int32, Int32)()
+        um1(1) = 10
+        um1(2) = 20
+        Dim um2 As New unordered_map(Of Int32, Int32)()
+        um2(2) = 20
+        um2(1) = 10
+        assertion.is_true(um1.Equals(um2))
+        assertion.equal(um1.GetHashCode(), um2.GetHashCode())
+
+        Dim diff_val_a As New map(Of Int32, Int32)()
+        diff_val_a(1) = 2
+        Dim diff_val_b As New map(Of Int32, Int32)()
+        diff_val_b(1) = 3
+        Dim swapped As New map(Of Int32, Int32)()
+        swapped(2) = 1
+        assertion.not_equal(diff_val_a.GetHashCode(), diff_val_b.GetHashCode())
+        assertion.not_equal(diff_val_a.GetHashCode(), swapped.GetHashCode())
+
+        Dim um_a As New unordered_map(Of Int32, Int32)()
+        um_a(1) = 2
+        Dim um_b As New unordered_map(Of Int32, Int32)()
+        um_b(1) = 3
+        Dim um_swapped As New unordered_map(Of Int32, Int32)()
+        um_swapped(2) = 1
+        assertion.not_equal(um_a.GetHashCode(), um_b.GetHashCode())
+        assertion.not_equal(um_a.GetHashCode(), um_swapped.GetHashCode())
+
+        Dim nm1 As New map(Of String, String)()
+        nm1(Nothing) = "v"
+        nm1("k") = Nothing
+        Dim nm2 As New map(Of String, String)()
+        nm2("k") = Nothing
+        nm2(Nothing) = "v"
+        assertion.is_true(nm1.Equals(nm2))
+        assertion.equal(nm1.GetHashCode(), nm2.GetHashCode())
+
+        Dim unm1 As New unordered_map(Of String, String)()
+        unm1(Nothing) = "v"
+        unm1("k") = Nothing
+        Dim unm2 As New unordered_map(Of String, String)()
+        unm2("k") = Nothing
+        unm2(Nothing) = "v"
+        assertion.is_true(unm1.Equals(unm2))
+        assertion.equal(unm1.GetHashCode(), unm2.GetHashCode())
     End Sub
 
     Private Sub New()

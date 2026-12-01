@@ -34,3 +34,16 @@
     Public Overrides Function Equals(ByVal that As Object) As Boolean
         Return Equals(cast(Of ##FILENAME##(Of KEY_T, VALUE_T))(that, False))
     End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overrides Function GetHashCode() As Int32
+        Dim h As UInt64 = size()
+        Dim it As ##FILENAME##(Of KEY_T, VALUE_T).iterator = begin()
+        While it <> [end]()
+            Dim kh As UInt64 = (CULng(fast_to_uint32(Of KEY_T).[on]((+it).first)) * 2654435761UL) And max_uint32
+            Dim vh As UInt64 = CULng(fast_to_uint32(Of VALUE_T).[on]((+it).second))
+            h = (h + ((kh Xor vh) * 2654435761UL)) And max_uint32
+            it += 1
+        End While
+        Return uint32_int32(CUInt(h))
+    End Function

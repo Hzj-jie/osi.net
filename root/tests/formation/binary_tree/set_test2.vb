@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.utt
@@ -89,6 +90,66 @@ Public NotInheritable Class set_test2
         assertion.is_true(bs2.erase(20))
         assertion.is_true(bs2.erase(30))
         assertion.equal(bs2.size(), 0UI)
+    End Sub
+
+    <test>
+    Private Shared Sub get_hash_code_matches_equality_and_hash_lookup()
+        Dim s1 As [set](Of Int32) = [set].of(1, 2, 3)
+        Dim s2 As [set](Of Int32) = [set].of(3, 2, 1)
+        assertion.is_true(s1.Equals(s2))
+        assertion.equal(s1.GetHashCode(), s2.GetHashCode())
+        assertion.equal((New [set](Of Int32)()).GetHashCode(), (New [set](Of Int32)()).GetHashCode())
+
+        Dim outer_set As New unordered_set(Of [set](Of Int32))()
+        assertion.is_true(outer_set.insert(s1).second)
+        assertion.not_equal(outer_set.find(s2), outer_set.end())
+        Dim outer_map As New unordered_map(Of [set](Of Int32), String)()
+        outer_map(s1) = "hit"
+        assertion.not_equal(outer_map.find(s2), outer_map.end())
+        assertion.equal(outer_map(s2), "hit")
+        Dim hs As New HashSet(Of [set](Of Int32))()
+        assertion.is_true(hs.Add(s1))
+        assertion.is_true(hs.Contains(s2))
+        Dim dict As New Dictionary(Of [set](Of Int32), String)()
+        dict(s1) = "ok"
+        assertion.is_true(dict.ContainsKey(s2))
+        assertion.equal(dict(s2), "ok")
+
+        Dim bs1 As New bset(Of Int32)()
+        bs1.emplace(1)
+        bs1.emplace(2)
+        bs1.emplace(3)
+        Dim bs2 As New bset(Of Int32)()
+        bs2.emplace(3)
+        bs2.emplace(2)
+        bs2.emplace(1)
+        assertion.is_true(bs1.Equals(bs2))
+        assertion.equal(bs1.GetHashCode(), bs2.GetHashCode())
+
+        Dim us1 As New unordered_set(Of Int32)()
+        us1.emplace(1)
+        us1.emplace(2)
+        us1.emplace(3)
+        Dim us2 As New unordered_set(Of Int32)()
+        us2.emplace(3)
+        us2.emplace(2)
+        us2.emplace(1)
+        assertion.is_true(us1.Equals(us2))
+        assertion.equal(us1.GetHashCode(), us2.GetHashCode())
+
+        Dim ns1 As [set](Of String) = [set].of(Nothing, "a", "b")
+        Dim ns2 As [set](Of String) = [set].of("b", "a", Nothing)
+        assertion.is_true(ns1.Equals(ns2))
+        assertion.equal(ns1.GetHashCode(), ns2.GetHashCode())
+
+        Dim uns1 As New unordered_set(Of String)()
+        uns1.emplace(Nothing)
+        uns1.emplace("a")
+        Dim uns2 As New unordered_set(Of String)()
+        uns2.emplace("a")
+        uns2.emplace(Nothing)
+        assertion.is_true(uns1.Equals(uns2))
+        assertion.equal(uns1.GetHashCode(), uns2.GetHashCode())
     End Sub
 
     Private Sub New()
