@@ -120,12 +120,12 @@ Public Class segment_tree(Of T As IComparable(Of T), is_acc As _boolean)
         End Function
 
         Friend Sub set_value(ByVal v As T)
-            Me.hv = True
-            If acc Then
+            If acc AndAlso Me.hv Then
                 Me.v = binary_operator.add(Me.v, v)
             Else
                 Me.v = v
             End If
+            Me.hv = True
         End Sub
 
         Friend Sub clear()
@@ -231,25 +231,36 @@ Public Class segment_tree(Of T As IComparable(Of T), is_acc As _boolean)
     End Function
 
     Protected Shared Function accumulate(ByVal n As node, ByVal v As Int64, ByRef o As T) As Boolean
+        Dim has_value As Boolean = False
+        accumulate(n, v, o, has_value)
+        Return has_value
+    End Function
+
+    Private Shared Sub accumulate(ByVal n As node,
+                                  ByVal v As Int64,
+                                  ByRef o As T,
+                                  ByRef has_value As Boolean)
         assert(acc)
         assert(Not n Is Nothing)
         assert(n.cover(v))
-        Dim r As Boolean = False
         If n.value().has_value() Then
-            o = binary_operator.add(o, n.value().value())
-            r = True
+            If has_value Then
+                o = binary_operator.add(o, n.value().value())
+            Else
+                o = n.value().value()
+                has_value = True
+            End If
         End If
         assert(n.has_left_child() = n.has_right_child())
         If n.has_left_child() Then
             If n.left_child().cover(v) Then
-                r = accumulate(n.left_child(), v, o) OrElse r
+                accumulate(n.left_child(), v, o, has_value)
             Else
                 assert(n.right_child().cover(v))
-                r = accumulate(n.right_child(), v, o) OrElse r
+                accumulate(n.right_child(), v, o, has_value)
             End If
         End If
-        Return r
-    End Function
+    End Sub
 
     Protected Shared Sub find(ByVal n As node,
                               ByVal min As Int64,

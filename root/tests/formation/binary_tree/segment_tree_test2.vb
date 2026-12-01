@@ -55,6 +55,68 @@ Public NotInheritable Class segment_tree_bounds_and_move_test
         assertion.equal(v, 5)
     End Sub
 
+    Private NotInheritable Class non_null_sum
+        Implements IComparable(Of non_null_sum)
+
+        Public ReadOnly v As Int64
+
+        Shared Sub New()
+            binary_operator.register_add(Function(ByVal x As non_null_sum,
+                                                  ByVal y As non_null_sum) As non_null_sum
+                                             assertion.is_not_null(x)
+                                             assertion.is_not_null(y)
+                                             Return New non_null_sum(x.v + y.v)
+                                         End Function)
+        End Sub
+
+        Public Sub New(ByVal v As Int64)
+            Me.v = v
+        End Sub
+
+        Public Function CompareTo(ByVal other As non_null_sum) As Int32 Implements IComparable(Of non_null_sum).CompareTo
+            Dim c As Int32 = object_compare(Me, other)
+            If c <> object_compare_undetermined Then
+                Return c
+            End If
+            Return v.CompareTo(other.v)
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub accumulate_reference_type_never_passes_nothing_to_add()
+        Dim sentinel As New non_null_sum(99)
+        Dim acc As New accumulate_segment_tree(Of non_null_sum)(0, 20)
+        assertion.is_true(acc.emplace(0, 10, New non_null_sum(5)))
+
+        Dim out As non_null_sum = sentinel
+        assertion.is_true(acc.accumulate(2, out))
+        assertion.equal(out.v, 5L)
+
+        assertion.is_false(acc.accumulate(18, out))
+        assertion.equal(out.v, 5L)
+
+        out = sentinel
+        assertion.is_false(acc.accumulate(18, out))
+        assertion.reference_equal(out, sentinel)
+
+        assertion.is_true(acc.emplace(0, 10, New non_null_sum(3)))
+        assertion.is_true(acc.emplace(5, 15, New non_null_sum(7)))
+        assertion.is_true(acc.accumulate(7, out))
+        assertion.equal(out.v, 15L)
+
+        assertion.is_true(acc.emplace(0, 20, New non_null_sum(10)))
+        assertion.is_true(acc.accumulate(7, out))
+        assertion.equal(out.v, 25L)
+        assertion.is_true(acc.accumulate(2, out))
+        assertion.equal(out.v, 18L)
+        assertion.is_true(acc.accumulate(18, out))
+        assertion.equal(out.v, 10L)
+
+        out = sentinel
+        assertion.is_false(acc.accumulate(25, out))
+        assertion.reference_equal(out, sentinel)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
