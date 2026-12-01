@@ -73,6 +73,7 @@ Public Module _tagparser
                             close_tag = True
                             line = strright(line, strlen(line) - constants.tag_close_mark_len)
                         End If
+                        line = line.Trim()
                         If strstartwith(line, constants.tag_close_mark_str) OrElse
                            strendwith(line, constants.tag_close_mark_str) Then
                             'line = <// abc> or <abc //>
