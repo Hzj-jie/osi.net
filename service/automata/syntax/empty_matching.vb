@@ -22,8 +22,8 @@ Partial Public NotInheritable Class syntaxer
             Return result.failure(p)
         End Function
 
-        Public Overrides Function CompareTo(ByVal other As matching) As Int32
-            Return CompareTo(cast(Of empty_matching)().from(other, False))
+        Protected Overrides Function compare_same_type(ByVal other As matching) As Int32
+            Return CompareTo(cast(Of empty_matching)().from(other))
         End Function
 
         Public Overloads Function CompareTo(ByVal other As empty_matching) As Int32 _

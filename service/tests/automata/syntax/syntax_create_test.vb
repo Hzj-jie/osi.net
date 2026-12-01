@@ -97,8 +97,15 @@ Namespace syntaxer
                        assertion.equal(array_size(+o), array_size(cases(i).matches)) AndAlso
                        Not isemptyarray(+o) Then
                         For j As Int32 = 0 To array_size_i(+o) - 1
-                            ' fake_matching_delegate.CompareTo should be selected
-                            assertion.equal(cases(i).matches(j), (+o)(j))
+                            If TypeOf cases(i).matches(j) Is fake_matching_delegate Then
+                                If assertion.is_true(TypeOf (+o)(j) Is matching_delegate) Then
+                                    assertion.equal(DirectCast(cases(i).matches(j), fake_matching_delegate).
+                                                        CompareTo(DirectCast((+o)(j), matching_delegate)),
+                                                    0)
+                                End If
+                            Else
+                                assertion.equal(cases(i).matches(j), (+o)(j))
+                            End If
                         Next
                     End If
                 Else

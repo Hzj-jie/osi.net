@@ -37,18 +37,13 @@ Partial Public NotInheritable Class syntaxer
             Return If(this Is Nothing, Nothing, this.m)
         End Operator
 
-        Public Overrides Function CompareTo(ByVal other As matching) As Int32
-            Return CompareTo(cast(Of matching_wrapper)().from(other, False))
+        Protected Overrides Function compare_same_type(ByVal other As matching) As Int32
+            Return compare(Me.m, cast(Of matching_wrapper)().from(other).m)
         End Function
 
         Public Overloads Function CompareTo(ByVal other As matching_wrapper) As Int32 _
                                            Implements IComparable(Of matching_wrapper).CompareTo
-            Dim c As Int32 = object_compare(Me, other)
-            If c <> object_compare_undetermined Then
-                Return c
-            End If
-            assert(Not other Is Nothing)
-            Return compare(Me.m, other.m)
+            Return MyBase.CompareTo(other)
         End Function
 
         Public Overrides Function ToString() As String

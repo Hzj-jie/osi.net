@@ -45,8 +45,8 @@ Namespace syntaxer
             Return result.failure(p)
         End Function
 
-        Public Overrides Function CompareTo(ByVal other As matching) As Int32
-            Return CompareTo(cast(Of matching_delegate).from(other, False))
+        Protected Overrides Function compare_same_type(ByVal other As matching) As Int32
+            Return compare(Me.type, cast(Of fake_matching_delegate).from(other).type)
         End Function
 
         Public Overloads Function CompareTo(ByVal other As matching_delegate) As Int32 _

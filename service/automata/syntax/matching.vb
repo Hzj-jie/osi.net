@@ -211,8 +211,21 @@ Partial Public NotInheritable Class syntaxer
             Return CompareTo(cast(Of matching)(obj, False))
         End Function
 
-        Public MustOverride Function CompareTo(ByVal other As matching) As Int32 _
-                                              Implements IComparable(Of matching).CompareTo
+        Public Function CompareTo(ByVal other As matching) As Int32 _
+                                 Implements IComparable(Of matching).CompareTo
+            Dim cmp As Int32 = object_compare(Me, other)
+            If cmp <> object_compare_undetermined Then
+                Return cmp
+            End If
+            assert(Not other Is Nothing)
+            cmp = String.Compare(Me.GetType().FullName(), other.GetType().FullName(), StringComparison.Ordinal)
+            If cmp <> 0 Then
+                Return cmp
+            End If
+            Return compare_same_type(other)
+        End Function
+
+        Protected MustOverride Function compare_same_type(ByVal other As matching) As Int32
     End Class
 
     Public NotInheritable Class matching_creator
