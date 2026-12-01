@@ -303,7 +303,9 @@ Public Module _client_rr
         If h Is Nothing Then
             Return False
         End If
-        Return (Not h.gzip() AndAlso try_get_encoding(h(HttpResponseHeader.ContentEncoding), o)) OrElse
+        Return (Not h.gzip() AndAlso
+                Not h.deflate() AndAlso
+                try_get_encoding(h(HttpResponseHeader.ContentEncoding), o)) OrElse
                parse_encoding(h(HttpResponseHeader.ContentType), o)
     End Function
 
@@ -337,8 +339,22 @@ Public Module _client_rr
                try_get_encoding(match.Groups()(1).Value(), o)
     End Function
 
+    Private Function decompression_stream(ByVal i As MemoryStream,
+                                          ByVal gziped As Boolean,
+                                          ByVal deflated As Boolean) As Stream
+        assert(Not (gziped AndAlso deflated))
+        If gziped Then
+            Return New GZipStream(i, CompressionMode.Decompress, True)
+        End If
+        If deflated Then
+            Return New DeflateStream(i, CompressionMode.Decompress, True)
+        End If
+        Return Nothing
+    End Function
+
     Private Function parse_response_encoding_from_body(ByVal i As MemoryStream,
                                                        ByVal gziped As Boolean,
+                                                       ByVal deflated As Boolean,
                                                        ByRef o As Encoding) As Boolean
         Const readsize As Int32 = 512
         If i Is Nothing OrElse Not i.CanRead() OrElse Not i.CanSeek() Then
@@ -348,10 +364,11 @@ Public Module _client_rr
         Dim buff(readsize - 1) As Byte
         assert(i.Seek(0, SeekOrigin.Begin) = 0)
         Try
-            If gziped Then
-                Using gs As New GZipStream(i, CompressionMode.Decompress, True)
+            Dim ds As Stream = decompression_stream(i, gziped, deflated)
+            If Not ds Is Nothing Then
+                Using ds
                     While readcount < readsize
-                        Dim n As Int32 = gs.Read(buff, readcount, readsize - readcount)
+                        Dim n As Int32 = ds.Read(buff, readcount, readsize - readcount)
                         If n <= 0 Then
                             Exit While
                         End If
@@ -375,13 +392,23 @@ Public Module _client_rr
     Public Function parse_response_encoding(ByVal h As WebHeaderCollection,
                                             ByVal i As MemoryStream,
                                             ByRef o As Encoding,
-                                            ByRef gziped As Boolean) As Boolean
+                                            ByRef gziped As Boolean,
+                                            ByRef deflated As Boolean) As Boolean
         If h Is Nothing Then
             Return False
         End If
         gziped = h.gzip()
+        deflated = h.deflate()
         Return parse_response_encoding_from_headers(h, o) OrElse
-               parse_response_encoding_from_body(i, gziped, o)
+               parse_response_encoding_from_body(i, gziped, deflated, o)
+    End Function
+
+    Public Function parse_response_encoding(ByVal h As WebHeaderCollection,
+                                            ByVal i As MemoryStream,
+                                            ByRef o As Encoding,
+                                            ByRef gziped As Boolean) As Boolean
+        Dim deflated As Boolean = False
+        Return parse_response_encoding(h, i, o, gziped, deflated)
     End Function
 
     Public Function parse_response_body(ByVal h As WebHeaderCollection,
@@ -392,16 +419,17 @@ Public Module _client_rr
         End If
         Dim e As Encoding = Nothing
         Dim gzip As Boolean = False
-        If Not parse_response_encoding(h, i, e, gzip) Then
+        Dim deflate As Boolean = False
+        If Not parse_response_encoding(h, i, e, gzip, deflate) Then
             e = default_encoding
         End If
         If i.CanSeek() Then
             assert(i.Seek(0, SeekOrigin.Begin) = 0)
         End If
 
-        If gzip Then
+        If gzip OrElse deflate Then
             Try
-                Using s As New GZipStream(i, CompressionMode.Decompress, True)
+                Using s As Stream = decompression_stream(i, gzip, deflate)
                     Using ms As New MemoryStream()
                         s.CopyTo(ms)
                         o = e.GetString(ms.ToArray())

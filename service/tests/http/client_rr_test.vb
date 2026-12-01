@@ -330,6 +330,63 @@ Public NotInheritable Class client_rr_behavior_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub parse_response_body_handles_malformed_and_valid_deflate()
+        Dim h_gz As New WebHeaderCollection()
+        h_gz.Add(HttpResponseHeader.ContentEncoding, "gzip")
+        assertion.is_true(h_gz.gzip())
+        assertion.is_false(h_gz.deflate())
+
+        Dim h As New WebHeaderCollection()
+        h.Add(HttpResponseHeader.ContentEncoding, "deflate")
+        h.Add(HttpResponseHeader.ContentType, "text/plain; charset=utf-8")
+        assertion.is_false(h.gzip())
+        assertion.is_true(h.deflate())
+
+        Using malformed As New MemoryStream(New Byte() {&HFF, &HFF, &HFF, &HFF, &HFF})
+            Dim decoded As String = Nothing
+            assertion.is_false(parse_response_body(h, malformed, decoded))
+            assertion.is_null(decoded)
+        End Using
+
+        Const expected As String = "hello deflate world"
+        Using compressed As New MemoryStream()
+            Using ds As New DeflateStream(compressed, CompressionMode.Compress, True)
+                Dim raw() As Byte = Encoding.UTF8.GetBytes(expected)
+                ds.Write(raw, 0, raw.Length())
+            End Using
+            compressed.Position() = 0
+            Dim decoded As String = Nothing
+            assertion.is_true(parse_response_body(h, compressed, decoded))
+            assertion.equal(decoded, expected)
+        End Using
+
+        Dim h_meta As New WebHeaderCollection()
+        h_meta.Add(HttpResponseHeader.ContentEncoding, "deflate")
+        Dim expected_meta As String = "<meta charset=""utf-8"">caf" & ChrW(&HE9) & " deflate"
+        Using compressed_meta As New MemoryStream()
+            Using ds As New DeflateStream(compressed_meta, CompressionMode.Compress, True)
+                Dim raw() As Byte = Encoding.UTF8.GetBytes(expected_meta)
+                ds.Write(raw, 0, raw.Length())
+            End Using
+            compressed_meta.Position() = 0
+            Dim enc As Encoding = Nothing
+            Dim is_gzip As Boolean = False
+            Dim is_deflate As Boolean = False
+            If assertion.is_true(parse_response_encoding(h_meta, compressed_meta, enc, is_gzip, is_deflate)) AndAlso
+               assertion.is_not_null(enc) Then
+                assertion.is_true(strsame(enc.WebName(), "utf-8", False))
+            End If
+            assertion.is_false(is_gzip)
+            assertion.is_true(is_deflate)
+
+            compressed_meta.Position() = 0
+            Dim decoded As String = Nothing
+            assertion.is_true(parse_response_body(h_meta, compressed_meta, decoded))
+            assertion.equal(decoded, expected_meta)
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

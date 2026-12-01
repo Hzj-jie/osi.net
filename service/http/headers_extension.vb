@@ -41,9 +41,6 @@ Public Module _headers_extension
         End If
         Return strsame(i(HttpResponseHeader.ContentEncoding),
                        constants.headers.values.content_encoding.gzip,
-                       False) OrElse
-               strsame(i(HttpResponseHeader.ContentEncoding),
-                       constants.headers.values.content_encoding.deflate,
                        False)
     End Function
 
@@ -59,6 +56,29 @@ Public Module _headers_extension
             Return False
         End If
         Return gzip(i.cast_headers())
+    End Function
+
+    <Extension()> Public Function deflate(ByVal i As WebHeaderCollection) As Boolean
+        If i Is Nothing Then
+            Return False
+        End If
+        Return strsame(i(HttpResponseHeader.ContentEncoding),
+                       constants.headers.values.content_encoding.deflate,
+                       False)
+    End Function
+
+    <Extension()> Public Function deflate(ByVal i As HttpListenerContext) As Boolean
+        If i Is Nothing Then
+            Return False
+        End If
+        Return deflate(i.Request())
+    End Function
+
+    <Extension()> Public Function deflate(ByVal i As HttpListenerRequest) As Boolean
+        If i Is Nothing Then
+            Return False
+        End If
+        Return deflate(i.cast_headers())
     End Function
 
     <Extension()> Public Function keep_alive(ByVal i As WebHeaderCollection) As Boolean
