@@ -93,11 +93,19 @@ Public Class qless2_stream(Of T, MAX_COUNT As _int64)
     End Function
 
     Public Function push(ByVal d() As T) As Boolean
-        If isemptyarray(d) OrElse
-           Interlocked.Read(len) + array_size(d) >= max_size Then
+        If isemptyarray(d) Then
             Return False
         End If
-        Interlocked.Add(len, array_size(d))
+        Dim n As Int64 = array_size(d)
+        Do
+            Dim cur As Int64 = Interlocked.Read(len)
+            If cur >= max_size - n Then
+                Return False
+            End If
+            If Interlocked.CompareExchange(len, cur + n, cur) = cur Then
+                Exit Do
+            End If
+        Loop
         q.push(ref.of(d))
         Return True
     End Function
