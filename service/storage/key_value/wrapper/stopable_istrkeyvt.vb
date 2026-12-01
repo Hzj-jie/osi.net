@@ -43,8 +43,11 @@ Public Class stopable_istrkeyvt
                                           Return False
                                       Else
                                           ec = d()
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
+                                          If Not waitfor(ec) Then
+                                              assert(Me.working.decrement() >= 0)
+                                              Return False
+                                          End If
+                                          Return goto_next()
                                       End If
                                   End If
                               End Function,
@@ -130,8 +133,11 @@ Public Class stopable_istrkeyvt
                               End Function,
                               Function() As Boolean
                                   ec = impl.stop()
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
+                                  If Not waitfor(ec) Then
+                                      stopping.release()
+                                      Return False
+                                  End If
+                                  Return goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then

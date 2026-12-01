@@ -573,6 +573,108 @@ Public NotInheritable Class istrkeyvt_extension_test
         assertion.is_true(async_sync(kv.stop()))
     End Sub
 
+    Private NotInheritable Class null_returning_istrkeyvt
+        Implements istrkeyvt
+
+        Private ReadOnly inner As istrkeyvt = adapt(New memory())
+        Public return_null_on_heartbeat As Boolean
+        Public return_null_on_seek As Boolean
+        Public return_null_on_stop As Boolean
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return inner.append(key, value, ts, result)
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return inner.capacity(result)
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return inner.delete(key, result)
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return inner.empty(result)
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return inner.full(result)
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            If return_null_on_heartbeat Then
+                Return Nothing
+            End If
+            Return inner.heartbeat()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return inner.keycount(result)
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return inner.list(result)
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return inner.modify(key, value, ts, result)
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Return inner.read(key, result, ts)
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return inner.retire()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            If return_null_on_seek Then
+                Return Nothing
+            End If
+            Return inner.seek(key, result)
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return inner.sizeof(key, result)
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            If return_null_on_stop Then
+                Return Nothing
+            End If
+            Return inner.stop()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return inner.unique_write(key, value, ts, result)
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return inner.valuesize(result)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub stopable_istrkeyvt_does_not_leak_working_or_stopping_on_null_event_comb()
+        Dim mock1 As New null_returning_istrkeyvt()
+        mock1.return_null_on_heartbeat = True
+        Dim w1 As New stopable_istrkeyvt(mock1)
+        assertion.is_false(async_sync(w1.heartbeat()))
+        assertion.is_true(async_sync(w1.stop(), seconds_to_milliseconds(5)))
+        assertion.is_true(w1.stopped())
+
+        Dim mock2 As New null_returning_istrkeyvt()
+        mock2.return_null_on_stop = True
+        Dim w2 As New stopable_istrkeyvt(mock2)
+        assertion.is_false(async_sync(w2.stop()))
+        assertion.is_false(w2.stopped())
+        assertion.is_true(async_sync(w2.heartbeat()))
+        mock2.return_null_on_stop = False
+        assertion.is_true(async_sync(w2.stop(), seconds_to_milliseconds(5)))
+        assertion.is_true(w2.stopped())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
