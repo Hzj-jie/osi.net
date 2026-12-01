@@ -46,12 +46,10 @@ Public NotInheritable Class strsplitter
                                        ByVal i As UInt32,
                                        ByVal a() As String,
                                        ByRef l As UInt32,
-                                       ByRef hit As String,
                                        ByVal case_sensitive As Boolean) As Boolean
         For j As Int32 = 0 To array_size_i(a) - 1
             l = strlen(a(j))
             If l > 0 AndAlso strsame(s, i, a(j), uint32_0, l, case_sensitive) Then
-                hit = a(j)
                 Return True
             End If
         Next
@@ -63,12 +61,10 @@ Public NotInheritable Class strsplitter
                                        ByVal a() As pair(Of String, String),
                                        ByRef index As Int32,
                                        ByRef l As UInt32,
-                                       ByRef hit As String,
                                        ByVal case_sensitive As Boolean) As Boolean
         For j As Int32 = 0 To array_size_i(a) - 1
             l = strlen(a(j).first)
             If l > 0 AndAlso strsame(s, i, a(j).first, 0, l, case_sensitive) Then
-                hit = a(j).first
                 index = j
                 Return True
             End If
@@ -273,34 +269,34 @@ Public NotInheritable Class strsplitter
         Dim i As UInt32 = 0
         While i < strlen(s)
             Dim len As UInt32 = 0
-            Dim hit As String = Nothing
             If surrounded >= 0 Then
+                Dim close_len As UInt32 = strlen(surround_strs(surrounded).second)
                 If strsame(s,
                            i,
                            surround_strs(surrounded).second,
                            uint32_0,
-                           strlen(surround_strs(surrounded).second),
+                           close_len,
                            case_sensitive) Then
-                    i += strlen(surround_strs(surrounded).second)
                     If Not ignore_surround_strs Then
-                        l.Append(surround_strs(surrounded).second)
+                        l.Append(s, CInt(i), CInt(close_len))
                     End If
+                    i += close_len
                     surrounded = npos
                 Else
                     l.Append(s(CInt(i)))
                     i += uint32_1
                 End If
-            ElseIf is_inarray(s, i, separators, len, hit, case_sensitive) Then
+            ElseIf is_inarray(s, i, separators, len, case_sensitive) Then
                 If Not ignore_empty_entity OrElse strlen(l) > 0 Then
                     result.emplace_back(Convert.ToString(l))
                     l.Clear()
                 End If
                 i += len
-            ElseIf is_inarray(s, i, surround_strs, surrounded, len, hit, case_sensitive) Then
-                i += len
+            ElseIf is_inarray(s, i, surround_strs, surrounded, len, case_sensitive) Then
                 If Not ignore_surround_strs Then
-                    l.Append(hit)
+                    l.Append(s, CInt(i), CInt(len))
                 End If
+                i += len
             Else
                 l.Append(s(CInt(i)))
                 i += uint32_1

@@ -102,6 +102,30 @@ Public NotInheritable Class strsplit_test
                                                  False,
                                                  True,
                                                  {"a", "bc", "de"}))
+        predefined_cases.emplace_back(New case_t("<B>x y</B> z",
+                                                 {" "},
+                                                 {pair.emplace_of("<b>", "</b>")},
+                                                 True,
+                                                 False,
+                                                 False,
+                                                 True,
+                                                 {"<B>x y</B>", "z"}))
+        predefined_cases.emplace_back(New case_t("a <Tag>b c</tAg> d",
+                                                 {" "},
+                                                 {pair.emplace_of("<tag>", "</tag>")},
+                                                 True,
+                                                 False,
+                                                 False,
+                                                 True,
+                                                 {"a", "<Tag>b c</tAg>", "d"}))
+        predefined_cases.emplace_back(New case_t("<B>x y",
+                                                 {" "},
+                                                 {pair.emplace_of("<b>", "</b>")},
+                                                 True,
+                                                 False,
+                                                 False,
+                                                 True,
+                                                 {"<B>x y"}))
     End Sub
 
     Private Shared Function run_case(ByVal c As case_t) As Boolean
