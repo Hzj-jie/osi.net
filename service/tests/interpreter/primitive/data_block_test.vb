@@ -80,6 +80,32 @@ Namespace primitive
             Next
         End Sub
 
+        <test>
+        Private Shared Sub boolean_import_validates_literal_and_preserves_state_on_failure()
+            Dim valid_cases() As pair(Of String, Boolean) = {
+                pair.emplace_of("bTrue", True),
+                pair.emplace_of("bFalse", False),
+                pair.emplace_of("b1", True),
+                pair.emplace_of("b0", False)
+            }
+            For Each c As pair(Of String, Boolean) In valid_cases
+                Dim d As New data_block()
+                Dim p As UInt32 = uint32_0
+                assertion.is_true(d.import(vector.of(c.first), p), c.first)
+                assertion.equal(p, uint32_1, c.first)
+                assertion.array_equal(d.as_bytes(), bool_bytes(c.second), c.first)
+            Next
+
+            Dim original() As Byte = bool_bytes(True)
+            Dim existing As New data_block(original)
+            For Each bad As String In {"b", "bgarbage", "b10"}
+                Dim p As UInt32 = uint32_0
+                assertion.is_false(existing.import(vector.of(bad), p), bad)
+                assertion.equal(p, uint32_0, bad)
+                assertion.array_equal(existing.as_bytes(), original, bad)
+            Next
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

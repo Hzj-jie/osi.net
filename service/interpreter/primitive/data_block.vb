@@ -267,7 +267,11 @@ Namespace primitive
                     End If
                     buff = b
                 Case prefix.boolean
-                    buff = bool_bytes(raw.true())
+                    Dim b As Boolean = False
+                    If Not str_bool(raw, b) Then
+                        Return False
+                    End If
+                    buff = bool_bytes(b)
                 Case prefix.double
                     Dim d As Double = 0
                     If Not Double.TryParse(raw, d) Then
