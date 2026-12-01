@@ -7,6 +7,8 @@ Imports System.Net
 Imports System.Net.Sockets
 Imports System.Text
 Imports osi.root.connector
+Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.http
@@ -53,6 +55,72 @@ Public NotInheritable Class headers_extension_test
 
             listener.Stop()
         End Using
+    End Sub
+
+    <test>
+    Private Shared Sub range_series_parses_valid_and_rejects_negative_zero_suffix_and_inverted_bounds()
+        Dim r As pair(Of String, vector(Of pair(Of Int64, Int64))) = Nothing
+
+        r = "bytes=0-0".range_series()
+        If assertion.is_not_null(r) Then
+            assertion.equal(r.first, "bytes")
+            If assertion.equal(r.second.size(), uint32_1) Then
+                assertion.equal(r.second(0), pair.of(0L, 0L))
+            End If
+        End If
+
+        r = "bytes=0-10, 20-30".range_series()
+        If assertion.is_not_null(r) Then
+            assertion.equal(r.first, "bytes")
+            If assertion.equal(r.second.size(), CUInt(2)) Then
+                assertion.equal(r.second(0), pair.of(0L, 10L))
+                assertion.equal(r.second(1), pair.of(20L, 30L))
+            End If
+        End If
+
+        r = "bytes=5-".range_series()
+        If assertion.is_not_null(r) Then
+            assertion.equal(r.first, "bytes")
+            If assertion.equal(r.second.size(), uint32_1) Then
+                assertion.equal(r.second(0), pair.of(5L, constants.headers.values.range.not_presented))
+            End If
+        End If
+
+        r = "bytes=-5".range_series()
+        If assertion.is_not_null(r) Then
+            assertion.equal(r.first, "bytes")
+            If assertion.equal(r.second.size(), uint32_1) Then
+                assertion.equal(r.second(0), pair.of(constants.headers.values.range.not_presented, 5L))
+            End If
+        End If
+
+        Dim h As New WebHeaderCollection()
+        h(HttpRequestHeader.Range) = "bytes=1-2"
+        r = h.range_series()
+        If assertion.is_not_null(r) Then
+            assertion.equal(r.first, "bytes")
+            If assertion.equal(r.second.size(), uint32_1) Then
+                assertion.equal(r.second(0), pair.of(1L, 2L))
+            End If
+        End If
+
+        Dim invalid() As String = {
+            "bytes=-",
+            "bytes=-0",
+            "bytes=0--0",
+            "bytes=0--1",
+            "bytes=--5",
+            "bytes=-1-5",
+            "bytes=10-5",
+            "bytes=0--2147483648",
+            "bytes=--2147483648",
+            "bytes=+0-5",
+            "bytes=0-+5",
+            "bytes=0-10,10-5"
+        }
+        For Each s As String In invalid
+            assertion.is_null(s.range_series(), s)
+        Next
     End Sub
 
     Private Sub New()

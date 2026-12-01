@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Globalization
 Imports System.Net
 Imports System.Runtime.CompilerServices
 Imports osi.root.connector
@@ -185,21 +186,24 @@ Public Module _headers_extension
             Dim s As String = Nothing
             Dim fi As Int64 = 0
             Dim si As Int64 = 0
-            If Not strsep(vs(j), f, s, constants.headers.patterns.range.range_value_separator) Then
+            If Not strsep(vs(j).Trim(), f, s, constants.headers.patterns.range.range_value_separator) Then
                 Return Nothing
             End If
             If f.null_or_empty() Then
                 fi = constants.headers.values.range.not_presented
-            ElseIf Not Int64.TryParse(f, fi) Then
+            ElseIf Not Int64.TryParse(f, NumberStyles.None, CultureInfo.InvariantCulture, fi) Then
                 Return Nothing
             End If
             If s.null_or_empty() Then
                 si = constants.headers.values.range.not_presented
-            ElseIf Not Int64.TryParse(s, si) Then
+            ElseIf Not Int64.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, si) Then
                 Return Nothing
             End If
-            If fi = constants.headers.values.range.not_presented AndAlso
-               si = constants.headers.values.range.not_presented Then
+            If fi = constants.headers.values.range.not_presented Then
+                If si <= 0 Then
+                    Return Nothing
+                End If
+            ElseIf si <> constants.headers.values.range.not_presented AndAlso fi > si Then
                 Return Nothing
             End If
             rs.push_back(pair.of(fi, si))

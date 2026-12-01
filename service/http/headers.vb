@@ -103,6 +103,7 @@ Public Module _headers
                 Return False
             End If
             If s.second(j).first = constants.headers.values.range.not_presented Then
+                assert(s.second(j).second > 0)
                 o.AddRange(s.first, -CInt(s.second(j).second))
             ElseIf s.second(j).second = constants.headers.values.range.not_presented Then
                 o.AddRange(s.first, CInt(s.second(j).first))
@@ -130,7 +131,6 @@ Public Module _headers
             o.IfModifiedSince() = i.if_modified_since()
             o.KeepAlive() = i.KeepAlive()
             o.Referer() = i.referer()
-            o.UserAgent() = i.UserAgent()
 
             Return copy_range(i, o)
         Else
