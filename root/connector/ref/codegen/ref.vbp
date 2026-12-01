@@ -186,12 +186,12 @@ finish:
     End Operator
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Shared Operator <>(ByVal this As T, ByVal that As ##TYPE##(Of T)) As Boolean
+    Public Shared Operator <>(ByVal this As ##INNER_TYPE##, ByVal that As ##TYPE##(Of T)) As Boolean
         Return Not this = that
     End Operator
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Shared Operator =(ByVal this As T, ByVal that As ##TYPE##(Of T)) As Boolean
+    Public Shared Operator =(ByVal this As ##INNER_TYPE##, ByVal that As ##TYPE##(Of T)) As Boolean
         Return that = this
     End Operator
 

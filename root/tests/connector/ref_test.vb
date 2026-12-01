@@ -338,6 +338,23 @@ Public NotInheritable Class ref_test
             assertion.more(arr_empty.CompareTo(DirectCast(Nothing, array_ref(Of Int32))), 0)
             assertion.not_equal(arr_empty.CompareTo(unrelated_str), 0)
 
+            Dim raw_arr() As Int32 = {1, 2, 3}
+            Dim same_arr() As Int32 = {1, 2, 3}
+            Dim diff_arr() As Int32 = {1, 2, 4}
+            Dim arr_ref As New array_ref(Of Int32)(raw_arr)
+            assertion.is_true(arr_ref = same_arr)
+            assertion.is_false(arr_ref <> same_arr)
+            assertion.is_true(same_arr = arr_ref)
+            assertion.is_false(same_arr <> arr_ref)
+            assertion.is_false(arr_ref = diff_arr)
+            assertion.is_true(arr_ref <> diff_arr)
+            assertion.is_false(diff_arr = arr_ref)
+            assertion.is_true(diff_arr <> arr_ref)
+            assertion.is_false(raw_arr = DirectCast(Nothing, array_ref(Of Int32)))
+            assertion.is_true(raw_arr <> DirectCast(Nothing, array_ref(Of Int32)))
+            assertion.is_true(DirectCast(Nothing, Int32()) = DirectCast(Nothing, array_ref(Of Int32)))
+            assertion.is_false(DirectCast(Nothing, Int32()) <> DirectCast(Nothing, array_ref(Of Int32)))
+
             Dim weak_empty As New weak_ref(Of test_class)()
             assertion.is_false(weak_empty = DirectCast(Nothing, weak_ref(Of test_class)))
             assertion.is_false(weak_empty = unrelated_int)
