@@ -3,8 +3,11 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Threading
 Imports osi.root
 Imports osi.root.connector
+Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
@@ -22,6 +25,50 @@ Public NotInheritable Class event_comb_lock_release_test
                                                   ran = True
                                               End Sub)))
         assertion.is_true(ran)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub wait_pending_orders_strictly_before_subsequent_waiters()
+        Dim l As New ref(Of event_comb_lock)()
+        For iter As Int32 = 0 To 199
+            Using entered As New ManualResetEventSlim(False)
+                Dim release_hold As New signal_event()
+                Dim order As New vector(Of Int32)()
+                Dim ec_hold As event_comb = l.locked(Function() As event_comb
+                                                         entered.Set()
+                                                         Return New event_comb(Function() As Boolean
+                                                                                   Return waitfor(release_hold) AndAlso
+                                                                                          goto_end()
+                                                                               End Function)
+                                                     End Function)
+                Dim ec1 As event_comb = l.locked(Sub()
+                                                     order.emplace_back(1)
+                                                 End Sub)
+                Dim ec2 As event_comb = l.locked(Sub()
+                                                     order.emplace_back(2)
+                                                 End Sub)
+                assert_begin(ec_hold)
+                assertion.is_true(entered.Wait(5000))
+                assert_begin(ec1)
+                assertion.is_true(sleep_wait_until(Function() ec1.pending(), 1, seconds_to_milliseconds(5)))
+                assert_begin(ec2)
+                assertion.is_true(sleep_wait_until(Function() ec2.pending(), 1, seconds_to_milliseconds(5)))
+                release_hold.mark()
+                If assertion.is_true(sleep_wait_until(Function() ec_hold.end() AndAlso
+                                                                 ec1.end() AndAlso
+                                                                 ec2.end(),
+                                                      1,
+                                                      seconds_to_milliseconds(5))) Then
+                    assertion.is_true(ec_hold.end_result())
+                    assertion.is_true(ec1.end_result())
+                    assertion.is_true(ec2.end_result())
+                End If
+                If assertion.equal(order.size(), uint32_2) Then
+                    assertion.equal(order(0), 1)
+                    assertion.equal(order(1), 2)
+                End If
+            End Using
+        Next
     End Sub
 
     Private Sub New()

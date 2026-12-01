@@ -66,24 +66,23 @@ Public NotInheritable Class virtdisk_bounds_test
             Dim ec_trunc As event_comb = If((iter And 1) = 0, vd.clear(), vd.drop(CUInt(16)))
             Dim ec_read As event_comb = vd.read(CUInt(32), CUInt(64), read_buf)
             assert_begin(ec_hold)
-            assertion.is_true(sleep_wait_until(Function() ec_hold.pending() OrElse
-                                                          ec_hold.end_result_raw().notunknown(),
+            assertion.is_true(sleep_wait_until(Function() ec_hold.pending() OrElse ec_hold.end(),
                                                1,
                                                seconds_to_milliseconds(5)))
             assert_begin(ec_trunc)
-            assertion.is_true(sleep_wait_until(Function() ec_trunc.pending() OrElse
-                                                          ec_trunc.end_result_raw().notunknown(),
+            assertion.is_true(sleep_wait_until(Function() ec_trunc.pending() OrElse ec_trunc.end(),
                                                1,
                                                seconds_to_milliseconds(5)))
             assert_begin(ec_read)
-            assertion.is_true(sleep_wait_until(Function() ec_hold.end_result_raw().notunknown() AndAlso
-                                                          ec_trunc.end_result_raw().notunknown() AndAlso
-                                                          ec_read.end_result_raw().notunknown(),
-                                               1,
-                                               seconds_to_milliseconds(5)))
-            assertion.is_true(ec_hold.end_result())
-            assertion.is_true(ec_trunc.end_result())
-            assertion.is_false(ec_read.end_result())
+            If assertion.is_true(sleep_wait_until(Function() ec_hold.end() AndAlso
+                                                             ec_trunc.end() AndAlso
+                                                             ec_read.end(),
+                                                  1,
+                                                  seconds_to_milliseconds(5))) Then
+                assertion.is_true(ec_hold.end_result())
+                assertion.is_true(ec_trunc.end_result())
+                assertion.is_false(ec_read.end_result())
+            End If
         Next
         vd.Dispose()
     End Sub
@@ -101,18 +100,19 @@ Public NotInheritable Class virtdisk_bounds_test
             assert_begin(ec_fill)
             assert_begin(ec_drop)
             vd.close()
-            assertion.is_true(sleep_wait_until(Function() ec_write.end_result_raw().notunknown() AndAlso
-                                                          ec_fill.end_result_raw().notunknown() AndAlso
-                                                          ec_drop.end_result_raw().notunknown(),
+            assertion.is_true(sleep_wait_until(Function() ec_write.end() AndAlso
+                                                          ec_fill.end() AndAlso
+                                                          ec_drop.end(),
                                                1,
                                                seconds_to_milliseconds(5)))
 
             Dim ec_after As event_comb = vd.clear()
             assert_begin(ec_after)
-            assertion.is_true(sleep_wait_until(Function() ec_after.end_result_raw().notunknown(),
-                                               1,
-                                               seconds_to_milliseconds(5)))
-            assertion.is_false(ec_after.end_result())
+            If assertion.is_true(sleep_wait_until(Function() ec_after.end(),
+                                                  1,
+                                                  seconds_to_milliseconds(5))) Then
+                assertion.is_false(ec_after.end_result())
+            End If
             vd.Dispose()
         Next
     End Sub

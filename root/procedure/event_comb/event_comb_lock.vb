@@ -96,16 +96,19 @@ Public Structure event_comb_lock
     Private q As fixed_queue(Of Action, _max_uint16)
 
     Public Sub wait() Implements islimlock.wait
+        l.wait()
         Dim v As Action = event_comb.wait()
         assert(Not v Is Nothing)
-        l.wait()
         If inuse = IN_USE Then
             q.emplace(v)
+            v = Nothing
         Else
             inuse = IN_USE
-            v()
         End If
         l.release()
+        If Not v Is Nothing Then
+            v()
+        End If
     End Sub
 
     Public Sub release() Implements islimlock.release
@@ -142,16 +145,19 @@ Public Structure event_comb_lock(Of SIZE As _int64)
     Private q As fixed_queue(Of Action, SIZE)
 
     Public Sub wait() Implements islimlock.wait
+        l.wait()
         Dim v As Action = event_comb.wait()
         assert(Not v Is Nothing)
-        l.wait()
         If inuse = IN_USE Then
             q.emplace(v)
+            v = Nothing
         Else
             inuse = IN_USE
-            v()
         End If
         l.release()
+        If Not v Is Nothing Then
+            v()
+        End If
     End Sub
 
     Public Sub release() Implements islimlock.release
@@ -189,16 +195,19 @@ Public Structure unlimited_event_comb_lock
 
     Public Sub wait() Implements islimlock.wait
         create_if_nothing(q)
+        l.wait()
         Dim v As Action = event_comb.wait()
         assert(Not v Is Nothing)
-        l.wait()
         If inuse = IN_USE Then
             assert(q.push(ref.of(v)))
+            v = Nothing
         Else
             inuse = IN_USE
-            v()
         End If
         l.release()
+        If Not v Is Nothing Then
+            v()
+        End If
     End Sub
 
     Public Sub release() Implements islimlock.release
