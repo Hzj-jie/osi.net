@@ -191,6 +191,39 @@ Public Class var_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub switch_validates_boolean_values()
+        For Each cmd As String In {"--flag=true", "--flag=TRUE", "--flag=1", "--flag=yes", "--flag=YES", "--flag", "~flag"}
+            Dim v As New var(cmd)
+            Dim o As Boolean = False
+            assertion.is_true(v.switch("flag", o), cmd)
+            assertion.is_true(o, cmd)
+            assertion.is_true(v.switch("flag"), cmd)
+            assertion.is_false(v.reverse_switch("flag"), cmd)
+        Next
+
+        For Each cmd As String In {"--flag=false", "--flag=FALSE", "--flag=0", "--flag=no", "--flag=NO"}
+            Dim v As New var(cmd)
+            Dim o As Boolean = True
+            assertion.is_true(v.switch("flag", o), cmd)
+            assertion.is_false(o, cmd)
+            assertion.is_false(v.switch("flag"), cmd)
+            assertion.is_true(v.reverse_switch("flag"), cmd)
+        Next
+
+        For Each cmd As String In {"--flag=invalid", "--flag=", "--flag=2", "--flag=maybe"}
+            Dim v As New var(cmd)
+            Dim o_true As Boolean = True
+            assertion.is_false(v.switch("flag", o_true), cmd)
+            assertion.is_true(o_true, cmd)
+            Dim o_false As Boolean = False
+            assertion.is_false(v.switch("flag", o_false), cmd)
+            assertion.is_false(o_false, cmd)
+            assertion.is_false(v.switch("flag"), cmd)
+            assertion.is_false(v.reverse_switch("flag"), cmd)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

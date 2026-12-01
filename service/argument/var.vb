@@ -186,10 +186,9 @@ Partial Public NotInheritable Class var
         End If
         If s Is Nothing Then
             o = True
-        Else
-            o = s.to(Of Boolean)()
+            Return True
         End If
-        Return True
+        Return str_bool(s, o)
     End Function
 
     Public Function switch(ByVal i As String) As Boolean
