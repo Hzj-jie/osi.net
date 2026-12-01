@@ -10,10 +10,15 @@ Imports osi.root.constants
 
 Public Module _delegate2
     Public Function delegate_is_pinning_object(ByVal d As [Delegate], ByVal o As Object) As Boolean
-        Return Not d Is Nothing AndAlso
-               Not o Is Nothing AndAlso
-               Not d.Target() Is Nothing AndAlso
-               (object_compare(d.Target(), o) = 0)
+        If d Is Nothing OrElse o Is Nothing Then
+            Return False
+        End If
+        For Each sub_d As [Delegate] In d.GetInvocationList()
+            If Not sub_d.Target() Is Nothing AndAlso object_compare(sub_d.Target(), o) = 0 Then
+                Return True
+            End If
+        Next
+        Return False
     End Function
 
     <Extension()> Public Function is_pinning_object(ByVal d As [Delegate], ByVal o As Object) As Boolean
