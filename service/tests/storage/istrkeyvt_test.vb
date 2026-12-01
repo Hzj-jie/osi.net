@@ -488,6 +488,33 @@ Public NotInheritable Class istrkeyvt_extension_test
         assertion.is_true(async_sync(kv.stop()))
     End Sub
 
+    <test>
+    Private Shared Sub list_read_strings_handles_missing_key_and_empty_elements()
+        Dim kv As istrkeyvt = adapt(New memory())
+        Dim vs As New ref(Of vector(Of String))()
+        Dim ts As New ref(Of Int64)()
+
+        assertion.is_true(async_sync(kv.read("missing", vs)))
+        assertion.is_null(+vs)
+
+        vs.set(vector.emplace_of("stale"))
+        assertion.is_true(async_sync(kv.read("missing", vs, ts)))
+        assertion.is_null(+vs)
+
+        Dim r As New ref(Of Boolean)()
+        assertion.is_true(async_sync(kv.push_back("k", "", r)))
+        assertion.is_true(+r)
+        assertion.is_true(async_sync(kv.push_back("k", "alpha", r)))
+        assertion.is_true(+r)
+        assertion.is_true(async_sync(kv.push_back("k", "", r)))
+        assertion.is_true(+r)
+
+        assertion.is_true(async_sync(kv.read("k", vs)))
+        assertion.is_not_null(+vs)
+        assertion.array_equal(+(+vs), {"", "alpha", ""})
+        assertion.is_true(async_sync(kv.stop()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -99,11 +99,24 @@ Public Module _list
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  Dim vs As vector(Of String) = Nothing
-                                  Return ec.end_result() AndAlso
-                                         bytes_serializer(Of vector(Of Byte())).r.
-                                                 to_container(Of vector(Of String), String)(+r, vs) AndAlso
-                                         eva(result, vs) AndAlso
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
+                                  If (+r) Is Nothing Then
+                                      Return eva(result, DirectCast(Nothing, vector(Of String))) AndAlso
+                                             goto_end()
+                                  End If
+                                  Dim vs As New vector(Of String)()
+                                  Dim i As UInt32 = 0
+                                  While i < (+r).size()
+                                      Dim s As String = Nothing
+                                      If Not bytes_serializer.from_bytes(If((+r)(i), default_array(Of Byte).empty), s) Then
+                                          Return False
+                                      End If
+                                      vs.emplace_back(s)
+                                      i += uint32_1
+                                  End While
+                                  Return eva(result, vs) AndAlso
                                          goto_end()
                               End Function)
     End Function
