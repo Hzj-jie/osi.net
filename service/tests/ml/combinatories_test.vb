@@ -17,6 +17,9 @@ Public NotInheritable Class combinatories_test
         assertion.equal(combinatories.of(100, 100), CULng(1))
         assertion.equal(combinatories.of(100, 95), CULng(75287520))
         assertion.equal(combinatories.of(100, 99), CULng(100))
+        assertion.equal(combinatories.of(64, 32), 1832624140942590534UL)
+        assertion.equal(combinatories.of(66, 33), 7219428434016265740UL)
+        assertion.equal(combinatories.of(67, 33), 14226520737620288370UL)
     End Sub
 
     Private Sub New()
