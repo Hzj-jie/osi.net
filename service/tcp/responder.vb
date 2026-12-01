@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.constants
 Imports osi.root.template
 Imports osi.root.procedure
@@ -10,7 +14,7 @@ Public Class responder
                                  ByVal e As executor,
                                  ByRef o As responder(Of _true),
                                  Optional ByVal stopping As Func(Of Boolean) = Nothing) As Boolean
-        If p Is Nothing Then
+        If p Is Nothing OrElse e Is Nothing Then
             Return False
         Else
             o = New responder(Of _true)(p.herald_device_pool(), npos, e, stopping)

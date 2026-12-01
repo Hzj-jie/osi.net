@@ -7,9 +7,11 @@ Imports System.Net
 Imports System.Net.Sockets
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.template
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.argument
+Imports osi.service.commander
 Imports osi.service.tcp
 
 <test>
@@ -185,6 +187,29 @@ Public NotInheritable Class powerpoint_create_test
             End If
             If Not p5 Is Nothing Then
                 p5.close()
+            End If
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub tcp_responder_rejects_null_powerpoint_or_executor()
+        Dim p As powerpoint = Nothing
+        assertion.is_true(powerpoint.creator.[New]().with_port(rnd_port()).create(p))
+        Try
+            Dim exec As New dispatcher()
+            Dim r As osi.service.commander.responder(Of _true) = Nothing
+            assertion.is_false(osi.service.tcp.responder.[New](Nothing, exec, r))
+            assertion.is_null(r)
+            assertion.is_false(osi.service.tcp.responder.[New](p, Nothing, r))
+            assertion.is_null(r)
+            assertion.is_false(osi.service.tcp.responder.[New](Nothing, Nothing, r))
+            assertion.is_null(r)
+            assertion.is_false(osi.service.tcp.responder.respond(Nothing, exec))
+            assertion.is_false(osi.service.tcp.responder.respond(p, Nothing))
+            assertion.is_false(osi.service.tcp.responder.respond(Nothing, Nothing))
+        Finally
+            If Not p Is Nothing Then
+                p.close()
             End If
         End Try
     End Sub
