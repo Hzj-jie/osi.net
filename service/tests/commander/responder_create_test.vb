@@ -4,12 +4,15 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.template
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.argument
 Imports osi.service.commander
+Imports osi.service.device
 Imports osi.service.selector
 Imports constructor = osi.service.device.constructor
 
@@ -145,6 +148,51 @@ Public NotInheritable Class responder_create_test
         assertion.is_null(q2)
         assertion.is_false(questioner.create(New var("--name="), q2))
         assertion.is_null(q2)
+    End Sub
+
+    <test>
+    Private Shared Sub non_continuous_pool_responder_respond_all_serves_and_stops()
+        Dim client_h As New mock_herald()
+        Dim server_h As mock_herald = client_h.the_other_end()
+        Dim created As Int32 = 0
+        Dim pool As idevice_pool(Of herald) =
+            one_off_device_pool.[New](
+                delegate_device_creator.[New](Of herald)(
+                    Function() As idevice(Of herald)
+                        If Threading.Interlocked.Increment(created) = 1 Then
+                            Return DirectCast(server_h, herald).make_device()
+                        End If
+                        Return Nothing
+                    End Function),
+                uint32_1)
+        Dim exec As New dispatcher()
+        Dim executed As Int32 = 0
+        Dim action() As Byte = {1, 2, 3}
+        assertion.is_true(exec.register(action,
+                                        Function(i As command, o As command) As event_comb
+                                            Threading.Interlocked.Increment(executed)
+                                            Return event_comb.succeeded()
+                                        End Function))
+        assertion.is_true((New responder(Of _false)(pool, npos, exec)).respond_all())
+
+        Dim req As command = command.[New]().attach(action)
+        assertion.is_true(async_sync(client_h.send(req)))
+        Dim resp As New ref(Of command)()
+        assertion.is_true(async_sync(client_h.receive(resp)))
+        assertion.is_not_null(+resp)
+        assertion.is_true((+resp).action_is(osi.service.commander.constants.response.success))
+        assertion.equal(executed, 1)
+
+        assertion.is_true(sleep_wait_until(Function() As Boolean
+                                               Return pool.total_count() = uint32_0
+                                           End Function,
+                                           1,
+                                           seconds_to_milliseconds(5)))
+        assertion.equal(pool.total_count(), uint32_0)
+        pool.close()
+        assertion.is_true(pool.expired())
+        assertion.is_true((New responder(Of _false)(pool, npos, exec)).respond_all())
+        assertion.equal(created, 1)
     End Sub
 
     Private Sub New()

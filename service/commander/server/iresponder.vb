@@ -40,7 +40,6 @@ Public MustInherit Class iexecutable_responder(Of CONTINUOUS As _boolean)
     End Function
 
     Protected Function expired() As Boolean
-        assert(continuous)
         assert(Not stopping Is Nothing)
         Return stopping()
     End Function
