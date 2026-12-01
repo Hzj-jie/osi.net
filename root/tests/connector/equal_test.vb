@@ -207,11 +207,52 @@ Public Class equal_test
         Return True
     End Function
 
+    Private Class eq_base
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private Class eq_derived
+        Inherits eq_base
+
+        Public Sub New(ByVal v As Int32)
+            MyBase.New(v)
+        End Sub
+    End Class
+
+    Private Shared Function equaler_inheritance_case() As Boolean
+        equaler(Of eq_derived, eq_base).register(
+            Function(ByVal i As eq_derived, ByVal j As eq_base) As Boolean
+                Return i.v = j.v
+            End Function)
+        Try
+            assertion.is_true(equaler(Of eq_derived, eq_base).defined())
+            assertion.is_true(equaler(Of eq_base, eq_derived).defined())
+            assertion.is_true(type_equaler.defined(GetType(eq_derived), GetType(eq_base)))
+            assertion.is_true(type_equaler.defined(GetType(eq_base), GetType(eq_derived)))
+            assertion.is_true(equal(New eq_derived(5), New eq_base(5)))
+            assertion.is_false(equal(New eq_derived(5), New eq_base(6)))
+            assertion.is_true(equal(New eq_base(5), New eq_derived(5)))
+            assertion.is_false(equal(New eq_base(5), New eq_derived(6)))
+        Finally
+            equaler(Of eq_derived, eq_base).unregister()
+        End Try
+        assertion.is_false(equaler(Of eq_derived, eq_base).defined())
+        assertion.is_false(equaler(Of eq_base, eq_derived).defined())
+        assertion.is_false(type_equaler.defined(GetType(eq_derived), GetType(eq_base)))
+        assertion.is_false(type_equaler.defined(GetType(eq_base), GetType(eq_derived)))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_cases() AndAlso
                iequality_case() AndAlso
                object_equals_case() AndAlso
                value_type_equals_case() AndAlso
-               interface_iequatable_case()
+               interface_iequatable_case() AndAlso
+               equaler_inheritance_case()
     End Function
 End Class
