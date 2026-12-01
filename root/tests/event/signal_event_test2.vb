@@ -106,6 +106,7 @@ Public Class signal_event_test2
         Public Overrides Function prepare() As Boolean
             e.clear()
             se.clear()
+            se.unmark()
             v.mark_not_in_use()
             Return MyBase.prepare()
         End Function
