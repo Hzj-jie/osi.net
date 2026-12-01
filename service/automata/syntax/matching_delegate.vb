@@ -33,10 +33,6 @@ Partial Public NotInheritable Class syntaxer
                 Return c
             End If
             assert(Not other Is Nothing)
-            c = compare(Me.c, other.c)
-            If c <> 0 Then
-                Return c
-            End If
             Return compare(Me.type, other.type)
         End Function
 

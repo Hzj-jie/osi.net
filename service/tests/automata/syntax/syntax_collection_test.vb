@@ -7,6 +7,7 @@ Imports osi.root.constants
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.automata
+Imports syntax = osi.service.automata.syntaxer.syntax
 
 Namespace syntaxer
     <test>
@@ -47,6 +48,61 @@ Namespace syntaxer
             assertion.is_true(empty_c.type_syntax(uint32_1, name))
             assertion.equal(name, "y")
             assertion.is_false(empty_c.type_syntax(CUInt(2), name))
+        End Sub
+
+        Private Shared Function build_collection(ByVal tokens() As String,
+                                                 ByVal names() As String,
+                                                 ByVal rules(,) As String) As syntax_collection
+            Dim c As New syntax_collection(tokens, names)
+            For i As Int32 = 0 To rules.GetLength(0) - 1
+                Dim s As syntax = Nothing
+                assertion.is_true(syntax.create(rules(i, 0), rules(i, 1), c, s))
+            Next
+            Return c
+        End Function
+
+        <test>
+        Private Shared Sub compare_to_handles_matching_delegate_and_recursive_grammars()
+            Dim c1 As syntax_collection = build_collection({"a", "b"},
+                                                           {"p", "q"},
+                                                           {{"p", "q"}, {"q", "a"}})
+            Dim c2 As syntax_collection = build_collection({"a", "b"},
+                                                           {"p", "q"},
+                                                           {{"p", "q"}, {"q", "a"}})
+            Dim c3 As syntax_collection = build_collection({"a", "b"},
+                                                           {"p", "q"},
+                                                           {{"p", "q"}, {"q", "b"}})
+            assertion.equal(c1.CompareTo(c2), 0)
+            assertion.equal(c2.CompareTo(c1), 0)
+            Dim cmp13 As Int32 = c1.CompareTo(c3)
+            Dim cmp31 As Int32 = c3.CompareTo(c1)
+            assertion.not_equal(cmp13, 0)
+            assertion.equal(Math.Sign(cmp13), -Math.Sign(cmp31))
+
+            Dim r1 As syntax_collection = build_collection({"a", "b"},
+                                                           {"expr"},
+                                                           {{"expr", "a [expr]?"}})
+            Dim r2 As syntax_collection = build_collection({"a", "b"},
+                                                           {"expr"},
+                                                           {{"expr", "a [expr]?"}})
+            Dim r3 As syntax_collection = build_collection({"a", "b"},
+                                                           {"expr"},
+                                                           {{"expr", "b [expr]?"}})
+            assertion.equal(r1.CompareTo(r2), 0)
+            assertion.equal(r2.CompareTo(r1), 0)
+            Dim rcmp13 As Int32 = r1.CompareTo(r3)
+            Dim rcmp31 As Int32 = r3.CompareTo(r1)
+            assertion.not_equal(rcmp13, 0)
+            assertion.equal(Math.Sign(rcmp13), -Math.Sign(rcmp31))
+
+            Dim m1 As syntax_collection = build_collection({"a", "b"},
+                                                           {"p", "q"},
+                                                           {{"p", "a q"}, {"q", "[p]? b"}})
+            Dim m2 As syntax_collection = build_collection({"a", "b"},
+                                                           {"p", "q"},
+                                                           {{"p", "a q"}, {"q", "[p]? b"}})
+            assertion.equal(m1.CompareTo(m2), 0)
+            assertion.equal(m2.CompareTo(m1), 0)
         End Sub
 
         Private Sub New()
