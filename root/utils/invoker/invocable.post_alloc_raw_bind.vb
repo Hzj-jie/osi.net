@@ -39,7 +39,7 @@ Public Module _invocable_post_alloc_raw_bind
             Return False
         End If
         assert(Not invoker Is Nothing)
-        If Not GetType(T).[is](invoker.method_info().ReturnType()) Then
+        If Not invoker.method_info().ReturnType().[is](GetType(T)) Then
             Return False
         End If
         o = Function(ByVal parameters() As Object) As T
@@ -86,7 +86,7 @@ Public Module _invocable_post_alloc_raw_bind
             Return False
         End If
         assert(Not invoker Is Nothing)
-        If Not GetType(T).[is](invoker.method_info().ReturnType()) Then
+        If Not invoker.method_info().ReturnType().[is](GetType(T)) Then
             Return False
         End If
         o = Function(ByVal parameters() As Object) As T
