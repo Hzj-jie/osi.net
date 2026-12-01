@@ -256,6 +256,87 @@ Public NotInheritable Class headers_extension_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub header_helpers_work_on_request_and_response_collections()
+        ' Request-typed WebHeaderCollection (locked to HttpRequestHeader).
+        Dim req_gzip As New WebHeaderCollection()
+        req_gzip(HttpRequestHeader.ContentEncoding) = "gzip"
+        req_gzip(HttpRequestHeader.Connection) = "keep-alive"
+        req_gzip(HttpRequestHeader.TransferEncoding) = "chunked"
+        assertion.is_true(req_gzip.gzip())
+        assertion.is_false(req_gzip.deflate())
+        assertion.is_true(req_gzip.keep_alive())
+        assertion.is_true(req_gzip.chunked_transfer())
+
+        Dim req_deflate As New WebHeaderCollection()
+        req_deflate(HttpRequestHeader.ContentEncoding) = "deflate"
+        req_deflate(HttpRequestHeader.KeepAlive) = "true"
+        assertion.is_false(req_deflate.gzip())
+        assertion.is_true(req_deflate.deflate())
+        assertion.is_true(req_deflate.keep_alive())
+        assertion.is_false(req_deflate.chunked_transfer())
+
+        ' Response-typed WebHeaderCollection (locked to HttpResponseHeader).
+        Dim resp_gzip As New WebHeaderCollection()
+        resp_gzip(HttpResponseHeader.ContentEncoding) = "gzip"
+        resp_gzip(HttpResponseHeader.Connection) = "keep-alive"
+        resp_gzip(HttpResponseHeader.TransferEncoding) = "chunked"
+        assertion.is_true(resp_gzip.gzip())
+        assertion.is_false(resp_gzip.deflate())
+        assertion.is_true(resp_gzip.keep_alive())
+        assertion.is_true(resp_gzip.chunked_transfer())
+
+        Dim resp_deflate As New WebHeaderCollection()
+        resp_deflate(HttpResponseHeader.ContentEncoding) = "deflate"
+        resp_deflate(HttpResponseHeader.KeepAlive) = "true"
+        assertion.is_false(resp_deflate.gzip())
+        assertion.is_true(resp_deflate.deflate())
+        assertion.is_true(resp_deflate.keep_alive())
+        assertion.is_false(resp_deflate.chunked_transfer())
+
+        ' Real HttpListenerRequest / HttpListenerContext headers.
+        Dim port As UInt16 = rnd_port()
+        Using listener As New HttpListener()
+            listener.Prefixes.Add(strcat("http://127.0.0.1:", port, "/"))
+            listener.Start()
+
+            verify_request(listener,
+                           port,
+                           "POST / HTTP/1.1" & vbCrLf &
+                           "Host: 127.0.0.1" & vbCrLf &
+                           "Content-Encoding: gzip" & vbCrLf &
+                           "Transfer-Encoding: chunked" & vbCrLf &
+                           "Connection: keep-alive" & vbCrLf &
+                           vbCrLf &
+                           "0" & vbCrLf & vbCrLf,
+                           Sub(ctx As HttpListenerContext)
+                               assertion.is_true(ctx.gzip())
+                               assertion.is_true(ctx.Request().gzip())
+                               assertion.is_false(ctx.deflate())
+                               assertion.is_false(ctx.Request().deflate())
+                               assertion.is_true(ctx.Request().cast_headers().keep_alive())
+                               assertion.is_true(ctx.chunked_transfer())
+                               assertion.is_true(ctx.Request().chunked_transfer())
+                           End Sub)
+
+            verify_request(listener,
+                           port,
+                           "GET / HTTP/1.1" & vbCrLf &
+                           "Host: 127.0.0.1" & vbCrLf &
+                           "Content-Encoding: deflate" & vbCrLf &
+                           "Connection: close" & vbCrLf & vbCrLf,
+                           Sub(ctx As HttpListenerContext)
+                               assertion.is_false(ctx.gzip())
+                               assertion.is_true(ctx.deflate())
+                               assertion.is_true(ctx.Request().deflate())
+                               assertion.is_false(ctx.Request().cast_headers().keep_alive())
+                               assertion.is_false(ctx.chunked_transfer())
+                           End Sub)
+
+            listener.Stop()
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

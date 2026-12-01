@@ -39,7 +39,7 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return False
         End If
-        Return strsame(i(HttpResponseHeader.ContentEncoding),
+        Return strsame(i("Content-Encoding"),
                        constants.headers.values.content_encoding.gzip,
                        False)
     End Function
@@ -62,7 +62,7 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return False
         End If
-        Return strsame(i(HttpResponseHeader.ContentEncoding),
+        Return strsame(i("Content-Encoding"),
                        constants.headers.values.content_encoding.deflate,
                        False)
     End Function
@@ -85,8 +85,8 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return False
         End If
-        Return strsame(i(HttpResponseHeader.KeepAlive), constants.headers.values.keep_alive.true, False) OrElse
-               strsame(i(HttpResponseHeader.Connection), constants.headers.values.connection.keep_alive, False)
+        Return strsame(i("Keep-Alive"), constants.headers.values.keep_alive.true, False) OrElse
+               strsame(i("Connection"), constants.headers.values.connection.keep_alive, False)
     End Function
 
     <Extension()> Public Function if_modified_since(ByVal i As HttpListenerContext) As Date
@@ -136,9 +136,7 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return False
         End If
-        Return chunked_transfer([get](i,
-                                      HttpRequestHeader.TransferEncoding,
-                                      HttpResponseHeader.TransferEncoding))
+        Return chunked_transfer(i("Transfer-Encoding"))
     End Function
 
     <Extension()> Public Function chunked_transfer(ByVal i As String) As Boolean
