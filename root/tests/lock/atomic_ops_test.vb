@@ -178,6 +178,63 @@ Public NotInheritable Class atomic_ops_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub create_if_nothing_rejects_nothing_from_ctor()
+        Dim destroyed As New atomic_int()
+        Dim last_destroyed As Object = Nothing
+        Dim destroy_cb As Action(Of Object) = Sub(ByVal o As Object)
+                                                  assertion.is_not_null(o)
+                                                  destroyed.increment()
+                                                  last_destroyed = o
+                                              End Sub
+
+        ' Case 1: target is Nothing and ctor() returns Nothing.
+        Dim target As Object = Nothing
+        assertion.is_false(atomic.create_if_nothing(target,
+                                                    Function() As Object
+                                                        Return Nothing
+                                                    End Function,
+                                                    destroy_cb))
+        assertion.is_null(target)
+        assertion.equal(+destroyed, 0)
+
+        ' Case 2: target is populated during ctor() and ctor() returns Nothing (destroy must not be called).
+        Dim winner As New Object()
+        assertion.is_false(atomic.create_if_nothing(target,
+                                                    Function() As Object
+                                                        atomic.eva(target, winner)
+                                                        Return Nothing
+                                                    End Function,
+                                                    destroy_cb))
+        assertion.reference_equal(target, winner)
+        assertion.equal(+destroyed, 0)
+
+        ' Case 3: target is populated during ctor() and ctor() returns a non-null candidate (destroy is called).
+        Dim target2 As Object = Nothing
+        Dim winner2 As New Object()
+        Dim loser2 As New Object()
+        assertion.is_false(atomic.create_if_nothing(target2,
+                                                    Function() As Object
+                                                        atomic.eva(target2, winner2)
+                                                        Return loser2
+                                                    End Function,
+                                                    destroy_cb))
+        assertion.reference_equal(target2, winner2)
+        assertion.equal(+destroyed, 1)
+        assertion.reference_equal(last_destroyed, loser2)
+
+        ' Case 4: normal creation succeeds without calling destroy.
+        Dim target3 As Object = Nothing
+        Dim created As New Object()
+        assertion.is_true(atomic.create_if_nothing(target3,
+                                                   Function() As Object
+                                                       Return created
+                                                   End Function,
+                                                   destroy_cb))
+        assertion.reference_equal(target3, created)
+        assertion.equal(+destroyed, 1)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -233,10 +233,14 @@ Public NotInheritable Class atomic
     Public Shared Function create_if_nothing(Of T As Class)(ByRef i As T,
                                                             ByVal ctor As Func(Of T),
                                                             Optional ByVal destroy As Action(Of T) = Nothing) As Boolean
+        assert(Not ctor Is Nothing)
         If Not read(i) Is Nothing Then
             Return False
         End If
         Dim v As T = ctor()
+        If v Is Nothing Then
+            Return False
+        End If
         If Interlocked.CompareExchange(i, v, Nothing) Is Nothing Then
             Return True
         End If
