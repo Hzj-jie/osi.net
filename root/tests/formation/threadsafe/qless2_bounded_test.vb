@@ -127,4 +127,73 @@ Public NotInheritable Class qless2_bounded_test
         assertion.equal(q.size(), uint32_0)
         assertion.is_true(q.empty())
     End Sub
+
+    <test>
+    Private Shared Sub slimheapless_ops_and_concurrency()
+        Dim h As New slimheapless(Of Int32)()
+        Dim v As Int32 = 0
+        assertion.is_true(h.empty())
+        assertion.is_false(h.pick(v))
+        assertion.is_false(h.pop(v))
+
+        h.emplace(10)
+        h.emplace(20)
+        h.emplace(30)
+        assertion.is_false(h.empty())
+        assertion.is_true(h.pick(v))
+        assertion.equal(v, 30)
+        assertion.equal(h.pick(), 30)
+        assertion.is_true(h.pop(v))
+        assertion.equal(v, 30)
+        assertion.is_true(h.pick(v))
+        assertion.equal(v, 20)
+
+        h.clear()
+        assertion.is_true(h.empty())
+        assertion.is_false(h.pick(v))
+        assertion.is_false(h.pop(v))
+
+        Const producers As Int32 = 2
+        Const consumers As Int32 = 2
+        Const per_producer As Int32 = 10000
+        Dim popped_count As New atomic_int32()
+        Dim popped_sum As Int64 = 0
+        Dim done_producers As New atomic_int32()
+        Dim threads(producers + consumers - 1) As Thread
+        For p As Int32 = 0 To producers - 1
+            Dim offset As Int32 = p * per_producer
+            threads(p) = New Thread(Sub()
+                                        For i As Int32 = 1 To per_producer
+                                            h.emplace(offset + i)
+                                        Next
+                                        done_producers.increment()
+                                    End Sub)
+        Next
+        For c As Int32 = 0 To consumers - 1
+            threads(producers + c) = New Thread(Sub()
+                                                    Dim item As Int32 = 0
+                                                    Dim peeked As Int32 = 0
+                                                    While +done_producers < producers OrElse Not h.empty()
+                                                        h.pick(peeked)
+                                                        If h.pop(item) Then
+                                                            popped_count.increment()
+                                                            Interlocked.Add(popped_sum, item)
+                                                        Else
+                                                            Thread.Yield()
+                                                        End If
+                                                    End While
+                                                End Sub)
+        Next
+        For i As Int32 = 0 To threads.Length - 1
+            threads(i).Start()
+        Next
+        For i As Int32 = 0 To threads.Length - 1
+            threads(i).Join()
+        Next
+
+        Dim total As Int64 = CLng(producers) * per_producer
+        assertion.equal(+popped_count, CInt(total))
+        assertion.equal(popped_sum, total * (total + 1) \ 2)
+        assertion.is_true(h.empty())
+    End Sub
 End Class

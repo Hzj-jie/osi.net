@@ -33,7 +33,7 @@ Public NotInheritable Class slimheapless(Of T)
         Dim i As Int32 = 0
         Dim n As New node(d)
         While True
-            n.next = f.next
+            n.next = atomic.read(f.next)
             If Interlocked.CompareExchange(f.next, n, n.next) Is n.next Then
                 Return
             ElseIf should_yield() Then
@@ -64,7 +64,7 @@ Public NotInheritable Class slimheapless(Of T)
     Public Function pop(ByRef d As T) As Boolean
         Dim i As Int32 = 0
         While True
-            Dim n As node = f.next
+            Dim n As node = atomic.read(f.next)
             If n Is Nothing Then
                 Return False
             End If
@@ -98,7 +98,7 @@ Public NotInheritable Class slimheapless(Of T)
     End Function
 
     Public Function pick(ByRef d As T) As Boolean
-        Dim n As node = f.next
+        Dim n As node = atomic.read(f.next)
         If n Is Nothing Then
             Return False
         Else
@@ -112,6 +112,6 @@ Public NotInheritable Class slimheapless(Of T)
     End Sub
 
     Public Function empty() As Boolean
-        Return f.next Is Nothing
+        Return atomic.read(f.next) Is Nothing
     End Function
 End Class
