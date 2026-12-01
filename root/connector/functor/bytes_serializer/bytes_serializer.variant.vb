@@ -90,31 +90,35 @@ Partial Public Class bytes_serializer(Of T)
                                    If Not bytes_serializer.consume_from(i, l) Then
                                        Return False
                                    End If
-                                   o = alloc(Of T)()
+                                   Dim r As T = alloc(Of T)()
                                    While l > uint32_0
                                        Dim c As ELEMENT = Nothing
                                        If Not bytes_serializer.consume_from(i, c) Then
                                            Return False
                                        End If
-                                       If Not container_operator.emplace(o, c) Then
+                                       If Not container_operator.emplace(r, c) Then
                                            Return False
                                        End If
                                        l -= uint32_1
                                    End While
+                                   o = r
                                    Return True
                                End Function,
                                Function(ByVal i As MemoryStream, ByRef o As T) As Boolean
-                                   o = container_operator(Of T, ELEMENT).r.renew(o)
-                                   While True
+                                   assert(Not i Is Nothing)
+                                   Dim r As T = alloc(Of T)()
+                                   While Not i.eos()
+                                       Dim pos As Int64 = i.Position()
                                        Dim c As ELEMENT = Nothing
-                                       If Not bytes_serializer.consume_from(i, c) Then
-                                           Return True
+                                       If Not bytes_serializer.consume_from(i, c) OrElse i.Position() = pos Then
+                                           Return False
                                        End If
-                                       If Not container_operator.emplace(o, c) Then
+                                       If Not container_operator.emplace(r, c) Then
                                            Return False
                                        End If
                                    End While
-                                   Return assert(False)
+                                   o = r
+                                   Return True
                                End Function)
         End Sub
 

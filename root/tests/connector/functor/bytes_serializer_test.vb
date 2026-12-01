@@ -177,6 +177,78 @@ Public NotInheritable Class bytes_serializer_test
         End Using
     End Sub
 
+    Private NotInheritable Class empty_registered_struct
+        Shared Sub New()
+            struct(Of empty_registered_struct).register()
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub container_deserialization_handles_zero_byte_elements_and_preserves_output()
+        Dim dummy As New empty_registered_struct()
+        assertion.is_not_null(dummy)
+
+        Dim empty_vec As vector(Of empty_registered_struct) = Nothing
+        assertion.is_true(bytes_serializer.from_bytes(New Byte() {}, empty_vec))
+        assertions.of(empty_vec).empty()
+
+        Dim keep_empty As vector(Of empty_registered_struct) = vector.emplace_of(dummy)
+        Dim out_empty As vector(Of empty_registered_struct) = keep_empty
+        Using ms As MemoryStream = memory_stream.of(New Byte() {7, 1})
+            ms.Position() = 1
+            assertion.is_false(bytes_serializer.read_from(ms, out_empty))
+            assertion.equal(ms.Position(), 1L)
+            assertion.reference_equal(out_empty, keep_empty)
+            assertion.equal(out_empty.size(), uint32_1)
+        End Using
+
+        Dim keep_ints As vector(Of Int32) = vector.of(99)
+        Dim out_ints As vector(Of Int32) = keep_ints
+        Using ms As New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(123, ms))
+            ms.WriteByte(1)
+            ms.WriteByte(2)
+            ms.Position() = 0
+            assertion.is_false(bytes_serializer.read_from(ms, out_ints))
+            assertion.equal(ms.Position(), 0L)
+            assertion.reference_equal(out_ints, keep_ints)
+            assertion.equal(out_ints, vector.of(99))
+        End Using
+
+        Using ms As New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(CUInt(2), ms))
+            assertion.is_true(bytes_serializer.append_to(123, ms))
+            ms.Position() = 0
+            assertion.is_false(bytes_serializer.consume_from(ms, out_ints))
+            assertion.equal(ms.Position(), 0L)
+            assertion.reference_equal(out_ints, keep_ints)
+            assertion.equal(out_ints, vector.of(99))
+        End Using
+
+        Dim keep_set As [set](Of Int32) = [set].of(77)
+        Dim out_set As [set](Of Int32) = keep_set
+        Using ms As New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(5, ms))
+            assertion.is_true(bytes_serializer.append_to(5, ms))
+            ms.Position() = 0
+            assertion.is_false(bytes_serializer.read_from(ms, out_set))
+            assertion.equal(ms.Position(), 0L)
+            assertion.reference_equal(out_set, keep_set)
+            assertion.equal(out_set, [set].of(77))
+        End Using
+
+        Using ms As New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(CUInt(2), ms))
+            assertion.is_true(bytes_serializer.append_to(5, ms))
+            assertion.is_true(bytes_serializer.append_to(5, ms))
+            ms.Position() = 0
+            assertion.is_false(bytes_serializer.consume_from(ms, out_set))
+            assertion.equal(ms.Position(), 0L)
+            assertion.reference_equal(out_set, keep_set)
+            assertion.equal(out_set, [set].of(77))
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
