@@ -118,7 +118,12 @@ Public NotInheritable Class headers_extension_test
             "bytes=--2147483648",
             "bytes=+0-5",
             "bytes=0-+5",
-            "bytes=0-10,10-5"
+            "bytes=0-10,10-5",
+            "=0-10",
+            "   =0-10",
+            " bytes=0-10",
+            "bytes =0-10",
+            "by tes=0-10"
         }
         For Each s As String In invalid
             assertion.is_null(s.range_series(), s)

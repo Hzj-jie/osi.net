@@ -188,9 +188,15 @@ Public Module _headers_extension
         End If
         Dim unit As String = Nothing
         If Not strsep(i, unit, i, constants.headers.patterns.range.unit_range_set_separator) OrElse
+           unit.null_or_empty() OrElse
            i.null_or_empty() Then
             Return Nothing
         End If
+        For j As Int32 = 0 To unit.Length() - 1
+            If Char.IsWhiteSpace(unit(j)) Then
+                Return Nothing
+            End If
+        Next
         Dim vs() As String = Nothing
         vs = i.Split(constants.headers.patterns.range.range_separator_array,
                      StringSplitOptions.RemoveEmptyEntries)
