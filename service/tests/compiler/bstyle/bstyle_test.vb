@@ -433,6 +433,38 @@ Public MustInherit Class bstyle_test_runner
         assertion.equal(io.output(), "AB")
     End Sub
 
+    <test>
+    Private Sub static_cast_multiple_in_same_scope()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "struct Pair {", character.newline,
+                                   "  int a;", character.newline,
+                                   "  int b;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Pair p1[1];", character.newline,
+                                   "  p1.a[0] = 65;", character.newline,
+                                   "  p1.b[0] = 66;", character.newline,
+                                   "  Pair p2[1];", character.newline,
+                                   "  p2.a[0] = 67;", character.newline,
+                                   "  p2.b[0] = 68;", character.newline,
+                                   "  static_cast(p1, type_ptr);", character.newline,
+                                   "  static_cast(p2, type_ptr);", character.newline,
+                                   "  static_cast(p1, Pair);", character.newline,
+                                   "  static_cast(p2, Pair);", character.newline,
+                                   "  putchar(p1.a[0]);", character.newline,
+                                   "  putchar(p1.b[0]);", character.newline,
+                                   "  putchar(p2.a[0]);", character.newline,
+                                   "  putchar(p2.b[0]);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABCD")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

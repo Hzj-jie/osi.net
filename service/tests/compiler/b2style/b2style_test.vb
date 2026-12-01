@@ -965,6 +965,55 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "7,3,15,10,26,20")
     End Sub
 
+    <test>
+    Private Sub static_cast_multiple_and_in_namespace()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "namespace ns {", character.newline,
+                                   "  struct Pair {", character.newline,
+                                   "    ::int a;", character.newline,
+                                   "    ::int b;", character.newline,
+                                   "  };", character.newline,
+                                   "  ::void inspect(::type_ptr p1, ::type_ptr p2) {", character.newline,
+                                   "    static_cast(p1, Pair);", character.newline,
+                                   "    static_cast(p2, Pair);", character.newline,
+                                   "    Pair x1;", character.newline,
+                                   "    x1 = p1[0];", character.newline,
+                                   "    Pair x2;", character.newline,
+                                   "    x2 = p2[0];", character.newline,
+                                   "    ::b2style::std_out(x1.a);", character.newline,
+                                   "    ::b2style::std_out(x1.b);", character.newline,
+                                   "    ::b2style::std_out(x2.a);", character.newline,
+                                   "    ::b2style::std_out(x2.b);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  ns::Pair p1[1];", character.newline,
+                                   "  p1[0].a = 1;", character.newline,
+                                   "  p1[0].b = 2;", character.newline,
+                                   "  ns::Pair p2[1];", character.newline,
+                                   "  p2[0].a = 3;", character.newline,
+                                   "  p2[0].b = 4;", character.newline,
+                                   "  static_cast(p1, type_ptr);", character.newline,
+                                   "  static_cast(p2, type_ptr);", character.newline,
+                                   "  static_cast(p1, ns::Pair);", character.newline,
+                                   "  static_cast(p2, ns::Pair);", character.newline,
+                                   "  b2style::std_out(p1[0].a);", character.newline,
+                                   "  b2style::std_out(p1[0].b);", character.newline,
+                                   "  b2style::std_out(p2[0].a);", character.newline,
+                                   "  b2style::std_out(p2[0].b);", character.newline,
+                                   "  static_cast(p1, type_ptr);", character.newline,
+                                   "  static_cast(p2, type_ptr);", character.newline,
+                                   "  ns::inspect(p1, p2);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "12341234")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

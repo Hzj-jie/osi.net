@@ -64,11 +64,7 @@ Partial Public NotInheritable Class b3style
                        builders.start_scope(o).of(
                            Function() As Boolean
                                Dim offset_name As String = "@offset"
-                               ' TODO: Using builders.of_define is sufficient.
-                               Return value_declaration.declare_primitive_type(
-                                          compiler.logic.scope.type_t.ptr_type,
-                                          offset_name,
-                                          o) AndAlso
+                               Return builders.of_define(offset_name, compiler.logic.scope.type_t.ptr_type).to(o) AndAlso
                                       sdef.for_each_primitive(
                                           Function(ByVal t As builders.parameter) As Boolean
                                               ' TODO: Include bstyle/lib/const.h automatically.
