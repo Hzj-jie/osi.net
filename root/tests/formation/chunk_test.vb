@@ -123,6 +123,35 @@ Public NotInheritable Class chunk_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub read_roundtrips_zero_byte_payloads_and_rejects_fixed_size_types()
+        Dim c As New chunks()
+        c.insert("")
+        c.insert(New vector(Of Int32)())
+        c.insert(New map(Of String, String)())
+
+        Dim d As chunks = Nothing
+        assertion.is_true(chunks.[New](c.export(), d))
+        assertion.equal(d.size(), CUInt(3))
+
+        Dim s As String = Nothing
+        assertion.is_true(d.read(0, s))
+        assertion.equal(s, "")
+
+        Dim v As vector(Of Int32) = Nothing
+        assertion.is_true(d.read(1, v))
+        assertion.is_not_null(v)
+        assertion.is_true(v.empty())
+
+        Dim m As map(Of String, String) = Nothing
+        assertion.is_true(d.read(2, m))
+        assertion.is_not_null(m)
+        assertion.is_true(m.empty())
+
+        Dim n As Int32 = 123
+        assertion.is_false(d.read(0, n))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

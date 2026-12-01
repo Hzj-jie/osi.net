@@ -208,7 +208,7 @@ Public NotInheritable Class chunks
     Public Function read(Of T)(ByVal i As UInt32, ByRef o As T) As Boolean
         Dim b() As Byte = Nothing
         Return read(i, b) AndAlso
-               bytes_serializer.from_bytes(b, o)
+               bytes_serializer.from_bytes(If(b, default_array(Of Byte).empty), o)
     End Function
 
     Public Function read(Of T)(ByVal i As UInt32) As T
