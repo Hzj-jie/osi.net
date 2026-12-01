@@ -129,6 +129,38 @@ Public NotInheritable Class json_serializer_test
         End Using
     End Sub
 
+    Private NotInheritable Class registered_empty_struct_class
+        Shared Sub New()
+            struct(Of registered_empty_struct_class).register()
+        End Sub
+    End Class
+
+    Private NotInheritable Class registered_outer_struct_class
+        Public ReadOnly inner As registered_struct_class
+        Public ReadOnly tag As String
+
+        Shared Sub New()
+            struct(Of registered_outer_struct_class).register()
+        End Sub
+
+        Public Sub New(ByVal inner As registered_struct_class, ByVal tag As String)
+            Me.inner = inner
+            Me.tag = tag
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub registered_struct_null_serializes_as_null()
+        assertion.equal(json_serializer.to_str(New registered_empty_struct_class()), "{}")
+        assertion.equal(json_serializer.to_str(DirectCast(Nothing, registered_empty_struct_class)), "null")
+        assertion.equal(json_serializer.to_str(New registered_struct_class("a", 1, False)),
+                        "{""a"":""a"",""b"":1,""c"":False}")
+        assertion.equal(json_serializer.to_str(DirectCast(Nothing, registered_struct_class)), "null")
+        assertion.equal(json_serializer.to_str(New registered_outer_struct_class(Nothing, "t")),
+                        "{""inner"":null,""tag"":""t""}")
+        assertion.equal(json_serializer.to_str(DirectCast(Nothing, registered_outer_struct_class)), "null")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

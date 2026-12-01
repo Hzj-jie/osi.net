@@ -148,6 +148,10 @@ Partial Public Class struct(Of T)
                                    End Function)
 #End If
         json_serializer.register(Function(ByVal i As T, ByVal o As StringWriter) As Boolean
+                                     If Not type_info(Of T).is_valuetype AndAlso i Is Nothing Then
+                                         o.Write("null")
+                                         Return True
+                                     End If
                                      o.Write("{")
                                      If Not serialize(op,
                                                       i,

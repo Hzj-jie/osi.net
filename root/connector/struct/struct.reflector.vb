@@ -85,6 +85,9 @@ Partial Public Class struct(Of T)
         End Function
 
         Public Overrides Function disassemble(ByVal i As T, ByRef o() As struct.variable) As Boolean
+            If Not type_info(Of T).is_valuetype AndAlso i Is Nothing Then
+                Return False
+            End If
             If array_size(o) <> array_size(defs) Then
                 ReDim o(array_size_i(defs) - 1)
             End If

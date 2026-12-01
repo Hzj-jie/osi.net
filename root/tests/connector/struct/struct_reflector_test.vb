@@ -199,6 +199,15 @@ Public NotInheritable Class struct_reflector_test
         assertion.equal(dst.b, 0.75)
     End Sub
 
+    <test>
+    Private Shared Sub disassemble_null_reference_returns_false()
+        Dim vs() As struct.variable = Nothing
+        assertion.is_false(struct.disassemble(DirectCast(Nothing, c), vs))
+        assertion.is_null(vs)
+        assertion.is_false(struct.disassemble(DirectCast(Nothing, c3), vs))
+        assertion.is_null(vs)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
