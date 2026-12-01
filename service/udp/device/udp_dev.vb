@@ -65,9 +65,9 @@ Public Class udp_dev
     End Sub
 
     Private Sub push_queue(ByVal b() As Byte, ByVal remote As IPEndPoint)
-        If Me.buff_size.add(array_size_i(b)) > p.max_receive_buffer_size Then
-            pop_queue(Nothing)
-        End If
+        Me.buff_size.add(array_size_i(b))
+        While (+Me.buff_size) > p.max_receive_buffer_size AndAlso pop_queue(Nothing)
+        End While
         Me.pump.emplace(b)
     End Sub
 
