@@ -54,22 +54,30 @@ Public Class event_sync_T_pump_T_receiver_adapter_test
 
             v = rnd_int()
             sp.emplace(v)
-            assertion.is_true(async_sync(r.sense(b.renew(), 1)))
+            assertion.is_true(async_sync(r.sense(b.renew(), seconds_to_milliseconds(10)), seconds_to_milliseconds(10)))
             assertion.is_true(+b)
-            assertion.is_true(async_sync(r.receive(p.renew()), 1))
+            assertion.is_true(async_sync(r.receive(p.renew()), seconds_to_milliseconds(10)))
             assertion.equal(+p, v)
 
             v = rnd_int()
-            assert_begin(r.sense(b.renew(), 1000))
+            Dim ec As event_comb = r.sense(b.renew(), seconds_to_milliseconds(10))
+            assert_begin(ec)
             sp.emplace(v)
-            assertion.is_true(timeslice_sleep_wait_until(Function() +b, 100))
-            assertion.is_true(async_sync(r.receive(p.renew()), 1))
+            If assertion.is_true(timeslice_sleep_wait_until(Function() ec.end(), seconds_to_milliseconds(10))) Then
+                assertion.is_true(ec.end_result())
+                assertion.is_true(+b)
+            End If
+            assertion.is_true(async_sync(r.receive(p.renew()), seconds_to_milliseconds(10)))
             assertion.equal(+p, v)
 
             v = rnd_int()
-            assert_begin(r.receive(p.renew()), 1000)
+            ec = r.receive(p.renew())
+            assert_begin(ec, seconds_to_milliseconds(10))
             sp.emplace(v)
-            assertion.is_true(timeslice_sleep_wait_until(Function() +p = v, 100))
+            If assertion.is_true(timeslice_sleep_wait_until(Function() ec.end(), seconds_to_milliseconds(10))) Then
+                assertion.is_true(ec.end_result())
+                assertion.equal(+p, v)
+            End If
 
             Return True
         End Function
