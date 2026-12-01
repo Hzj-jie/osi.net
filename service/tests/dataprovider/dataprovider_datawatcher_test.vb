@@ -270,6 +270,37 @@ Public NotInheritable Class dataprovider_datawatcher_test
         End Try
     End Sub
 
+    Private NotInheritable Class test_compare_datawatcher
+        Inherits compare_datawatcher
+
+        Public Sub New(ByVal field_count As Int32)
+            MyBase.New(field_count, 20)
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub compare_datawatcher_triggers_on_initial_zero()
+        Dim w As New test_compare_datawatcher(2)
+
+        w.field(0, 0)
+        assertion.is_true(wait_watch_trigger(w, 5000))
+
+        w.field(0, 0)
+        assertion.is_false(wait_watch_trigger(w, 60))
+
+        w.field(0, 1)
+        assertion.is_true(wait_watch_trigger(w, 5000))
+
+        w.field(0, 1)
+        assertion.is_false(wait_watch_trigger(w, 60))
+
+        w.field(1, 0)
+        assertion.is_true(wait_watch_trigger(w, 5000))
+
+        w.field(1, 0)
+        assertion.is_false(wait_watch_trigger(w, 60))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
