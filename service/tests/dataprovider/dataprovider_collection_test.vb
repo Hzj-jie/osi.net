@@ -157,9 +157,21 @@ Public NotInheritable Class dataprovider_collection_test
             collection.stop_auto_cleanup()
             collection.waitfor_auto_cleanup_stop()
             concurrent_stop_auto_cleanup_case()
-            Return True
         End Using
+        stop_auto_cleanup_wakes_long_interval_promptly()
+        Return True
     End Function
+
+    Private Shared Sub stop_auto_cleanup_wakes_long_interval_promptly()
+        collection.stop_auto_cleanup()
+        collection.waitfor_auto_cleanup_stop()
+        collection.start_auto_cleanup(minutes_to_milliseconds(60))
+        sleep(20)
+        Using assertion.timelimited_operation(0, 5000)
+            collection.stop_auto_cleanup()
+            collection.waitfor_auto_cleanup_stop()
+        End Using
+    End Sub
 
     Private Shared Sub concurrent_stop_auto_cleanup_case()
         Const rounds As Int32 = 32

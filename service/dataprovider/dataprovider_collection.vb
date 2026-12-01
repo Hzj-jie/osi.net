@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
@@ -15,6 +16,7 @@ Friend NotInheritable Class dataprovider_collection
 
     Private auto_cleanup_enabled As singleentry
     Private auto_cleanup_running As singleentry
+    Private auto_cleanup_stop_signal As signal_event
 
     Public Sub start_auto_cleanup(ByVal lifetime_ms As Int64)
         If lifetime_ms <= 0 Then
@@ -25,10 +27,22 @@ Friend NotInheritable Class dataprovider_collection
         assert(auto_cleanup_running.mark_in_use())
         Dim ns As vector(Of String) = New vector(Of String)()
         begin_application_lifetime_event_comb(Function() As Boolean
-                                                  Return waitfor(lifetime_ms >> 1) AndAlso
+                                                  If Not auto_cleanup_enabled.in_use() Then
+                                                      Return goto_last()
+                                                  End If
+                                                  Dim stop_signal As New signal_event()
+                                                  atomic.eva(auto_cleanup_stop_signal, stop_signal)
+                                                  If Not auto_cleanup_enabled.in_use() Then
+                                                      stop_signal.mark()
+                                                      Return goto_last()
+                                                  End If
+                                                  Return waitfor(stop_signal, lifetime_ms >> 1) AndAlso
                                                          goto_next()
                                               End Function,
                                               Function() As Boolean
+                                                  If Not auto_cleanup_enabled.in_use() Then
+                                                      Return goto_next()
+                                                  End If
                                                   ns.clear()
                                                   foreach(Sub(ByVal k As String, ByVal v As idataprovider)
                                                               If out_of_lifetime(lifetime_ms, v) Then
@@ -44,6 +58,7 @@ Friend NotInheritable Class dataprovider_collection
                                                          goto_next()
                                               End Function,
                                               Function() As Boolean
+                                                  atomic.eva(auto_cleanup_stop_signal, DirectCast(Nothing, signal_event))
                                                   auto_cleanup_running.release()
                                                   Return goto_end()
                                               End Function)
@@ -51,6 +66,10 @@ Friend NotInheritable Class dataprovider_collection
 
     Public Sub stop_auto_cleanup()
         auto_cleanup_enabled.mark_not_in_use()
+        Dim s As signal_event = atomic.read(auto_cleanup_stop_signal)
+        If Not s Is Nothing Then
+            s.mark()
+        End If
     End Sub
 
     Public Sub waitfor_auto_cleanup_stop()
