@@ -57,6 +57,7 @@
   <ItemGroup>
     <Compile Include="balance_distributor_test.vb" />
     <Compile Include="cached_ikeyvalue_test.vb" />
+    <Compile Include="capinfo_test.vb" />
     <Compile Include="cases\fs_case.vb" />
     <Compile Include="cases\istrkeyvt_case3.vb" />
     <Compile Include="cases\istrkeyvt_random_data.vb" />

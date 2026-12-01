@@ -12,6 +12,7 @@ Public NotInheritable Class capinfo
     Private ReadOnly reserved_disk_capacity As Int64
 
     Public Sub New(ByVal path_or_file As String, ByVal reserved_disk_capacity As UInt64)
+        assert(reserved_disk_capacity <= max_int64)
         Try
             di = New DriveInfo(Path.GetPathRoot(Path.GetFullPath(path_or_file)))
             raise_error(error_type.information,
@@ -33,9 +34,10 @@ Public NotInheritable Class capinfo
                             "It either means the drive is readonly or has a flexible size (ramfs on linux). ",
                             "Writing into it is not guaranteed working, and capacity check will always return ",
                             "reserve_disk_capacity + 1 = ",
-                            reserved_disk_capacity + 1)
+                            reserved_disk_capacity + uint64_1)
             End If
         Catch ex As Exception
+            di = Nothing
             raise_error(error_type.warning,
                         "fail to detect drive info of file or path ",
                         path_or_file,
@@ -43,7 +45,6 @@ Public NotInheritable Class capinfo
                         ex.Message(),
                         ", the capacity will always return 0")
         End Try
-        assert(reserved_disk_capacity <= max_int64)
         Me.reserved_disk_capacity = CLng(reserved_disk_capacity)
     End Sub
 
@@ -55,8 +56,12 @@ Public NotInheritable Class capinfo
         If di Is Nothing Then
             Return 0
         End If
-        If di.TotalFreeSpace() = 0 Then
-            Return CULng(reserved_disk_capacity + 1)
+        Dim total_free As Int64 = do_(Function() di.TotalFreeSpace(), CLng(npos))
+        If total_free < 0 Then
+            Return 0
+        End If
+        If total_free = 0 Then
+            Return CULng(reserved_disk_capacity) + uint64_1
         End If
         Dim v As Int64 = do_(Function() di.AvailableFreeSpace(), int64_0) - reserved_disk_capacity
         If v <= 0 Then
