@@ -22,17 +22,18 @@ Public Structure monitorlock
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Sub wait() Implements ilock.wait
         atomic.create_if_nothing(obj)
-        Monitor.Enter(obj)
-        in_use += 1
+        Monitor.Enter(atomic.read(obj))
+        Interlocked.Increment(in_use)
     End Sub
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Sub release() Implements ilock.release
-        in_use -= 1
 #If DEBUG Then
-        assert(in_use >= 0)
+        assert(Interlocked.Decrement(in_use) >= 0)
+#Else
+        Interlocked.Decrement(in_use)
 #End If
-        Monitor.Exit(obj)
+        Monitor.Exit(atomic.read(obj))
     End Sub
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -47,19 +48,27 @@ Public Structure monitorlock
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function held() As Boolean Implements ilock.held
-        Return in_use > 0
+        Return atomic.read(in_use) > 0
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function held_in_thread() As Boolean Implements ilock.held_in_thread
+        Dim o As Object = atomic.read(obj)
+        If o Is Nothing Then
+            Return False
+        End If
+#If NET8_0_OR_GREATER Then
+        Return Monitor.IsEntered(o)
+#Else
         If Not held() Then
             Return False
         End If
-        If Not Monitor.TryEnter(obj) Then
+        If Not Monitor.TryEnter(o) Then
             Return False
         End If
         Dim rtn As Boolean = held()
-        Monitor.Exit(obj)
+        Monitor.Exit(o)
         Return rtn
+#End If
     End Function
 End Structure
