@@ -43,6 +43,68 @@ Public NotInheritable Class compare_filter_test
         assertion.is_false(invalid.match("1"))
     End Sub
 
+    <test>
+    Private Shared Sub interval_filter_handles_negative_bounds_and_rejects_invalid()
+        Dim f1 As New interval_filter(Of Int32)("[-10, 5]")
+        assertion.is_false(f1.match("-11"))
+        assertion.is_true(f1.match("-10"))
+        assertion.is_true(f1.match("0"))
+        assertion.is_true(f1.match("5"))
+        assertion.is_false(f1.match("6"))
+
+        Dim f2 As New interval_filter(Of Int32)("(-10, -5)")
+        assertion.is_false(f2.match("-10"))
+        assertion.is_true(f2.match("-9"))
+        assertion.is_true(f2.match("-6"))
+        assertion.is_false(f2.match("-5"))
+
+        Dim f3 As New interval_filter(Of Int32)("[1, -5]")
+        assertion.is_false(f3.match("-5"))
+        assertion.is_false(f3.match("0"))
+        assertion.is_false(f3.match("1"))
+        assertion.is_false(f3.match("3"))
+
+        Dim f4 As New interval_filter(Of Int32)("-10,5")
+        assertion.is_false(f4.match("-10"))
+        assertion.is_true(f4.match("-9"))
+        assertion.is_true(f4.match("4"))
+        assertion.is_false(f4.match("5"))
+
+        Dim f5 As New interval_filter(Of Int32)("-10-5")
+        assertion.is_false(f5.match("-10"))
+        assertion.is_true(f5.match("0"))
+        assertion.is_false(f5.match("5"))
+
+        Dim f6 As New interval_filter(Of Int32)("[-10--5]")
+        assertion.is_false(f6.match("-11"))
+        assertion.is_true(f6.match("-10"))
+        assertion.is_true(f6.match("-5"))
+        assertion.is_false(f6.match("-4"))
+
+        Dim f7 As New interval_filter(Of Int32)("-10 - -5")
+        assertion.is_false(f7.match("-10"))
+        assertion.is_true(f7.match("-7"))
+        assertion.is_false(f7.match("-5"))
+
+        Dim fd As New interval_filter(Of Double)("0-0.4999999")
+        assertion.is_false(fd.match("0"))
+        assertion.is_true(fd.match("0.25"))
+        assertion.is_false(fd.match("0.4999999"))
+
+        Dim fd_neg As New interval_filter(Of Double)("[-1.5, -0.5)")
+        assertion.is_true(fd_neg.match("-1.5"))
+        assertion.is_true(fd_neg.match("-1.0"))
+        assertion.is_false(fd_neg.match("-0.5"))
+
+        For Each bad As String In {"1-2-3", "[1, 2, 3]", "-10", "[-]", "[1,]", "[,1]"}
+            Dim inv As New interval_filter(Of Int32)(bad)
+            assertion.is_false(inv.match("0"), bad)
+            assertion.is_false(inv.match("1"), bad)
+            assertion.is_false(inv.match("2"), bad)
+            assertion.is_false(inv.match("-10"), bad)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

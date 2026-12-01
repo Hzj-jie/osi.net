@@ -48,44 +48,58 @@ Public Class interval_filter(Of T)
     End Function
 
     Protected NotOverridable Overrides Function parse(ByVal s As String, ByRef o As s) As Boolean
-        If s.null_or_empty() Then
+        If s.null_or_whitespace() Then
             Return False
-        Else
-            Dim include_min As Boolean
-            Dim include_max As Boolean
-            Dim min As T
-            Dim max As T
+        End If
 
-            Dim ss() As String = Nothing
-            ss = s.Split(separators, StringSplitOptions.RemoveEmptyEntries)
-            If (array_size(ss) <> 2) Then
+        Dim include_min As Boolean = False
+        Dim include_max As Boolean = False
+        Dim inner As String = s.Trim()
+        If inner.Chars(0) = cons.include_min OrElse inner.Chars(0) = cons.exclude_min Then
+            include_min = (inner.Chars(0) = cons.include_min)
+            inner = inner.Substring(1)
+        End If
+        If Not inner.null_or_empty() AndAlso
+           (inner.Chars(inner.Length() - 1) = cons.include_max OrElse
+            inner.Chars(inner.Length() - 1) = cons.exclude_max) Then
+            include_max = (inner.Chars(inner.Length() - 1) = cons.include_max)
+            inner = inner.Substring(0, inner.Length() - 1)
+        End If
+        inner = inner.Trim()
+        If inner.null_or_empty() Then
+            Return False
+        End If
+
+        Dim min_s As String = Nothing
+        Dim max_s As String = Nothing
+        Dim comma_idx As Int32 = inner.IndexOf(character.comma)
+        If comma_idx <> npos Then
+            If inner.IndexOf(character.comma, comma_idx + 1) <> npos Then
                 Return False
-            Else
-                If strleft(ss(0), 1) = cons.include_min OrElse
-                   strleft(ss(0), 1) = cons.exclude_min Then
-                    If strleft(ss(0), 1) = cons.include_min Then
-                        include_min = True
-                    Else
-                        include_min = False
-                    End If
-                    ss(0) = ss(0).Substring(1)
-                End If
-                If strright(ss(1), 1) = cons.include_max OrElse
-                   strright(ss(1), 1) = cons.exclude_max Then
-                    If strright(ss(1), 1) = cons.include_max Then
-                        include_max = True
-                    Else
-                        include_max = False
-                    End If
-                    ss(1) = strleft(ss(1), strlen(ss(1)) - uint32_1)
-                End If
-                If cast(ss(0), min) AndAlso cast(ss(1), max) Then
-                    o = New s(min, max, include_min, include_max)
-                    Return True
-                Else
-                    Return False
-                End If
+            End If
+            min_s = inner.Substring(0, comma_idx).Trim()
+            max_s = inner.Substring(comma_idx + 1).Trim()
+        Else
+            Dim sep_idx As Int32 = inner.IndexOf(character.minus_sign, 1)
+            If sep_idx = npos Then
+                Return False
+            End If
+            min_s = inner.Substring(0, sep_idx).Trim()
+            max_s = inner.Substring(sep_idx + 1).Trim()
+            If max_s.null_or_empty() OrElse max_s.IndexOf(character.minus_sign, 1) <> npos Then
+                Return False
             End If
         End If
+
+        If min_s.null_or_empty() OrElse max_s.null_or_empty() Then
+            Return False
+        End If
+        Dim min As T = Nothing
+        Dim max As T = Nothing
+        If cast(min_s, min) AndAlso cast(max_s, max) Then
+            o = New s(min, max, include_min, include_max)
+            Return True
+        End If
+        Return False
     End Function
 End Class
