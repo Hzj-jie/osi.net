@@ -55,6 +55,13 @@ Public Class block_pump_flow_pump_adapter
         Dim ec As event_comb = Nothing
         Dim b As ref(Of Byte()) = Nothing
         Return New event_comb(Function() As Boolean
+                                  If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
+                                      Return False
+                                  End If
+                                  If count = uint32_0 Then
+                                      Return eva(result, uint32_0) AndAlso
+                                             goto_end()
+                                  End If
                                   If receive_from_buffer(buff, offset, count, result) Then
                                       Return goto_end()
                                   Else

@@ -41,6 +41,53 @@ Public NotInheritable Class block_flow_adapter_sense_buffered_test
         assertion.is_false(+p3)
     End Sub
 
+    <test>
+    Private Shared Sub receive_validates_bounds_and_short_circuits_zero_count()
+        Dim m As New mock_block()
+        m.receive_pump.emplace(New piece(New Byte() {1, 2, 3, 4}))
+        Dim f As New block_pump_flow_pump_adapter(m)
+
+        Dim buf(3) As Byte
+        Dim n As New ref(Of UInt32)(99UI)
+        assertion.is_false(async_sync(f.receive(buf, 5UI, 0UI, n)))
+        assertion.is_false(async_sync(f.receive(buf, 2UI, 3UI, n)))
+        assertion.is_false(async_sync(f.receive(Nothing, 0UI, 1UI, n)))
+        assertion.is_false(async_sync(f.receive(buf, 1UI, max_uint32, n)))
+        assertion.is_false(f.pending())
+
+        n.set(99UI)
+        assertion.is_true(async_sync(f.receive(buf, 1UI, 0UI, n)))
+        assertion.equal(+n, 0UI)
+        n.set(99UI)
+        assertion.is_true(async_sync(f.receive(Nothing, 0UI, 0UI, n)))
+        assertion.equal(+n, 0UI)
+        assertion.is_false(f.pending())
+
+        Dim head(1) As Byte
+        assertion.is_true(async_sync(f.receive(head, 0UI, 2UI, n)))
+        assertion.equal(+n, 2UI)
+        assertion.array_equal(head, New Byte() {1, 2})
+        assertion.is_true(f.pending())
+
+        assertion.is_false(async_sync(f.receive(buf, 3UI, 2UI, n)))
+        n.set(99UI)
+        assertion.is_true(async_sync(f.receive(buf, 0UI, 0UI, n)))
+        assertion.equal(+n, 0UI)
+        assertion.is_true(f.pending())
+
+        Dim tail(1) As Byte
+        assertion.is_true(async_sync(f.receive(tail, 0UI, 2UI, n)))
+        assertion.equal(+n, 2UI)
+        assertion.array_equal(tail, New Byte() {3, 4})
+        assertion.is_false(f.pending())
+
+        Dim empty_block As New mock_block()
+        Dim empty_adapter As New block_pump_flow_pump_adapter(empty_block)
+        n.set(99UI)
+        assertion.is_true(async_sync(empty_adapter.receive(buf, 0UI, 0UI, n), 1000))
+        assertion.equal(+n, 0UI)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
