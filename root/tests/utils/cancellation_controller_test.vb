@@ -3,7 +3,10 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
+Imports osi.root.lock
 Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -98,6 +101,44 @@ Public NotInheritable Class cancellation_controller_test
                      End Sub)
         m.raise_to_low()
         assertion.is_true(r)
+    End Sub
+
+    <test>
+    Private Shared Sub triggered_manual_cannot_reinvoke_callback()
+        Dim c As New cancellation_controller()
+        Dim calls As UInt32 = 0
+        Dim m As flip_events.manual_flip_event = c.manual(Sub()
+                                                              calls += uint32_1
+                                                          End Sub)
+        m.raise_to_low()
+        m.raise_to_low()
+        assertion.equal(calls, uint32_1)
+        assertion.is_null(c.manual())
+    End Sub
+
+    <test>
+    Private Shared Sub synchronous_timeout_zero_cancels_previous_timeout_and_clears_slot()
+        Dim c As New cancellation_controller()
+        Dim old_calls As New atomic_int()
+        For i As Int32 = 0 To 9
+            Dim new_calls As New atomic_int()
+            Dim old_cancelled As New atomic_bool()
+            Dim old_timeout As flip_event = c.timeout(50,
+                                                      Sub()
+                                                          old_calls.increment()
+                                                      End Sub)
+            AddHandler old_timeout.cancelled, Sub()
+                                                  old_cancelled.set(True)
+                                              End Sub
+            c.timeout(0,
+                      Sub()
+                          new_calls.increment()
+                      End Sub)
+            assertion.is_true(lazy_sleep_wait_until(Function() (+new_calls) = 1 AndAlso c.timeout() Is Nothing, 1000))
+            assertion.is_true(+old_cancelled)
+        Next
+        sleep(100)
+        assertion.equal(+old_calls, 0)
     End Sub
 
     Private Sub New()

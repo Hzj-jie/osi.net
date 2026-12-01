@@ -111,15 +111,30 @@ Public NotInheritable Class cancellation_controller
         assert(Not ref Is Nothing)
         assert(Not f Is Nothing)
         assert(Not when_cancel Is Nothing)
-        Dim old As T = ref.exchange(f(flip_event.events.of(when_start,
-                                                           Sub()
-                                                               when_cancel()
-                                                               cancel_if_not(manual_ref, ref)
-                                                               cancel_if_not(ref_counted_ref, ref)
-                                                               cancel_if_not(timeout_ref, ref)
-                                                           End Sub)))
+        Dim fired As New ref(Of singleentry)()
+        Dim created As T = f(flip_event.events.of(when_start,
+                                                  Sub()
+                                                      If fired.mark_in_use() Then
+                                                          when_cancel()
+                                                          cancel()
+                                                      End If
+                                                  End Sub))
+        If fired.in_use() Then
+            If Not created Is Nothing Then
+                created.cancel()
+            End If
+            cancel(ref)
+            Return
+        End If
+        Dim old As T = ref.exchange(created)
         If Not old Is Nothing Then
             old.cancel()
+        End If
+        If fired.in_use() Then
+            If Not created Is Nothing Then
+                created.cancel()
+            End If
+            ref.compare_exchange(Nothing, created)
         End If
     End Sub
 
@@ -129,15 +144,10 @@ Public NotInheritable Class cancellation_controller
         cancel(timeout_ref)
     End Sub
 
-    Private Shared Sub cancel_if_not(Of T As flip_event, T2 As flip_event) _
-                                    (ByVal ref As atomic_ref(Of T), ByVal cmp As atomic_ref(Of T2))
+    Private Shared Sub cancel(Of T As flip_event)(ByVal ref As atomic_ref(Of T))
         Dim f As flip_event = ref.exchange(Nothing)
-        If Not f Is Nothing AndAlso object_compare(ref, cmp) <> 0 Then
+        If Not f Is Nothing Then
             f.cancel()
         End If
-    End Sub
-
-    Private Shared Sub cancel(Of T As flip_event)(ByVal ref As atomic_ref(Of T))
-        cancel_if_not(ref, [default](Of atomic_ref(Of flip_event)).null)
     End Sub
 End Class
