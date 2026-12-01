@@ -24,6 +24,11 @@ Partial Public Class implementation_of(Of T)
             Me.f = f
         End Sub
 
+        Public Overrides Function resolver(ByRef r As Func(Of T)) As Boolean
+            r = f
+            Return True
+        End Function
+
         Public Overrides Function resolve(ByRef o As T) As Boolean
             o = f()
             Return True
@@ -38,6 +43,13 @@ Partial Public Class implementation_of(Of T)
         Public Sub New(ByVal i As T)
             Me.i = i
         End Sub
+
+        Public Overrides Function resolver(ByRef r As Func(Of T)) As Boolean
+            r = Function() As T
+                    Return i
+                End Function
+            Return True
+        End Function
 
         Public Overrides Function resolve(ByRef o As T) As Boolean
             o = i
