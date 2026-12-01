@@ -14,97 +14,112 @@ Public NotInheritable Class collectionless(Of T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Sub clear()
         l.wait()
-        f.clear()
-        l.release()
+        Try
+            f.clear()
+        Finally
+            l.release()
+        End Try
     End Sub
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function free_pool_size() As UInt32
-        Dim r As UInt32 = 0
         l.wait()
-        r = f.free_pool_size()
-        l.release()
-        Return r
+        Try
+            Return f.free_pool_size()
+        Finally
+            l.release()
+        End Try
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function pool_size() As UInt32
-        Dim r As UInt32 = 0
         l.wait()
-        r = f.pool_size()
-        l.release()
-        Return r
+        Try
+            Return f.pool_size()
+        Finally
+            l.release()
+        End Try
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function emplace(ByVal v As T) As UInt32
-        Dim r As UInt32 = uint32_0
         l.wait()
-        r = f.emplace(v)
-        l.release()
-        Return r
+        Try
+            Return f.emplace(v)
+        Finally
+            l.release()
+        End Try
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function push(ByVal v As T) As UInt32
-        Dim r As UInt32 = uint32_0
         l.wait()
-        r = f.push(v)
-        l.release()
-        Return r
+        Try
+            Return f.push(v)
+        Finally
+            l.release()
+        End Try
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Sub [erase](ByVal p As UInt32)
         l.wait()
-        f.erase(p)
-        l.release()
+        Try
+            f.erase(p)
+        Finally
+            l.release()
+        End Try
     End Sub
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function size() As UInt32
-        Dim r As UInt32 = 0
         l.wait()
-        r = f.size()
-        l.release()
-        Return r
+        Try
+            Return f.size()
+        Finally
+            l.release()
+        End Try
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function empty() As Boolean
-        Dim r As Boolean = False
         l.wait()
-        r = f.empty()
-        l.release()
-        Return r
+        Try
+            Return f.empty()
+        Finally
+            l.release()
+        End Try
     End Function
 
     Default Public ReadOnly Property at(ByVal p As UInt32) As T
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Get
-            Dim r As T = Nothing
             l.wait()
-            r = f(p)
-            l.release()
-            Return r
+            Try
+                Return f(p)
+            Finally
+                l.release()
+            End Try
         End Get
     End Property
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function has(ByVal p As UInt32) As Boolean
-        Dim r As Boolean = False
         l.wait()
-        r = f.has(p)
-        l.release()
-        Return r
+        Try
+            Return f.has(p)
+        Finally
+            l.release()
+        End Try
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function [optional](ByVal p As UInt32) As [optional](Of T)
-        Dim r As [optional](Of T) = Nothing
         l.wait()
-        r = f.optional(p)
-        l.release()
-        Return r
+        Try
+            Return f.optional(p)
+        Finally
+            l.release()
+        End Try
     End Function
 End Class
