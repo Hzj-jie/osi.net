@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.formation
@@ -24,7 +28,7 @@ Public Class hash_distributor
 
     Private Function [select](ByVal key As String) As istrkeyvt
         'use another signing index to avoid hurt fces
-        Return container(signing(key, 0) Mod container.size())
+        Return container(CInt(signing(key, 0) Mod container.size()))
     End Function
 
     Public Function append(ByVal key As String,
@@ -117,6 +121,15 @@ Public Class hash_distributor
                 Return False
             End If
         End If
+    End Function
+
+    Private Shared Function create(ByVal v As var, ByRef o As istrkeyvt) As Boolean
+        Dim r As hash_distributor = Nothing
+        If Not create(v, r) Then
+            Return False
+        End If
+        o = r
+        Return True
     End Function
 
     Private Shared Sub init()

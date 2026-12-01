@@ -10,6 +10,7 @@ Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
+Imports osi.service.argument
 Imports osi.service.device
 Imports osi.service.storage
 
@@ -87,6 +88,21 @@ Public NotInheritable Class hash_distributor_capacity_test
         assertion.is_true(async_sync(bounded.capacity(cap)))
         assertion.equal(+cap, 350L)
         assertion.is_true(async_sync(bounded.stop()))
+    End Sub
+
+    <test>
+    Private Shared Sub resolve_over_existing_non_hash_istrkeyvt()
+        Dim name As String = guid_str()
+        assertion.is_true(manager.register(name, memory.ctor()))
+        Try
+            Dim resolved As istrkeyvt = memory.ctor()
+            assertion.is_true(constructor.resolve(New var(strcat("--type=hash-distributor ", name)), resolved))
+            assertion.is_not_null(resolved)
+            assertion.is_true(TypeOf resolved Is hash_distributor)
+            assertion.is_true(async_sync(resolved.stop()))
+        Finally
+            assertion.is_true(manager.erase(name, [default](Of istrkeyvt).null))
+        End Try
     End Sub
 
     Private Sub New()
