@@ -96,9 +96,74 @@ Public Class arrayless_next_test
         Return True
     End Function
 
+    Private Shared Function new_alloc_fail_case() As Boolean
+        Const size As UInt32 = 16
+        Dim current As Object = Nothing
+        Dim a As arrayless(Of Object) = arrayless.[New](Function() As Object
+                                                            Return current
+                                                        End Function,
+                                                        size)
+        Dim sentinel As New Object()
+        Dim o As Object = sentinel
+        assertion.is_false(a.[New](uint32_0, o))
+        assertion.reference_equal(o, sentinel)
+        assertion.equal(a.created_count(), uint32_0)
+        assertion.is_false(a.has(uint32_0))
+
+        assertion.is_false(a.[New](uint32_0,
+                                   Function(ByVal id As UInt32) As Object
+                                       assertion.equal(id, uint32_0)
+                                       Return Nothing
+                                   End Function,
+                                   o))
+        assertion.reference_equal(o, sentinel)
+        assertion.equal(a.created_count(), uint32_0)
+        assertion.is_false(a.has(uint32_0))
+
+        current = New Object()
+        assertion.is_true(a.[New](uint32_0, o))
+        assertion.reference_equal(o, current)
+        assertion.equal(a.created_count(), uint32_1)
+        assertion.is_true(a.has(uint32_0))
+
+        Dim o2 As Object = Nothing
+        assertion.is_true(a.[New](uint32_0,
+                                  Function(ByVal id As UInt32) As Object
+                                      Return Nothing
+                                  End Function,
+                                  o2))
+        assertion.reference_equal(o2, current)
+        assertion.equal(a.created_count(), uint32_1)
+        Return True
+    End Function
+
+    Private Shared Function new_value_type_never_fail_case(Of T)() As Boolean
+        Const size As UInt32 = 16
+        Dim a As arrayless(Of T) = arrayless.[New](Function() As T
+                                                       Return Nothing
+                                                   End Function,
+                                                   size)
+        For i As UInt32 = 0 To size - uint32_1
+            Dim v As T = Nothing
+            assertion.is_true(a.[New](i, v))
+            assertion.equal(v, Nothing)
+            assertion.is_true(a.has(i))
+            assertion.equal(a.created_count(), i + uint32_1)
+        Next
+        Return True
+    End Function
+
+    Private Shared Function new_value_type_never_fail_case() As Boolean
+        Return new_value_type_never_fail_case(Of Int32)() AndAlso
+               new_value_type_never_fail_case(Of Int64)() AndAlso
+               new_value_type_never_fail_case(Of UInt32)()
+    End Function
+
     Public Overrides Function run() As Boolean
         Return value_type_never_fail_case() AndAlso
                alloc_fail_case() AndAlso
-               zero_size_and_concurrent_erase_case()
+               zero_size_and_concurrent_erase_case() AndAlso
+               new_alloc_fail_case() AndAlso
+               new_value_type_never_fail_case()
     End Function
 End Class

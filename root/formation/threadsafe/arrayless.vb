@@ -138,7 +138,14 @@ Public Class arrayless(Of T)
             a(idx).l.wait()
             If atomic.read(a(idx).d) = 0 Then
                 assert(Not c Is Nothing)
-                a(idx).v = nothrow(c, id)
+                Dim v As T = nothrow(c, id)
+                ' We expect the [New] function returns a valid instance, otherwise it means the allocation failed.
+                ' Note, if T is a value type, 'v Is Nothing' always returns false. Refer to nothing_test.
+                If v Is Nothing Then
+                    a(idx).l.release()
+                    Return False
+                End If
+                a(idx).v = v
                 atomic.eva(a(idx).d, 1)
             End If
             o = a(idx).v
