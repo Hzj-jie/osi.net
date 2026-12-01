@@ -1,6 +1,7 @@
 
 Imports osi.root.template
 Imports osi.root.connector
+Imports osi.root.formation
 
 Public Class singleton_alloc(Of T, PARA_T)
     Inherits __do(Of allocator(Of T, PARA_T), PARA_T, singleton(Of T, PARA_T))
@@ -28,20 +29,23 @@ Public Module _singleton
 End Module
 
 Public Class singleton(Of T, PARA_T)
-    Private ReadOnly l As sync_thread_safe_lazier(Of T)
-    Private result As Boolean
+    Private ReadOnly l As sync_thread_safe_lazier(Of pair(Of Boolean, T))
 
     Public Sub New(ByVal alloc As allocator(Of T, PARA_T), ByVal parameter As PARA_T)
         assert(Not alloc Is Nothing)
-        Me.l = New sync_thread_safe_lazier(Of T)(Function() As T
-                                                     Dim r As T = Nothing
-                                                     result = alloc.allocate(parameter, r)
-                                                     Return r
-                                                 End Function)
+        Me.l = New sync_thread_safe_lazier(Of pair(Of Boolean, T))(
+                   Function() As pair(Of Boolean, T)
+                       Dim r As T = Nothing
+                       Return pair.emplace_of(alloc.allocate(parameter, r), r)
+                   End Function)
     End Sub
 
     Public Function allocate(ByRef o As T) As Boolean
-        o = l.get()
-        Return result
+        Dim p As pair(Of Boolean, T) = l.get()
+        If p.first Then
+            o = p.second
+            Return True
+        End If
+        Return False
     End Function
 End Class
