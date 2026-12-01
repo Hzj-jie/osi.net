@@ -4,11 +4,13 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.lock
 
 ' A signal to notice to_high and to_low events. One instance may trigger either event for multiple times.
 Public Class flip_event
     Private to_high As Action
     Private to_low As Action
+    Private cancelled_flag As singleentry
 
     Public NotInheritable Class events
         Public to_high As Action
@@ -44,11 +46,11 @@ Public Class flip_event
     End Sub
 
     Protected Sub raise_to_high()
-        raise(to_high)
+        raise(atomic.read(to_high))
     End Sub
 
     Protected Sub raise_to_low()
-        raise(to_low)
+        raise(atomic.read(to_low))
     End Sub
 
     Private Shared Sub raise(ByVal v As Action)
@@ -58,8 +60,10 @@ Public Class flip_event
     End Sub
 
     Public Sub cancel()
-        to_high = Nothing
-        to_low = Nothing
-        RaiseEvent cancelled()
+        atomic.eva(Of Action)(to_high, Nothing)
+        atomic.eva(Of Action)(to_low, Nothing)
+        If cancelled_flag.mark_in_use() Then
+            RaiseEvent cancelled()
+        End If
     End Sub
 End Class
