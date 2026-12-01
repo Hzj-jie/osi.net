@@ -1,9 +1,14 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Net
 Imports System.Net.NetworkInformation
 Imports System.Net.Sockets
 Imports osi.root.connector
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.constants
@@ -23,13 +28,13 @@ Public Class connection_state
                       Function() As event_comb
                           Const ms As Int64 = tcp_socket_state_update_interval_ms
                           Return New event_comb(Function() As Boolean
-                                                    m = states()
+                                                    atomic.eva(m, states())
                                                     Return waitfor(ms)
                                                 End Function)
                       End Function,
                       Function() As event_comb
                           Return sync_async(Sub()
-                                                m = Nothing
+                                                atomic.eva(m, CType(Nothing, map(Of String, TcpState)))
                                             End Sub)
                       End Function)
         End If
@@ -72,10 +77,10 @@ Public Class connection_state
     Public Shared Function states(ByVal a() As TcpConnectionInformation,
                                   ByRef o As map(Of String, TcpState)) As Boolean
         If a Is Nothing Then
-            Return Nothing
+            Return False
         Else
             o.renew()
-            For i As Int32 = 0 To array_size(a) - 1
+            For i As Int32 = 0 To array_size_i(a) - 1
                 If Not a(i) Is Nothing Then
                     o(_socket.identity(a(i).LocalEndPoint(), a(i).RemoteEndPoint())) = a(i).State()
                 End If
@@ -144,18 +149,30 @@ Public Class connection_state
                                  ByVal s As Socket) As TcpState
         If s Is Nothing Then
             Return TcpState.Closed
-        Else
-            Return query(m, s.LocalEndPoint(), s.RemoteEndPoint())
         End If
+        Dim local As IPEndPoint = Nothing
+        Dim remote As IPEndPoint = Nothing
+        Try
+            local = TryCast(s.LocalEndPoint(), IPEndPoint)
+            remote = TryCast(s.RemoteEndPoint(), IPEndPoint)
+        Catch ex As ObjectDisposedException
+            Return TcpState.Closed
+        Catch ex As SocketException
+            Return TcpState.Closed
+        End Try
+        If local Is Nothing OrElse remote Is Nothing Then
+            Return TcpState.Closed
+        End If
+        Return query(m, local, remote)
     End Function
 
     Public Shared Function query(ByVal local As IPEndPoint,
                                  ByVal remote As IPEndPoint) As TcpState
-        Return query(m, local, remote)
+        Return query(atomic.read(m), local, remote)
     End Function
 
     Public Shared Function query(ByVal s As Socket) As TcpState
-        Return query(m, s)
+        Return query(atomic.read(m), s)
     End Function
 
     Public Shared Function bind() As Boolean
@@ -175,6 +192,6 @@ Public Class connection_state
     End Function
 
     Public Shared Function valid() As Boolean
-        Return Not m Is Nothing
+        Return Not atomic.read(m) Is Nothing
     End Function
 End Class

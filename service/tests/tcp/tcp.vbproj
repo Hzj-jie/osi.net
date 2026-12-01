@@ -57,6 +57,7 @@
   <ItemGroup>
     <Compile Include="accepter_adapter_test.vb" />
     <Compile Include="client_sensor_test.vb" />
+    <Compile Include="connection_state_test.vb" />
     <Compile Include="poll_alive_test.vb" />
     <Compile Include="powerpoint_create_test.vb" />
     <Compile Include="socket_overlapped_peek_behavior_test.vb" />
