@@ -72,19 +72,16 @@ Partial Public Class bytes_serializer(Of T)
         End If
 
         Dim it As container_operator(Of ELEMENT).enumerator = container_operator(Of CONTAINER, ELEMENT).r.enumerate(i)
-        If o Is Nothing Then
-            o = alloc(Of T)()
-        Else
-            container_operator.clear(Of T, Byte())(o)
+        Dim res As T = alloc(Of T)()
+        If Not it Is Nothing Then
+            While Not it.end()
+                If Not container_operator.emplace(res, bytes_serializer.to_bytes(it.current())) Then
+                    Return False
+                End If
+                it.next()
+            End While
         End If
-        If it Is Nothing Then
-            Return True
-        End If
-
-        While Not it.end()
-            container_operator.emplace(o, bytes_serializer.to_bytes(it.current()))
-            it.next()
-        End While
+        o = res
         Return True
     End Function
 
@@ -94,24 +91,21 @@ Partial Public Class bytes_serializer(Of T)
         End If
 
         Dim it As container_operator(Of Byte()).enumerator = container_operator(Of T, Byte()).r.enumerate(i)
-        If o Is Nothing Then
-            o = alloc(Of CONTAINER)()
-        Else
-            container_operator.clear(Of CONTAINER, ELEMENT)(o)
-        End If
-        If it Is Nothing Then
-            Return True
-        End If
+        Dim res As CONTAINER = alloc(Of CONTAINER)()
+        If Not it Is Nothing Then
+            While Not it.end()
+                Dim r As ELEMENT = Nothing
+                If Not bytes_serializer.from_bytes(it.current(), r) Then
+                    Return False
+                End If
 
-        While Not it.end()
-            Dim r As ELEMENT = Nothing
-            If Not bytes_serializer.from_bytes(it.current(), r) Then
-                Return False
-            End If
-
-            container_operator.emplace(o, r)
-            it.next()
-        End While
+                If Not container_operator.emplace(res, r) Then
+                    Return False
+                End If
+                it.next()
+            End While
+        End If
+        o = res
         Return True
     End Function
 End Class

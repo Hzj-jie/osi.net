@@ -89,6 +89,23 @@ Public NotInheritable Class bytes_serializer_container_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub to_container_fails_and_preserves_output_on_corrupt_or_duplicate_elements()
+        Dim bad As vector(Of Byte()) = vector.emplace_of(bytes_serializer.to_bytes(1), New Byte() {1, 2})
+        Dim keep_v As vector(Of Int32) = vector.of(99)
+        Dim v As vector(Of Int32) = keep_v
+        assertion.is_false(bytes_serializer.to_container(Of Int32)().from(bad).to(v))
+        assertion.reference_equal(v, keep_v)
+        assertion.equal(v, vector.of(99))
+
+        Dim dups As vector(Of Byte()) = vector.emplace_of(bytes_serializer.to_bytes(5), bytes_serializer.to_bytes(5))
+        Dim keep_s As [set](Of Int32) = [set].of(77)
+        Dim s As [set](Of Int32) = keep_s
+        assertion.is_false(bytes_serializer.to_container(Of Int32)().from(dups).to(s))
+        assertion.reference_equal(s, keep_s)
+        assertion.equal(s, [set].of(77))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
