@@ -35,6 +35,8 @@ Public Class event_comb_async_operation
                         'but the new change in event_comb.private_waitfor makes it safe
                         assert(Not begin Is Nothing)
                         Dim c As event_comb_async_operation = current()
+                        Dim decreased As New ref(Of singleentry)()
+                        counter.increase(UNFINISHED_IASYNCRESULT)
                         Try
                             begin(Sub(a As IAsyncResult)
                                       Try
@@ -52,11 +54,16 @@ Public Class event_comb_async_operation
                                           End If
                                           c.end_suc = False
                                       Finally
-                                          counter.decrease(UNFINISHED_IASYNCRESULT)
+                                          If decreased.mark_in_use() Then
+                                              counter.decrease(UNFINISHED_IASYNCRESULT)
+                                          End If
                                           w()
                                       End Try
                                   End Sub)
                         Catch ex As Exception
+                            If decreased.mark_in_use() Then
+                                counter.decrease(UNFINISHED_IASYNCRESULT)
+                            End If
                             If event_comb_trace Then
                                 raise_error(error_type.warning,
                                             "failed to begin ",
@@ -68,7 +75,6 @@ Public Class event_comb_async_operation
                             End If
                             Return False
                         End Try
-                        counter.increase(UNFINISHED_IASYNCRESULT)
                         Return goto_next()
                     End Function,
                     Function() As Boolean
