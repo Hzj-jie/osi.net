@@ -68,6 +68,48 @@ Public NotInheritable Class vector_str_test
     End Sub
 End Class
 
+<test>
+Public NotInheritable Class static_iterator_compare_test
+    Private Shared Sub verify_iterator(Of IT As IComparable)(ByVal b As IT, ByVal e As IT)
+        assertion.equal(e.CompareTo(DirectCast(Nothing, Object)), 1)
+        assertion.equal(e.CompareTo(DirectCast("wrong", Object)), 1)
+        assertion.equal(e.CompareTo(DirectCast(e, Object)), 0)
+        assertion.equal(b.CompareTo(DirectCast(Nothing, Object)), 1)
+        assertion.equal(b.CompareTo(DirectCast("wrong", Object)), 1)
+        assertion.equal(b.CompareTo(DirectCast(b, Object)), 0)
+        assertion.not_equal(b.CompareTo(DirectCast(e, Object)), 0)
+    End Sub
+
+    <test>
+    Private Shared Sub compare_to_object_rejects_null_and_wrong_type()
+        Dim v As vector(Of Int32) = vector.emplace_of(1)
+        verify_iterator(v.begin(), v.end())
+
+        Dim l As New list(Of Int32)()
+        l.emplace_back(1)
+        verify_iterator(l.begin(), l.end())
+
+        Dim m As New map(Of Int32, Int32)()
+        m.emplace(1, 10)
+        verify_iterator(m.begin(), m.end())
+
+        Dim h As New hasharray(Of Int32)()
+        h.emplace(1)
+        verify_iterator(h.begin(), h.end())
+
+        Dim mh As New mapheap(Of Int32, Int32)()
+        mh.emplace(1, 10)
+        verify_iterator(mh.begin(), mh.end())
+
+        Dim tr As New stringtrie(Of Int32)()
+        tr.emplace("a", 1)
+        verify_iterator(tr.begin(), tr.end())
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
 Partial Public NotInheritable Class vector_test
     Inherits repeat_case_wrapper
     Private ReadOnly size_base As Int32 = 0

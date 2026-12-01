@@ -103,7 +103,14 @@ Partial Public Class trie(Of KEY_T, VALUE_T, _CHILD_COUNT As _int64, _KEY_TO_IND
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Function CompareTo(ByVal other As Object) As Int32 Implements IComparable.CompareTo
-            Return CompareTo(cast(Of iterator)(other, False))
+            If other Is Nothing Then
+                Return 1
+            End If
+            Dim o As iterator = Nothing
+            If cast(Of iterator)(other, o) Then
+                Return CompareTo(o)
+            End If
+            Return 1
         End Function
 
 #If True Then

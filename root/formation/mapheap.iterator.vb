@@ -91,7 +91,14 @@ Partial Public Class mapheap(Of MAP_KEY As IComparable(Of MAP_KEY), HEAP_KEY As 
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Function CompareTo(ByVal other As Object) As Int32 Implements IComparable.CompareTo
-            Return CompareTo(cast(Of iterator)(other, False))
+            If other Is Nothing Then
+                Return 1
+            End If
+            Dim o As iterator = Nothing
+            If cast(Of iterator)(other, o) Then
+                Return CompareTo(o)
+            End If
+            Return 1
         End Function
 
 #If True Then
