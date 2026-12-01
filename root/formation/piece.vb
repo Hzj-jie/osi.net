@@ -27,10 +27,12 @@ Public Module _piece
                                                    ByVal i As piece,
                                                    ByRef o As T) As Boolean
         assert(Not this Is Nothing)
-        If i Is Nothing OrElse i.buff Is Nothing Then
+        If i Is Nothing Then
             Return False
         End If
-        Using ms As MemoryStream = memory_stream.of(i.buff, CInt(i.offset), CInt(i.count))
+        Using ms As MemoryStream = If(i.empty(),
+                                      New MemoryStream(),
+                                      memory_stream.of(i.buff, CInt(i.offset), CInt(i.count)))
             Return this.read_from(ms, o)
         End Using
     End Function

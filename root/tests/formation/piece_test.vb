@@ -127,6 +127,43 @@ Public NotInheritable Class piece_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub from_piece_accepts_blank_piece_and_rejects_null()
+        For Each empty_piece As piece In {piece.blank, New piece(DirectCast(Nothing, Byte()))}
+            Dim s As String = "stale"
+            assertion.is_true(bytes_serializer(Of String).r.from_piece(empty_piece, s))
+            assertion.equal(s, "")
+
+            Dim v As vector(Of Int32) = Nothing
+            assertion.is_true(bytes_serializer(Of vector(Of Int32)).r.from_piece(empty_piece, v))
+            assertions.of(v).empty()
+
+            Dim b() As Byte = {1, 2}
+            assertion.is_true(bytes_serializer(Of Byte()).r.from_piece(empty_piece, b))
+            assertion.is_null(b)
+
+            Dim p As piece = Nothing
+            assertion.is_true(bytes_serializer(Of piece).r.from_piece(empty_piece, p))
+            assertion.is_not_null(p)
+            assertion.is_true(p.empty())
+
+            Dim iv As Int32 = 77
+            assertion.is_false(bytes_serializer(Of Int32).r.from_piece(empty_piece, iv))
+            assertion.equal(iv, 77)
+        Next
+
+        Dim ns As String = "keep"
+        assertion.is_false(bytes_serializer(Of String).r.from_piece(piece.null, ns))
+        assertion.equal(ns, "keep")
+        Dim nv As vector(Of Int32) = Nothing
+        assertion.is_false(bytes_serializer(Of vector(Of Int32)).r.from_piece(piece.null, nv))
+        Dim nb() As Byte = {3}
+        assertion.is_false(bytes_serializer(Of Byte()).r.from_piece(piece.null, nb))
+        assertion.array_equal(nb, {3})
+        Dim np As piece = Nothing
+        assertion.is_false(bytes_serializer(Of piece).r.from_piece(piece.null, np))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
