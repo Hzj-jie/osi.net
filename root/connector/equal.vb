@@ -49,10 +49,10 @@ Public Module _equal
                         Return AddressOf runtime_equal
                     End If
                     If type_info(Of T).is_object Then
-                        Return AddressOf runtime_this_to_t2(Of T2)
+                        Return AddressOf runtime_this_equal(Of T2)
                     End If
                     assert(type_info(Of T2).is_object)
-                    Return AddressOf runtime_that_to_t(Of T)
+                    Return AddressOf runtime_that_equal(Of T)
                 End If
                 Return Nothing
             End Function()
@@ -107,8 +107,33 @@ Public Module _equal
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
+    Private Function runtime_this_equal(Of T)(ByVal this As Object, ByVal that As T, ByRef o As Boolean) As Boolean
+        assert(Not this Is Nothing)
+        assert(Not that Is Nothing)
+        Dim t2 As Type = that.GetType()
+        Return type_equaler.equal(this.GetType(), t2, this, that, o) OrElse
+               (Not Object.ReferenceEquals(t2, GetType(T)) AndAlso
+                type_equaler.equal(this.GetType(), GetType(T), this, that, o)) OrElse
+               runtime_this_to_t2(this, that, o)
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Private Function runtime_that_equal(Of T)(ByVal this As T, ByVal that As Object, ByRef o As Boolean) As Boolean
+        assert(Not this Is Nothing)
+        assert(Not that Is Nothing)
+        Dim t1 As Type = this.GetType()
+        Return type_equaler.equal(t1, that.GetType(), this, that, o) OrElse
+               (Not Object.ReferenceEquals(t1, GetType(T)) AndAlso
+                type_equaler.equal(GetType(T), that.GetType(), this, that, o)) OrElse
+               runtime_that_to_t(this, that, o)
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
     Private Function runtime_equal(ByVal this As Object, ByVal that As Object, ByRef o As Boolean) As Boolean
-        Return runtime_this_to_t2(this, that, o) OrElse
+        assert(Not this Is Nothing)
+        assert(Not that Is Nothing)
+        Return type_equaler.equal(this.GetType(), that.GetType(), this, that, o) OrElse
+               runtime_this_to_t2(this, that, o) OrElse
                runtime_that_to_t(this, that, o)
     End Function
 
@@ -134,11 +159,14 @@ Public Module _equal
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Private Function runtime_compare_equal(ByVal this As Object, ByVal that As Object, ByRef o As Boolean) As Boolean
-        Dim cmp As Int32
-        If non_null_runtime_compare(this, that, cmp) Then
-            o = (cmp = 0)
-            Return True
-        End If
+        Try
+            Dim cmp As Int32
+            If non_null_runtime_compare(this, that, cmp) Then
+                o = (cmp = 0)
+                Return True
+            End If
+        Catch
+        End Try
         Return False
     End Function
 
@@ -149,10 +177,7 @@ Public Module _equal
         If object_equal(this, that, o) Then
             Return o
         End If
-        If runtime_this_to_t2(this, that, o) Then
-            Return o
-        End If
-        If runtime_that_to_t(this, that, o) Then
+        If runtime_equal(this, that, o) Then
             Return o
         End If
         If runtime_compare_equal(this, that, o) Then

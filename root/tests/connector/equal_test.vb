@@ -247,12 +247,61 @@ Public Class equal_test
         Return True
     End Function
 
+    Private Class eq_a
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private Class eq_b
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private Shared Function runtime_and_object_equaler_case() As Boolean
+        assertion.is_false(runtime_equal(CObj(1), CObj("abc")))
+        assertion.is_true(runtime_equal(CObj(1), CObj(1L)))
+        assertion.is_false(runtime_equal(CObj(1), CObj(2L)))
+
+        equaler(Of eq_a, eq_b).register(Function(ByVal i As eq_a, ByVal j As eq_b) As Boolean
+                                            Return i.v = j.v
+                                        End Function)
+        Try
+            Dim a1 As New eq_a(7)
+            Dim b1 As New eq_b(7)
+            Dim b2 As New eq_b(8)
+            assertion.is_true(equal(CObj(a1), CObj(b1)))
+            assertion.is_false(equal(CObj(a1), CObj(b2)))
+            assertion.is_true(equal(CObj(b1), CObj(a1)))
+            assertion.is_false(equal(CObj(b2), CObj(a1)))
+            assertion.is_true(equal(Of Object, eq_b)(CObj(a1), b1))
+            assertion.is_false(equal(Of Object, eq_b)(CObj(a1), b2))
+            assertion.is_true(equal(Of eq_a, Object)(a1, CObj(b1)))
+            assertion.is_false(equal(Of eq_a, Object)(a1, CObj(b2)))
+            assertion.is_true(equal(Of Object, eq_a)(CObj(b1), a1))
+            assertion.is_false(equal(Of eq_b, Object)(b2, CObj(a1)))
+            assertion.is_true(runtime_equal(CObj(a1), CObj(b1)))
+            assertion.is_false(runtime_equal(CObj(a1), CObj(b2)))
+            assertion.is_true(runtime_equal(CObj(b1), CObj(a1)))
+            assertion.is_false(runtime_equal(CObj(b2), CObj(a1)))
+        Finally
+            equaler(Of eq_a, eq_b).unregister()
+        End Try
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_cases() AndAlso
                iequality_case() AndAlso
                object_equals_case() AndAlso
                value_type_equals_case() AndAlso
                interface_iequatable_case() AndAlso
-               equaler_inheritance_case()
+               equaler_inheritance_case() AndAlso
+               runtime_and_object_equaler_case()
     End Function
 End Class
