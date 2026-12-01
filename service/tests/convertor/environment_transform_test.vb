@@ -61,3 +61,27 @@ Public Class environment_transform_test
         End Using
     End Function
 End Class
+
+<attributes.test>
+Public NotInheritable Class environment_transform_ordinal_test
+    <attributes.test>
+    Private Shared Sub ignores_linguistic_ignorable_characters_in_start_delimiter()
+        Dim kvs() As pair(Of String, String) = {pair.emplace_of("KEY", "VAL")}
+        Using New scoped_environments(kvs.to_array())
+            Dim shy As String = ChrW(&HAD)
+            Dim nul As String = ChrW(0)
+
+            assertion.equal(strcat("$(KEY) $", shy, "(KEY) $(KEY)").env_transform(),
+                            strcat("VAL $", shy, "(KEY) VAL"))
+            assertion.equal(strcat("$(KEY) $", nul, "(KEY) $(KEY)").env_transform(),
+                            strcat("VAL $", nul, "(KEY) VAL"))
+            assertion.equal(strcat("$", shy, "(KEY) $(KEY)").env_transform(),
+                            strcat("$", shy, "(KEY) VAL"))
+            assertion.equal(strcat("$", nul, "(KEY) $(KEY)").env_transform(),
+                            strcat("$", nul, "(KEY) VAL"))
+        End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

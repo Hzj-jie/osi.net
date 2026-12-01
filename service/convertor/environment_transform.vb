@@ -40,7 +40,7 @@ Public Module _environment_transform
             Else
                 s += start_str.strlen_i()
             End If
-            s = i.IndexOf(start_str, s)
+            s = i.IndexOf(start_str, s, StringComparison.Ordinal)
         End While
 
         Return i
