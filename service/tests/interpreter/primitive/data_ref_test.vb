@@ -143,5 +143,30 @@ Namespace primitive
                 assertion.equal(r, data_ref.abs(5))
             Next
         End Sub
+
+        <test>
+        Private Shared Sub to_rel_handles_valid_and_overflowing_sizes()
+            Dim o As data_ref = Nothing
+            assertion.is_true(data_ref.abs(2).to_rel(10UL, o))
+            assertion.equal(o, data_ref.rel(7))
+
+            assertion.is_true(data_ref.habs(2).to_rel(10UL, o))
+            assertion.equal(o, data_ref.hrel(7))
+
+            Dim r As data_ref = data_ref.rel(3)
+            assertion.is_true(r.to_rel(max_uint64, o))
+            assertion.reference_equal(o, r)
+
+            Dim hr As data_ref = data_ref.hrel(-2)
+            assertion.is_true(hr.to_rel(max_uint64, o))
+            assertion.reference_equal(o, hr)
+
+            assertion.is_false(data_ref.abs(0).to_rel(CULng(max_int64) + 1UL, o))
+            assertion.is_false(data_ref.habs(0).to_rel(CULng(max_int64) + 1UL, o))
+            assertion.is_false(data_ref.abs(data_ref.max_value).to_rel(max_uint64, o))
+            assertion.is_false(data_ref.habs(data_ref.max_value).to_rel(max_uint64, o))
+            assertion.is_false(data_ref.abs(0).to_rel(CULng(data_ref.max_value) + 2UL, o))
+            assertion.is_false(data_ref.habs(0).to_rel(CULng(data_ref.max_value) + 2UL, o))
+        End Sub
     End Class
 End Namespace

@@ -124,6 +124,9 @@ Namespace primitive
                 o = Me
                 Return True
             End If
+            If size > CULng(max_int64) Then
+                Return False
+            End If
             If on_heap() Then
                 Return hrel(CLng(size) - offset() - 1, o)
             End If
