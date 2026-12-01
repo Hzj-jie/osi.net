@@ -199,6 +199,35 @@ Public NotInheritable Class npos_uint_ops_test
         assertion.is_true(t < big2)
     End Sub
 
+    Private Shared Sub verify_compare_obj(Of T As IComparable)(ByVal z As T, ByVal inf As T)
+        assertion.equal(z.CompareTo(DirectCast(Nothing, Object)), 1)
+        assertion.equal(z.CompareTo(DirectCast("wrong", Object)), 1)
+        assertion.equal(z.CompareTo(DirectCast(z, Object)), 0)
+        assertion.less(z.CompareTo(DirectCast(inf, Object)), 0)
+        assertion.equal(inf.CompareTo(DirectCast(Nothing, Object)), 1)
+        assertion.equal(inf.CompareTo(DirectCast("wrong", Object)), 1)
+        assertion.equal(inf.CompareTo(DirectCast(inf, Object)), 0)
+        assertion.more(inf.CompareTo(DirectCast(z, Object)), 0)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub compare_to_object_rejects_null_and_wrong_type()
+        verify_compare_obj(npos_uint.zero, npos_uint.inf)
+        verify_compare_obj(npos_uint32.zero, npos_uint32.inf)
+        verify_compare_obj(npos_uint64.zero, npos_uint64.inf)
+        verify_compare_obj(New positive_npos_uint(1), positive_npos_uint.inf)
+        verify_compare_obj(New positive_npos_uint32(1), positive_npos_uint32.inf)
+        verify_compare_obj(New positive_npos_uint64(1), positive_npos_uint64.inf)
+        verify_compare_obj(size_t.zero, size_t.inf)
+        verify_compare_obj(size_t_32.zero, size_t_32.inf)
+        verify_compare_obj(size_t_64.zero, size_t_64.inf)
+        verify_compare_obj(New positive_size_t(1), positive_size_t.inf)
+        verify_compare_obj(New positive_size_t_32(1), positive_size_t_32.inf)
+        verify_compare_obj(New positive_size_t_64(1), positive_size_t_64.inf)
+        verify_compare_obj(retry_times_t.zero, retry_times_t.inf)
+        verify_compare_obj(timeout_ms_t.zero, timeout_ms_t.inf)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

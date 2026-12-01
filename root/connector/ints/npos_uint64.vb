@@ -800,11 +800,14 @@ Partial Public Structure npos_uint64
     End Function
 
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
+        If that Is Nothing Then
+            Return 1
+        End If
         Dim other As npos_uint64 = Nothing
         If cast(Of npos_uint64)(that, other) Then
             Return CompareTo(other)
         End If
-        Return CompareTo(zero)
+        Return 1
     End Function
 
     Public Function CloneT() As npos_uint64 Implements ICloneable(Of npos_uint64).Clone

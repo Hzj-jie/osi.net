@@ -806,11 +806,14 @@ Partial Public Structure timeout_ms_t
     End Function
 
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
+        If that Is Nothing Then
+            Return 1
+        End If
         Dim other As timeout_ms_t = Nothing
         If cast(Of timeout_ms_t)(that, other) Then
             Return CompareTo(other)
         End If
-        Return CompareTo(zero)
+        Return 1
     End Function
 
     Public Function CloneT() As timeout_ms_t Implements ICloneable(Of timeout_ms_t).Clone

@@ -807,11 +807,14 @@ Partial Public Structure positive_npos_uint32
     End Function
 
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
+        If that Is Nothing Then
+            Return 1
+        End If
         Dim other As positive_npos_uint32 = Nothing
         If cast(Of positive_npos_uint32)(that, other) Then
             Return CompareTo(other)
         End If
-        Return CompareTo(zero)
+        Return 1
     End Function
 
     Public Function CloneT() As positive_npos_uint32 Implements ICloneable(Of positive_npos_uint32).Clone

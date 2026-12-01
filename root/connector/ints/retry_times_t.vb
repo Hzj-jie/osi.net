@@ -800,11 +800,14 @@ Partial Public Structure retry_times_t
     End Function
 
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
+        If that Is Nothing Then
+            Return 1
+        End If
         Dim other As retry_times_t = Nothing
         If cast(Of retry_times_t)(that, other) Then
             Return CompareTo(other)
         End If
-        Return CompareTo(zero)
+        Return 1
     End Function
 
     Public Function CloneT() As retry_times_t Implements ICloneable(Of retry_times_t).Clone

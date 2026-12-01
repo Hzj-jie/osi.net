@@ -812,11 +812,14 @@ Partial Public Structure size_t_32
     End Function
 
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
+        If that Is Nothing Then
+            Return 1
+        End If
         Dim other As size_t_32 = Nothing
         If cast(Of size_t_32)(that, other) Then
             Return CompareTo(other)
         End If
-        Return CompareTo(zero)
+        Return 1
     End Function
 
     Public Function CloneT() As size_t_32 Implements ICloneable(Of size_t_32).Clone
