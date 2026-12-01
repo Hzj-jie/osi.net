@@ -151,3 +151,42 @@ Public NotInheritable Class binary_calculator_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class expression_output_base_test
+    Private Shared Sub assert_output_bases(Of T)(ByVal e As expression(Of T))
+        For Each invalid As String In {"1+1.|0", "1+1.|1", "1+1.|63", "1+1.|99", "1+1.|255"}
+            Dim r As expression_result(Of T) = e.execute(invalid)
+            assertion.is_true(r.has_error(), invalid)
+            assertion.is_true(r.parse_error, invalid)
+            assertion.is_false(r.has_result(), invalid)
+            assertion.equal(r.str(), "expression parsing error", invalid)
+        Next
+
+        Dim r2 As expression_result(Of T) = e.execute("10+5.|2")
+        assertion.is_false(r2.has_error())
+        assertion.is_true(r2.has_result())
+        assertion.equal(r2.str(), "1111")
+
+        Dim r16 As expression_result(Of T) = e.execute("10+5.|16")
+        assertion.is_false(r16.has_error())
+        assertion.is_true(r16.has_result())
+        assertion.equal(r16.str(), "F")
+
+        Dim r62 As expression_result(Of T) = e.execute("10+51.|62")
+        assertion.is_false(r62.has_error())
+        assertion.is_true(r62.has_result())
+        assertion.equal(r62.str(), "z")
+    End Sub
+
+    <test>
+    Private Shared Sub unsupported_output_base_returns_parse_error()
+        assert_output_bases(New int_expression())
+        assert_output_bases(New uint_expression())
+        assert_output_bases(New big_int_expression())
+        assert_output_bases(New big_uint_expression())
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

@@ -80,6 +80,7 @@ Partial Public Class expression(Of T)
     End Function
 
     Private Function output(ByVal base As Byte) As Boolean
+        assert(o.support_base(base))
         Me.base = base
         Return True
     End Function
@@ -91,7 +92,7 @@ Partial Public Class expression(Of T)
     Private Function output_with_base(ByVal words() As lexer.typed_word,
                                       ByVal pos As UInt32) As Boolean
         Dim b As Byte = 0
-        If Byte.TryParse(words(pos + 2).text(), b) Then
+        If Byte.TryParse(words(pos + 2).text(), b) AndAlso o.support_base(b) Then
             Return output(b)
         Else
             Return False

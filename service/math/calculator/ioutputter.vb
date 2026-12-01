@@ -1,6 +1,11 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Public Interface ioutputter(Of T)
     Function output(ByVal i As T, ByVal base As Byte) As String
+    Function support_base(ByVal base As Byte) As Boolean
 End Interface
 
 Public Class int_outputter
@@ -20,6 +25,10 @@ Public Class int_outputter
         Dim r As New big_int(i)
         Return r.str(base)
     End Function
+
+    Public Function support_base(ByVal base As Byte) As Boolean Implements ioutputter(Of Int32).support_base
+        Return big_uint.support_base(base)
+    End Function
 End Class
 
 Public Class uint_outputter
@@ -38,6 +47,10 @@ Public Class uint_outputter
                            ByVal base As Byte) As String Implements ioutputter(Of UInt32).output
         Dim r As New big_uint(i)
         Return r.str(base)
+    End Function
+
+    Public Function support_base(ByVal base As Byte) As Boolean Implements ioutputter(Of UInt32).support_base
+        Return big_uint.support_base(base)
     End Function
 End Class
 
@@ -61,6 +74,10 @@ Public Class big_uint_outputter
             Return i.str(base)
         End If
     End Function
+
+    Public Function support_base(ByVal base As Byte) As Boolean Implements ioutputter(Of big_uint).support_base
+        Return big_uint.support_base(base)
+    End Function
 End Class
 
 Public Class big_int_outputter
@@ -82,5 +99,9 @@ Public Class big_int_outputter
         Else
             Return i.str(base)
         End If
+    End Function
+
+    Public Function support_base(ByVal base As Byte) As Boolean Implements ioutputter(Of big_int).support_base
+        Return big_uint.support_base(base)
     End Function
 End Class
