@@ -532,9 +532,19 @@ Partial Public Class redundance_distributor
     End Function
 
     Public Function [stop]() As event_comb Implements istrkeyvt.stop
-        Return sync_async(Function() As Boolean
-                              Return expired().mark_in_use()
-                          End Function)
+        Dim ec As event_comb = Nothing
+        Return New event_comb(Function() As Boolean
+                                  If Not expired().mark_in_use() Then
+                                      Return False
+                                  End If
+                                  ec = sq.stop()
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  Return ec.end_result() AndAlso
+                                         goto_end()
+                              End Function)
     End Function
 
     Public Function unique_write(ByVal key As String,

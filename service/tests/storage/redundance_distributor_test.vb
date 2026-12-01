@@ -5,7 +5,9 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -225,6 +227,100 @@ Public NotInheritable Class redundance_distributor_list_test
         End Function
     End Class
 
+    Private NotInheritable Class blocking_modify_istrkeyvt
+        Implements istrkeyvt
+
+        Private ReadOnly impl As istrkeyvt
+        Private ReadOnly modify_started As signal_event
+        Private ReadOnly allow_modify As signal_event
+
+        Public Sub New(ByVal impl As istrkeyvt,
+                       ByVal modify_started As signal_event,
+                       ByVal allow_modify As signal_event)
+            Me.impl = impl
+            Me.modify_started = modify_started
+            Me.allow_modify = allow_modify
+        End Sub
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return impl.append(key, value, ts, result)
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return impl.capacity(result)
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return impl.delete(key, result)
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return impl.empty(result)
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return impl.full(result)
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return impl.heartbeat()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return impl.keycount(result)
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return impl.list(result)
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Dim ec As event_comb = Nothing
+            Return New event_comb(Function() As Boolean
+                                      modify_started.mark()
+                                      Return waitfor(allow_modify) AndAlso
+                                             goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      ec = impl.modify(key, value, ts, result)
+                                      Return waitfor(ec) AndAlso
+                                             goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      Return ec.end_result() AndAlso
+                                             goto_end()
+                                  End Function)
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Return impl.read(key, result, ts)
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return impl.retire()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Return impl.seek(key, result)
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return impl.sizeof(key, result)
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            Return impl.stop()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return impl.unique_write(key, value, ts, result)
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return impl.valuesize(result)
+        End Function
+    End Class
+
     <test>
     Private Shared Sub list_succeeds_when_node_zero_fails()
         Dim s0 As istrkeyvt = New failing_list_istrkeyvt(memory.ctor())
@@ -257,7 +353,6 @@ Public NotInheritable Class redundance_distributor_list_test
         assertion.is_true(s.find("k2") <> s.end())
         assertion.is_true(s.find("k3") <> s.end())
         assertion.is_true(async_sync(d.stop()))
-        sleep(seconds_to_milliseconds(2))
     End Sub
 
     <test>
@@ -282,7 +377,6 @@ Public NotInheritable Class redundance_distributor_list_test
                 assertion.equal(+ts, 10L)
                 assertion.is_true(async_sync(d.stop()))
             Next
-            sleep(seconds_to_milliseconds(2))
         Finally
             assertion.is_true(manager.erase(n1, [default](Of istrkeyvt).null))
             assertion.is_true(manager.erase(n2, [default](Of istrkeyvt).null))
@@ -332,7 +426,55 @@ Public NotInheritable Class redundance_distributor_list_test
         Finally
             assertion.is_true(async_sync(d_valid.stop()))
         End Try
-        sleep(seconds_to_milliseconds(2))
+    End Sub
+
+    <test>
+    Private Shared Sub stop_wakes_idle_syncqueue_and_awaits_in_flight_sync()
+        Dim idle As istrkeyvt = redundance_distributor.ctor(
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(memory.ctor(), "i0"),
+                                  pair.emplace_of(memory.ctor(), "i1"))))
+        Dim start_ms As Int64 = nowadays.milliseconds()
+        assertion.is_true(async_sync(idle.stop(), seconds_to_milliseconds(5)))
+        assertion.less(nowadays.milliseconds() - start_ms, 500L)
+        assertion.is_false(async_sync(idle.stop(), seconds_to_milliseconds(5)))
+
+        Dim s0 As istrkeyvt = memory.ctor()
+        Dim s1_inner As istrkeyvt = memory.ctor()
+        Dim ok As New ref(Of Boolean)()
+        assertion.is_true(async_sync(s0.modify("k", {1, 2, 3}, 10L, ok)))
+        assertion.is_true(+ok)
+
+        Dim modify_started As New signal_event()
+        Dim allow_modify As New signal_event()
+        Dim s1 As istrkeyvt = New blocking_modify_istrkeyvt(s1_inner, modify_started, allow_modify)
+        Dim d As istrkeyvt = redundance_distributor.ctor(
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(s0, "n0"),
+                                  pair.emplace_of(s1, "n1"))))
+        Dim val As New ref(Of Byte())()
+        Dim ts As New ref(Of Int64)()
+        assertion.is_true(async_sync(d.read("k", val, ts)))
+        assertion.array_equal(+val, New Byte() {1, 2, 3})
+        assertion.equal(+ts, 10L)
+
+        assertion.is_true(timeslice_sleep_wait_until(Function() modify_started.marked(), seconds_to_milliseconds(10)))
+        Dim stop_ec As event_comb = d.stop()
+        assert_begin(stop_ec)
+        sleep(50)
+        assertion.is_false(stop_ec.end())
+
+        allow_modify.mark()
+        If assertion.is_true(timeslice_sleep_wait_until(Function() stop_ec.end(), seconds_to_milliseconds(10))) Then
+            assertion.is_true(stop_ec.end_result())
+        End If
+        assertion.is_false(async_sync(d.stop(), seconds_to_milliseconds(5)))
+
+        Dim synced_val As New ref(Of Byte())()
+        Dim synced_ts As New ref(Of Int64)()
+        assertion.is_true(async_sync(s1_inner.read("k", synced_val, synced_ts)))
+        assertion.array_equal(+synced_val, New Byte() {1, 2, 3})
+        assertion.equal(+synced_ts, 10L)
     End Sub
 
     Private Sub New()
