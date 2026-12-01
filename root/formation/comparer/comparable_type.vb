@@ -92,15 +92,26 @@ Public NotInheritable Class comparable_type
 
     Public Function CompareTo(ByVal other As comparable_type) As Int32 _
                              Implements IComparable(Of comparable_type).CompareTo
+        Dim c As Int32 = object_compare(Me, other)
+        If c <> object_compare_undetermined Then
+            Return c
+        End If
         Return compare_type(+Me, +other)
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
+        If obj Is Nothing Then
+            Return 1
+        End If
         Dim a As comparable_type = Nothing
         If cast(Of comparable_type)(obj, a) Then
             Return CompareTo(a)
         End If
-        Return CompareTo(cast(Of Type)(obj, False))
+        Dim t As Type = Nothing
+        If cast(Of Type)(obj, t) Then
+            Return CompareTo(t)
+        End If
+        Return 1
     End Function
 
     Public Function CompareTo(ByVal other As Type) As Int32 Implements IComparable(Of Type).CompareTo
@@ -125,10 +136,17 @@ Public NotInheritable Class comparable_type
     End Function
 
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        If obj Is Nothing Then
+            Return False
+        End If
         Dim a As comparable_type = Nothing
-        If cast(obj, a) Then
+        If cast(Of comparable_type)(obj, a) Then
             Return Equals(a)
         End If
-        Return Equals(cast(Of Type)(obj, False))
+        Dim t As Type = Nothing
+        If cast(Of Type)(obj, t) Then
+            Return Equals(t)
+        End If
+        Return False
     End Function
 End Class

@@ -93,11 +93,38 @@ Public Class comparable_type_test
                not_equal_case(GetType(map(Of Int32, vector(Of Int32))), GetType(map(Of Int32, vector(Of UInt32))))
     End Function
 
+    Private Shared Function null_and_unrelated_object_case() As Boolean
+        Dim empty_ct As New comparable_type(DirectCast(Nothing, Type))
+        Dim c1_ct As New comparable_type(GetType(c1))
+
+        assertion.more(empty_ct.CompareTo(DirectCast(Nothing, comparable_type)), 0)
+        assertion.is_false(empty_ct.Equals(DirectCast(Nothing, comparable_type)))
+        assertion.more(empty_ct.CompareTo(DirectCast(Nothing, Object)), 0)
+        assertion.is_false(empty_ct.Equals(DirectCast(Nothing, Object)))
+        assertion.more(empty_ct.CompareTo(DirectCast("wrong", Object)), 0)
+        assertion.is_false(empty_ct.Equals(DirectCast("wrong", Object)))
+        assertion.more(c1_ct.CompareTo(DirectCast("wrong", Object)), 0)
+        assertion.is_false(c1_ct.Equals(DirectCast("wrong", Object)))
+
+        assertion.equal(empty_ct.CompareTo(New comparable_type(DirectCast(Nothing, Type))), 0)
+        assertion.is_true(empty_ct.Equals(New comparable_type(DirectCast(Nothing, Type))))
+        assertion.equal(empty_ct.CompareTo(DirectCast(New comparable_type(DirectCast(Nothing, Type)), Object)), 0)
+        assertion.is_true(empty_ct.Equals(DirectCast(New comparable_type(DirectCast(Nothing, Type)), Object)))
+        assertion.equal(empty_ct.CompareTo(DirectCast(Nothing, Type)), 0)
+        assertion.is_true(empty_ct.Equals(DirectCast(Nothing, Type)))
+        assertion.equal(c1_ct.CompareTo(DirectCast(GetType(c1), Object)), 0)
+        assertion.is_true(c1_ct.Equals(DirectCast(GetType(c1), Object)))
+        assertion.more(c1_ct.CompareTo(empty_ct), 0)
+        assertion.less(empty_ct.CompareTo(c1_ct), 0)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return run_case(Of c1)() AndAlso
                run_case(Of c2)() AndAlso
                run_case(Of c3)() AndAlso
                run_case2() AndAlso
-               run_case3()
+               run_case3() AndAlso
+               null_and_unrelated_object_case()
     End Function
 End Class
