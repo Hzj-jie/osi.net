@@ -149,7 +149,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
 
         Private Function parse_function(ByVal node As typed_node,
                                         ByVal type As function_def.type_t,
-                                        ByVal ignored_types As unordered_set(Of String)) As function_def
+                                        ByVal template_types As vector(Of String)) As function_def
             assert(Not node Is Nothing)
             Dim signature As New vector(Of name_with_namespace)()
             signature.emplace_back(function_name_of(node.child(1).input()))
@@ -169,8 +169,9 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                                       function_type_of(type_name.of(node.child(0))),
                                       signature,
                                       type,
-                                      "// This content should never be used.")
-            Return f.with_content(f.declaration(param_names, ignored_types) + node.last_child().input())
+                                      "// This content should never be used.",
+                                      template_types)
+            Return f.with_content(f.declaration(param_names) + node.last_child().input())
         End Function
 
         Private Shared Function parse_class_function(ByVal node As typed_node) _
@@ -242,9 +243,11 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                       Return tuple.emplace_of(node.child(0), f.first(), f.second())
                   End Function).
               foreach(Sub(ByVal t As tuple(Of typed_node, typed_node, function_def.type_t))
-                          Dim template_types As unordered_set(Of String) =
-                                  unordered_set.emplace_of(+code_gens().of_all_children(t._1().child(2)).dump())
-                          _temps.emplace_back(tuple.of(t._1().input(), parse_function(t._2(), t._3(), template_types)))
+                          _temps.emplace_back(tuple.of(t._1().input(),
+                                                       parse_function(t._2(),
+                                                                      t._3(),
+                                                                      code_gens().of_all_children(t._1().child(2)).
+                                                                                  dump())))
                       End Sub)
             Return Me
         End Function

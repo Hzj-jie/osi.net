@@ -28,6 +28,8 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             Private ReadOnly return_type As name_with_namespace
             Private ReadOnly signature As vector(Of name_with_namespace)
             Private ReadOnly type As type_t
+            Private ReadOnly template_types As vector(Of String)
+            Private ReadOnly ignored_types As unordered_set(Of String)
             Public ReadOnly content As String
 
             ' TODO: Using names with global namespace does not provide extra benefit, may consider to use string and
@@ -36,11 +38,13 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                 Return signature(0)
             End Function
 
-            Public Sub New(ByVal class_def As class_def,
-                           ByVal return_type As name_with_namespace,
-                           ByVal signature As vector(Of name_with_namespace),
-                           ByVal type As type_t,
-                           ByVal content As String)
+            Private Sub New(ByVal class_def As class_def,
+                            ByVal return_type As name_with_namespace,
+                            ByVal signature As vector(Of name_with_namespace),
+                            ByVal type As type_t,
+                            ByVal content As String,
+                            ByVal template_types As vector(Of String),
+                            ByVal ignored_types As unordered_set(Of String))
                 assert(Not class_def Is Nothing)
                 assert(Not signature.null_or_empty())
                 assert(Not content.null_or_whitespace())
@@ -49,6 +53,25 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                 Me.signature = signature
                 Me.type = type
                 Me.content = content
+                Me.template_types = template_types
+                Me.ignored_types = ignored_types
+            End Sub
+
+            Public Sub New(ByVal class_def As class_def,
+                           ByVal return_type As name_with_namespace,
+                           ByVal signature As vector(Of name_with_namespace),
+                           ByVal type As type_t,
+                           ByVal content As String,
+                           Optional ByVal template_types As vector(Of String) = Nothing)
+                Me.New(class_def,
+                       return_type,
+                       signature,
+                       type,
+                       content,
+                       template_types,
+                       If(template_types.null_or_empty(),
+                          Nothing,
+                          template_types.stream().collect_by(stream(Of String).collectors.unique())))
             End Sub
 
             Public Sub New(ByVal class_def As class_def,
@@ -60,11 +83,11 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             End Sub
 
             Public Function with_content(ByVal content As String) As function_def
-                Return New function_def(class_def, return_type, signature, type, content)
+                Return New function_def(class_def, return_type, signature, type, content, template_types, ignored_types)
             End Function
 
             Public Function with_class(ByVal class_def As class_def) As function_def
-                Return New function_def(class_def, return_type, signature, type, content)
+                Return New function_def(class_def, return_type, signature, type, content, template_types, ignored_types)
             End Function
 
             Public Function is_virtual() As Boolean
@@ -94,8 +117,13 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                                class_def.void_type.fully_qualified_name()).non_ref_type()) Then
                     content.Append("return ")
                 End If
-                content.Append(name().fully_qualified_name()).
-                        Append("(this").
+                content.Append(name().fully_qualified_name())
+                If Not template_types.null_or_empty() Then
+                    content.Append("<").
+                            Append(template_types.str(",")).
+                            Append(">")
+                End If
+                content.Append("(this").
                         Append(default_param_names().stream().
                                                      map(Function(ByVal s As String) As String
                                                              Return "," + s
@@ -105,15 +133,16 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                 Return content.ToString()
             End Function
 
-            Public Function declaration(ByVal param_names As vector(Of String),
-                                        ByVal ignored_types As unordered_set(Of String)) As String
+            Public Function declaration(ByVal param_names As vector(Of String)) As String
                 assert(Not param_names Is Nothing)
                 assert(param_names.size() = signature.size() - uint32_1)
                 ' No namespace is necessary, the first parameter contains namespace.
                 Dim content As New StringBuilder()
                 Dim get_type As Func(Of name_with_namespace, String) =
                         Function(ByVal x As name_with_namespace) As String
-                            If ignored_types Is Nothing OrElse ignored_types.find(x.name()) = ignored_types.end() Then
+                            If ignored_types Is Nothing OrElse
+                               ignored_types.find(builders.parameter_type.remove_ref(x.name())) =
+                                   ignored_types.end() Then
                                 Return x.fully_qualified_name()
                             End If
                             Return x.name()
@@ -137,7 +166,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             End Function
 
             Public Function declaration() As String
-                Return declaration(default_param_names(), Nothing)
+                Return declaration(default_param_names())
             End Function
 
             Public Overrides Function Equals(ByVal obj As Object) As Boolean

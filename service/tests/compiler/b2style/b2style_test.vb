@@ -1205,6 +1205,100 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "12,34")
     End Sub
 
+    <test>
+    Private Sub class_template_methods_with_ref_params_and_inheritance()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "class Base {", character.newline,
+                                   "  int bias;", character.newline,
+                                   "  template <T> void add_ref(T& x, T d) {", character.newline,
+                                   "    x = x + d + this.bias;", character.newline,
+                                   "  }", character.newline,
+                                   "  template <T, U> T pair_add(T& x, U y) {", character.newline,
+                                   "    x = x + y;", character.newline,
+                                   "    return x;", character.newline,
+                                   "  }", character.newline,
+                                   "  template <T> overridable T bump_ref(T& x) {", character.newline,
+                                   "    x = x + this.bias;", character.newline,
+                                   "    return x;", character.newline,
+                                   "  }", character.newline,
+                                   "};", character.newline,
+                                   "namespace ns {", character.newline,
+                                   "  class NsBase {", character.newline,
+                                   "    ::int scale;", character.newline,
+                                   "    template <T> ::void bump(T& x, T d) {", character.newline,
+                                   "      x = x + d + this.scale;", character.newline,
+                                   "    }", character.newline,
+                                   "    template <T> overridable T take(T& x) {", character.newline,
+                                   "      x = x + 1;", character.newline,
+                                   "      return x;", character.newline,
+                                   "    }", character.newline,
+                                   "  };", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Base b;", character.newline,
+                                   "  b.bias = 10;", character.newline,
+                                   "  int v = 1;", character.newline,
+                                   "  b.add_ref<int>(v, 2);", character.newline,
+                                   "  b2style::std_out(v);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(b.pair_add<int, int>(v, 4));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(b.bump_ref<int>(v));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  ns::NsBase nb;", character.newline,
+                                   "  nb.scale = 5;", character.newline,
+                                   "  int nv = 2;", character.newline,
+                                   "  nb.bump<int>(nv, 3);", character.newline,
+                                   "  b2style::std_out(nv);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(nb.take<int>(nv));", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "13,17,27,10,11")
+
+        ' Verify derived-class forwarding preserves T/T&/U without namespace qualification and emits template args.
+        ' End-to-end compilation stops at the pre-existing duplicate template name error (template_name_of omits
+        ' parameter types, see class-template-func-compile-only.txt).
+        Dim cases(,) As String = {
+            {
+                "template <T> void inc_ref(T& x) { x = x + 1; }",
+                "( :: Derived & this , T & i0 ) { reinterpret_cast ( this , :: Base ) ; :: inc_ref < T > ( this , i0 ) ; }"
+            },
+            {
+                "template <T> overridable T bump_ref(T& x) { return x; }",
+                "template < T > T :: bump_ref ( :: Derived & this , T & i0 ) { reinterpret_cast ( this , :: Base ) ; return :: bump_ref < T > ( this , i0 ) ; }"
+            },
+            {
+                "template <T, U> T conv_ref(U& x) { return x; }",
+                "template < T , U > T :: conv_ref ( :: Derived & this , U & i0 ) { reinterpret_cast ( this , :: Base ) ; return :: conv_ref < T , U > ( this , i0 ) ; }"
+            }
+        }
+        For i As Int32 = 0 To cases.GetLength(0) - 1
+            Dim derived_src As String = strcat("#include <b2style.h>", character.newline,
+                                               "class Base {", character.newline,
+                                               "  int bias;", character.newline,
+                                               "  ", cases(i, 0), character.newline,
+                                               "};", character.newline,
+                                               "class Derived : Base {", character.newline,
+                                               "  int extra;", character.newline,
+                                               "};", character.newline,
+                                               "void main() {}", character.newline)
+            Dim log As String = error_event.capture_log(
+                error_type.user,
+                Sub()
+                    Dim de As executor = Nothing
+                    assertion.is_false(parse(New console_io.test_wrapper(), derived_src, de))
+                End Sub)
+            assertions.of(log).contains("has been defined already.")
+            assertions.of(log).contains(cases(i, 1))
+        Next
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
