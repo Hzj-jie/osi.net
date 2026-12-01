@@ -66,7 +66,13 @@ Partial Public NotInheritable Class b2style
             scope.current().call_hierarchy().to_bstyle_function(function_name)
             o.append(function_name)
             o.append("(")
-            o.append(_namespace.bstyle_format.of(p.first()))
+            If n.child(0).type_name.Equals("heap-struct-name") Then
+                If Not code_gen_of(n.child(0).child(0)).build(o) Then
+                    Return False
+                End If
+            Else
+                o.append(_namespace.bstyle_format.of(p.first()))
+            End If
             If n.child_count() = 4 Then
                 o.append(", ")
                 If Not code_gen_of(n.child(2)).build(o) Then

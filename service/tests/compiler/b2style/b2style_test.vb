@@ -1052,6 +1052,43 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "12345")
     End Sub
 
+    <test>
+    Private Sub heap_struct_function_call_namespace_and_expression_index()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "namespace ns {", character.newline,
+                                   "  class Box {", character.newline,
+                                   "    ::int v;", character.newline,
+                                   "    ::int get() { return this.v; }", character.newline,
+                                   "    ::void set(::int x) { this.v = x; }", character.newline,
+                                   "  };", character.newline,
+                                   "  ::void run() {", character.newline,
+                                   "    Box arr[3];", character.newline,
+                                   "    ::int i = 0;", character.newline,
+                                   "    ::int idx = 2;", character.newline,
+                                   "    arr[0].set(1);", character.newline,
+                                   "    arr[i + 1].set(2);", character.newline,
+                                   "    arr[idx].set(3);", character.newline,
+                                   "    ::b2style::std_out(arr[0].get());", character.newline,
+                                   "    ::b2style::std_out(arr[i + 1].get());", character.newline,
+                                   "    ::b2style::std_out(arr[idx].get());", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  ns::run();", character.newline,
+                                   "  ns::Box g[2];", character.newline,
+                                   "  int i = 0;", character.newline,
+                                   "  g[i + 1].set(9);", character.newline,
+                                   "  b2style::std_out(g[i + 1].get());", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "1239")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
