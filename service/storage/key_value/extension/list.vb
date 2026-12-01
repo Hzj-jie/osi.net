@@ -164,17 +164,20 @@ Public Module _list
         Return New event_comb(Function() As Boolean
                                   r.renew()
                                   ec = contains(i, key, value, r)
-                                  Return ec.end_result() AndAlso
+                                  Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If ec.end_result() AndAlso
-                                     Not (+r) Then
-                                      ec = push_back(i, key, value, r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
+                                  If Not ec.end_result() Then
+                                      Return False
                                   End If
-                                  Return False
+                                  If (+r) Then
+                                      Return eva(r, False) AndAlso
+                                             goto_end()
+                                  End If
+                                  ec = push_back(i, key, value, r)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso

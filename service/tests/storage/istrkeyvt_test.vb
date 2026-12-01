@@ -388,3 +388,106 @@ Public NotInheritable Class ikeyvt_true_istrkeyvt_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class istrkeyvt_extension_test
+    Private NotInheritable Class failing_istrkeyvt
+        Implements istrkeyvt
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return event_comb.failed()
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return event_comb.failed()
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return event_comb.failed()
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return event_comb.failed()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return event_comb.failed()
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return event_comb.failed()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return event_comb.failed()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return event_comb.failed()
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return event_comb.failed()
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Return event_comb.failed()
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return event_comb.failed()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Return event_comb.failed()
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return event_comb.failed()
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return event_comb.failed()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub list_unique_push_back_handles_new_duplicate_and_failure()
+        Dim kv As istrkeyvt = adapt(New memory())
+        Dim r As New ref(Of Boolean)()
+
+        assertion.is_true(async_sync(kv.unique_push_back("k", "alpha", r)))
+        assertion.is_true(+r)
+
+        ' Pushing a duplicate must succeed with result=False and not append a second copy.
+        r.set(True)
+        assertion.is_true(async_sync(kv.unique_push_back("k", "alpha", r)))
+        assertion.is_false(+r)
+
+        assertion.is_true(async_sync(kv.unique_push_back("k", "beta", r)))
+        assertion.is_true(+r)
+
+        Dim raw As New ref(Of vector(Of Byte()))()
+        assertion.is_true(async_sync(kv.read("k", raw)))
+        assertion.is_not_null(+raw)
+        assertion.equal((+raw).size(), uint32_2)
+        assertion.array_equal((+raw)(uint32_0), str_bytes("alpha"))
+        assertion.array_equal((+raw)(uint32_1), str_bytes("beta"))
+
+        ' Failing underlying istrkeyvt must fail unique_push_back.
+        Dim failing As istrkeyvt = New failing_istrkeyvt()
+        assertion.is_false(async_sync(failing.unique_push_back("k", "alpha", r)))
+        assertion.is_true(async_sync(kv.stop()))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
