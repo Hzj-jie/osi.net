@@ -320,15 +320,29 @@ Namespace primitive
             If p >= size_of(i) Then
                 Return False
             End If
-            _instructions.clear()
-            While p < size_of(i)
+            Dim instructions As New vector(Of instruction)()
+            Dim q As UInt32 = p
+            While q < size_of(i)
                 Dim ins As New instruction_wrapper()
-                If Not imp(ins, i, p) Then
+                If Not imp(ins, i, q) Then
                     Return False
                 End If
-                _instructions.emplace_back(ins)
+                instructions.emplace_back(ins)
             End While
-            _instructions.emplace_back(New instructions.stop())
+            instructions.emplace_back(New instructions.stop())
+            p = q
+            _instructions.swap(instructions)
+            _error.clear()
+            _stack.clear()
+            _states.clear()
+            _heap.clear()
+            _carry_over = False
+            _diviced_by_zero = False
+            _imaginary_number = False
+            _halt = False
+            _instruction_ref = uint64_0
+            _do_not_advance_instruction_ref = False
+            _stop = False
             Return True
         End Function
 

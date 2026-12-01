@@ -382,6 +382,68 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function reimport_and_partial_import_failure_case() As Boolean
+            Dim sim As New simulator()
+            assertion.is_true(sim.import(strcat("push", Environment.NewLine,
+                                                "cpc abs0 i42")))
+            Dim valid_bytes() As Byte = Nothing
+            assertion.is_true(sim.export(valid_bytes))
+            Dim bad_bytes() As Byte = array_concat(valid_bytes, New Byte() {&HFF, &HFF, &HFF, &HFF})
+            Dim pos As UInt32 = uint32_0
+            assertion.is_false(sim.import(bad_bytes, pos))
+            assertion.equal(pos, uint32_0)
+
+            Dim bad_lines As vector(Of String) = vector.of("push", "not_a_real_opcode")
+            pos = uint32_0
+            assertion.is_false(sim.import(bad_lines, pos))
+            assertion.equal(pos, uint32_0)
+
+            sim.execute()
+            assertion.is_false(sim.halt(), lazier.of(AddressOf sim.halt_error))
+            assertion.equal(sim.access_as_uint32(data_ref.abs(0)), CUInt(42))
+
+            ' Run a longer program that allocates heap memory, sets arithmetic flags, and halts.
+            assertion.is_true(sim.import(strcat("push", Environment.NewLine,
+                                                "push", Environment.NewLine,
+                                                "push", Environment.NewLine,
+                                                "push", Environment.NewLine,
+                                                "cpc abs0 i1", Environment.NewLine,
+                                                "cpc abs1 i5", Environment.NewLine,
+                                                "cpc abs2 i0", Environment.NewLine,
+                                                "alloc abs3 abs0", Environment.NewLine,
+                                                "sub abs3 abs0 abs1", Environment.NewLine,
+                                                "div abs3 abs0 abs1 abs2", Environment.NewLine,
+                                                "jump rel99")))
+            sim.execute()
+            assertion.is_true(sim.halt())
+            assertion.equal(sim.halt_error(), executor.error_type.instruction_ref_overflow)
+            assertion.is_true(sim.carry_over())
+            assertion.is_true(sim.divided_by_zero())
+            assertion.more(sim.stack_size(), uint64_0)
+            assertion.more(sim.instruction_ref(), uint64_0)
+
+            ' Re-importing a shorter program must reset all execution state cleanly.
+            assertion.is_true(sim.import(strcat("push", Environment.NewLine,
+                                                "cpc abs0 i7")))
+            assertion.is_false(sim.halt())
+            assertion.is_false(sim.carry_over())
+            assertion.is_false(sim.divided_by_zero())
+            assertion.is_false(sim.imaginary_number())
+            assertion.equal(sim.stack_size(), uint64_0)
+            assertion.equal(sim.instruction_ref(), uint64_0)
+
+            sim.execute()
+            assertion.is_false(sim.halt(), lazier.of(AddressOf sim.halt_error))
+            assertion.equal(sim.stack_size(), uint64_1)
+            assertion.equal(sim.access_as_uint32(data_ref.abs(0)), CUInt(7))
+            assertion.equal(assertion.catch_thrown(Of executor_stop_error)(
+                                Sub()
+                                    sim.access(data_ref.habs(0))
+                                End Sub).error_type,
+                            executor.error_type.heap_access_out_of_boundary)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
@@ -395,7 +457,8 @@ Namespace primitive
                    cut_overflow_case() AndAlso
                    div_and_ext_by_zero_case() AndAlso
                    fsub_carry_over_case() AndAlso
-                   shift_carry_over_case()
+                   shift_carry_over_case() AndAlso
+                   reimport_and_partial_import_failure_case()
         End Function
     End Class
 End Namespace
