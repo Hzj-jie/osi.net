@@ -24,10 +24,10 @@ Public Class lifetime_binder(Of T As Class)
     End Sub
 
     Public Sub clear()
-        s.foreach(Sub(ByVal i As ref(Of T))
-                      disposable.dispose(+i)
-                  End Sub)
-        s.clear()
+        Dim items As vector(Of ref(Of T)) = s.drain()
+        For i As Int32 = 0 To CInt(items.size()) - 1
+            disposable.dispose(+items(CUInt(i)))
+        Next
     End Sub
 
     Protected NotOverridable Overrides Sub Finalize()

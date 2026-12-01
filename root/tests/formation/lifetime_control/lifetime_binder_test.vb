@@ -144,3 +144,104 @@ Public Class lifetime_binder_test
 #End If
     End Class
 End Class
+
+<attributes.test>
+Public NotInheritable Class lifetime_binder_clear_test
+    Private NotInheritable Class test_binder
+        Inherits lifetime_binder(Of IDisposable)
+
+        Public Sub New()
+            MyBase.New()
+        End Sub
+    End Class
+
+    Private NotInheritable Class action_disposable
+        Implements IDisposable
+
+        Private ReadOnly on_dispose As Action
+        Public dispose_count As atomic_int
+
+        Public Sub New(ByVal on_dispose As Action)
+            Me.on_dispose = on_dispose
+            Me.dispose_count = New atomic_int()
+        End Sub
+
+        Public Sub Dispose() Implements IDisposable.Dispose
+            dispose_count.increment()
+            If Not on_dispose Is Nothing Then
+                on_dispose()
+            End If
+        End Sub
+    End Class
+
+    <attributes.test>
+    Private Shared Sub clear_disposes_once_and_allows_reentrant_mutation()
+        Dim binder As New test_binder()
+        Dim secondary As New action_disposable(Nothing)
+        Dim primary As New action_disposable(Sub()
+                                                 binder.clear()
+                                                 binder.insert(secondary)
+                                             End Sub)
+        binder.insert(primary)
+        binder.clear()
+        assertion.equal(+primary.dispose_count, 1)
+        assertion.equal(+secondary.dispose_count, 0)
+
+        binder.clear()
+        assertion.equal(+primary.dispose_count, 1)
+        assertion.equal(+secondary.dispose_count, 1)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub clear_remains_empty_after_throwing_dispose()
+        Dim binder As New test_binder()
+        Dim throwing_item As New action_disposable(Sub()
+                                                       Throw New InvalidOperationException("dispose failed")
+                                                   End Sub)
+        binder.insert(throwing_item)
+        Dim caught As Boolean = False
+        Try
+            binder.clear()
+        Catch ex As InvalidOperationException
+            caught = True
+        End Try
+        assertion.is_true(caught)
+        assertion.equal(+throwing_item.dispose_count, 1)
+
+        binder.clear()
+        assertion.equal(+throwing_item.dispose_count, 1)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub concurrent_clear_disposes_each_item_once()
+        Dim binder As New test_binder()
+        For round As Int32 = 0 To 19
+            Dim items(7) As action_disposable
+            For i As Int32 = 0 To items.Length() - 1
+                items(i) = New action_disposable(Nothing)
+                binder.insert(items(i))
+            Next
+            Using gate As New ManualResetEvent(False)
+                Dim t1 As New Thread(Sub()
+                                         gate.WaitOne()
+                                         binder.clear()
+                                     End Sub)
+                Dim t2 As New Thread(Sub()
+                                         gate.WaitOne()
+                                         binder.clear()
+                                     End Sub)
+                t1.Start()
+                t2.Start()
+                gate.Set()
+                t1.Join()
+                t2.Join()
+            End Using
+            For i As Int32 = 0 To items.Length() - 1
+                assertion.equal(+items(i).dispose_count, 1)
+            Next
+        Next
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

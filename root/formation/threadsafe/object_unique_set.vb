@@ -56,6 +56,16 @@ Public Class object_unique_set(Of T As Class, THREADSAFE As _boolean)
         End If
     End Sub
 
+    Public Function drain() As vector(Of T)
+        Dim r As New vector(Of T)()
+        If thread_safe Then
+            l.writer_locked(Sub() v.swap(r))
+        Else
+            v.swap(r)
+        End If
+        Return r
+    End Function
+
     Private Function unlock_erase(ByVal w As T) As Boolean
         Dim i As UInt32 = 0
         While i < v.size()
