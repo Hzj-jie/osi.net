@@ -16,7 +16,7 @@ Public Module _custom_attributes
                                                           ByRef o As AT,
                                                           Optional ByVal inherit As Boolean = False) As Boolean
         Dim ats() As AT = Nothing
-        If Not custom_attributes(this, ats) Then
+        If Not custom_attributes(this, ats, inherit) Then
             Return False
         End If
         assert(Not isemptyarray(ats))
