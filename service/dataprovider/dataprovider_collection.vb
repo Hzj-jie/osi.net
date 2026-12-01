@@ -50,9 +50,7 @@ Friend NotInheritable Class dataprovider_collection
     End Sub
 
     Public Sub stop_auto_cleanup()
-        If auto_cleanup_enabled.in_use() Then
-            auto_cleanup_enabled.release()
-        End If
+        auto_cleanup_enabled.mark_not_in_use()
     End Sub
 
     Public Sub waitfor_auto_cleanup_stop()

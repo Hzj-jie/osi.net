@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.envs
@@ -155,7 +156,36 @@ Public NotInheritable Class dataprovider_collection_test
 
             collection.stop_auto_cleanup()
             collection.waitfor_auto_cleanup_stop()
+            concurrent_stop_auto_cleanup_case()
             Return True
         End Using
     End Function
+
+    Private Shared Sub concurrent_stop_auto_cleanup_case()
+        Const rounds As Int32 = 32
+        Const workers As Int32 = 8
+        collection.stop_auto_cleanup()
+        For r As Int32 = 0 To rounds - 1
+            collection.start_auto_cleanup(2)
+            Using gate As New ManualResetEventSlim(False)
+                Using ready As New CountdownEvent(workers)
+                    Dim threads(workers - 1) As Thread
+                    For i As Int32 = 0 To workers - 1
+                        threads(i) = New Thread(Sub()
+                                                    ready.Signal()
+                                                    gate.Wait()
+                                                    collection.stop_auto_cleanup()
+                                                End Sub)
+                        threads(i).Start()
+                    Next
+                    ready.Wait()
+                    gate.Set()
+                    For i As Int32 = 0 To workers - 1
+                        threads(i).Join()
+                    Next
+                End Using
+            End Using
+            collection.waitfor_auto_cleanup_stop()
+        Next
+    End Sub
 End Class
