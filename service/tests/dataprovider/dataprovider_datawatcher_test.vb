@@ -3,10 +3,12 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports osi.root.connector
 Imports osi.root.event
 Imports osi.root.lock
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.dataprovider
@@ -225,6 +227,47 @@ Public NotInheritable Class dataprovider_datawatcher_test
         assertion.is_not_null(loader.last_stream)
         assertion.more(loader.last_stream.closed_count, 0)
         assertion.more(loader.last_stream.disposed_count, 0)
+    End Sub
+
+    Private Shared Function wait_watch_trigger(ByVal w As idatawatcher, ByVal timeout_ms As Int64) As Boolean
+        Dim exp As expiration_controller.settable = expiration_controller.settable.[New]()
+        Dim done As New ref(Of Boolean)()
+        Dim result As New ref(Of Boolean)()
+        Dim ec As event_comb = Nothing
+        assert_begin(New event_comb(Function() As Boolean
+                                        ec = w.watch(exp)
+                                        Return waitfor(ec) AndAlso
+                                               goto_next()
+                                    End Function,
+                                    Function() As Boolean
+                                        result.set(ec.end_result())
+                                        done.set(True)
+                                        Return goto_end()
+                                    End Function))
+        If Not timeslice_sleep_wait_until(Function() +done, timeout_ms) Then
+            exp.stop()
+            assertion.is_true(timeslice_sleep_wait_until(Function() +done, 5000))
+        End If
+        Return +result
+    End Function
+
+    <test>
+    Private Shared Sub localfile_datawatcher_triggers_for_existing_and_newly_created_files()
+        Dim existing_file As String = Path.Combine(deploys.temp_folder, guid_str())
+        Dim created_file As String = Path.Combine(deploys.temp_folder, guid_str())
+        Try
+            File.WriteAllText(existing_file, "initial")
+            Dim w_existing As localfile_datawatcher = localfile_datawatcher.generate(existing_file)
+            assertion.is_true(wait_watch_trigger(w_existing, 2000))
+
+            File.Delete(created_file)
+            Dim w_created As localfile_datawatcher = localfile_datawatcher.generate(created_file)
+            File.WriteAllText(created_file, "created")
+            assertion.is_true(wait_watch_trigger(w_created, 2000))
+        Finally
+            File.Delete(existing_file)
+            File.Delete(created_file)
+        End Try
     End Sub
 
     Private Sub New()

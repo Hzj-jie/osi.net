@@ -15,9 +15,6 @@ Public Class localfile_datawatcher
         assert(Not filename.null_or_empty())
         assert(Path.IsPathRooted(filename))
         Try
-            If File.Exists(filename) Then
-                trigger()
-            End If
             watcher = New FileSystemWatcher(Path.GetDirectoryName(filename), Path.GetFileName(filename))
             watcher.NotifyFilter() = NotifyFilters.Attributes Or
                                      NotifyFilters.CreationTime Or
@@ -30,6 +27,9 @@ Public Class localfile_datawatcher
             AddHandler watcher.Renamed, AddressOf renamed
             AddHandler watcher.Error, AddressOf [error]
             watcher.EnableRaisingEvents() = True
+            If File.Exists(filename) Then
+                trigger()
+            End If
         Catch ex As Exception
             assert(False, ex.Message())
         End Try
