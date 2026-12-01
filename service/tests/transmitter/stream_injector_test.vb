@@ -159,11 +159,19 @@ Public NotInheritable Class stream_flow_adapter_test
         Private ReadOnly can_read As Boolean
         Private ReadOnly can_write As Boolean
         Private ReadOnly can_seek As Boolean
+        Private ReadOnly throw_on_flush As Exception
+        Public flush_called As Boolean
+        Public closed As Boolean
+        Public disposed As Boolean
 
-        Public Sub New(ByVal can_read As Boolean, ByVal can_write As Boolean, ByVal can_seek As Boolean)
+        Public Sub New(ByVal can_read As Boolean,
+                       ByVal can_write As Boolean,
+                       ByVal can_seek As Boolean,
+                       Optional ByVal throw_on_flush As Exception = Nothing)
             Me.can_read = can_read
             Me.can_write = can_write
             Me.can_seek = can_seek
+            Me.throw_on_flush = throw_on_flush
         End Sub
 
         Public Overrides ReadOnly Property CanRead() As Boolean
@@ -200,6 +208,20 @@ Public NotInheritable Class stream_flow_adapter_test
         End Property
 
         Public Overrides Sub Flush()
+            flush_called = True
+            If Not throw_on_flush Is Nothing Then
+                Throw throw_on_flush
+            End If
+        End Sub
+
+        Public Overrides Sub Close()
+            closed = True
+            MyBase.Close()
+        End Sub
+
+        Protected Overrides Sub Dispose(ByVal disposing As Boolean)
+            disposed = True
+            MyBase.Dispose(disposing)
         End Sub
 
         Public Overrides Function Read(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32) As Int32
@@ -252,6 +274,35 @@ Public NotInheritable Class stream_flow_adapter_test
             assertion.is_true(ns_ind.indicate(pending))
             assertion.is_true(pending)
         End Using
+    End Sub
+
+    <test>
+    Private Shared Sub disposer_skips_flush_on_readonly_and_closes_on_flush_exception()
+        Dim ro As New configurable_stream(True, False, False, New NotSupportedException())
+        Dim ro_ex As Exception = Nothing
+        Dim ro_adapter As New stream_flow_adapter(ro, close_stream_when_finish:=True)
+        AddHandler ro_adapter.dispose_exception,
+                   Sub(ex As Exception)
+                       ro_ex = ex
+                   End Sub
+        ro_adapter.Dispose()
+        assertion.is_null(ro_ex)
+        assertion.is_false(ro.flush_called)
+        assertion.is_true(ro.closed)
+        assertion.is_true(ro.disposed)
+
+        Dim rw As New configurable_stream(False, True, False, New IOException("flush failed"))
+        Dim rw_ex As Exception = Nothing
+        Dim rw_adapter As New stream_flow_adapter(rw, close_stream_when_finish:=True)
+        AddHandler rw_adapter.dispose_exception,
+                   Sub(ex As Exception)
+                       rw_ex = ex
+                   End Sub
+        rw_adapter.Dispose()
+        assertion.is_true(TypeOf rw_ex Is IOException)
+        assertion.is_true(rw.flush_called)
+        assertion.is_true(rw.closed)
+        assertion.is_true(rw.disposed)
     End Sub
 
     Private Sub New()

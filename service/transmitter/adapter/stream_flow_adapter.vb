@@ -209,9 +209,14 @@ Public Class stream_flow_adapter
                                        disposer:=If(close_stream_when_finish,
                                                     Sub(x As Stream)
                                                         If Not x Is Nothing Then
-                                                            x.Flush()
-                                                            x.Close()
-                                                            x.Dispose()
+                                                            Try
+                                                                If x.CanWrite() Then
+                                                                    x.Flush()
+                                                                End If
+                                                            Finally
+                                                                x.Close()
+                                                                x.Dispose()
+                                                            End Try
                                                         End If
                                                     End Sub,
                                                     Sub(x As Stream)
