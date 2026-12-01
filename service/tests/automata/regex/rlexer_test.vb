@@ -156,11 +156,39 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function multipath_backtracking_does_not_leak_tokens_case() As Boolean
+            Dim r_a As regex = Nothing
+            Dim r_b As regex = Nothing
+            Dim r_abx As regex = Nothing
+            Dim r_c As regex = Nothing
+            assertion.is_true(regex.create("[a]", r_a))
+            assertion.is_true(regex.create("[b]", r_b))
+            assertion.is_true(regex.create("[a][b][x]", r_abx))
+            assertion.is_true(regex.create("[c]", r_c))
+            Dim rs As vector(Of regex) = vector.emplace_of(r_a, r_b, r_abx, r_c)
+            Dim l As New lexer(rs, match_choice.multipath, match_choice.greedy)
+
+            Dim v As vector(Of typed_word) = Nothing
+            assertion.is_true(l.match("abxc", v))
+            If assertion.is_not_null(v) AndAlso assertion.equal(v.size(), CUInt(2)) Then
+                assertion.equal(v(0).str(), "abx")
+                assertion.equal(v(0).type, CUInt(2))
+                assertion.equal(v(1).str(), "c")
+                assertion.equal(v(1).type, CUInt(3))
+            End If
+
+            Dim failed As New vector(Of typed_word)()
+            assertion.is_false(l.match("abxz", failed))
+            assertion.equal(failed.size(), CUInt(0))
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             If Not empty_rlexer_case() OrElse
                Not zero_length_regex_case() OrElse
                Not create_from_rule_file_case() OrElse
-               Not bounded_greedy_match_case() Then
+               Not bounded_greedy_match_case() OrElse
+               Not multipath_backtracking_does_not_leak_tokens_case() Then
                 Return False
             End If
             Dim r As New rule()

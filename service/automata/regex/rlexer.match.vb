@@ -25,6 +25,7 @@ Partial Public NotInheritable Class rlexer
         If o Is Nothing Then
             o = New vector(Of typed_word)()
         End If
+        Dim saved_size As UInt32 = o.size()
         Dim j As UInt32 = start
         While j < [end]
             Dim matches As New vector(Of pair(Of UInt32, UInt32))()
@@ -57,6 +58,7 @@ Partial Public NotInheritable Class rlexer
                 End If
             Next
             If matches.empty() Then
+                o.resize(saved_size)
                 Return False
             End If
             If matches.back().second = [end] Then
@@ -71,14 +73,16 @@ Partial Public NotInheritable Class rlexer
                 j = matches(0).second
             Else
                 If type_choice = match_choice.multipath Then
+                    Dim branch_size As UInt32 = o.size()
                     For k As UInt32 = 0 To matches.size() - uint32_1
                         o.emplace_back(New typed_word(i, j, matches(k).second, matches(k).first))
                         If match(i, matches(k).second, [end], o) Then
                             Return True
                         Else
-                            o.pop_back()
+                            o.resize(branch_size)
                         End If
                     Next
+                    o.resize(saved_size)
                     Return False
                 End If
                 assert(type_choice = match_choice.greedy)
@@ -92,7 +96,11 @@ Partial Public NotInheritable Class rlexer
                 j = matches(max_id).second
             End If
         End While
-        Return j = [end]
+        If j = [end] Then
+            Return True
+        End If
+        o.resize(saved_size)
+        Return False
     End Function
 
     Public Function match(ByVal i As String,
