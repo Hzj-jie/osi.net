@@ -71,6 +71,66 @@ Public NotInheritable Class udp_connector_sources_test
             End Try
         End Using
     End Sub
+
+    <test>
+    Private Shared Sub connect_with_empty_host_succeeds_and_attaches_powerpoint()
+        Dim pp As powerpoint = powerpoint.creator.[New]().
+            with_local_port(rnd_port()).create()
+        Dim c As New connector(pp)
+        Dim r As New ref(Of delegator)()
+        assertion.is_true(async_sync(c.connect(r)))
+        If assertion.is_false(r.empty()) Then
+            Dim d As delegator = +r
+            Try
+                assertion.reference_equal(d.p, pp)
+                assertion.is_false(d.active())
+                assertion.is_false(d.fixed_sources())
+                assertion.is_true(d.alive())
+            Finally
+                d.dispose()
+            End Try
+        End If
+    End Sub
+
+    <test>
+    Private Shared Sub connect_rejects_address_family_mismatch_without_throwing()
+        Dim c_v6_to_v4 As New connector(powerpoint.creator.[New]().
+                                            with_host_or_ip("127.0.0.1").
+                                            with_remote_port(12345).
+                                            with_ipv6().create())
+        Dim r1 As New ref(Of delegator)()
+        assertion.is_false(async_sync(c_v6_to_v4.connect(r1)))
+        assertion.is_true(r1.empty())
+
+        Dim c_v4_to_v6 As New connector(powerpoint.creator.[New]().
+                                            with_host_or_ip("::1").
+                                            with_remote_port(12345).
+                                            with_ipv4().create())
+        Dim r2 As New ref(Of delegator)()
+        assertion.is_false(async_sync(c_v4_to_v6.connect(r2)))
+        assertion.is_true(r2.empty())
+    End Sub
+
+    <test>
+    Private Shared Sub connect_fails_cleanly_when_local_port_in_use()
+        Dim port As UInt16 = rnd_port()
+        Using holder As New Net.Sockets.UdpClient(port, Net.Sockets.AddressFamily.InterNetwork)
+            Dim c_empty As New connector(powerpoint.creator.[New]().
+                                             with_local_port(port).
+                                             with_ipv4().create())
+            Dim r1 As New ref(Of delegator)()
+            assertion.is_false(async_sync(c_empty.connect(r1)))
+            assertion.is_true(r1.empty())
+
+            Dim c_host As New connector(powerpoint.creator.[New]().
+                                            with_host_or_ip("127.0.0.1").
+                                            with_local_port(port).
+                                            with_ipv4().create())
+            Dim r2 As New ref(Of delegator)()
+            assertion.is_false(async_sync(c_host.connect(r2)))
+            assertion.is_true(r2.empty())
+        End Using
+    End Sub
 End Class
 
 Public NotInheritable Class udp_connector_test

@@ -58,18 +58,29 @@ Partial Public NotInheritable Class connector
     End Function
 
     ' remote_host is one of the resolved address (usually the first one which matches ipv4 setting), or a null.
-    Private Function new_client(ByVal remote_host As IPAddress) As UdpClient
+    Private Function new_client(ByVal remote_host As IPAddress, ByRef c As UdpClient) As Boolean
         assert(Not p Is Nothing)
         Dim r As UdpClient = Nothing
-        If p.local_port = socket_invalid_port Then
-            r = New UdpClient(p.address_family)
-        Else
-            r = New UdpClient(p.local_port, p.address_family)
+        If Not [New](p, r) Then
+            Return False
         End If
         If Not remote_host Is Nothing AndAlso p.remote_port <> socket_invalid_port Then
-            r.Connect(New IPEndPoint(remote_host, p.remote_port))
+            Try
+                r.Connect(New IPEndPoint(remote_host, p.remote_port))
+            Catch ex As Exception
+                raise_error(error_type.user,
+                            "failed to connect udp client to ",
+                            remote_host,
+                            ":",
+                            p.remote_port,
+                            ", ex ",
+                            ex.Message())
+                r.Close()
+                Return False
+            End Try
         End If
-        Return r
+        c = r
+        Return True
     End Function
 
     Private Function connect(ByRef r As UdpClient) As Boolean
@@ -150,7 +161,9 @@ Partial Public NotInheritable Class connector
         Dim result As ref(Of IPHostEntry) = Nothing
         Return New event_comb(Function() As Boolean
                                   If p.host_or_ip.null_or_empty() Then
-                                      Return eva(r, New delegator(Nothing, new_client(Nothing))) AndAlso
+                                      Dim c As UdpClient = Nothing
+                                      Return new_client(Nothing, c) AndAlso
+                                             eva(r, New delegator(Nothing, c, p)) AndAlso
                                              goto_end()
                                   End If
                                   result = New ref(Of IPHostEntry)()
@@ -159,7 +172,9 @@ Partial Public NotInheritable Class connector
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If Not ec.end_result() OrElse result.empty() Then
+                                  If Not ec.end_result() OrElse
+                                     result.empty() OrElse
+                                     isemptyarray((+result).AddressList()) Then
                                       Return False
                                   End If
                                   Dim eps(array_size_i((+result).AddressList()) - 1) As IPEndPoint
@@ -173,11 +188,12 @@ Partial Public NotInheritable Class connector
                                           End If
                                       End If
                                   Next
-                                  If selected_remote_host Is Nothing AndAlso
-                                     Not isemptyarray((+result).AddressList()) Then
-                                      selected_remote_host = (+result).AddressList()(0)
+                                  If selected_remote_host Is Nothing Then
+                                      Return False
                                   End If
-                                  Return eva(r, New delegator(eps, new_client(selected_remote_host), p)) AndAlso
+                                  Dim c As UdpClient = Nothing
+                                  Return new_client(selected_remote_host, c) AndAlso
+                                         eva(r, New delegator(eps, c, p)) AndAlso
                                          goto_end()
                               End Function)
     End Function
