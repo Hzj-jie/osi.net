@@ -155,6 +155,10 @@ Partial Public NotInheritable Class onebound(Of K)
             Return Equals(cast(Of model)().from(other, False))
         End Function
 
+        Public Overrides Function GetHashCode() As Int32
+            Return m.GetHashCode()
+        End Function
+
         Public Overrides Function ToString() As String
             Return json_serializer.to_str(m)
         End Function

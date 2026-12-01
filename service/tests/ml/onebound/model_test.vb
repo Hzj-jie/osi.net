@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
 Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
@@ -111,6 +112,28 @@ Namespace onebound
                     File.Delete(f_dup)
                 End If
             End Try
+        End Sub
+
+        <test>
+        Private Shared Sub get_hash_code_matches_equality_and_hash_lookup()
+            Dim m1 As model = New trainer().accumulate("a", "b", 1).accumulate("c", "d", 2).dump()
+            Dim m2 As model = New trainer().accumulate("c", "d", 2).accumulate("a", "b", 1).dump()
+            Dim m3 As model = New trainer().accumulate("a", "b", 1).accumulate("c", "d", 3).dump()
+            assertion.is_true(m1.Equals(m2))
+            assertion.equal(m1.GetHashCode(), m2.GetHashCode())
+            assertion.not_equal(m1.GetHashCode(), m3.GetHashCode())
+
+            Dim hs As New HashSet(Of model)()
+            assertion.is_true(hs.Add(m1))
+            assertion.is_false(hs.Add(m2))
+            assertion.is_true(hs.Add(m3))
+            assertion.equal(hs.Count(), 2)
+
+            Dim us As New unordered_set(Of model)()
+            assertion.is_true(us.insert(m1).second)
+            assertion.not_equal(us.find(m2), us.end())
+            assertion.is_true(us.insert(m3).second)
+            assertion.equal(us.size(), CUInt(2))
         End Sub
 
         <command_line_specified>
