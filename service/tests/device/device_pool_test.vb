@@ -321,3 +321,122 @@ Public NotInheritable Class expired_pool_get_release_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class pre_closed_device_pool_test
+    Private NotInheritable Class close_during_validate_device
+        Implements idevice(Of Int32)
+
+        Public Event closing() Implements idevice.closing
+        Private ReadOnly v As Int32
+        Private c As singleentry
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Sub close() Implements idevice.close
+            If c.mark_in_use() Then
+                RaiseEvent closing()
+            End If
+        End Sub
+
+        Public Function closed() As Boolean Implements idevice.closed
+            Return c.in_use()
+        End Function
+
+        Public Function identity() As String Implements idevice.identity
+            Return Convert.ToString(v)
+        End Function
+
+        Public Function is_valid() As Boolean Implements idevice.is_valid
+            If c.not_in_use() Then
+                close()
+                Return True
+            End If
+            Return False
+        End Function
+
+        Public Sub check() Implements idevice.check
+        End Sub
+
+        Public Function [get]() As Int32 Implements idevice(Of Int32).get
+            Return v
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub delay_generate_pool_rolls_back_device_closed_before_handler()
+        Dim pool As delay_generate_device_pool(Of Int32) =
+            delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As idevice(Of Int32)
+                                                                               Return New close_during_validate_device(1)
+                                                                           End Function),
+                                             CUInt(4),
+                                             "pre_closed_delay_pool")
+        Dim d As idevice(Of Int32) = Nothing
+        assertion.is_false(pool.get(d))
+        assertion.equal(pool.total_count(), uint32_0)
+        assertion.equal(pool.free_count(), uint32_0)
+        Using assertion.timelimited_operation(0, 5000)
+            pool.close()
+        End Using
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub pre_generated_pool_rolls_back_device_closed_before_handler_and_concurrent_close()
+        Dim exporter As New manual_device_exporter(Of Int32)()
+        Dim pool As manual_pre_generated_device_pool(Of Int32) =
+            manual_pre_generated_device_pool.[New](exporter, CUInt(4), "pre_closed_manual_pool")
+        assertion.is_false(exporter.inject(New close_during_validate_device(2)))
+        assertion.equal(pool.total_count(), uint32_0)
+        assertion.equal(pool.free_count(), uint32_0)
+        Using assertion.timelimited_operation(0, 5000)
+            pool.close()
+        End Using
+
+        Using assertion.timelimited_operation(0, 30000)
+            For round As Int32 = 1 To 20
+                Dim exp As New manual_device_exporter(Of Int32)()
+                Dim p As manual_pre_generated_device_pool(Of Int32) =
+                    manual_pre_generated_device_pool.[New](exp, CUInt(16), "concurrent_pre_generated_close_pool")
+                Dim go As New ManualResetEvent(False)
+                Dim threads(4) As Thread
+                For t As Int32 = 0 To 3
+                    Dim close_dev As Boolean = ((t And 1) = 0)
+                    threads(t) = New Thread(Sub()
+                                                assert(go.WaitOne())
+                                                For i As Int32 = 0 To 15
+                                                    Dim dev As idevice(Of Int32) = i.make_device()
+                                                    If close_dev Then
+                                                        If (i And 1) = 0 Then
+                                                            dev.close()
+                                                        End If
+                                                        exp.inject(dev)
+                                                        dev.close()
+                                                    Else
+                                                        exp.inject(dev)
+                                                    End If
+                                                Next
+                                            End Sub)
+                    threads(t).Start()
+                Next
+                threads(4) = New Thread(Sub()
+                                            assert(go.WaitOne())
+                                            p.close()
+                                        End Sub)
+                threads(4).Start()
+                assert(go.Set())
+                For t As Int32 = 0 To threads.Length - 1
+                    threads(t).Join()
+                Next
+                p.close()
+                assertion.equal(p.total_count(), uint32_0)
+                assertion.equal(p.free_count(), uint32_0)
+                go.Close()
+            Next
+        End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

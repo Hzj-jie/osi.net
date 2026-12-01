@@ -1,6 +1,7 @@
 
 Imports osi.root.formation
 Imports osi.root.connector
+Imports osi.root.lock
 
 Partial Public Class pre_generated_device_pool(Of T)
     Inherits device_pool(Of T)
@@ -36,10 +37,29 @@ Partial Public Class pre_generated_device_pool(Of T)
     Private Function insert_new_device(ByVal c As idevice(Of T)) As Boolean
         assert(Not c Is Nothing)
         If Not expired() AndAlso c.is_valid() AndAlso increase_total_count() Then
-            AddHandler c.closing, AddressOf decrease_total_count
+            Dim decreased As New ref(Of singleentry)()
+            Dim dec As Action = Sub()
+                                    If decreased.mark_in_use() Then
+                                        decrease_total_count()
+                                    End If
+                                End Sub
+            AddHandler c.closing, Sub()
+                                      dec()
+                                  End Sub
+            If c.closed() OrElse expired() Then
+                c.close()
+                dec()
+                Return False
+            End If
             q.emplace(c)
-            assert(Not limited_max_count() OrElse q.size() <= max_count())
             raise_new_device_inserted(c)
+            If expired() Then
+                Dim d As idevice(Of T) = Nothing
+                While q.pop(d)
+                    assert(Not d Is Nothing)
+                    close_existing_device(d)
+                End While
+            End If
             Return True
         Else
             Return False
