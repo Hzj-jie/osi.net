@@ -41,18 +41,20 @@ Public Class name_responder(Of CONTINUOUS As _boolean)
     End Function
 
     Public Overrides Function respond_all() As Boolean
-        Dim ec As event_comb = Nothing
         Dim p As idevice_pool(Of herald) = Nothing
         begin_lifetime_event_comb(expiration_controller.[New](AddressOf expired),
                                   Function() As Boolean
                                       Dim t As idevice_pool(Of herald) = Nothing
                                       If device_pool_manager.get(n, t) AndAlso
                                          object_compare(t, p) <> 0 Then
-                                          p = t
-                                          Return create(p).respond_all()
-                                      Else
-                                          Return waitfor(device_change_check_interval_ms)
+                                          If create(t).respond_all() Then
+                                              p = t
+                                              If Not continuous AndAlso Not has_stopping() Then
+                                                  Return goto_end()
+                                              End If
+                                          End If
                                       End If
+                                      Return waitfor(device_change_check_interval_ms)
                                   End Function)
         Return True
     End Function

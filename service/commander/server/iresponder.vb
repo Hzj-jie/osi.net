@@ -39,8 +39,15 @@ Public MustInherit Class iexecutable_responder(Of CONTINUOUS As _boolean)
         Return New pool_responder(Of CONTINUOUS)(p, pending_request_timeout_ms, e, stopping)
     End Function
 
+    Protected Function has_stopping() As Boolean
+        Return Not stopping Is Nothing
+    End Function
+
     Protected Function expired() As Boolean
-        assert(Not stopping Is Nothing)
+        If stopping Is Nothing Then
+            assert(Not continuous)
+            Return False
+        End If
         Return stopping()
     End Function
 End Class

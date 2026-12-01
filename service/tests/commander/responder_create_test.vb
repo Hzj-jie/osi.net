@@ -6,6 +6,7 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.template
 Imports osi.root.utt
@@ -193,6 +194,137 @@ Public NotInheritable Class responder_create_test
         assertion.is_true(pool.expired())
         assertion.is_true((New responder(Of _false)(pool, npos, exec)).respond_all())
         assertion.equal(created, 1)
+    End Sub
+
+    <test>
+    Private Shared Sub non_continuous_name_responder_without_stopping_serves_and_stops()
+        Dim pool_name As String = guid_str()
+        Dim client_h As New mock_herald()
+        Dim server_h As mock_herald = client_h.the_other_end()
+        Dim created As Int32 = 0
+        Dim pool As idevice_pool(Of herald) =
+            one_off_device_pool.[New](
+                delegate_device_creator.[New](Of herald)(
+                    Function() As idevice(Of herald)
+                        If Threading.Interlocked.Increment(created) = 1 Then
+                            Return DirectCast(server_h, herald).make_device()
+                        End If
+                        Return Nothing
+                    End Function),
+                uint32_1)
+        assertion.is_true(device_pool_manager.register(pool_name, pool))
+        Try
+            Dim exec As New dispatcher()
+            Dim executed As Int32 = 0
+            Dim action() As Byte = {4, 5, 6}
+            assertion.is_true(exec.register(action,
+                                            Function(i As command, o As command) As event_comb
+                                                Threading.Interlocked.Increment(executed)
+                                                Return event_comb.succeeded()
+                                            End Function))
+            assertion.is_true((New responder(Of _false)(pool_name, npos, exec)).respond_all())
+
+            Dim req As command = command.[New]().attach(action)
+            assertion.is_true(async_sync(client_h.send(req)))
+            Dim resp As New ref(Of command)()
+            assertion.is_true(async_sync(client_h.receive(resp)))
+            assertion.is_not_null(+resp)
+            assertion.is_true((+resp).action_is(osi.service.commander.constants.response.success))
+            assertion.equal(executed, 1)
+
+            assertion.is_true(sleep_wait_until(Function() As Boolean
+                                                   Return pool.total_count() = uint32_0
+                                               End Function,
+                                               1,
+                                               seconds_to_milliseconds(5)))
+        Finally
+            device_pool_manager(Of herald).retire(pool_name)
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub continuous_name_responder_picks_up_replaced_pool()
+        Dim pool_name As String = guid_str()
+        Dim client1 As New mock_herald()
+        Dim server1 As mock_herald = client1.the_other_end()
+        Dim created1 As Int32 = 0
+        Dim pool1 As idevice_pool(Of herald) =
+            one_off_device_pool.[New](
+                delegate_device_creator.[New](Of herald)(
+                    Function() As idevice(Of herald)
+                        If Threading.Interlocked.Increment(created1) = 1 Then
+                            Return DirectCast(server1, herald).make_device()
+                        End If
+                        Return Nothing
+                    End Function),
+                uint32_1)
+
+        Dim client2 As New mock_herald()
+        Dim server2 As mock_herald = client2.the_other_end()
+        Dim created2 As Int32 = 0
+        Dim pool2 As idevice_pool(Of herald) =
+            one_off_device_pool.[New](
+                delegate_device_creator.[New](Of herald)(
+                    Function() As idevice(Of herald)
+                        If Threading.Interlocked.Increment(created2) = 1 Then
+                            Return DirectCast(server2, herald).make_device()
+                        End If
+                        Return Nothing
+                    End Function),
+                uint32_1)
+
+        Dim stopping As New ref(Of singleentry)()
+        Dim exec As New dispatcher()
+        Dim executed As Int32 = 0
+        Dim action() As Byte = {7, 8, 9}
+        assertion.is_true(exec.register(action,
+                                        Function(i As command, o As command) As event_comb
+                                            Threading.Interlocked.Increment(executed)
+                                            Return event_comb.succeeded()
+                                        End Function))
+
+        assertion.is_true(device_pool_manager.register(pool_name, pool1))
+        Try
+            Dim r As New name_responder(Of _true)(pool_name,
+                                                  50,
+                                                  exec,
+                                                  Function() As Boolean
+                                                      Return stopping.in_use()
+                                                  End Function,
+                                                  device_change_check_interval_ms:=20)
+            assertion.is_true(r.respond_all())
+
+            Dim req1 As command = command.[New]().attach(action)
+            assertion.is_true(async_sync(client1.send(req1)))
+            Dim resp1 As New ref(Of command)()
+            assertion.is_true(async_sync(client1.receive(resp1)))
+            assertion.is_not_null(+resp1)
+            assertion.is_true((+resp1).action_is(osi.service.commander.constants.response.success))
+            assertion.equal(executed, 1)
+
+            assertion.is_true(device_pool_manager(Of herald).retire(pool_name))
+            assertion.is_true(device_pool_manager.register(pool_name, pool2))
+
+            Dim req2 As command = command.[New]().attach(action)
+            assertion.is_true(async_sync(client2.send(req2)))
+            Dim resp2 As New ref(Of command)()
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(async_sync(client2.receive(resp2)))
+            End Using
+            assertion.is_not_null(+resp2)
+            assertion.is_true((+resp2).action_is(osi.service.commander.constants.response.success))
+            assertion.equal(executed, 2)
+        Finally
+            stopping.mark_in_use()
+            device_pool_manager(Of herald).retire(pool_name)
+            assertion.is_true(sleep_wait_until(Function() As Boolean
+                                                   Return pool1.total_count() = uint32_0 AndAlso
+                                                          pool2.total_count() = uint32_0
+                                               End Function,
+                                               1,
+                                               seconds_to_milliseconds(5)))
+            sleep(60)
+        End Try
     End Sub
 
     Private Sub New()
