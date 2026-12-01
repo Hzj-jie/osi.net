@@ -24,7 +24,7 @@ Partial Public NotInheritable Class case2
             r = commandline_specified(r, c.full_name, c.assembly_qualified_name, c.name)
         End If
         If info.flaky Then
-            r = flaky(r)
+            r = flaky(r, c.full_name, c.assembly_qualified_name, c.name)
         End If
         If object_compare(r, c) <> 0 Then
             Return New case_wrapper(r, c.full_name, c.assembly_qualified_name, c.name)

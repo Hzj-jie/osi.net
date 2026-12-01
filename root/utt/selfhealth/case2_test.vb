@@ -3,6 +3,8 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Reflection
+Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.lock
@@ -152,6 +154,45 @@ Public Class case2_test
         Inherits inherited_base_case
     End Class
 
+    <attributes.test>
+    Private Class flaky_case
+        <attributes.test>
+        <attributes.flaky>
+        Private Shared Sub flaky_only()
+        End Sub
+
+        <attributes.test>
+        <attributes.flaky>
+        <attributes.command_line_specified>
+        Private Shared Sub flaky_and_command_line_specified()
+        End Sub
+    End Class
+
+    Private Shared Sub run_flaky_name_cases()
+        Dim inner_field As FieldInfo = GetType(case_wrapper).GetField("c", BindingFlags.NonPublic Or BindingFlags.Instance)
+        assertion.is_not_null(inner_field)
+        Dim cases As vector(Of [case]) = case2.create(GetType(flaky_case))
+        assertion.equal(cases.size(), CUInt(2))
+
+        For i As UInt32 = 0 To cases.size() - uint32_1
+            Dim outer As [case] = cases(i)
+            assertion.is_true(TypeOf outer Is case_wrapper)
+            Dim inner As [case] = direct_cast(Of [case])(inner_field.GetValue(outer))
+            assertion.is_true(TypeOf inner Is flaky_case_wrapper)
+            assertion.equal(inner.full_name, outer.full_name)
+            assertion.equal(inner.assembly_qualified_name, outer.assembly_qualified_name)
+            assertion.equal(inner.name, outer.name)
+            assertion.not_equal(inner.name, "flaky_case_wrapper")
+            If outer.name.EndsWith("flaky_and_command_line_specified") Then
+                Dim cmd As [case] = direct_cast(Of [case])(inner_field.GetValue(inner))
+                assertion.is_true(TypeOf cmd Is commandline_specified_case_wrapper)
+                assertion.equal(cmd.full_name, outer.full_name)
+                assertion.equal(cmd.assembly_qualified_name, outer.assembly_qualified_name)
+                assertion.equal(cmd.name, outer.name)
+            End If
+        Next
+    End Sub
+
     Private Shared Sub run_inherited_cases()
         inherited_base_case.prepare_runs.set(0)
         inherited_base_case.finish_runs.set(0)
@@ -214,6 +255,7 @@ Public Class case2_test
         assertion.equal(case2_case.multi_threading_case_runs(),
                      case2_case.multi_threading_case_repeat_count * case2_case.multi_threading_case_thread_count)
         run_inherited_cases()
+        run_flaky_name_cases()
         Return True
     End Function
 End Class
