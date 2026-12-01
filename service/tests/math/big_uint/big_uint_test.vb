@@ -472,6 +472,31 @@ Public NotInheritable Class big_uint_cast_test
         assertion.is_true(five2.is_zero())
     End Sub
 
+    <test>
+    Private Shared Sub parse_preserves_output_on_failure()
+        Dim sentinel As New big_uint(42)
+        Dim r As big_uint = sentinel
+
+        For Each bad As String In {"123x", "1234567890123x", "12345678901234567890x", "abc"}
+            assertion.is_false(big_uint.parse(bad, r), bad)
+            assertion.reference_equal(r, sentinel, bad)
+            assertion.equal(r, New big_uint(42), bad)
+        Next
+
+        assertion.is_false(big_uint.parse("10101010102", r, 2))
+        assertion.reference_equal(r, sentinel)
+        assertion.equal(r, New big_uint(42))
+
+        assertion.is_false(big_uint.parse("123", r, 1))
+        assertion.reference_equal(r, sentinel)
+        assertion.is_false(big_uint.parse("123", r, max_uint8))
+        assertion.reference_equal(r, sentinel)
+        assertion.equal(r, New big_uint(42))
+
+        assertion.is_true(big_uint.parse("12345678901234567890", r))
+        assertion.equal(r.str(), "12345678901234567890")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

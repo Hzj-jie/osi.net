@@ -132,14 +132,15 @@ Partial Public NotInheritable Class big_uint
         Dim dc As Byte = digit_count_per_parse(base)
         assert(dc > 0)
         Dim multiply_t As big_uint = multiply_base(base, dc)
-        r = New big_uint()
+        Dim o As New big_uint()
         For i As Int32 = 0 To strlen_i(s) - 1 Step dc
             Dim u As UInt32 = 0
             Dim j As Int32 = 0
             For j = 0 To dc - 1
                 If i + j >= strlen(s) Then
-                    r.multiply(multiply_base(base, assert_which.of(j).can_cast_to_byte()))
-                    r.add(u)
+                    o.multiply(multiply_base(base, assert_which.of(j).can_cast_to_byte()))
+                    o.add(u)
+                    r = o
                     Return True
                 End If
                 Dim b As Byte = 0
@@ -150,9 +151,10 @@ Partial Public NotInheritable Class big_uint
                     Return False
                 End If
             Next
-            r.multiply(multiply_t)
-            r.add(u)
+            o.multiply(multiply_t)
+            o.add(u)
         Next
+        r = o
         Return True
     End Function
 End Class
