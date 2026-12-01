@@ -115,6 +115,40 @@ Public NotInheritable Class stopwatch_event_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub cancel_and_resume_are_idempotent()
+        Dim fired As New atomic_int()
+        Using done As New ManualResetEventSlim(False)
+            Dim e As New stopwatch.[event](CUInt(20),
+                                           Sub()
+                                               fired.increment()
+                                               done.Set()
+                                           End Sub)
+            e.cancel()
+            e.cancel()
+            assertion.is_true(e.canceled())
+            e.[resume]()
+            assertion.is_false(e.canceled())
+            assertion.is_true(stopwatch.push(e))
+            assertion.is_true(done.Wait(5000))
+            assertion.equal(+fired, 1)
+        End Using
+
+        Dim canceled_fired As New atomic_int()
+        Dim scheduled As stopwatch.[event] = stopwatch.push(CUInt(120),
+                                                            Sub()
+                                                                canceled_fired.increment()
+                                                            End Sub)
+        assertion.is_not_null(scheduled)
+        scheduled.[resume]()
+        scheduled.[resume]()
+        assertion.is_false(scheduled.canceled())
+        scheduled.cancel()
+        assertion.is_true(scheduled.canceled())
+        sleep(250)
+        assertion.equal(+canceled_fired, 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

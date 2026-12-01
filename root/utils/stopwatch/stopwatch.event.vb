@@ -11,7 +11,7 @@ Partial Public NotInheritable Class stopwatch
     Public NotInheritable Class [event]
         Private ReadOnly waitms As UInt32
         Private ReadOnly d As Action
-        Private ReadOnly _canceled As New atomic_bool()
+        Private _canceled As singleentry
         Private ms As Int64
 
         Public Sub New(ByVal waitms As UInt32, ByVal d As Action)
@@ -35,15 +35,15 @@ Partial Public NotInheritable Class stopwatch
         End Sub
 
         Public Sub cancel()
-            _canceled.set(True)
+            _canceled.mark_in_use()
         End Sub
 
         Public Sub [resume]()
-            _canceled.set(False)
+            _canceled.mark_not_in_use()
         End Sub
 
         Public Function canceled() As Boolean
-            Return +_canceled
+            Return _canceled.in_use()
         End Function
 
         Friend Function [do]() As Boolean
