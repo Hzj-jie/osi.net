@@ -580,6 +580,7 @@ Public NotInheritable Class istrkeyvt_extension_test
         Public return_null_on_heartbeat As Boolean
         Public return_null_on_seek As Boolean
         Public return_null_on_stop As Boolean
+        Public ReadOnly captured_read_ts As New vector(Of ref(Of Int64))()
 
         Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
             Return inner.append(key, value, ts, result)
@@ -621,6 +622,7 @@ Public NotInheritable Class istrkeyvt_extension_test
         End Function
 
         Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            captured_read_ts.emplace_back(ts)
             Return inner.read(key, result, ts)
         End Function
 
@@ -849,6 +851,21 @@ Public NotInheritable Class istrkeyvt_extension_test
                 IO.File.Delete(fp)
             End If
         End Try
+    End Sub
+
+    <test>
+    Private Shared Sub no_timestamp_read_passes_distinct_ts_ref_per_call()
+        Dim mock As New null_returning_istrkeyvt()
+        Dim kv As istrkeyvt = mock
+        Dim r1 As New ref(Of Byte())()
+        Dim r2 As New ref(Of Byte())()
+        assertion.is_true(async_sync(kv.read("k1", r1)))
+        assertion.is_true(async_sync(kv.read("k2", r2)))
+        assertion.equal(mock.captured_read_ts.size(), uint32_2)
+        assertion.is_not_null(mock.captured_read_ts(uint32_0))
+        assertion.is_not_null(mock.captured_read_ts(uint32_1))
+        assertion.is_false(Object.ReferenceEquals(mock.captured_read_ts(uint32_0), mock.captured_read_ts(uint32_1)))
+        assertion.is_true(async_sync(kv.stop()))
     End Sub
 
     Private Sub New()

@@ -8,12 +8,6 @@ Imports osi.root.connector
 Imports osi.root.procedure
 
 Public Module _no_timestamp
-    Private ReadOnly read_ts As ref(Of Int64)
-
-    Sub New()
-        read_ts = New ref(Of Int64)()
-    End Sub
-
     <Extension()> Public Function append(ByVal this As istrkeyvt,
                                          ByVal key As String,
                                          ByVal value() As Byte,
@@ -53,7 +47,7 @@ Public Module _no_timestamp
         If this Is Nothing Then
             Return Nothing
         Else
-            Return this.read(key, result, read_ts)
+            Return this.read(key, result, New ref(Of Int64)())
         End If
     End Function
 End Module
