@@ -383,6 +383,9 @@ Public Module _bit
     End Function
 
     <Extension()> Public Function bit_int8(ByVal s As String, ByRef r As SByte) As Boolean
+        If strlen(s) <> sizeof_int8 * bit_count_in_byte Then
+            Return False
+        End If
         Dim b() As Byte = Nothing
         ReDim b(CInt(sizeof_int8 - 1))
         Return bit_bytes(s, b) AndAlso
@@ -390,6 +393,9 @@ Public Module _bit
     End Function
 
     <Extension()> Public Function bit_uint8(ByVal s As String, ByRef r As Byte) As Boolean
+        If strlen(s) <> sizeof_uint8 * bit_count_in_byte Then
+            Return False
+        End If
         Dim b() As Byte = Nothing
         ReDim b(CInt(sizeof_int8 - 1))
         Return bit_bytes(s, b) AndAlso
@@ -397,6 +403,9 @@ Public Module _bit
     End Function
 
     <Extension()> Public Function bit_int16(ByVal s As String, ByRef r As Int16) As Boolean
+        If strlen(s) <> sizeof_int16 * bit_count_in_byte Then
+            Return False
+        End If
         Dim b() As Byte = Nothing
         ReDim b(CInt(sizeof_int16 - 1))
         Return bit_bytes(s, b) AndAlso
@@ -404,6 +413,9 @@ Public Module _bit
     End Function
 
     <Extension()> Public Function bit_uint16(ByVal s As String, ByRef r As UInt16) As Boolean
+        If strlen(s) <> sizeof_uint16 * bit_count_in_byte Then
+            Return False
+        End If
         Dim b() As Byte = Nothing
         ReDim b(CInt(sizeof_int16 - 1))
         Return bit_bytes(s, b) AndAlso
@@ -411,6 +423,9 @@ Public Module _bit
     End Function
 
     <Extension()> Public Function bit_int32(ByVal s As String, ByRef r As Int32) As Boolean
+        If strlen(s) <> sizeof_int32 * bit_count_in_byte Then
+            Return False
+        End If
         Dim b() As Byte = Nothing
         ReDim b(CInt(sizeof_int32 - 1))
         Return bit_bytes(s, b) AndAlso
@@ -418,6 +433,9 @@ Public Module _bit
     End Function
 
     <Extension()> Public Function bit_uint32(ByVal s As String, ByRef r As UInt32) As Boolean
+        If strlen(s) <> sizeof_uint32 * bit_count_in_byte Then
+            Return False
+        End If
         Dim b() As Byte = Nothing
         ReDim b(CInt(sizeof_int32 - 1))
         Return bit_bytes(s, b) AndAlso
@@ -425,6 +443,9 @@ Public Module _bit
     End Function
 
     <Extension()> Public Function bit_int64(ByVal s As String, ByRef r As Int64) As Boolean
+        If strlen(s) <> sizeof_int64 * bit_count_in_byte Then
+            Return False
+        End If
         Dim b() As Byte = Nothing
         ReDim b(CInt(sizeof_int64 - 1))
         Return bit_bytes(s, b) AndAlso
@@ -432,6 +453,9 @@ Public Module _bit
     End Function
 
     <Extension()> Public Function bit_uint64(ByVal s As String, ByRef r As UInt64) As Boolean
+        If strlen(s) <> sizeof_uint64 * bit_count_in_byte Then
+            Return False
+        End If
         Dim b() As Byte = Nothing
         ReDim b(CInt(sizeof_int64 - 1))
         Return bit_bytes(s, b) AndAlso

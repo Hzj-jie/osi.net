@@ -101,6 +101,32 @@ Public Class bit_test
         assertion.is_false("2".bit_int64(Nothing))
         assertion.is_false("2".bit_uint64(Nothing))
 
+        For Each empty_s As String In {"", CType(Nothing, String)}
+            assertion.is_false(empty_s.bit_int8(Nothing))
+            assertion.is_false(empty_s.bit_uint8(Nothing))
+            assertion.is_false(empty_s.bit_int16(Nothing))
+            assertion.is_false(empty_s.bit_uint16(Nothing))
+            assertion.is_false(empty_s.bit_int32(Nothing))
+            assertion.is_false(empty_s.bit_uint32(Nothing))
+            assertion.is_false(empty_s.bit_int64(Nothing))
+            assertion.is_false(empty_s.bit_uint64(Nothing))
+        Next
+
+        assertion.is_false("11111111".bit_int16(Nothing))
+        assertion.is_false("11111111".bit_uint16(Nothing))
+        assertion.is_false("11111111".bit_int32(Nothing))
+        assertion.is_false("11111111".bit_uint32(Nothing))
+        assertion.is_false("11111111".bit_int64(Nothing))
+        assertion.is_false("11111111".bit_uint64(Nothing))
+
+        assertion.is_false("1111111111111111".bit_int32(Nothing))
+        assertion.is_false("1111111111111111".bit_uint32(Nothing))
+        assertion.is_false("1111111111111111".bit_int64(Nothing))
+        assertion.is_false("1111111111111111".bit_uint64(Nothing))
+
+        assertion.is_false("11111111111111111111111111111111".bit_int64(Nothing))
+        assertion.is_false("11111111111111111111111111111111".bit_uint64(Nothing))
+
         assertion.is_false("1111111".bit_int8(Nothing))
         assertion.is_false("11111112".bit_int8(Nothing))
         assertion.is_false("111111111".bit_int8(Nothing))
