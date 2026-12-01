@@ -54,6 +54,18 @@ Public NotInheritable Class sizeof_test
         assertion.equal(sizeof(New c1()), npos)
         assertion.equal(sizeof(Of c2)(), npos)
         assertion.equal(sizeof(New c2()), npos)
+        assertion.equal(sizeof(CType(Nothing, Type)), npos)
+        Dim null_obj As Object = Nothing
+        assertion.equal(sizeof(null_obj), npos)
+        Dim null_str As String = Nothing
+        assertion.equal(sizeof(null_str), npos)
+        assertion.equal(sizeof(True), sizeof(Of Boolean)())
+        assertion.equal(sizeof(True), 1)
+        assertion.equal(sizeof(False), 1)
+        assertion.equal(sizeof("a"c), sizeof(Of Char)())
+        assertion.equal(sizeof("a"c), 2)
+        assertion.equal(sizeof(CObj(True)), 1)
+        assertion.equal(sizeof(CObj("a"c)), 2)
         Return True
     End Function
 End Class

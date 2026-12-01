@@ -35,15 +35,17 @@ Public Module _sizeof
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function sizeof(Of T)(ByVal obj As T) As Int32
-        Try
-            Return Marshal.SizeOf(obj)
-        Catch
+        If obj Is Nothing Then
             Return npos
-        End Try
+        End If
+        Return sizeof(obj.GetType())
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function sizeof(ByVal t As Type) As Int32
+        If t Is Nothing Then
+            Return npos
+        End If
         ' https://stackoverflow.com/questions/11699005/why-is-char-4-bytes-in-marshal-sizeof
         If t.Equals(GetType(Boolean)) Then
             Return 1
