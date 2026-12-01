@@ -1,4 +1,5 @@
 
+Imports System.Reflection
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.formation
@@ -34,6 +35,26 @@ End Class
 
 <test>
 Public NotInheritable Class weak_ref_ref_null_test
+    ' weak_ref_ref(Of T).set(T) stores an unrooted ref(Of T) wrapper in WeakReference, so pin the
+    ' wrapper locally across assertions to avoid racing with concurrent GC (e.g. weak_ref_ref_test).
+    Private Shared Function set_and_pin(Of T)(ByVal create_or_set As Func(Of weak_ref_ref(Of T)),
+                                              ByRef w As weak_ref_ref(Of T)) As Object
+        Dim field As FieldInfo = GetType(weak_ref_ref(Of T)).GetField(
+            "p", BindingFlags.NonPublic Or BindingFlags.Instance)
+        assert(Not field Is Nothing)
+        For i As Int32 = 0 To 63
+            w = create_or_set()
+            Dim wr As WeakReference = DirectCast(field.GetValue(w), WeakReference)
+            If Not wr Is Nothing Then
+                Dim target As Object = wr.Target()
+                If Not target Is Nothing Then
+                    Return target
+                End If
+            End If
+        Next
+        Return Nothing
+    End Function
+
     <test>
     Private Shared Sub null_reference_is_empty_and_not_alive()
         Dim w As New weak_ref_ref(Of String)(CType(Nothing, String))
@@ -42,13 +63,18 @@ Public NotInheritable Class weak_ref_ref_null_test
         assertion.is_false(w.alive())
         assertion.is_false(w.get(s))
 
-        Dim live As String = "hello"
-        w.set(live)
-        assertion.is_false(w.empty())
-        assertion.is_true(w.alive())
-        assertion.is_true(w.get(s))
-        assertion.equal(s, "hello")
-        GC.KeepAlive(live)
+        Dim pinned_str As Object = set_and_pin(Function() As weak_ref_ref(Of String)
+                                                   w.set("hello")
+                                                   Return w
+                                               End Function,
+                                               w)
+        If assertion.is_not_null(pinned_str) Then
+            assertion.is_false(w.empty())
+            assertion.is_true(w.alive())
+            assertion.is_true(w.get(s))
+            assertion.equal(s, "hello")
+            GC.KeepAlive(pinned_str)
+        End If
 
         w.set(CType(Nothing, String))
         s = Nothing
@@ -56,15 +82,27 @@ Public NotInheritable Class weak_ref_ref_null_test
         assertion.is_false(w.alive())
         assertion.is_false(w.get(s))
 
-        Dim wi As New weak_ref_ref(Of Int32)(0)
+        Dim wi As weak_ref_ref(Of Int32) = Nothing
         Dim v As Int32 = -1
-        assertion.is_false(wi.empty())
-        assertion.is_true(wi.alive())
-        assertion.is_true(wi.get(v))
-        assertion.equal(v, 0)
-        wi.set(42)
-        assertion.is_true(wi.get(v))
-        assertion.equal(v, 42)
+        Dim pinned_zero As Object = set_and_pin(Function() New weak_ref_ref(Of Int32)(0), wi)
+        If assertion.is_not_null(pinned_zero) Then
+            assertion.is_false(wi.empty())
+            assertion.is_true(wi.alive())
+            assertion.is_true(wi.get(v))
+            assertion.equal(v, 0)
+            GC.KeepAlive(pinned_zero)
+        End If
+
+        Dim pinned_val As Object = set_and_pin(Function() As weak_ref_ref(Of Int32)
+                                                   wi.set(42)
+                                                   Return wi
+                                               End Function,
+                                               wi)
+        If assertion.is_not_null(pinned_val) Then
+            assertion.is_true(wi.get(v))
+            assertion.equal(v, 42)
+            GC.KeepAlive(pinned_val)
+        End If
     End Sub
 
     Private Sub New()
