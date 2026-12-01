@@ -183,6 +183,50 @@ Public NotInheritable Class dataprovider_datawatcher_test
         Next
     End Sub
 
+    Private NotInheritable Class tracking_stream
+        Inherits IO.MemoryStream
+
+        Public closed_count As Int32
+        Public disposed_count As Int32
+
+        Public Overrides Sub Close()
+            closed_count += 1
+            MyBase.Close()
+        End Sub
+
+        Protected Overrides Sub Dispose(ByVal disposing As Boolean)
+            If disposing Then
+                disposed_count += 1
+            End If
+            MyBase.Dispose(disposing)
+        End Sub
+    End Class
+
+    Private NotInheritable Class null_ec_stream_dataloader
+        Inherits stream_dataloader(Of String)
+
+        Public last_stream As tracking_stream
+
+        Protected Overrides Function create(ByVal localfile As String) As IO.Stream
+            last_stream = New tracking_stream()
+            Return last_stream
+        End Function
+
+        Protected Overrides Function load(ByVal s As IO.Stream, ByVal result As ref(Of String)) As event_comb
+            Return Nothing
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub stream_dataloader_closes_stream_when_inner_load_returns_nothing()
+        Dim loader As New null_ec_stream_dataloader()
+        Dim r As New ref(Of String)()
+        assertion.is_false(async_sync(loader.load("dummy", r)))
+        assertion.is_not_null(loader.last_stream)
+        assertion.more(loader.last_stream.closed_count, 0)
+        assertion.more(loader.last_stream.disposed_count, 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

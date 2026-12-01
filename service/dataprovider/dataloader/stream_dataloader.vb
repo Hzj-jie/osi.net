@@ -43,9 +43,14 @@ Public MustInherit Class stream_dataloader(Of T)
                                           Return False
                                       End If
                                   End Try
+                                  assert(Not s Is Nothing)
                                   ec = load(s, result)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
+                                  If Not waitfor(ec) Then
+                                      s.Close()
+                                      s.Dispose()
+                                      Return False
+                                  End If
+                                  Return goto_next()
                               End Function,
                               Function() As Boolean
                                   s.Close()
