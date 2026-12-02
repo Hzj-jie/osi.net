@@ -27,6 +27,7 @@ Public NotInheritable Class once_action_test
     <prepare>
     Private Sub clear()
         c.set(0)
+        vs.clear()
         For i As UInt32 = 0 To repeat_size - uint32_1
             vs.emplace_back(New once_action(Sub()
                                                 c.increment()
@@ -38,7 +39,7 @@ Public NotInheritable Class once_action_test
     <multi_threading(thread_count)>
     <repeat(repeat_size)>
     Private Sub run()
-        Dim i As UInt32 = rnd_uint(0, vs.size() - uint32_1)
+        Dim i As UInt32 = rnd_uint(0, vs.size())
         If Not vs(i) Then
             assertion.is_false(vs(i).run())
         End If
