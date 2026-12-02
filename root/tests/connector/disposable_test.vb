@@ -61,14 +61,19 @@ Public Class disposable_test
         Implements test_interface
     End Class
 
-    Private Shared Function register_type_case() As Boolean
-        Dim disposed As New vector(Of test_interface)()
+    Private Shared ReadOnly disposed_interfaces As New vector(Of test_interface)()
+
+    Shared Sub New()
         disposable.register(GetType(test_interface),
                             Sub(ByVal i As Object)
                                 Dim t As test_interface = Nothing
                                 assertion.is_true(direct_cast(i, t))
-                                disposed.emplace_back(t)
+                                disposed_interfaces.emplace_back(t)
                             End Sub)
+    End Sub
+
+    Private Shared Function register_type_case() As Boolean
+        disposed_interfaces.clear()
         Dim a As New test_class(Of Int32)()
         Dim b As New test_class(Of Int64)()
         Dim c As New test_class(Of Boolean)()
@@ -76,10 +81,10 @@ Public Class disposable_test
         disposable.dispose(b)
         disposable.dispose(c)
 
-        If assertion.equal(disposed.size(), CUInt(3)) Then
-            assertion.equal(object_compare(a, disposed(0)), 0)
-            assertion.equal(object_compare(b, disposed(1)), 0)
-            assertion.equal(object_compare(c, disposed(2)), 0)
+        If assertion.equal(disposed_interfaces.size(), CUInt(3)) Then
+            assertion.equal(object_compare(a, disposed_interfaces(0)), 0)
+            assertion.equal(object_compare(b, disposed_interfaces(1)), 0)
+            assertion.equal(object_compare(c, disposed_interfaces(2)), 0)
         End If
         Return True
     End Function
