@@ -148,8 +148,12 @@ Public NotInheritable Class chunks
     Private ReadOnly v As vector(Of Byte())
 
     Public Shared Function [New](ByVal b() As Byte, ByRef o As chunks) As Boolean
-        o = New chunks()
-        Return o.import(b)
+        Dim r As New chunks()
+        If r.import(b) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Shared Function parse(ByVal b() As Byte, ByRef o As vector(Of Byte())) As Boolean

@@ -212,6 +212,26 @@ Public NotInheritable Class chunk_test
         assertion.not_equal(a.CompareTo(DirectCast(c, Object)), 0)
     End Sub
 
+    <test>
+    Private Shared Sub new_preserves_output_on_null_or_corrupted_bytes()
+        Dim sentinel As New chunks()
+        sentinel.insert(42)
+        Dim o As chunks = sentinel
+
+        assertion.is_false(chunks.[New](DirectCast(Nothing, Byte()), o))
+        assertion.reference_equal(o, sentinel)
+        assertion.equal(o.size(), uint32_1)
+
+        Dim corrupted() As Byte = {&H10, 0, 0, 0, &HFF}
+        assertion.is_false(chunks.[New](corrupted, o))
+        assertion.reference_equal(o, sentinel)
+        assertion.equal(o.size(), uint32_1)
+
+        Dim v As Int32 = 0
+        assertion.is_true(o.read(0, v))
+        assertion.equal(v, 42)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
