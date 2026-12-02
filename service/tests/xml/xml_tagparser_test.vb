@@ -50,7 +50,7 @@ Public Class xml_tagparser_test
                             New case_t("  <  / abc > ",
                                        True,
                                        "abc",
-                                       Nothing,
+                                       New vector(Of pair(Of String, String))(),
                                        False,
                                        True),
                             New case_t("<  // abc>",
@@ -159,6 +159,7 @@ Public Class xml_tagparser_test
             Dim s As String = Nothing
             Dim close_tag As Boolean = rnd_bool()
             If close_tag Then
+                attrs = New vector(Of pair(Of String, String))()
                 s = rnd_end_tag(tag)
             Else
                 s = rnd_start_tag(tag, attrs, self_close)
