@@ -168,6 +168,62 @@ Namespace nlexer
             assertions.of(r.match(ChrW(0) & "ab")).is_empty()
         End Sub
 
+        <test>
+        Private Shared Sub reverse_matchers_consume_single_char_and_stop_at_eof()
+            Dim r As rule = Nothing
+
+            assertion.is_true(rule.of("\D", r))
+            assertions.of(r.match("a")).has_value(uint32_1)
+            assertions.of(r.match("1")).is_empty()
+            assertions.of(r.match("")).is_empty()
+
+            assertion.is_true(rule.of("[\D]+", r))
+            assertions.of(r.match("abc123")).has_value(CUInt(3))
+            assertions.of(r.match("abc")).has_value(CUInt(3))
+            assertions.of(r.match("123")).is_empty()
+            assertions.of(r.match("")).is_empty()
+
+            assertion.is_true(rule.of("[\D]*", r))
+            assertions.of(r.match("ab1")).has_value(CUInt(2))
+            assertions.of(r.match("1")).has_value(uint32_0)
+            assertions.of(r.match("")).has_value(uint32_0)
+
+            assertion.is_true(rule.of("\W", r))
+            assertions.of(r.match("1")).has_value(uint32_1)
+            assertions.of(r.match("a")).is_empty()
+            assertions.of(r.match("")).is_empty()
+
+            assertion.is_true(rule.of("[\W]+", r))
+            assertions.of(r.match("12!abc")).has_value(CUInt(3))
+            assertions.of(r.match("abc")).is_empty()
+            assertions.of(r.match("")).is_empty()
+
+            assertion.is_true(rule.of("\B", r))
+            assertions.of(r.match("x")).has_value(uint32_1)
+            assertions.of(r.match(" ")).is_empty()
+            assertions.of(r.match("")).is_empty()
+
+            assertion.is_true(rule.of("[\B]+", r))
+            assertions.of(r.match("foo bar")).has_value(CUInt(3))
+            assertions.of(r.match(" bar")).is_empty()
+            assertions.of(r.match("")).is_empty()
+
+            assertion.is_true(rule.of("\N", r))
+            assertions.of(r.match("x")).has_value(uint32_1)
+            assertions.of(r.match(vbLf)).is_empty()
+            assertions.of(r.match("")).is_empty()
+
+            assertion.is_true(rule.of("[\N]+", r))
+            assertions.of(r.match("line1" & vbLf & "line2")).has_value(CUInt(5))
+            assertions.of(r.match(vbLf)).is_empty()
+            assertions.of(r.match("")).is_empty()
+
+            assertion.is_true(rule.of("1[\D]", r))
+            assertions.of(r.match("1a")).has_value(CUInt(2))
+            assertions.of(r.match("12")).is_empty()
+            assertions.of(r.match("1")).is_empty()
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
