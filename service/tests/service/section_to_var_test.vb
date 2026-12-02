@@ -7,6 +7,7 @@ Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.service.argument
 Imports osi.service.configuration
@@ -15,14 +16,14 @@ Imports config = osi.service.configuration.config
 Public NotInheritable Class section_to_var_test
     Inherits [case]
 
-    Private Class config_writer
-        Public Shared ReadOnly file As String
+    Private NotInheritable Class config_writer
+        Public ReadOnly file As String
 
-        Shared Sub New()
-            file = strcat(guid_str(), ".ini")
+        Public Sub New()
+            file = Path.Combine(deploys.temp_folder, guid_str().with_file_extension("ini"))
         End Sub
 
-        Public Shared Sub write()
+        Public Sub write()
             Using o As TextWriter = New StreamWriter(file)
                 o.WriteLine("[section0]")
                 o.WriteLine("key0=value0")
@@ -47,10 +48,19 @@ Public NotInheritable Class section_to_var_test
         End Sub
     End Class
 
+    Private writer As config_writer
+
+    Public Overrides Function prepare() As Boolean
+        If Not MyBase.prepare() Then
+            Return False
+        End If
+        writer = New config_writer()
+        writer.write()
+        Return configuration.default.load(seconds_to_milliseconds(300), writer.file)
+    End Function
+
     Public Overrides Function run() As Boolean
-        config_writer.write()
-        assert_load(seconds_to_milliseconds(300), config_writer.file)
-        Dim c As config = configuration.default(config_writer.file)
+        Dim c As config = configuration.default(writer.file)
         Dim ss As vector(Of section) = c.sections("section")
         If assertion.is_not_null(ss) AndAlso
            assertion.equal(ss.size(), CUInt(3)) Then
@@ -99,13 +109,21 @@ Public NotInheritable Class section_to_var_test
             End If
         End If
 
-        configuration.default.unload(config_writer.file)
-        sleep()
-        assertion.is_true(do_(Function() As Boolean
-                                  File.Delete(config_writer.file)
-                                  Return True
-                              End Function,
-                              False))
         Return True
+    End Function
+
+    Public Overrides Function finish() As Boolean
+        Dim deleted As Boolean = True
+        If Not writer Is Nothing Then
+            configuration.default.unload(writer.file)
+            sleep()
+            deleted = assertion.is_true(do_(Function() As Boolean
+                                                File.Delete(writer.file)
+                                                Return True
+                                            End Function,
+                                            False))
+            writer = Nothing
+        End If
+        Return deleted And MyBase.finish()
     End Function
 End Class
