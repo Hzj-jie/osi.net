@@ -40,21 +40,23 @@ Partial Public NotInheritable Class b2style
             Dim cd As New scope.class_def(class_name)
             bstyle.struct.parse_struct_body(n).foreach(AddressOf cd.with_var)
             cd.with_funcs(n)
-            If n.child(2).type_name.Equals("class-inheritance") AndAlso
-               Not code_gens().of_all_children(n.child(2).child(1)).
-                     dump().
-                     stream().
-                     map(Function(ByVal t As String) As Boolean
-                             Dim bcd As scope.class_def = Nothing
-                             If Not scope.current().classes().resolve(t, bcd) Then
-                                 Return False
-                             End If
-                             cd.inherit_from(bcd).
-                                with_var(scope.struct_t.create_type_id(t))
-                             Return True
-                         End Function).
-                     aggregate(bool_stream.aggregators.all_true) Then
-                Return False
+            If n.child(2).type_name.Equals("class-inheritance") Then
+                Dim inherited_types As vector(Of String) = Nothing
+                If Not code_gens().of_all_children(n.child(2).child(1)).dump(inherited_types) OrElse
+                   Not inherited_types.
+                         stream().
+                         map(Function(ByVal t As String) As Boolean
+                                 Dim bcd As scope.class_def = Nothing
+                                 If Not scope.current().classes().resolve(t, bcd) Then
+                                     Return False
+                                 End If
+                                 cd.inherit_from(bcd).
+                                    with_var(scope.struct_t.create_type_id(t))
+                                 Return True
+                             End Function).
+                         aggregate(bool_stream.aggregators.all_true) Then
+                    Return False
+                End If
             End If
             If Not scope.current().classes().define(class_name, cd) Then
                 Return False

@@ -224,6 +224,14 @@ Public MustInherit Class b2style_compile_error_test_runner
         run(str_bytes(fn_src), "MissingTemplate")
     End Sub
 
+    <test>
+    Private Sub class_inheriting_undefined_template()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "class Derived : MissingBase<int> {};", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "MissingBase")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
