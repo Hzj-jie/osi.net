@@ -29,6 +29,11 @@ Public Class kick_between_test
         assertion.equal(kick_between("a""b""c""d""e", """", """", recursive:=False), "ace")
         assertion.equal(kick_between("a**b**c", "**", "**", recursive:=False), "ac")
         assertion.equal(kick_between("aXXbxxc", "XX", "XX", case_sensitive:=False, recursive:=False), "ac")
+        assertion.equal(kick_between("a/*/*/b", "/*", "*/", recursive:=False), "ab")
+        assertion.equal(kick_between("a/*b/*/c", "/*", "*/", recursive:=False), "ac")
+        assertion.equal(kick_between("a/*/*/*/b", "/*", "*/", recursive:=False), "a*/b")
+        assertion.equal(kick_between("ababcx", "ab", "bc", recursive:=False), "x")
+        assertion.equal(kick_between("aABAbCx", "ab", "bc", case_sensitive:=False, recursive:=False), "ax")
         Return True
     End Function
 End Class
