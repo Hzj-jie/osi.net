@@ -64,13 +64,13 @@ Public Module _tagparser
                         'line = <    > or line = <<abc ...
                         Return False
                     Else
-                        self_close = False
-                        close_tag = False
+                        Dim parsed_self_close As Boolean = False
+                        Dim parsed_close_tag As Boolean = False
                         If strendwith(line, constants.tag_close_mark_str) Then
-                            self_close = True
+                            parsed_self_close = True
                             line = strleft(line, strlen(line) - constants.tag_close_mark_len)
                         ElseIf strstartwith(line, constants.tag_close_mark_str) Then
-                            close_tag = True
+                            parsed_close_tag = True
                             line = strright(line, strlen(line) - constants.tag_close_mark_len)
                         End If
                         line = line.Trim()
@@ -83,8 +83,8 @@ Public Module _tagparser
                             If strsplit(line, attribute_surrounding, v, True, False, False) AndAlso
                                Not v Is Nothing AndAlso
                                Not v.empty() Then
-                                tag = v(0)
-                                attributes.renew()
+                                Dim parsed_tag As String = v(0)
+                                Dim parsed_attrs As New vector(Of pair(Of String, String))()
                                 For i As Int32 = 1 To v.size() - 1
                                     Dim f As String = Nothing
                                     Dim s As String = Nothing
@@ -118,12 +118,16 @@ Public Module _tagparser
                                                                constants.value_final_2_len)
                                                 End If
                                             End If
-                                            attributes.emplace_back(pair.emplace_of(f, s))
+                                            parsed_attrs.emplace_back(pair.emplace_of(f, s))
                                         End If
                                     Else
                                         Return False
                                     End If
                                 Next
+                                tag = parsed_tag
+                                attributes = parsed_attrs
+                                self_close = parsed_self_close
+                                close_tag = parsed_close_tag
                                 Return True
                             Else
                                 Return False

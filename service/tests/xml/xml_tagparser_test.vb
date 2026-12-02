@@ -112,21 +112,32 @@ Public Class xml_tagparser_test
                                        "a",
                                        vector.of(pair.emplace_of("k", "")),
                                        False,
-                                       False)}
+                                       False),
+                            New case_t("<  // abc>", False, Nothing, Nothing, False, False),
+                            New case_t("< / a / >", False, Nothing, Nothing, False, False),
+                            New case_t("<a k1=v1 bad>", False, Nothing, Nothing, False, False),
+                            New case_t("<a k1=v1 =v2>", False, Nothing, Nothing, False, False)}
     End Sub
 
     Private Shared Function run_case(ByVal c As case_t) As Boolean
         assert(Not c Is Nothing)
-        Dim tag As String = Nothing
-        Dim attr As vector(Of pair(Of String, String)) = Nothing
-        Dim self_close As Boolean = False
-        Dim close_tag As Boolean = False
+        Dim sentinel_attr As vector(Of pair(Of String, String)) = vector.of(pair.emplace_of("sk", "sv"))
+        Dim tag As String = "sentinel_tag"
+        Dim attr As vector(Of pair(Of String, String)) = sentinel_attr
+        Dim self_close As Boolean = True
+        Dim close_tag As Boolean = True
         assertion.equal(parse_tag(c.s, tag, attr, self_close, close_tag, True), c.return)
         If c.return Then
             assertion.equal(tag, c.tag)
             assertions.of(attr).equal(c.attr)
             assertion.equal(self_close, c.self_close)
             assertion.equal(close_tag, c.close_tag)
+        Else
+            assertion.equal(tag, "sentinel_tag")
+            assertion.reference_equal(attr, sentinel_attr)
+            assertions.of(attr).equal(vector.of(pair.emplace_of("sk", "sv")))
+            assertion.is_true(self_close)
+            assertion.is_true(close_tag)
         End If
         Return True
     End Function
