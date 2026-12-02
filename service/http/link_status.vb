@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Runtime.CompilerServices
 Imports osi.root.constants
 Imports osi.root.connector
@@ -48,7 +52,7 @@ Public Class link_status
         request = New link_status(default_value.connect_timeout_ms)
         response = New link_status(default_value.response_timeout_ms)
         server = response
-        unlimited = New link_status(npos, npos, npos, npos)
+        unlimited = New link_status(npos, default_value.buff_size, uint32_0, uint64_0)
         null = Nothing
     End Sub
 
