@@ -126,7 +126,7 @@ Public Module vector_extension
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function [erase](Of T)(ByVal v As vector(Of T), ByVal i As Int32) As Boolean
-        If i < 0 Then
+        If Not available_index(v, i) Then
             Return False
         End If
         v.[erase](CUInt(i))

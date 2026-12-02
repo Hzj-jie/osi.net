@@ -72,6 +72,29 @@ Public NotInheritable Class vector_resize_zero_test
         assertion.equal(filled(1), 99)
     End Sub
 
+    <test>
+    Private Shared Sub erase_int32_extension_checks_bounds_and_null()
+        Dim null_v As vector(Of String) = Nothing
+        assertion.is_false(vector_extension.[erase](null_v, 0))
+        assertion.is_false(vector_extension.[erase](null_v, -1))
+
+        Dim empty_v As New vector(Of String)()
+        assertion.is_false(vector_extension.[erase](empty_v, 0))
+        assertion.is_false(vector_extension.[erase](empty_v, -1))
+        assertion.is_true(empty_v.empty())
+
+        Dim v As vector(Of String) = vector.emplace_of("a", "b", "c")
+        assertion.is_false(vector_extension.[erase](v, -1))
+        assertion.is_false(vector_extension.[erase](v, CInt(v.size())))
+        assertion.is_false(vector_extension.[erase](v, CInt(v.size()) + 1))
+        assertion.equal(v.size(), CUInt(3))
+
+        assertion.is_true(vector_extension.[erase](v, 1))
+        assertion.equal(v.size(), uint32_2)
+        assertion.equal(v(0), "a")
+        assertion.equal(v(1), "c")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
