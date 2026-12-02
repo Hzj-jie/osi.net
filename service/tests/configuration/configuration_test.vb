@@ -18,14 +18,14 @@ Public NotInheritable Class configuration_test
     Inherits [case]
 
     Private NotInheritable Class config_writer
-        Public Shared ReadOnly file As String
-        Private Shared write_times As Int32 = 0
+        Public ReadOnly file As String
+        Private write_times As Int32 = 0
 
-        Shared Sub New()
+        Public Sub New()
             file = Path.Combine(deploys.temp_folder, guid_str().with_file_extension("ini"))
         End Sub
 
-        Public Shared Sub write()
+        Public Sub write()
             Using o As TextWriter = New StreamWriter(file)
                 o.WriteLine("spf=str-pat")
                 o.WriteLine("spcf=str-pat-cache")
@@ -83,10 +83,9 @@ Public NotInheritable Class configuration_test
                 o.WriteLine("write_times=" + Convert.ToString(_inc(write_times)))
             End Using
         End Sub
-
-        Private Sub New()
-        End Sub
     End Class
+
+    Private writer As config_writer
 
     Private Shared Function machine_type() As String
         If Environment.ProcessorCount() > 7 Then
@@ -104,16 +103,17 @@ Public NotInheritable Class configuration_test
         Return "lowend"
     End Function
 
-    Private Shared Function s() As sections
-        Return c.default()(config_writer.file)("section")
+    Private Function s() As sections
+        Return c.default()(writer.file)("section")
     End Function
 
     Public Overrides Function prepare() As Boolean
         If Not MyBase.prepare() Then
             Return False
         End If
-        config_writer.write()
-        Return [default]().load(seconds_to_milliseconds(100), config_writer.file)
+        writer = New config_writer()
+        writer.write()
+        Return [default]().load(seconds_to_milliseconds(100), writer.file)
     End Function
 
     Public Overrides Function run() As Boolean
@@ -165,18 +165,27 @@ Public NotInheritable Class configuration_test
 
         assertion.equal(s()("write_times").to(Of Int32)(), 1)
 
-        config_writer.write()
-        sleep_seconds(10)
+        writer.write()
+        assertion.is_true(sleep_wait_until(Function() s()("write_times").to(Of Int32)() = 2,
+                                           100,
+                                           seconds_to_milliseconds(10)))
         assertion.equal(s()("write_times").to(Of Int32)(), 2)
-
-        c.default().unload(config_writer.file)
-        sleep()
-        assertion.is_true(do_(Function() As Boolean
-                                  File.Delete(config_writer.file)
-                                  Return True
-                              End Function,
-                        False))
         Return True
+    End Function
+
+    Public Overrides Function finish() As Boolean
+        Dim deleted As Boolean = True
+        If Not writer Is Nothing Then
+            c.default().unload(writer.file)
+            sleep()
+            deleted = assertion.is_true(do_(Function() As Boolean
+                                                File.Delete(writer.file)
+                                                Return True
+                                            End Function,
+                                            False))
+            writer = Nothing
+        End If
+        Return deleted And MyBase.finish()
     End Function
 End Class
 
