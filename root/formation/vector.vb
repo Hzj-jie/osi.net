@@ -273,9 +273,11 @@ Public NotInheritable Class vector(Of T)
         assert(Not d Is Nothing)
         Dim os As UInt32 = size()
         v.resize(n)
-        For i As UInt32 = os To n - uint32_1
-            v.set(i, d())
-        Next
+        If n > os Then
+            For i As UInt32 = os To n - uint32_1
+                v.set(i, d())
+            Next
+        End If
     End Sub
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

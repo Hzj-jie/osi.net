@@ -36,6 +36,47 @@ Public NotInheritable Class vector_push_back_bounds_test
 End Class
 
 <test>
+Public NotInheritable Class vector_resize_zero_test
+    <test>
+    Private Shared Sub resize_and_assign_zero_do_not_underflow()
+        Dim calls As Int32 = 0
+        Dim factory As Func(Of Int32) = Function() As Int32
+                                            calls += 1
+                                            Return 99
+                                        End Function
+
+        Dim empty_v As New vector(Of Int32)()
+        empty_v.resize(uint32_0, 7)
+        assertion.is_true(empty_v.empty())
+        empty_v.resize(uint32_0, factory)
+        assertion.is_true(empty_v.empty())
+        empty_v.assign(uint32_0, 7)
+        assertion.is_true(empty_v.empty())
+        assertion.equal(calls, 0)
+
+        Dim filled As vector(Of Int32) = vector.emplace_of(1, 2, 3)
+        filled.resize(uint32_0, 7)
+        assertion.is_true(filled.empty())
+        filled.emplace_back(4)
+        filled.resize(uint32_0, factory)
+        assertion.is_true(filled.empty())
+        filled.emplace_back(5)
+        filled.assign(uint32_0, 7)
+        assertion.is_true(filled.empty())
+        assertion.equal(calls, 0)
+
+        filled.resize(CUInt(2), factory)
+        assertion.equal(filled.size(), uint32_2)
+        assertion.equal(calls, 2)
+        assertion.equal(filled(0), 99)
+        assertion.equal(filled(1), 99)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<test>
 Public NotInheritable Class vector_str_test
     <test>
     Private Shared Sub handles_nothing_elements()
