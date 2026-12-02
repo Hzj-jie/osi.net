@@ -30,11 +30,12 @@ Public NotInheritable Class not_null_getter(Of T)
     End Sub
 
     Public Function [get](ByRef k As T) As Boolean Implements getter(Of T).get
-        If g.get(k) Then
-            Return type_info(Of T).is_valuetype OrElse Not k Is Nothing
-        Else
-            Return False
+        Dim v As T = Nothing
+        If g.get(v) AndAlso (type_info(Of T).is_valuetype OrElse Not v Is Nothing) Then
+            k = v
+            Return True
         End If
+        Return False
     End Function
 End Class
 
