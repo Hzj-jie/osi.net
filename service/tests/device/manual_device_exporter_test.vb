@@ -50,6 +50,9 @@ Public Class manual_device_exporter_test
 
         Public Overrides Function prepare() As Boolean
             If MyBase.prepare() Then
+                i.set(0)
+                c.set(0)
+                b.clear()
                 b.resize(CUInt(device_id_space))
                 Return True
             Else
