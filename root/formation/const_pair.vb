@@ -425,6 +425,9 @@ Public Module _const_pair
         ReDim r(CInt(array_size(i) - uint32_1))
         For j As Int32 = 0 To CInt(array_size(i) - uint32_1)
             ReDim r(j)(2 - 1)
+            If i(j) Is Nothing Then
+                Continue For
+            End If
             r(j)(0) = i(j).first
             r(j)(1) = i(j).second
         Next
