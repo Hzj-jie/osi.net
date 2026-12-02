@@ -540,6 +540,19 @@ Public NotInheritable Class big_uint_cast_test
         verify({0UI, 100UI, 5UI, 1UI}, {10UI, 5UI, 1UI}, {0UI, 1UI}, {0UI, 90UI})
     End Sub
 
+    <test>
+    Private Shared Sub setrbit_clear_at_huge_position_is_noop()
+        Dim z As New big_uint()
+        z.setrbit(1UL << 37, False)
+        z.setrbit(max_uint64, False)
+        assertion.is_true(z.is_zero())
+
+        Dim nz As New big_uint(123456789UL)
+        nz.setrbit(1UL << 37, False)
+        nz.setrbit(max_uint64, False)
+        assertion.equal(nz, New big_uint(123456789UL))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

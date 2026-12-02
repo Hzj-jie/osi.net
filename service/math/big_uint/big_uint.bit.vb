@@ -41,6 +41,9 @@ Partial Public NotInheritable Class big_uint
         If require_assert Then
             assert(Not overflow)
         End If
+        If overflow AndAlso Not fill Then
+            Return
+        End If
 #If DEBUG Then
         v_index = assert_which.of(pos >> bit_count_in_uint32_shift).can_cast_to_uint32()
         b_rindex = assert_which.of(pos And bit_count_in_uint32_mask).can_cast_to_byte()
