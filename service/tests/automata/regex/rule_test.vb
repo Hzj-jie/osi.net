@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.IO
+Imports System.Reflection
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
@@ -71,8 +72,47 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function export_preserves_outputs_on_failure_case() As Boolean
+            Dim seed_rule As New rule()
+            assertion.is_true(seed_rule.parse_content("id [a]+"))
+            Dim sentinel_e As rule.exporter = Nothing
+            Dim sentinel_m As macros = Nothing
+            If Not assertion.is_true(seed_rule.export(sentinel_e, sentinel_m)) Then
+                Return False
+            End If
+
+            Dim e As rule.exporter = sentinel_e
+            Dim m As macros = sentinel_m
+            assertion.is_false(rule.exporter.create(Nothing, e, m))
+            assertion.reference_equal(e, sentinel_e)
+            assertion.reference_equal(m, sentinel_m)
+
+            For Each field_name As String In {"type_choice", "word_choice"}
+                Dim r As New rule()
+                assertion.is_true(r.parse_content("id [a]+"), field_name)
+                GetType(rule).GetField(field_name, BindingFlags.Instance Or BindingFlags.NonPublic).
+                              SetValue(r, "invalid_choice")
+                e = sentinel_e
+                m = sentinel_m
+                assertion.is_false(r.export(e, m), field_name)
+                assertion.reference_equal(e, sentinel_e, field_name)
+                assertion.reference_equal(m, sentinel_m, field_name)
+            Next
+
+            Dim bad_regex_rule As New rule()
+            assertion.is_true(bad_regex_rule.parse_content("id [unclosed"))
+            e = sentinel_e
+            m = sentinel_m
+            assertion.is_false(bad_regex_rule.export(e, m))
+            assertion.reference_equal(e, sentinel_e)
+            assertion.reference_equal(m, sentinel_m)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
-            If Not invalid_define_case() OrElse Not prefix_overlapping_define_case() Then
+            If Not invalid_define_case() OrElse
+               Not prefix_overlapping_define_case() OrElse
+               Not export_preserves_outputs_on_failure_case() Then
                 Return False
             End If
 

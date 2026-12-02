@@ -39,9 +39,9 @@ Partial Public NotInheritable Class rlexer
                 If i Is Nothing Then
                     Return False
                 End If
-                macros = New macros()
+                Dim m As New macros()
                 If Not i.macros.empty() Then
-                    macros.define(i.macros)
+                    m.define(i.macros)
                 End If
 
                 Dim type_choice As match_choice = Nothing
@@ -65,7 +65,7 @@ Partial Public NotInheritable Class rlexer
                 Dim str_type As New vector(Of String)()
                 If Not i.words.empty() Then
                     For j As UInt32 = 0 To i.words.size() - uint32_1
-                        Dim s As String = macros.expand(i.words(j).second)
+                        Dim s As String = m.expand(i.words(j).second)
                         Dim word As regex = Nothing
                         If Not regex.create(s, word) Then
                             raise_error(error_type.user, "failed to parse regex ", s)
@@ -77,6 +77,7 @@ Partial Public NotInheritable Class rlexer
                     Next
                 End If
 
+                macros = m
                 o = New exporter(rlexer, const_array.of(+str_type))
                 Return True
             End Function
