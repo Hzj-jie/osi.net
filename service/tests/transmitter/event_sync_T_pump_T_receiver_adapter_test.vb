@@ -110,7 +110,7 @@ Public Class event_sync_T_pump_T_receiver_adapter_test
         Private Shared ReadOnly receive_procedure_count As Int32 = max(Environment.ProcessorCount(), 4)
         Private ReadOnly sp As slimqless2_event_sync_T_pump(Of Int32)
         Private ReadOnly r As event_sync_T_pump_T_receiver_adapter(Of Int32)
-        Private ReadOnly exp As expiration_controller.settable
+        Private exp As expiration_controller.settable
         Private ReadOnly has As bit_array_thread_safe
         Private ReadOnly index As atomic_int
         Private ReadOnly received As atomic_int
@@ -118,7 +118,6 @@ Public Class event_sync_T_pump_T_receiver_adapter_test
         Public Sub New()
             sp = New slimqless2_event_sync_T_pump(Of Int32)()
             r = event_sync_T_pump_T_receiver_adapter.[New](sp)
-            exp = expiration_controller.settable.[New]()
             has = New bit_array_thread_safe()
             index = New atomic_int()
             received = New atomic_int()
@@ -163,6 +162,7 @@ Public Class event_sync_T_pump_T_receiver_adapter_test
                 Return False
             End If
             sp.clear()
+            exp = expiration_controller.settable.[New]()
             has.resize(CUInt(thread_count * round))
             index.set(0)
             received.set(0)
