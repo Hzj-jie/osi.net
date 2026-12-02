@@ -26,7 +26,7 @@ Partial Public NotInheritable Class bernoulli_distribution
     End Sub
 
     Public Function cumulative_distribute(ByVal v As Double) As Double Implements distribution.cumulative_distribute
-        If v < 0 Then
+        If Double.IsNaN(v) OrElse v < 0 Then
             Return 0
         End If
         If v < 1 Then
