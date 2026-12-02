@@ -68,8 +68,13 @@ Public MustInherit Class socket_receive_behavior_test(Of IMPL)
         Dim ready As New AutoResetEvent(False)
         Dim l As New TcpListener(IPAddress.Loopback, port)
         l.Start()
+        Dim client_done As New ManualResetEvent(False)
         managed_thread_pool.push(Sub()
-                                     client_thread(received, ready)
+                                     Try
+                                         client_thread(received, ready)
+                                     Finally
+                                         assertion.is_true(client_done.Set())
+                                     End Try
                                  End Sub)
         Dim r As TcpClient = l.AcceptTcpClient()
         Dim step_done As New AutoResetEvent(False)
@@ -110,6 +115,8 @@ Public MustInherit Class socket_receive_behavior_test(Of IMPL)
                                     Nothing)
             assertion.is_true(step_done.WaitOne())
         Next
+        assertion.is_true(client_done.WaitOne())
+        client_done.Close()
         step_done.Close()
         r.Close()
         l.Stop()
