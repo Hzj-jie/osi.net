@@ -211,6 +211,19 @@ Public MustInherit Class b2style_compile_error_test_runner
         run(str_bytes(src), "Duplicate function", "f")
     End Sub
 
+    <test>
+    Private Sub undefined_nested_template_argument()
+        Dim type_src As String = strcat("#include <b2style.h>", character.newline,
+                                        "template<T> class Outer { T x; };", character.newline,
+                                        "void main() { Outer<MissingTemplate<int>> x; }", character.newline)
+        run(str_bytes(type_src), "MissingTemplate")
+
+        Dim fn_src As String = strcat("#include <b2style.h>", character.newline,
+                                      "template<T> void fn() {}", character.newline,
+                                      "void main() { fn<MissingTemplate<int>>(); }", character.newline)
+        run(str_bytes(fn_src), "MissingTemplate")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

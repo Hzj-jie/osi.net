@@ -107,7 +107,10 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         Public Shared Function resolve(ByVal n As typed_node, ByRef extended_type_name As String) As Boolean
             assert(Not n Is Nothing)
             assert(n.child_count() = 4)
-            Dim types As vector(Of String) = code_gens().of_all_children(n.child(2)).dump()
+            Dim types As vector(Of String) = Nothing
+            If Not code_gens().of_all_children(n.child(2)).dump(types) Then
+                Return False
+            End If
             Dim name As String = Nothing
             If Not code_gens().typed(Of template_t.name)(n).of(n, name) Then
                 raise_error(error_type.user, "Cannot retrieve template name of ", n.input())
