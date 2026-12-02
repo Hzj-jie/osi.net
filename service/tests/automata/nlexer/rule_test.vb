@@ -224,6 +224,20 @@ Namespace nlexer
             assertions.of(r.match("1")).is_empty()
         End Sub
 
+        <test>
+        Private Shared Sub match_preserves_result_vector_on_partial_mismatch()
+            Dim nl As osi.service.automata.nlexer = Nothing
+            assertion.is_true(osi.service.automata.nlexer.of("word abc", nl))
+            Dim existing_item As New result(uint32_0, uint32_1, "keep", uint32_0)
+            Dim sentinel As vector(Of result) = vector.of(existing_item)
+            Dim o As vector(Of result) = sentinel
+
+            assertion.is_false(nl.match("abc!", o))
+            assertion.reference_equal(o, sentinel)
+            assertion.equal(o.size(), uint32_1)
+            assertion.equal(o(0).name, "keep")
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

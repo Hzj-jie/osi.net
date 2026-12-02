@@ -93,7 +93,7 @@ Partial Public NotInheritable Class nlexer
     Public Function match(ByVal i As String,
                           ByRef o As vector(Of result),
                           ByVal ParamArray ignore_types() As String) As Boolean
-        o.renew()
+        Dim res As New vector(Of result)()
         Dim pos As UInt32 = 0
         While pos < strlen(i)
             Dim r As [optional](Of result) = match(i, pos)
@@ -102,10 +102,11 @@ Partial Public NotInheritable Class nlexer
                 Return False
             End If
             If Not ignore_types.has((+r).name) Then
-                o.emplace_back(+r)
+                res.emplace_back(+r)
             End If
             pos = (+r).end
         End While
+        o = res
         Return True
     End Function
 
