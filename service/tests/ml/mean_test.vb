@@ -93,6 +93,25 @@ Public NotInheritable Class mean_test
         assertion.near_match(mean.geometric(v100), 100.0, 0.000001)
     End Sub
 
+    <test>
+    Private Shared Sub extreme_values_do_not_overflow_or_underflow()
+        assertion.equal(mean.arithmetic(Double.MaxValue, Double.MaxValue), Double.MaxValue)
+        assertion.equal(mean.arithmetic(-Double.MaxValue, -Double.MaxValue), -Double.MaxValue)
+        assertion.equal(mean.arithmetic(-Double.MaxValue, Double.MaxValue), 0.0)
+
+        assertion.equal(mean.quadratic(1.0E+200, 1.0E+200), 1.0E+200)
+        assertion.equal(mean.quadratic(1.0E-200, 1.0E-200), 1.0E-200)
+        assertion.equal(mean.quadratic(0.0, 0.0), 0.0)
+        assertion.equal(mean.quadratic(Double.PositiveInfinity, 1.0), Double.PositiveInfinity)
+        assertion.is_true(Double.IsNaN(mean.quadratic(Double.NaN, 1.0)))
+
+        assertion.equal(mean.harmonic(1.0E-308, 1.0E-308), 1.0E-308)
+        assertion.equal(mean.harmonic(Double.Epsilon, Double.Epsilon), Double.Epsilon)
+        assertion.equal(mean.harmonic(Double.MaxValue, Double.MaxValue), Double.MaxValue)
+        assertion.equal(mean.harmonic(Double.PositiveInfinity, Double.PositiveInfinity), Double.PositiveInfinity)
+        assertion.equal(mean.harmonic(1.0, Double.PositiveInfinity), 2.0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
