@@ -26,6 +26,9 @@ Public Class datagram_flow_adapter
                          ByVal offset As UInt32,
                          ByVal count As UInt32,
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
+        If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
+            Return event_comb.failed()
+        End If
         Return underlying_device.send(buff, offset, min(count, dt.packet_size()), sent)
     End Function
 
