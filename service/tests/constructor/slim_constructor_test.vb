@@ -112,6 +112,36 @@ Public NotInheritable Class slim_constructor_test
         assertion.is_false(c.[New](2, o))
     End Sub
 
+    <test>
+    Private Shared Sub failing_candidates_preserve_output()
+        Dim c As New slim_constructor(Of Int32, Int32, UInt32)()
+        c.register(1,
+                   Function(ByVal i As Int32, ByRef r As UInt32) As Boolean
+                       r = 111
+                       Return False
+                   End Function)
+        c.register(1,
+                   Function(ByVal i As Int32, ByRef r As UInt32) As Boolean
+                       r = 222
+                       Return False
+                   End Function)
+        Dim o As UInt32 = 999
+        assertion.is_false(c.[New](1, 0, o))
+        assertion.equal(o, CUInt(999))
+
+        Dim kc As New keyless_slim_constructor(Of Int32, UInt32)()
+        kc.register(Function(ByVal i As Int32, ByRef r As UInt32) As Boolean
+                        r = 333
+                        Return False
+                    End Function)
+        kc.register(Function(ByVal i As Int32, ByRef r As UInt32) As Boolean
+                        r = 444
+                        Return False
+                    End Function)
+        assertion.is_false(kc.[New](0, o))
+        assertion.equal(o, CUInt(999))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

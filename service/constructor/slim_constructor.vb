@@ -28,7 +28,9 @@ Public Class slim_constructor(Of KEY_TYPE, PARAMETER, RETURN_TYPE)
         assert(Not v Is Nothing)
         Dim i As UInt32 = 0
         While i < v.size()
-            If v(i)(p, o) Then
+            Dim r As RETURN_TYPE = Nothing
+            If v(i)(p, r) Then
+                o = r
                 Return True
             End If
             i += uint32_1
