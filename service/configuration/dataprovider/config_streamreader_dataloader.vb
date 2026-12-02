@@ -93,7 +93,8 @@ Friend NotInheritable Class config_streamreader_dataloader
             Return
         End If
         Dim v As String = Nothing
-        Dim is_section_line As Boolean = strstartwith(l, c.section_left, False) AndAlso
+        Dim is_section_line As Boolean = strlen(l) >= strlen(c.section_left) + strlen(c.section_right) AndAlso
+                                         strstartwith(l, c.section_left, False) AndAlso
                                          strendwith(l, c.section_right, False)
         If is_section_line Then
             l = strmid(l,

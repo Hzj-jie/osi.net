@@ -108,6 +108,57 @@ Public NotInheritable Class config_streamreader_dataloader_test
         assertion.is_true(cfg.get("ignored2").null_or_empty())
     End Sub
 
+    Private Shared Function load_custom_config(ByVal chars As characters, ByVal ParamArray lines() As String) As config
+        Dim store As New osi.service.configuration.configuration(chars)
+        Dim f As String = Path.Combine(deploys.temp_folder, guid_str().with_file_extension("ini"))
+        File.WriteAllLines(f, lines)
+        Using defer.to(Sub()
+                           store.unload(f)
+                           sleep()
+                           File.Delete(f)
+                       End Sub)
+            assertion.is_true(store.load(seconds_to_milliseconds(10), f))
+            Return store(f)
+        End Using
+    End Function
+
+    <test>
+    Private Shared Sub short_overlapping_section_delimiters_do_not_underflow()
+        Dim eq_chars As New characters(character.semicolon,
+                                       "*",
+                                       "*",
+                                       character.equal_sign,
+                                       character.dollar,
+                                       character.at,
+                                       character.and_mark,
+                                       character.colon)
+        Dim eq_cfg As config = load_custom_config(eq_chars,
+                                                  "*",
+                                                  "*sec*",
+                                                  "k1=v1",
+                                                  "*",
+                                                  "k2=v2")
+        assertion.equal(eq_cfg("sec")("k1"), "v1")
+        assertion.equal(eq_cfg("sec")("k2"), "v2")
+
+        Dim overlap_chars As New characters(character.semicolon,
+                                            "<!",
+                                            "!>",
+                                            character.equal_sign,
+                                            character.dollar,
+                                            character.at,
+                                            character.and_mark,
+                                            character.colon)
+        Dim overlap_cfg As config = load_custom_config(overlap_chars,
+                                                       "<!>",
+                                                       "<!sec!>",
+                                                       "k1=v1",
+                                                       "<!>",
+                                                       "k2=v2")
+        assertion.equal(overlap_cfg("sec")("k1"), "v1")
+        assertion.equal(overlap_cfg("sec")("k2"), "v2")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
