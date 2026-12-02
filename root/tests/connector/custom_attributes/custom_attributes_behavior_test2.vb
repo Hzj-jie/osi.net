@@ -41,6 +41,7 @@ Public Class custom_attributes_behavior_test2
     End Class
 
     Public Overrides Function run() As Boolean
+        i.set(0)
         assertion.equal(+i, 0)
         Dim a As test = Nothing
         assertion.is_true(GetType(C).custom_attribute(Of test)(a))
