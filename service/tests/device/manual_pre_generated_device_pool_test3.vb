@@ -17,17 +17,14 @@ Public Class manual_pre_generated_device_pool_test3
     Private Class manual_pre_generated_device_pool_case3
         Inherits [case]
 
-        Private ReadOnly e As mock_dev_manual_device_exporter(Of manual_pre_generated_device_pool_case3)
-        Private ReadOnly p As manual_pre_generated_device_pool(Of mock_dev(Of manual_pre_generated_device_pool_case3))
-
-        Public Sub New()
-            e = New mock_dev_manual_device_exporter(Of manual_pre_generated_device_pool_case3)()
-            p = New manual_pre_generated_device_pool(Of mock_dev(Of manual_pre_generated_device_pool_case3)) _
-                                                    (e, CUInt(1024))
-        End Sub
+        Private e As mock_dev_manual_device_exporter(Of manual_pre_generated_device_pool_case3)
+        Private p As manual_pre_generated_device_pool(Of mock_dev(Of manual_pre_generated_device_pool_case3))
 
         Public Overrides Function prepare() As Boolean
             mock_dev(Of manual_pre_generated_device_pool_case3).reset()
+            e = New mock_dev_manual_device_exporter(Of manual_pre_generated_device_pool_case3)()
+            p = New manual_pre_generated_device_pool(Of mock_dev(Of manual_pre_generated_device_pool_case3)) _
+                                                    (e, CUInt(1024))
             Return MyBase.prepare()
         End Function
 
