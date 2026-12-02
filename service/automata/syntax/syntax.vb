@@ -45,8 +45,12 @@ Partial Public NotInheritable Class syntaxer
             If ms.empty() Then
                 Return False
             End If
-            o = New syntax(collection, type, +ms)
-            Return collection.set(o)
+            Dim r As New syntax(collection, type, +ms)
+            If Not collection.set(r) Then
+                Return False
+            End If
+            o = r
+            Return True
         End Function
 
         Public Shared Function create(ByVal type As String,

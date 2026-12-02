@@ -121,6 +121,14 @@ Namespace syntaxer
                 Dim id As UInt32 = 0
                 assertion.is_false(col.syntax_type("foo", id))
             Next
+
+            Dim dup_col As New syntax_collection({"a", "b"}, Nothing)
+            Dim first As syntax = Nothing
+            assertion.is_true(syntax.create("s", "a", dup_col, first))
+            assertion.is_not_null(first)
+            Dim out_s As syntax = first
+            assertion.is_false(syntax.create("s", "b", dup_col, out_s))
+            assertion.reference_equal(out_s, first)
             Return True
         End Function
     End Class
