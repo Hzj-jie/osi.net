@@ -34,7 +34,6 @@ Public Class dev_pool_single_test
             assert(rc > 0)
             p = rnd_port()
             s = New server()
-            s.add_port(p)
             sp = server_dev.device_pool(s)
             cgp = client_get_dev.device_pool("localhost", p)
             cpp = client_post_dev.device_pool("localhost", p)
@@ -43,7 +42,7 @@ Public Class dev_pool_single_test
 
         Public Overrides Function prepare() As Boolean
             If MyBase.prepare() Then
-                If s.start() Then
+                If s.add_port(p) AndAlso s.start() Then
                     For i As UInt32 = 0 To responder_count - uint32_1
                         respond()
                     Next
