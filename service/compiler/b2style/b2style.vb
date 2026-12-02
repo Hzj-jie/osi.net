@@ -123,8 +123,11 @@ Partial Public NotInheritable Class b2style
                                          Function(ByVal n As typed_node, ByVal o As typed_node_writer) As Boolean
                                              assert(Not n Is Nothing)
                                              assert(Not o Is Nothing)
+                                             Dim ancestor As typed_node = Nothing
+                                             assert(n.ancestor_of("sentence", ancestor) OrElse
+                                                    n.ancestor_of("root-type-with-semi-colon", ancestor))
                                              Return assert(
-                                                 o.append("""" + n.ancestor_of("sentence").input().c_escape() + """"))
+                                                 o.append("""" + ancestor.input().c_escape() + """"))
                                          End Function).
                            with_delegate("kw-file",
                                          Function(ByVal n As typed_node, ByVal o As typed_node_writer) As Boolean

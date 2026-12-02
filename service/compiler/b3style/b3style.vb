@@ -208,7 +208,10 @@ Partial Public NotInheritable Class b3style
                 with_delegate("kw-statement",
                               Function(ByVal n As typed_node, ByVal o As logic_writer) As Boolean
                                   assert(Not n Is Nothing)
-                                  Return _string.build(n.ancestor_of("sentence").input(), o)
+                                  Dim ancestor As typed_node = Nothing
+                                  assert(n.ancestor_of("sentence", ancestor) OrElse
+                                         n.ancestor_of("root-type-with-semi-colon", ancestor))
+                                  Return _string.build(ancestor.input(), o)
                               End Function).
                 with(Of condition)().
                 with(Of for_loop)().

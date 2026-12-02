@@ -731,6 +731,25 @@ Public MustInherit Class bstyle_test_runner
         End If
     End Sub
 
+    <test>
+    Private Sub root_scope_statement()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "void std_out(string i) {", character.newline,
+                                   "  string tmp;", character.newline,
+                                   "  logic ""interrupt stdout i tmp"";", character.newline,
+                                   "}", character.newline,
+                                   "string s = __STATEMENT__;", character.newline,
+                                   "void main() {", character.newline,
+                                   "  std_out(s);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "string s = __STATEMENT__ ;")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

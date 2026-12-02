@@ -1650,6 +1650,22 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "5,9,11,22,33,44")
     End Sub
 
+    <test>
+    Private Sub root_scope_statement()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "string s = __STATEMENT__;", character.newline,
+                                   "void main() {", character.newline,
+                                   "  b2style::std_out(s);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "string s = __STATEMENT__ ;")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
