@@ -209,14 +209,15 @@ Public NotInheritable Class syntax_collection
     End Function
 
     Public Function [get](ByVal types() As UInt32, ByRef o As vector(Of syntax)) As Boolean
-        o.renew()
+        Dim r As New vector(Of syntax)()
         For i As Int32 = 0 To array_size_i(types) - 1
             Dim s As syntax = Nothing
             If Not [get](types(i), s) Then
                 Return False
             End If
-            o.emplace_back(s)
+            r.emplace_back(s)
         Next
+        o = r
         Return True
     End Function
 

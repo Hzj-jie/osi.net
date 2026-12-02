@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.automata
@@ -103,6 +104,27 @@ Namespace syntaxer
                                                            {{"p", "a q"}, {"q", "[p]? b"}})
             assertion.equal(m1.CompareTo(m2), 0)
             assertion.equal(m2.CompareTo(m1), 0)
+        End Sub
+
+        <test>
+        Private Shared Sub get_array_preserves_output_vector_when_any_type_missing()
+            Dim c As New syntax_collection({"tok"}, Nothing)
+            Dim valid_s As syntax = Nothing
+            assertion.is_true(syntax.create("s", "tok", c, valid_s))
+            Dim valid_id As UInt32 = 0
+            assertion.is_true(c.syntax_type("s", valid_id))
+            Dim missing_id As UInt32 = valid_id + uint32_1
+
+            Dim sentinel As vector(Of syntax) = vector.of(valid_s)
+            Dim o As vector(Of syntax) = sentinel
+            assertion.is_false(c.get({valid_id, missing_id}, o))
+            assertion.reference_equal(o, sentinel)
+            assertion.equal(o.size(), uint32_1)
+            assertion.reference_equal(o(0), valid_s)
+
+            assertion.is_true(c.get({valid_id}, o))
+            assertion.equal(o.size(), uint32_1)
+            assertion.reference_equal(o(0), valid_s)
         End Sub
 
         Private Sub New()
