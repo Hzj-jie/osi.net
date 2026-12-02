@@ -55,6 +55,9 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                                      ByVal key() As Byte,
                                                      ByVal v As VT,
                                                      ByVal result As ref(Of Boolean),
+                                                     ByVal read_existing As Func(Of SEEK_RESULT,
+                                                                                    ref(Of VT),
+                                                                                    event_comb),
                                                      ByVal delete_existing As Func(Of SEEK_RESULT,
                                                                                       ref(Of Boolean),
                                                                                       event_comb),
@@ -62,16 +65,30 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                                                                 VT,
                                                                                 ref(Of Boolean),
                                                                                 event_comb)) As event_comb
+        assert(Not read_existing Is Nothing)
         assert(Not delete_existing Is Nothing)
         assert(Not write_new Is Nothing)
         Dim ec As event_comb = Nothing
+        Dim old_v As ref(Of VT) = Nothing
+        Dim restored As ref(Of Boolean) = Nothing
+        Dim write_ok As Boolean = False
         Return New event_comb(Function() As Boolean
                                   If result Is Nothing Then
                                       result = New ref(Of Boolean)()
                                   End If
-                                  ec = delete_existing(sr, result)
+                                  old_v = New ref(Of VT)()
+                                  ec = read_existing(sr, old_v)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  If ec.end_result() Then
+                                      ec = delete_existing(sr, result)
+                                      Return waitfor(ec) AndAlso
+                                             goto_next()
+                                  Else
+                                      Return False
+                                  End If
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() AndAlso (+result) Then
@@ -83,7 +100,19 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                   End If
                               End Function,
                               Function() As Boolean
+                                  write_ok = ec.end_result()
+                                  If write_ok AndAlso (+result) Then
+                                      Return goto_end()
+                                  End If
+                                  restored = New ref(Of Boolean)()
+                                  ec = write_new(key, +old_v, restored)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         (+restored) AndAlso
+                                         write_ok AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -96,6 +125,7 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                  key,
                                  ts,
                                  result,
+                                 AddressOf impl.read_existing_timestamp,
                                  AddressOf impl.delete_existing_timestamp,
                                  AddressOf impl.write_new_timestamp)
     End Function
@@ -108,6 +138,7 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                  key,
                                  value,
                                  result,
+                                 AddressOf impl.read_existing,
                                  AddressOf impl.delete_existing,
                                  AddressOf impl.write_new)
     End Function
