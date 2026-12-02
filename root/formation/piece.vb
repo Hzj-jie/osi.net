@@ -53,7 +53,7 @@ Public Module _piece
         bytes_serializer.byte_size.register(AddressOf size,
                                             Function(ByVal i As piece, ByVal o As MemoryStream) As Boolean
                                                 If i.size() > 0 Then
-                                                    o.Write(i.buff, CInt(i.offset), CInt(i.count))
+                                                    Return o.try_write(i.buff, i.offset, i.count)
                                                 End If
                                                 Return True
                                             End Function,
