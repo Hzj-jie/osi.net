@@ -214,6 +214,67 @@ Public NotInheritable Class hasharray_test2
         assertion.not_equal(pair_ones.GetHashCode(), empty_mh.GetHashCode())
     End Sub
 
+    <test>
+    Private Shared Sub to_string_formats_live_elements_cleanly()
+        Dim h As New hasharray(Of Int32)()
+        assertion.equal(h.ToString(), "[]")
+
+        h.emplace(42)
+        assertion.equal(h.ToString(), "[42]")
+
+        h.clear()
+        For i As Int32 = 1 To 4
+            h.emplace(i)
+        Next
+        Dim formatted As String = h.ToString()
+        assertion.is_true(formatted.StartsWith("["))
+        assertion.is_true(formatted.EndsWith("]"))
+        Dim parts() As String = formatted.Substring(1, formatted.Length() - 2).
+                                          Split(New String() {", "}, StringSplitOptions.None)
+        System.Array.Sort(parts, StringComparer.Ordinal)
+        assertion.array_equal(parts, New String() {"1", "2", "3", "4"})
+
+        Dim tombstones As New hasharray(Of Int32)()
+        For i As Int32 = 0 To 15
+            tombstones.emplace(i)
+        Next
+        For i As Int32 = 0 To 14
+            tombstones.erase(i)
+        Next
+        assertion.equal(tombstones.ToString(), "[15]")
+        tombstones.erase(15)
+        assertion.equal(tombstones.ToString(), "[]")
+
+        Dim s_brackets As New hasharray(Of String)()
+        s_brackets.emplace("[]")
+        assertion.equal(s_brackets.ToString(), "[[]]")
+
+        Dim s_sep As New hasharray(Of String)()
+        s_sep.emplace("], [")
+        assertion.equal(s_sep.ToString(), "[], []")
+
+        Dim s_empty_and_a As New hasharray(Of String)()
+        s_empty_and_a.emplace("")
+        s_empty_and_a.emplace("a")
+        Dim ea As String = s_empty_and_a.ToString()
+        assertion.is_true(ea.Equals("[, a]") OrElse ea.Equals("[a, ]"), ea)
+
+        Dim s_all As New hasharray(Of String)()
+        s_all.emplace("[]")
+        s_all.emplace("], [")
+        s_all.emplace("")
+        Dim all_str As String = s_all.ToString()
+        Dim allowed() As String = {
+            "[[], ], [, ]",
+            "[[], , ], []",
+            "[], [, [], ]",
+            "[], [, , []]",
+            "[, [], ], []",
+            "[, ], [, []]"
+        }
+        assertion.is_true(System.Array.IndexOf(allowed, all_str) >= 0, all_str)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

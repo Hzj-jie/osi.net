@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.Runtime.CompilerServices
+Imports System.Text
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.template
@@ -65,9 +66,27 @@ Partial Public Class hasharray(Of T,
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Overrides Function ToString() As String
-        ' TODO: Slightly hacky.
-        Dim r As String = v.ToString().Replace("[], ", "").Replace(", []", "").Replace("[]", "").Replace("], [", "")
-        Return r.Substring(1, r.Length() - 2)
+        Dim r As New StringBuilder("[")
+        Dim first As Boolean = True
+        Dim i As UInt32 = 0
+        While i < v.size()
+            Dim rc As UInt32 = row_count(i)
+            Dim j As UInt32 = 0
+            While j < rc
+                Dim n As hasher_node = v(i)(j)
+                If Not n Is Nothing Then
+                    If Not first Then
+                        r.Append(", ")
+                    End If
+                    first = False
+                    r.Append(Convert.ToString(n))
+                End If
+                j += uint32_1
+            End While
+            i += uint32_1
+        End While
+        r.Append("]"c)
+        Return r.ToString()
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
