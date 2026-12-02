@@ -57,6 +57,85 @@ Public NotInheritable Class ref_node_test
         assertion.is_true(ns.Equals(CObj(ns_other)))
     End Sub
 
+    Private NotInheritable Class equatable_only
+        Implements IEquatable(Of equatable_only)
+
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Overloads Function Equals(ByVal other As equatable_only) As Boolean _
+                Implements IEquatable(Of equatable_only).Equals
+            Return Not other Is Nothing AndAlso v = other.v
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, equatable_only))
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub equals_and_operators_support_non_comparable_types()
+        Dim e1 As New equatable_only(7)
+        Dim e1_same As New equatable_only(7)
+        Dim e2 As New equatable_only(9)
+        Dim n1 As New ref_node(Of equatable_only)(1, e1)
+        Dim n1_same As New ref_node(Of equatable_only)(1, e1_same)
+        Dim n2 As New ref_node(Of equatable_only)(1, e2)
+        Dim null_node As ref_node(Of equatable_only) = Nothing
+        Dim null_obj As Object = Nothing
+
+        assertion.is_true(n1.Equals(n1_same))
+        assertion.is_true(n1.Equals(CObj(n1_same)))
+        assertion.is_false(n1.Equals(n2))
+        assertion.is_false(n1.Equals(CObj(e1_same)))
+        assertion.is_false(n1.Equals(null_node))
+        assertion.is_false(n1.Equals(null_obj))
+        assertion.is_false(n1.Equals(CObj("unrelated")))
+
+        assertion.is_true(n1 = n1_same)
+        assertion.is_false(n1 <> n1_same)
+        assertion.is_false(n1 = n2)
+        assertion.is_true(n1 <> n2)
+        assertion.is_false(n1 = null_node)
+        assertion.is_true(n1 <> null_node)
+        assertion.is_true(null_node = DirectCast(Nothing, ref_node(Of equatable_only)))
+
+        assertion.is_true(n1 = CObj(n1_same))
+        assertion.is_false(n1 <> CObj(n1_same))
+        assertion.is_false(n1 = CObj(n2))
+        assertion.is_true(n1 <> CObj(n2))
+        assertion.is_false(n1 = null_obj)
+        assertion.is_true(n1 <> null_obj)
+        assertion.is_false(n1 = CObj("unrelated"))
+        assertion.is_false(n1 = CObj(e1_same))
+
+        assertion.is_true(n1 = e1_same)
+        assertion.is_false(n1 <> e1_same)
+        assertion.is_true(e1_same = n1)
+        assertion.is_false(e1_same <> n1)
+        assertion.is_false(n1 = e2)
+        assertion.is_true(n1 <> e2)
+        assertion.is_false(e2 = n1)
+        assertion.is_true(e2 <> n1)
+        assertion.is_true(equal(n1, e1_same))
+        assertion.is_false(equal(n1, e2))
+
+        Dim m1 As New unordered_map(Of String, Int32)()
+        m1.emplace("a", 1)
+        Dim m2 As New unordered_map(Of String, Int32)()
+        m2.emplace("a", 1)
+        Dim nm1 As New ref_node(Of unordered_map(Of String, Int32))(1, m1)
+        Dim nm2 As New ref_node(Of unordered_map(Of String, Int32))(1, m2)
+        assertion.is_true(nm1.Equals(nm2))
+        assertion.is_true(nm1 = nm2)
+        assertion.is_true(nm1 = m2)
+        assertion.is_true(m2 = nm1)
+        assertion.is_true(equal(nm1, m2))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

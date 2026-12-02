@@ -15,6 +15,7 @@ Public Class ref_node(Of T)
                IComparable(Of T),
                IComparable,
                IEquatable(Of ref_node(Of T)),
+               IEquatable(Of T),
                ICloneable(Of ref_node(Of T))
 #Enable Warning BC42333
 
@@ -118,9 +119,13 @@ Public Class ref_node(Of T)
         Return CompareTo(TryCast(that, ref_node(Of T)))
     End Function
 
-    'should call CompareTo(Object)
     Public Shared Operator =(ByVal this As ref_node(Of T), ByVal that As Object) As Boolean
-        Return equal(this, that)
+        Dim c As Int32 = object_compare(this, that)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not this Is Nothing)
+        Return this.Equals(that)
     End Operator
 
     Public Shared Operator <>(ByVal this As ref_node(Of T), ByVal that As Object) As Boolean
@@ -153,13 +158,22 @@ Public Class ref_node(Of T)
         Return Not (this = that)
     End Operator
 
+    Private Overloads Function Equals(ByVal that As T) As Boolean Implements IEquatable(Of T).Equals
+        Return equal(_data, that)
+    End Function
+
     Public Overloads Function Equals(ByVal other As ref_node(Of T)) As Boolean _
                                     Implements IEquatable(Of ref_node(Of T)).Equals
-        Return CompareTo(other) = 0
+        Dim c As Int32 = object_compare(Me, other)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not other Is Nothing)
+        Return equal(_data, +other)
     End Function
 
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
-        Return CompareTo(obj) = 0
+        Return Equals(TryCast(obj, ref_node(Of T)))
     End Function
 
     Public Overrides Function ToString() As String
