@@ -3,22 +3,49 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Reflection
 Imports osi.root.constants
 Imports osi.root.template
+
+Friend NotInheritable Class fast_to_uint32_array_hasher
+    Public Shared Function create(Of E)() As Func(Of E(), UInt32)
+        Return Function(ByVal i() As E) As UInt32
+                   If i Is Nothing Then
+                       Return uint32_0
+                   End If
+                   Return int32_uint32(i.hash())
+               End Function
+    End Function
+
+    Private Sub New()
+    End Sub
+End Class
 
 Public NotInheritable Class fast_to_uint32(Of T)
     Inherits _to_uint32(Of T)
 
-    Private Shared ReadOnly f As Func(Of T, UInt32) = If(type_info(Of T).is_valuetype,
-                                                         Function(i As T) As UInt32
-                                                             Return int32_uint32(i.GetHashCode())
-                                                         End Function,
-                                                         Function(i As T) As UInt32
-                                                             If i Is Nothing Then
-                                                                 Return 0
-                                                             End If
-                                                             Return int32_uint32(i.GetHashCode())
-                                                         End Function)
+    Private Shared ReadOnly f As Func(Of T, UInt32) = create_hasher()
+
+    Private Shared Function create_hasher() As Func(Of T, UInt32)
+        If type_info(Of T).is_valuetype Then
+            Return Function(i As T) As UInt32
+                       Return int32_uint32(i.GetHashCode())
+                   End Function
+        End If
+        If type_info(Of T).is_array AndAlso GetType(T).GetArrayRank() = 1 Then
+            Return DirectCast(GetType(fast_to_uint32_array_hasher).
+                                  GetMethod("create", BindingFlags.Static Or BindingFlags.Public).
+                                  MakeGenericMethod(GetType(T).GetElementType()).
+                                  Invoke(Nothing, Nothing),
+                              Func(Of T, UInt32))
+        End If
+        Return Function(i As T) As UInt32
+                   If i Is Nothing Then
+                       Return uint32_0
+                   End If
+                   Return int32_uint32(i.GetHashCode())
+               End Function
+    End Function
 
     Public Shared Function [on](ByVal i As T) As UInt32
         Return f(i)
@@ -38,7 +65,7 @@ Public NotInheritable Class default_to_uint32(Of T)
     Inherits _to_uint32(Of T)
 
     Public Overrides Function at(ByRef k As T) As UInt32
-        Return signing(k)
+        Return signing(uint32_int32(fast_to_uint32(Of T).on(k)))
     End Function
 
     Public Overrides Function reverse(ByVal i As UInt32) As T

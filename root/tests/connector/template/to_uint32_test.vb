@@ -72,12 +72,49 @@ Public Class to_uint32_test
         Return True
     End Function
 
+    Private Shared Function _array_hashing_case() As Boolean
+        Dim b1() As Byte = {1, 2, 3}
+        Dim b2() As Byte = {1, 2, 3}
+        Dim b_rev() As Byte = {3, 2, 1}
+        Dim b_empty() As Byte = {}
+        Dim b_null() As Byte = Nothing
+        Dim d_bytes As New default_to_uint32(Of Byte())()
+
+        assertion.equal(fast_to_uint32(Of Byte()).on(b1), fast_to_uint32(Of Byte()).on(b2))
+        assertion.not_equal(fast_to_uint32(Of Byte()).on(b1), fast_to_uint32(Of Byte()).on(b_rev))
+        assertion.equal(fast_to_uint32(Of Byte()).on(b_null), uint32_0)
+        assertion.equal(fast_to_uint32(Of Byte()).on(b_empty), uint32_0)
+        assertion.equal(d_bytes(b1), d_bytes(b2))
+        assertion.not_equal(d_bytes(b1), d_bytes(b_rev))
+        assertion.equal(d_bytes(b_null), d_bytes(b_empty))
+
+        Dim i1() As Int32 = {1, 2}
+        Dim i2() As Int32 = {1, 2}
+        Dim i_rev() As Int32 = {2, 1}
+        Dim d_ints As New default_to_uint32(Of Int32())()
+        assertion.equal(fast_to_uint32(Of Int32()).on(i1), fast_to_uint32(Of Int32()).on(i2))
+        assertion.not_equal(fast_to_uint32(Of Int32()).on(i1), fast_to_uint32(Of Int32()).on(i_rev))
+        assertion.equal(d_ints(i1), d_ints(i2))
+
+        Dim j1()() As Byte = {New Byte() {1, 2}, New Byte() {3}}
+        Dim j2()() As Byte = {New Byte() {1, 2}, New Byte() {3}}
+        Dim j_rev()() As Byte = {New Byte() {3}, New Byte() {1, 2}}
+        Dim d_jagged As New default_to_uint32(Of Byte()())()
+        assertion.equal(fast_to_uint32(Of Byte()()).on(j1), fast_to_uint32(Of Byte()()).on(j2))
+        assertion.not_equal(fast_to_uint32(Of Byte()()).on(j1), fast_to_uint32(Of Byte()()).on(j_rev))
+        assertion.equal(d_jagged(j1), d_jagged(j2))
+        assertion.equal(fast_to_uint32(Of Byte()()).on(Nothing), uint32_0)
+        assertion.equal(fast_to_uint32(Of Byte()()).on(New Byte()() {}), uint32_0)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return _byte_to_uint32_case() AndAlso
                _int16_to_uint32_case() AndAlso
                _uint16_to_uint32_case() AndAlso
                _int64_to_uint32_case() AndAlso
                _uint32_to_uint32_case() AndAlso
-               _int32_to_uint32_case()
+               _int32_to_uint32_case() AndAlso
+               _array_hashing_case()
     End Function
 End Class

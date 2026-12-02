@@ -212,6 +212,47 @@ Public NotInheritable Class unordered_map_clone_test
         assertion.equal(m(2), "b")
     End Sub
 
+    <attributes.test>
+    Private Shared Sub byte_array_keys_hash_by_content()
+        Dim us As New unordered_set(Of Byte())()
+        assertion.is_true(us.emplace(New Byte() {1, 2, 3}).second)
+        assertion.not_equal(us.find(New Byte() {1, 2, 3}), us.end())
+        assertion.equal(us.find(New Byte() {1, 2, 4}), us.end())
+
+        Dim um As New unordered_map(Of Byte(), String)()
+        um(New Byte() {1, 2, 3}) = "hit"
+        assertion.not_equal(um.find(New Byte() {1, 2, 3}), um.end())
+        assertion.equal(um(New Byte() {1, 2, 3}), "hit")
+        assertion.equal(um.find(New Byte() {3, 2, 1}), um.end())
+
+        Dim ha As New hasharray(Of Byte())()
+        assertion.is_true(ha.emplace(New Byte() {4, 5}).second)
+        assertion.not_equal(ha.find(New Byte() {4, 5}), ha.end())
+        assertion.equal(ha.find(New Byte() {5, 4}), ha.end())
+
+        Dim v1 As vector(Of Byte()) = vector.emplace_of(New Byte() {1, 2}, New Byte() {3})
+        Dim v2 As vector(Of Byte()) = vector.emplace_of(New Byte() {1, 2}, New Byte() {3})
+        Dim v3 As vector(Of Byte()) = vector.emplace_of(New Byte() {1, 2}, New Byte() {4})
+        assertion.is_true(v1.Equals(v2))
+        assertion.equal(v1.GetHashCode(), v2.GetHashCode())
+
+        Dim hm As New hashmapless(Of vector(Of Byte()), String)(15)
+        Dim r1 As pair(Of String, Boolean) = hm.insert(v1, Function() "first")
+        assertion.is_true(r1.second)
+        assertion.equal(r1.first, "first")
+        Dim r2 As pair(Of String, Boolean) = hm.insert(v2, Function() "second")
+        assertion.is_false(r2.second)
+        assertion.equal(r2.first, "first")
+        Dim r3 As pair(Of String, Boolean) = hm.insert(v3, Function() "other")
+        assertion.is_true(r3.second)
+        assertion.equal(r3.first, "other")
+
+        Dim l1 As list(Of Byte()) = list.emplace_of(New Byte() {1, 2}, New Byte() {3})
+        Dim l2 As list(Of Byte()) = list.emplace_of(New Byte() {1, 2}, New Byte() {3})
+        assertion.is_true(l1.Equals(l2))
+        assertion.equal(l1.GetHashCode(), l2.GetHashCode())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
