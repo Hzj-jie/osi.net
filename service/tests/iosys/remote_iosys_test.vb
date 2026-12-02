@@ -25,10 +25,10 @@ Public NotInheritable Class remote_iosys_test
 
         Private Shared ReadOnly ls As link_status
         Private ReadOnly p As UInt16
-        Private ReadOnly s As server
+        Private s As server
         Private ReadOnly q As questioner
         Private ReadOnly ra_name As String
-        Private ReadOnly ra As ragent(Of iosys_test_case)
+        Private ra As ragent(Of iosys_test_case)
 
         Shared Sub New()
             ls = New link_status(timeout_ms:=npos,
@@ -39,10 +39,8 @@ Public NotInheritable Class remote_iosys_test
         Public Sub New()
             MyBase.New(flower_size * 2)
             p = rnd_port()
-            s = New server()
             q = New questioner(client_post_dev.herald_device_pool(IPAddress.Loopback, p, ls, ls))
             ra_name = guid_str()
-            ra = New ragent(Of iosys_test_case)()
         End Sub
 
         Protected Overrides Function create_iosys(ByRef first As iosys(Of iosys_test_case),
@@ -60,6 +58,8 @@ Public NotInheritable Class remote_iosys_test
            Not assertion.is_true(last.listen(cra)) Then
                 Return False
             End If
+            s = New server()
+            ra = New ragent(Of iosys_test_case)()
             If Not assertion.is_true(s.add_port(p)) OrElse
            Not assertion.is_true(s.start()) Then
                 Return False
@@ -69,10 +69,18 @@ Public NotInheritable Class remote_iosys_test
         End Function
 
         Public Overrides Function finish() As Boolean
-            s.stop(CUInt(seconds_to_milliseconds(30)))
+            If Not s Is Nothing Then
+                s.stop(CUInt(seconds_to_milliseconds(30)))
+                s = Nothing
+            End If
+            Dim ignored As Boolean = True
+            If Not ra Is Nothing Then
+                ignored = ra.ignore()
+                ra = Nothing
+            End If
             Return assertion.is_true(device_pool_manager.erase(
                    ra_name, [default](Of singleton_device_pool(Of command_ragent(Of iosys_test_case))).null)) And
-               ra.ignore() And
+               ignored And
                MyBase.finish()
         End Function
     End Class
