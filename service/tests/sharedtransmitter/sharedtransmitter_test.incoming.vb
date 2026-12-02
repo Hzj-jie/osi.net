@@ -20,6 +20,7 @@ Partial Public Class sharedtransmitter_test
         Private ReadOnly p As parameter
         Private component As ref_instance(Of component)
         Private dispenser As dispenser(Of Int32, const_pair(Of Byte, Byte))
+        Private s As vector(Of sharedtransmitter(Of Byte, Byte, component, Int32, parameter))
 
         Public Sub New()
             c = New collection()
@@ -30,69 +31,76 @@ Partial Public Class sharedtransmitter_test
             Return 1
         End Function
 
+        Private Sub on_new_sharedtransmitter_exported(
+                ByVal new_component As sharedtransmitter(Of Byte, Byte, component, Int32, parameter))
+            s.emplace_back(new_component)
+        End Sub
+
         Private Function run_case() As Boolean
             Const ip_size As Byte = 10
             Const port_size As Byte = 10
-            Dim s As New vector(Of sharedtransmitter(Of Byte, Byte, component, Int32, parameter))()
-            AddHandler c.new_sharedtransmitter_exported,
-                       Sub(ByVal new_component As sharedtransmitter(Of Byte, Byte, component, Int32, parameter))
-                           s.emplace_back(new_component)
-                       End Sub
-            Dim p As New ref(Of Int32)()
-            If assertion.is_true(component.referred()) Then
-                For i As Byte = 0 To ip_size - uint8_1
-                    For j As Byte = 1 To port_size
-                        assert(sharedtransmitter_test.component.is_valid_port(j))
-                        Dim exp_size As UInt32
-                        exp_size = i * CUInt(10) + j
-                        assertion.less(s.size(), exp_size)
-                        component.get().receive(200, i, j)
-                        If assertion.is_true(timeslice_sleep_wait_until(Function() As Boolean
-                                                                            assertion.less_or_equal(s.size(), exp_size)
-                                                                            Return s.size() = exp_size
-                                                                        End Function,
-                                                                  seconds_to_milliseconds(10))) Then
-                            assertion.is_true(s.back().is_valid())
-                            assertion.is_true(async_sync(s.back().receiver.receive(p), seconds_to_milliseconds(10)),
-                                        "@", i, "-", j)
-                            assertion.equal(+p, 200, "@", i, "-", j)
+            s = New vector(Of sharedtransmitter(Of Byte, Byte, component, Int32, parameter))()
+            AddHandler c.new_sharedtransmitter_exported, AddressOf on_new_sharedtransmitter_exported
+            Try
+                Dim p As New ref(Of Int32)()
+                If assertion.is_true(component.referred()) Then
+                    For i As Byte = 0 To ip_size - uint8_1
+                        For j As Byte = 1 To port_size
+                            assert(sharedtransmitter_test.component.is_valid_port(j))
+                            Dim exp_size As UInt32
+                            exp_size = i * CUInt(10) + j
+                            assertion.less(s.size(), exp_size)
+                            component.get().receive(200, i, j)
+                            If assertion.is_true(timeslice_sleep_wait_until(Function() As Boolean
+                                                                                assertion.less_or_equal(s.size(), exp_size)
+                                                                                Return s.size() = exp_size
+                                                                            End Function,
+                                                                      seconds_to_milliseconds(10))) Then
+                                assertion.is_true(s.back().is_valid())
+                                assertion.is_true(async_sync(s.back().receiver.receive(p), seconds_to_milliseconds(10)),
+                                            "@", i, "-", j)
+                                assertion.equal(+p, 200, "@", i, "-", j)
 
-                            For k As Int32 = 0 To 1000
-                                component.get().receive(k, i, j)
-                                assertion.is_true(async_sync(s.back().receiver.receive(p), seconds_to_milliseconds(10)))
-                                assertion.equal(+p, k)
-                            Next
+                                For k As Int32 = 0 To 1000
+                                    component.get().receive(k, i, j)
+                                    assertion.is_true(async_sync(s.back().receiver.receive(p), seconds_to_milliseconds(10)))
+                                    assertion.equal(+p, k)
+                                Next
 
-                            If i > 0 Then
-                                For k As Byte = 0 To i - uint8_1
-                                    For l As Byte = 1 To port_size
-                                        component.get().receive(k * l, k, l)
-                                        assertion.is_true(async_sync(s(k * port_size + l - uint16_1).receiver.receive(p),
-                                                               seconds_to_milliseconds(10)))
-                                        assertion.equal(+p, k * l)
+                                If i > 0 Then
+                                    For k As Byte = 0 To i - uint8_1
+                                        For l As Byte = 1 To port_size
+                                            component.get().receive(k * l, k, l)
+                                            assertion.is_true(async_sync(s(k * port_size + l - uint16_1).receiver.receive(p),
+                                                                   seconds_to_milliseconds(10)))
+                                            assertion.equal(+p, k * l)
+                                        Next
                                     Next
-                                Next
+                                End If
+                                If j > 1 Then
+                                    For k As Byte = 1 To j - uint8_1
+                                        component.get().receive(k * i, i, k)
+                                        assertion.is_true(async_sync(s(i * port_size + k - uint16_1).receiver.receive(p),
+                                                               seconds_to_milliseconds(10)))
+                                        assertion.equal(+p, k * i)
+                                    Next
+                                End If
                             End If
-                            If j > 1 Then
-                                For k As Byte = 1 To j - uint8_1
-                                    component.get().receive(k * i, i, k)
-                                    assertion.is_true(async_sync(s(i * port_size + k - uint16_1).receiver.receive(p),
-                                                           seconds_to_milliseconds(10)))
-                                    assertion.equal(+p, k * i)
-                                Next
-                            End If
-                        End If
+                        Next
                     Next
-                Next
-            End If
-            If assertion.more(s.size(), uint32_0) Then
-                For i As UInt32 = 0 To s.size() - uint32_1
-                    s(i).dispose()
-                Next
-            End If
-            assertion.equal(dispenser.binding_count(), uint32_1)
-            assertion.equal(component.ref_count(), uint32_1)
-            Return True
+                End If
+                If assertion.more(s.size(), uint32_0) Then
+                    For i As UInt32 = 0 To s.size() - uint32_1
+                        s(i).dispose()
+                    Next
+                End If
+                assertion.equal(dispenser.binding_count(), uint32_1)
+                assertion.equal(component.ref_count(), uint32_1)
+                Return True
+            Finally
+                RemoveHandler c.new_sharedtransmitter_exported, AddressOf on_new_sharedtransmitter_exported
+                s = Nothing
+            End Try
         End Function
 
         Public Overrides Function run() As Boolean

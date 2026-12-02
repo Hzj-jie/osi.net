@@ -16,8 +16,6 @@ Partial Public Class sharedtransmitter_test
         Inherits [case]
 
         Private Const iteration_count As Int32 = 100
-        Private ReadOnly ic As New collection()
-        Private ReadOnly oc As New collection()
         Private ReadOnly f As New functor()
         Private ReadOnly ins As New vector(Of sharedtransmitter(Of Byte, Byte, component, Int32, parameter))()
         Private ReadOnly outs As New vector(Of sharedtransmitter(Of Byte, Byte, component, Int32, parameter))()
@@ -121,73 +119,81 @@ Partial Public Class sharedtransmitter_test
             End If
         End Function
 
+        Private Sub on_new_sharedtransmitter_exported(
+                ByVal sc As sharedtransmitter(Of Byte, Byte, component, Int32, parameter))
+            assertion.is_not_null(sc)
+            assertion.is_true(sc.is_valid())
+            ins.emplace_back(sc)
+        End Sub
+
         Public Overrides Function run() As Boolean
+            Dim ic As New collection()
+            Dim oc As New collection()
             Dim inc As ref_instance(Of component) = Nothing
             Dim ind As dispenser(Of Int32, const_pair(Of Byte, Byte)) = Nothing
-            AddHandler ic.new_sharedtransmitter_exported,
-                       Sub(ByVal sc As sharedtransmitter(Of Byte, Byte, component, Int32, parameter))
-                           assertion.is_not_null(sc)
-                           assertion.is_true(sc.is_valid())
-                           ins.emplace_back(sc)
-                       End Sub
-            If Not assertion.is_true(ic.[New](inp, inp.local_port, inc)) OrElse
-               Not assertion.is_true(ic.[New](inp, inp.local_port, inc, ind)) Then
-                Return False
-            End If
-            If Not assertion.happening(AddressOf inc.referred) Then
-                Return False
-            End If
-            If Not assertion.equal((+inc).local_port, inp.local_port) Then
-                Return False
-            End If
-            functor.address += uint8_1
-            Const connection_count As Int32 = max_uint8 - min_uint8 - uint8_1 - uint8_2
-            Dim ecs() As event_comb = Nothing
-            ReDim ecs(connection_count - uint8_1)
-            ' Remove two invalid ports
-            For i As Int32 = 0 To connection_count - 1
-                Dim j As Int32 = i
-                Dim first As Int32 = iteration_count * i
-                Dim sc As sharedtransmitter(Of Byte, Byte, component, Int32, parameter) = sharedtransmitter(Of Byte, Byte, component, Int32, parameter).creator.
-                         [New]().
-                         with_parameter(outp).
-                         with_remote(const_pair.of((+inc).address, inp.local_port)).
-                         with_collection(oc).
-                         with_functor(f).
-                         create()
-                If Not assertion.is_true(sc.is_valid()) Then
+            AddHandler ic.new_sharedtransmitter_exported, AddressOf on_new_sharedtransmitter_exported
+            Try
+                If Not assertion.is_true(ic.[New](inp, inp.local_port, inc)) OrElse
+                   Not assertion.is_true(ic.[New](inp, inp.local_port, inc, ind)) Then
                     Return False
                 End If
-                outs.emplace_back(sc)
-                If Not assertion.is_true(async_sync(sc.sender.send(first))) Then
+                If Not assertion.happening(AddressOf inc.referred) Then
                     Return False
                 End If
-                If Not assertion.happening(Function() ins.size() = CUInt(j - min_uint8 + 1)) Then
+                If Not assertion.equal((+inc).local_port, inp.local_port) Then
                     Return False
                 End If
-                ecs(i) = execute_send_receive(sc, ins(CUInt(i)), first)
-            Next
-            If Not assertion.equal(ins.size(), outs.size()) Then
-                Return False
-            End If
-            assertion.is_true(async_sync(New event_comb(Function() As Boolean
-                                                            Return waitfor(ecs) AndAlso
-                                                                   goto_next()
-                                                        End Function,
-                                                  Function() As Boolean
-                                                      Return ecs.end_result() AndAlso
-                                                             goto_end()
-                                                  End Function)))
-            For i As UInt32 = 0 To ins.size() - uint32_1
-                ins(i).dispose()
-                outs(i).dispose()
-            Next
-            assertion.equal(ind.binding_count(), uint32_1)
-            assertion.is_true(ind.release())
-            assertion.is_false(ind.binding())
-            ' Ensure all dispensers are stopped.
-            sleep(constants.default_sense_timeout_ms * 4)
-            Return True
+                functor.address += uint8_1
+                Const connection_count As Int32 = max_uint8 - min_uint8 - uint8_1 - uint8_2
+                Dim ecs() As event_comb = Nothing
+                ReDim ecs(connection_count - uint8_1)
+                ' Remove two invalid ports
+                For i As Int32 = 0 To connection_count - 1
+                    Dim j As Int32 = i
+                    Dim first As Int32 = iteration_count * i
+                    Dim sc As sharedtransmitter(Of Byte, Byte, component, Int32, parameter) = sharedtransmitter(Of Byte, Byte, component, Int32, parameter).creator.
+                             [New]().
+                             with_parameter(outp).
+                             with_remote(const_pair.of((+inc).address, inp.local_port)).
+                             with_collection(oc).
+                             with_functor(f).
+                             create()
+                    If Not assertion.is_true(sc.is_valid()) Then
+                        Return False
+                    End If
+                    outs.emplace_back(sc)
+                    If Not assertion.is_true(async_sync(sc.sender.send(first))) Then
+                        Return False
+                    End If
+                    If Not assertion.happening(Function() ins.size() = CUInt(j - min_uint8 + 1)) Then
+                        Return False
+                    End If
+                    ecs(i) = execute_send_receive(sc, ins(CUInt(i)), first)
+                Next
+                If Not assertion.equal(ins.size(), outs.size()) Then
+                    Return False
+                End If
+                assertion.is_true(async_sync(New event_comb(Function() As Boolean
+                                                                Return waitfor(ecs) AndAlso
+                                                                       goto_next()
+                                                            End Function,
+                                                      Function() As Boolean
+                                                          Return ecs.end_result() AndAlso
+                                                                 goto_end()
+                                                      End Function)))
+                For i As UInt32 = 0 To ins.size() - uint32_1
+                    ins(i).dispose()
+                    outs(i).dispose()
+                Next
+                assertion.equal(ind.binding_count(), uint32_1)
+                assertion.is_true(ind.release())
+                assertion.is_false(ind.binding())
+                ' Ensure all dispensers are stopped.
+                sleep(constants.default_sense_timeout_ms * 4)
+                Return True
+            Finally
+                RemoveHandler ic.new_sharedtransmitter_exported, AddressOf on_new_sharedtransmitter_exported
+            End Try
         End Function
 
         Public Overrides Function finish() As Boolean
