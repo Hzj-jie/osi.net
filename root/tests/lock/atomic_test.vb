@@ -83,6 +83,15 @@ Public Class atomic_test
                    If(atomic, 0, run_times))
         End Sub
 
+        Public Overrides Function prepare() As Boolean
+            If MyBase.prepare() Then
+                sc.set(0)
+                dc.set(0)
+                Return True
+            End If
+            Return False
+        End Function
+
         Public Overrides Function run() As Boolean
             b = Not b
             write(If(b, first(), second()))
