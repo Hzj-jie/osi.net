@@ -117,6 +117,49 @@ Public NotInheritable Class virtdisk_bounds_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub concurrent_read_and_truncate_does_not_throw_overflow()
+        Dim data(255) As Byte
+        Dim overflow_count As New atomic_int()
+        Dim handler As error_event.r3EventHandler =
+            Sub(ByVal et As error_type, ByVal msg As String)
+                If Not msg Is Nothing AndAlso
+                   msg.Contains("OverflowException") AndAlso
+                   msg.Contains("virtdisk") Then
+                    overflow_count.increment()
+                End If
+            End Sub
+        AddHandler error_event.r3, handler
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Try
+            Dim read_buf(63) As Byte
+            For iter As Int32 = 0 To 127
+                assertion.is_true(async_sync(vd.write(uint64_0, CUInt(data.Length), data)))
+                Dim ec_trunc As event_comb = If((iter And 1) = 0, vd.clear(), vd.drop(CUInt(16)))
+                Dim ec_read_buf As event_comb = vd.read(CUInt(32), CUInt(64), read_buf)
+                Dim out_ref As New ref(Of Byte())()
+                Dim ec_read_ref As event_comb = vd.read(CUInt(32), CUInt(64), out_ref)
+                assert_begin(ec_trunc)
+                assert_begin(ec_read_buf)
+                assert_begin(ec_read_ref)
+                If assertion.is_true(sleep_wait_until(Function() ec_trunc.end() AndAlso
+                                                                 ec_read_buf.end() AndAlso
+                                                                 ec_read_ref.end(),
+                                                      1,
+                                                      seconds_to_milliseconds(5))) Then
+                    assertion.is_true(ec_trunc.end_result())
+                    If ec_read_ref.end_result() Then
+                        assertion.equal(array_size(+out_ref), CUInt(64))
+                    End If
+                End If
+            Next
+        Finally
+            vd.Dispose()
+            RemoveHandler error_event.r3, handler
+        End Try
+        assertion.equal(+overflow_count, 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

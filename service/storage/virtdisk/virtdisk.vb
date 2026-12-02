@@ -166,12 +166,14 @@ Partial Public Class virtdisk
                                   ElseIf len = 0 Then
                                       'for perf concern, do not set position if not needed
                                       Return goto_end()
-                                  ElseIf offset > array_size(buff) OrElse
-                                         len > array_size(buff) - offset OrElse
-                                         start > size() OrElse
-                                         len > size() - start Then
-                                      Return False
                                   Else
+                                      Dim current_size As UInt64 = size()
+                                      If offset > array_size(buff) OrElse
+                                         len > array_size(buff) - offset OrElse
+                                         start > current_size OrElse
+                                         len > current_size - start Then
+                                          Return False
+                                      End If
                                       Return waitfor(l) AndAlso
                                              goto_next()
                                   End If
@@ -229,11 +231,13 @@ Partial Public Class virtdisk
                                       ReDim r(-1)
                                       Return eva(output, r) AndAlso
                                              goto_end()
-                                  ElseIf start > size() OrElse
-                                         len > size() - start OrElse
-                                         len > max_int32 Then
-                                      Return False
                                   Else
+                                      Dim current_size As UInt64 = size()
+                                      If start > current_size OrElse
+                                         len > current_size - start OrElse
+                                         len > max_int32 Then
+                                          Return False
+                                      End If
                                       ReDim r(CInt(len) - 1)
                                       ec = read(start, len, r)
                                       Return waitfor(ec) AndAlso
