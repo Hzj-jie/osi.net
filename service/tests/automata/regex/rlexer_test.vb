@@ -283,6 +283,34 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function match_preserves_output_on_failure_case() As Boolean
+            Dim r_ab_opt As regex = Nothing
+            Dim r_bc As regex = Nothing
+            Dim r_a As regex = Nothing
+            assertion.is_true(regex.create("[a][b]?", r_ab_opt))
+            assertion.is_true(regex.create("[b][c]", r_bc))
+            assertion.is_true(regex.create("[a]", r_a))
+
+            Dim rs As vector(Of regex) = vector.emplace_of(r_ab_opt, r_a, r_bc)
+            For Each tc As match_choice In {match_choice.greedy, match_choice.first_defined, match_choice.multipath}
+                For Each wc As match_choice In {match_choice.greedy, match_choice.first_defined, match_choice.multipath}
+                    Dim l As New lexer(rs, tc, wc)
+                    Dim null_out As vector(Of typed_word) = Nothing
+                    assertion.is_false(l.match("abz", null_out))
+                    assertion.is_null(null_out)
+
+                    Dim sentinel As New typed_word("seed", 0, 4, 9)
+                    Dim existing As vector(Of typed_word) = vector.emplace_of(sentinel)
+                    Dim ref_existing As vector(Of typed_word) = existing
+                    assertion.is_false(l.match("abz", existing))
+                    assertion.reference_equal(existing, ref_existing)
+                    assertion.equal(existing.size(), CUInt(1))
+                    assertion.reference_equal(existing(0), sentinel)
+                Next
+            Next
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             If Not empty_rlexer_case() OrElse
                Not zero_length_regex_case() OrElse
@@ -290,7 +318,8 @@ Namespace rlexer
                Not bounded_greedy_match_case() OrElse
                Not multipath_backtracking_does_not_leak_tokens_case() OrElse
                Not word_multipath_with_first_defined_and_greedy_type_choice_case() OrElse
-               Not full_match_exits_outer_rule_loop_case() Then
+               Not full_match_exits_outer_rule_loop_case() OrElse
+               Not match_preserves_output_on_failure_case() Then
                 Return False
             End If
             Dim r As New rule()

@@ -22,10 +22,8 @@ Partial Public NotInheritable Class rlexer
         If rs.empty() Then
             Return False
         End If
-        If o Is Nothing Then
-            o = New vector(Of typed_word)()
-        End If
-        Dim saved_size As UInt32 = o.size()
+        Dim res As vector(Of typed_word) = If(o Is Nothing, New vector(Of typed_word)(), o)
+        Dim saved_size As UInt32 = res.size()
         Dim j As UInt32 = start
         While j < [end]
             Dim matches As New vector(Of pair(Of UInt32, UInt32))()
@@ -56,29 +54,31 @@ Partial Public NotInheritable Class rlexer
                 End If
             Next
             If matches.empty() Then
-                o.resize(saved_size)
+                res.resize(saved_size)
                 Return False
             End If
             If matches.back().second = [end] Then
-                o.emplace_back(New typed_word(i,
-                                              j,
-                                              matches.back().second,
-                                              matches.back().first))
+                res.emplace_back(New typed_word(i,
+                                                j,
+                                                matches.back().second,
+                                                matches.back().first))
+                o = res
                 Return True
             End If
             If matches.size() = uint32_1 Then
-                o.emplace_back(New typed_word(i, j, matches(0).second, matches(0).first))
+                res.emplace_back(New typed_word(i, j, matches(0).second, matches(0).first))
                 j = matches(0).second
             ElseIf type_choice = match_choice.multipath OrElse type_choice = match_choice.first_defined Then
-                Dim branch_size As UInt32 = o.size()
+                Dim branch_size As UInt32 = res.size()
                 For k As UInt32 = 0 To matches.size() - uint32_1
-                    o.emplace_back(New typed_word(i, j, matches(k).second, matches(k).first))
-                    If match(i, matches(k).second, [end], o) Then
+                    res.emplace_back(New typed_word(i, j, matches(k).second, matches(k).first))
+                    If match(i, matches(k).second, [end], res) Then
+                        o = res
                         Return True
                     End If
-                    o.resize(branch_size)
+                    res.resize(branch_size)
                 Next
-                o.resize(saved_size)
+                res.resize(saved_size)
                 Return False
             Else
                 assert(type_choice = match_choice.greedy)
@@ -99,26 +99,28 @@ Partial Public NotInheritable Class rlexer
                     If candidates.size() > uint32_1 Then
                         Dim ordered() As UInt32 = candidates.stream().to_array()
                         System.Array.Sort(ordered)
-                        Dim branch_size As UInt32 = o.size()
+                        Dim branch_size As UInt32 = res.size()
                         For k As Int32 = ordered.Length() - 1 To 0 Step -1
-                            o.emplace_back(New typed_word(i, j, ordered(k), winning_type))
-                            If match(i, ordered(k), [end], o) Then
+                            res.emplace_back(New typed_word(i, j, ordered(k), winning_type))
+                            If match(i, ordered(k), [end], res) Then
+                                o = res
                                 Return True
                             End If
-                            o.resize(branch_size)
+                            res.resize(branch_size)
                         Next
-                        o.resize(saved_size)
+                        res.resize(saved_size)
                         Return False
                     End If
                 End If
-                o.emplace_back(New typed_word(i, j, matches(max_id).second, matches(max_id).first))
+                res.emplace_back(New typed_word(i, j, matches(max_id).second, matches(max_id).first))
                 j = matches(max_id).second
             End If
         End While
         If j = [end] Then
+            o = res
             Return True
         End If
-        o.resize(saved_size)
+        res.resize(saved_size)
         Return False
     End Function
 
