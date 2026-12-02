@@ -35,8 +35,9 @@ Public Class link_status
     Public Sub New(ByVal timeout_ms As String,
                    ByVal buff_size As String,
                    ByVal rate_sec As String,
-                   ByVal max_content_length As String)
-        Me.New(timeout_ms.to(Of Int64)(default_value.connect_timeout_ms),
+                   ByVal max_content_length As String,
+                   Optional ByVal default_timeout_ms As Int64 = default_value.connect_timeout_ms)
+        Me.New(timeout_ms.to(Of Int64)(default_timeout_ms),
                buff_size.to(Of UInt32)(default_value.buff_size),
                rate_sec.to(Of UInt32)(default_value.rate_sec),
                max_content_length.to(Of UInt64)(default_value.max_content_length))
@@ -68,36 +69,17 @@ Public Class link_status
             Const p_buff_size As String = "buff-size"
             Const p_rate_sec As String = "rate-sec"
             Const p_max_content_length As String = "max-content-length"
-            If Not server_ls Then
-                If request_ls Then
-                    v.bind(p_connect_timeout_ms)
-                Else
-                    v.bind(p_response_timeout_ms)
-                End If
+            If request_ls Then
+                v.bind(p_connect_timeout_ms)
+            Else
+                v.bind(p_response_timeout_ms)
             End If
             v.bind(p_buff_size, p_rate_sec, p_max_content_length)
-            Dim connect_timeout_ms As String = Nothing
-            Dim response_timeout_ms As String = Nothing
-            Dim buff_size As String = Nothing
-            Dim rate_sec As String = Nothing
-            Dim max_content_length As String = Nothing
-            If Not server_ls Then
-                If request_ls Then
-                    connect_timeout_ms = v(p_connect_timeout_ms)
-                Else
-                    response_timeout_ms = v(p_response_timeout_ms)
-                End If
-            End If
-            buff_size = v(p_buff_size)
-            rate_sec = v(p_rate_sec)
-            max_content_length = v(p_max_content_length)
-            If server_ls Then
-                o = New link_status("0", buff_size, rate_sec, max_content_length)
-            ElseIf request_ls Then
-                o = New link_status(connect_timeout_ms, buff_size, rate_sec, max_content_length)
-            Else
-                o = New link_status(response_timeout_ms, buff_size, rate_sec, max_content_length)
-            End If
+            o = New link_status(If(request_ls, v(p_connect_timeout_ms), v(p_response_timeout_ms)),
+                                v(p_buff_size),
+                                v(p_rate_sec),
+                                v(p_max_content_length),
+                                If(request_ls, default_value.connect_timeout_ms, default_value.response_timeout_ms))
             Return True
         End If
     End Function

@@ -62,6 +62,49 @@ Public NotInheritable Class link_status_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub create_server_link_status_uses_response_timeout_and_serves_requests()
+        assertion.equal(link_status.create_server_link_status(New var("")).timeout_ms,
+                        constants.default_value.response_timeout_ms)
+        assertion.equal(link_status.create_server_link_status(New var("--response-timeout-ms=5000")).timeout_ms,
+                        5000L)
+        assertion.equal(link_status.create_response_link_status(New var("")).timeout_ms,
+                        constants.default_value.response_timeout_ms)
+        assertion.equal(link_status.create_request_link_status(New var("")).timeout_ms,
+                        constants.default_value.connect_timeout_ms)
+
+        Dim port As UInt16 = rnd_port()
+        Dim s As server = Nothing
+        If assertion.is_true(server.create(New var(strcat("--ports=", port)), s)) AndAlso
+           assertion.is_not_null(s) Then
+            AddHandler s.context_received,
+                Sub(ByVal ctx As server.context)
+                    assert_begin(New event_comb(Function() As Boolean
+                                                    Return waitfor(50) AndAlso goto_next()
+                                                End Function,
+                                                Function() As Boolean
+                                                    ctx.set_status(HttpStatusCode.OK, "OK")
+                                                    Return waitfor(ctx.respond("ok")) AndAlso goto_next()
+                                                End Function,
+                                                Function() As Boolean
+                                                    ctx.finish()
+                                                    Return goto_end()
+                                                End Function))
+                End Sub
+            Try
+                Dim resp As New client.string_response()
+                assertion.is_true(async_sync(request_builder.[New]().
+                                                 with_url(strcat("http://localhost:", port, "/ping")).
+                                                 request(resp)))
+                assertion.equal(resp.status(), HttpStatusCode.OK)
+                assertion.equal(resp.result(), "ok")
+            Finally
+                s.stop(CUInt(seconds_to_milliseconds(30)))
+            End Try
+            assertion.equal(s.connection_count(), 0)
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
