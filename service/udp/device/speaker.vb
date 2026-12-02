@@ -53,19 +53,21 @@ Public Class speaker
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim p As piece = Nothing
-                                  If piece.create(b, offset, count, p) Then
-                                      b = p.export(count)
-                                      ec = c.send(b,
-                                                  min(count, If(c.Client().ipv4(),
-                                                                constants.ipv4_packet_size,
-                                                                constants.ipv6_packet_size)),
-                                                  remote,
-                                                  sent)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
+                                  If remote Is Nothing OrElse Not piece.create(b, offset, count, p) Then
                                       Return False
                                   End If
+                                  If count = uint32_0 Then
+                                      Return eva(sent, uint32_0) AndAlso goto_end()
+                                  End If
+                                  b = p.export(count)
+                                  ec = c.send(b,
+                                              min(count, If(c.Client().ipv4(),
+                                                            constants.ipv4_packet_size,
+                                                            constants.ipv6_packet_size)),
+                                              remote,
+                                              sent)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso

@@ -133,3 +133,36 @@ Public NotInheritable Class listeners_speakers_test
         Return MyBase.finish()
     End Function
 End Class
+
+<attributes.test>
+Public NotInheritable Class speaker_send_zero_count_test
+    <attributes.test>
+    Private Shared Sub handles_zero_count_and_rejects_null_remote_or_out_of_bounds()
+        Dim ep As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim c As New System.Net.Sockets.UdpClient(rnd_port())
+        Try
+            Dim sp As New speaker(c)
+            Dim buff() As Byte = {1, 2, 3, 4}
+            Dim sent As New ref(Of UInt32)(99UI)
+            assertion.is_true(async_sync(sp.send(ep, buff, 0UI, 0UI, sent)))
+            assertion.equal(+sent, 0UI)
+
+            sent.set(99UI)
+            assertion.is_true(async_sync(sp.send(ep, buff, array_size(buff), 0UI, sent)))
+            assertion.equal(+sent, 0UI)
+
+            sent.set(99UI)
+            assertion.is_true(async_sync(sp.send(ep, Nothing, 0UI, 0UI, sent)))
+            assertion.equal(+sent, 0UI)
+
+            assertion.is_false(async_sync(sp.send(DirectCast(Nothing, IPEndPoint), buff, 0UI, 0UI, sent)))
+            assertion.is_false(async_sync(sp.send(ep, buff, array_size(buff) + 1UI, 0UI, sent)))
+            assertion.is_false(async_sync(sp.send(ep, buff, 1UI, array_size(buff), sent)))
+        Finally
+            c.Close()
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
