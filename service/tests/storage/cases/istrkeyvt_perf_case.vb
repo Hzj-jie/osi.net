@@ -95,7 +95,7 @@ Public Class istrkeyvt_perf_case(Of _PARALLEL As _int64,
     End Function
 
     Private Shared Function rand_timestamp(ByVal key As String) As Int64
-        Return rnd_int64(timestamp_low, timestamp_low + timestamp_up)
+        Return rnd_int64(timestamp_low, timestamp_up)
     End Function
 
     Private Shared Function read_case(ByVal keyvt As istrkeyvt) As event_comb
