@@ -29,14 +29,16 @@ Public Class creator_questioner(Of _ENABLE_AUTO_PING As _boolean)
         Me.h = h
     End Sub
 
-    Public Sub New(ByVal d As Func(Of idevice(Of herald)), ByVal timeout_ms As Int64)
-        Me.New(Function() As herald
-                   assert(Not d Is Nothing)
+    Private Shared Function wrap(ByVal d As Func(Of idevice(Of herald))) As Func(Of herald)
+        assert(Not d Is Nothing)
+        Return Function() As herald
                    Dim v As idevice(Of herald) = d()
-                   assert(Not v Is Nothing)
-                   Return v.get()
-               End Function,
-               timeout_ms)
+                   Return If(v Is Nothing, Nothing, v.get())
+               End Function
+    End Function
+
+    Public Sub New(ByVal d As Func(Of idevice(Of herald)), ByVal timeout_ms As Int64)
+        Me.New(wrap(d), timeout_ms)
     End Sub
 
     Protected NotOverridable Overrides Function communicate(ByVal i As command,

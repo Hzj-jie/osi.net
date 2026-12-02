@@ -8,9 +8,13 @@ Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.template
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.commander
+Imports osi.service.device
+Imports osi.service.transmitter
+Imports constants = osi.service.commander.constants
 
 <test>
 Public NotInheritable Class iquestioner_test
@@ -100,6 +104,73 @@ Public NotInheritable Class iquestioner_test
         assertion.is_not_null(+recovered_resp)
         assertion.is_true((+recovered_resp).action_is(constants.response.success))
         assertion.equal(+q.ping_calls, 1)
+    End Sub
+
+    <type_attribute()>
+    Private NotInheritable Class static_response_herald
+        Implements herald
+
+        Shared Sub New()
+            type_attribute.of(Of static_response_herald)().set(
+                trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public Function send(ByVal i As command) As event_comb Implements T_injector(Of command).send
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return sync_async(Sub()
+                                  eva(pending, True)
+                              End Sub)
+        End Function
+
+        Public Function receive(ByVal o As ref(Of command)) As event_comb Implements T_pump(Of command).receive
+            Return sync_async(Sub()
+                                  eva(o, command.[New](constants.response.success))
+                              End Sub)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub creator_questioner_handles_null_and_valid_herald_and_device()
+        Dim null_herald_q As New creator_questioner(Of _false)(
+            Function() As herald
+                Return Nothing
+            End Function,
+            seconds_to_milliseconds(5))
+        Dim resp As New ref(Of command)()
+        assertion.is_false(async_sync(null_herald_q(New command(), resp)))
+        assertion.is_null(+resp)
+
+        Dim null_device_q As New creator_questioner(Of _false)(
+            Function() As idevice(Of herald)
+                Return Nothing
+            End Function,
+            seconds_to_milliseconds(5))
+        assertion.is_false(async_sync(null_device_q(New command(), resp)))
+        assertion.is_null(+resp)
+
+        Dim h As New static_response_herald()
+        Dim valid_herald_q As New creator_questioner(Of _false)(
+            Function() As herald
+                Return h
+            End Function,
+            seconds_to_milliseconds(5))
+        assertion.is_true(async_sync(valid_herald_q(New command(), resp)))
+        assertion.is_not_null(+resp)
+        assertion.is_true((+resp).action_is(constants.response.success))
+
+        resp.clear()
+        Dim valid_device_q As New creator_questioner(Of _false)(
+            Function() As idevice(Of herald)
+                Return New delegate_device(Of herald)(h)
+            End Function,
+            seconds_to_milliseconds(5))
+        assertion.is_true(async_sync(valid_device_q(New command(), resp)))
+        assertion.is_not_null(+resp)
+        assertion.is_true((+resp).action_is(constants.response.success))
     End Sub
 
     Private Sub New()
