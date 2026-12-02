@@ -22,11 +22,7 @@ Partial Public NotInheritable Class logic
         Private Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
             assert(Not o Is Nothing)
             Dim ptr As variable = Nothing
-            If variable.is_heap_name(name) Then
-                errors.not_a_stack_var(name)
-                Return False
-            End If
-            If Not variable.of(name, Nothing, ptr) Then
+            If Not variable.of_stack(name, ptr) Then
                 Return False
             End If
             ' Note, the variable name is not necessary to be a ptr_type.

@@ -314,6 +314,47 @@ Namespace logic
             assertion.is_not_null(ok)
         End Sub
 
+        <test>
+        Private Shared Sub stack_var_operators_reject_malformed_brackets_and_heap_vars()
+            For Each bad As String In {"a]", "a[0", "a[0]x", "a]b[0]", "[i]", "a[]"}
+                For Each stmt As String In {strcat("undefine ", bad),
+                                            strcat("redefine ", bad, " int"),
+                                            strcat("dealloc_heap ", bad)}
+                    Dim e As executor = Nothing
+                    Dim err_log As String = error_event.capture_log(
+                        error_type.user,
+                        Sub()
+                            assertion.is_false(New importer().import(make_case("type int 4",
+                                                                               "define len int",
+                                                                               "define i int",
+                                                                               "define_heap a int len",
+                                                                               stmt),
+                                                                     e),
+                                               stmt)
+                        End Sub)
+                    assertion.is_null(e, stmt)
+                    assertions.of(err_log).contains("is invalid.")
+                Next
+            Next
+
+            For Each stmt As String In {"undefine a[i]", "redefine a[i] int", "dealloc_heap a[i]"}
+                Dim e As executor = Nothing
+                Dim err_log As String = error_event.capture_log(
+                    error_type.user,
+                    Sub()
+                        assertion.is_false(New importer().import(make_case("type int 4",
+                                                                           "define len int",
+                                                                           "define i int",
+                                                                           "define_heap a int len",
+                                                                           stmt),
+                                                                 e),
+                                           stmt)
+                    End Sub)
+                assertion.is_null(e, stmt)
+                assertions.of(err_log).contains("is not a variable on stack")
+            Next
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

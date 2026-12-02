@@ -207,6 +207,41 @@ Namespace logic
             assertion.is_true(v.empty())
         End Sub
 
+        <test>
+        Private Shared Sub of_stack_validates_brackets_and_rejects_heap_vars()
+            Using s As New scope()
+                assertion.is_true(s.variables().define("abc", scope.type_t.variable_type))
+                assertion.is_true(s.variables().define("i", scope.type_t.ptr_type))
+                Dim o As variable = Nothing
+                assertion.is_true(variable.of_stack("abc", o))
+                assertion.equal(o.name, "abc")
+                assertions.of(o.index).is_empty()
+
+                Dim undef_err As String = error_event.capture_log(
+                    error_type.user,
+                    Sub()
+                        assertion.is_false(variable.of_stack("missing", o))
+                    End Sub)
+                assertions.of(undef_err).contains("Variable missing is undefined.")
+
+                Dim heap_err As String = error_event.capture_log(
+                    error_type.user,
+                    Sub()
+                        assertion.is_false(variable.of_stack("abc[i]", o))
+                    End Sub)
+                assertions.of(heap_err).contains("is not a variable on stack")
+
+                For Each bad As String In {"abc]", "abc[0", "abc[0]x", "abc]b[0]", "[i]", "abc[]"}
+                    Dim bad_err As String = error_event.capture_log(
+                        error_type.user,
+                        Sub()
+                            assertion.is_false(variable.of_stack(bad, o), bad)
+                        End Sub)
+                    assertions.of(bad_err).contains("is invalid.")
+                Next
+            End Using
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

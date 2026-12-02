@@ -59,62 +59,88 @@ Partial Public NotInheritable Class logic
             Return False
         End Function
 
-        Public Shared Function [of](ByVal name As String,
-                                    ByVal v As vector(Of String),
-                                    ByRef o As variable) As Boolean
+        Private Shared Function validate_brackets(ByVal name As String, ByRef index_start As Int32) As Boolean
             assert(Not name.null_or_whitespace())
-            Dim index_start As Int32 = name.IndexOf(character.left_mid_bracket)
+            index_start = name.IndexOf(character.left_mid_bracket)
             If index_start = npos Then
                 If name.IndexOf(character.right_mid_bracket) <> npos Then
                     errors.invalid_variable_name(name, "Unexpected closing bracket.")
                     Return False
                 End If
-                Dim r As scope.exported_ref = Nothing
-                If Not scope.current().variables().export(name, r) Then
-                    errors.variable_undefined(name)
-                    Return False
-                End If
-                Return with_size(name, [optional].empty(Of variable)(), r.type, o)
-            Else
-                assert(Not v Is Nothing)
-                If Not name.EndsWith(character.right_mid_bracket) Then
-                    errors.invalid_variable_name(name, "Closing bracket is not at the end of the name.")
-                    Return False
-                End If
-                If name.IndexOf(character.right_mid_bracket) < index_start Then
-                    errors.invalid_variable_name(name, "Closing bracket is before openning bracket.")
-                    Return False
-                End If
-                If index_start = 0 Then
-                    errors.invalid_variable_name(name, "Empty array name.")
-                    Return False
-                End If
-                If index_start = name.Length() - 2 Then
-                    errors.invalid_variable_name(name, "Empty index string.")
-                    Return False
-                End If
-                Dim base_name As String = name.Substring(0, index_start)
-                If Not scope.current().variables().export(base_name, Nothing) Then
-                    errors.variable_undefined(base_name)
-                    Return False
-                End If
-                Dim index As variable = Nothing
-                If Not [of](name.Substring(index_start + 1, name.Length() - index_start - 2), v, index) Then
-                    errors.invalid_variable_name(name, "Index cannot be parsed.")
-                    Return False
-                End If
-                Dim ptr_name As String = scope.current().variables().unique_name()
-                assert(_define.export(ptr_name, scope.type_t.ptr_type, v))
-                Dim d As data_ref = scope.current().variables().export(ptr_name).data_ref
-                Dim r As scope.exported_ref = Nothing
-                assert(scope.current().variables().export(base_name, r))
-                v.emplace_back(instruction_builder.str(
-                    command.add,
-                    d,
-                    r.data_ref.ToString(),
-                    index.ToString()))
-                Return with_size(ptr_name, [optional].of(index), r.type, o)
+                Return True
             End If
+            If Not name.EndsWith(character.right_mid_bracket) Then
+                errors.invalid_variable_name(name, "Closing bracket is not at the end of the name.")
+                Return False
+            End If
+            If name.IndexOf(character.right_mid_bracket) < index_start Then
+                errors.invalid_variable_name(name, "Closing bracket is before openning bracket.")
+                Return False
+            End If
+            If index_start = 0 Then
+                errors.invalid_variable_name(name, "Empty array name.")
+                Return False
+            End If
+            If index_start = name.Length() - 2 Then
+                errors.invalid_variable_name(name, "Empty index string.")
+                Return False
+            End If
+            Return True
+        End Function
+
+        Private Shared Function resolve_stack(ByVal name As String, ByRef o As variable) As Boolean
+            Dim r As scope.exported_ref = Nothing
+            If Not scope.current().variables().export(name, r) Then
+                errors.variable_undefined(name)
+                Return False
+            End If
+            Return with_size(name, [optional].empty(Of variable)(), r.type, o)
+        End Function
+
+        Public Shared Function of_stack(ByVal name As String, ByRef o As variable) As Boolean
+            Dim index_start As Int32 = npos
+            If Not validate_brackets(name, index_start) Then
+                Return False
+            End If
+            If index_start <> npos Then
+                errors.not_a_stack_var(name)
+                Return False
+            End If
+            Return resolve_stack(name, o)
+        End Function
+
+        Public Shared Function [of](ByVal name As String,
+                                    ByVal v As vector(Of String),
+                                    ByRef o As variable) As Boolean
+            assert(Not v Is Nothing)
+            Dim index_start As Int32 = npos
+            If Not validate_brackets(name, index_start) Then
+                Return False
+            End If
+            If index_start = npos Then
+                Return resolve_stack(name, o)
+            End If
+            Dim base_name As String = name.Substring(0, index_start)
+            If Not scope.current().variables().export(base_name, Nothing) Then
+                errors.variable_undefined(base_name)
+                Return False
+            End If
+            Dim index As variable = Nothing
+            If Not [of](name.Substring(index_start + 1, name.Length() - index_start - 2), v, index) Then
+                errors.invalid_variable_name(name, "Index cannot be parsed.")
+                Return False
+            End If
+            Dim ptr_name As String = scope.current().variables().unique_name()
+            assert(_define.export(ptr_name, scope.type_t.ptr_type, v))
+            Dim d As data_ref = scope.current().variables().export(ptr_name).data_ref
+            Dim r As scope.exported_ref = Nothing
+            assert(scope.current().variables().export(base_name, r))
+            v.emplace_back(instruction_builder.str(
+                command.add,
+                d,
+                r.data_ref.ToString(),
+                index.ToString()))
+            Return with_size(ptr_name, [optional].of(index), r.type, o)
         End Function
 
         Private Function is_zero_size() As Boolean
