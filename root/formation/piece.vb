@@ -71,7 +71,12 @@ Public Module _piece
 End Module
 
 Public NotInheritable Class piece
-    Implements ICloneable, ICloneable(Of piece), IComparable, IComparable(Of piece), IComparable(Of Byte())
+    Implements ICloneable,
+               ICloneable(Of piece),
+               IComparable,
+               IComparable(Of piece),
+               IComparable(Of Byte()),
+               IEquatable(Of piece)
 
     Public Shared ReadOnly null As piece
     Public Shared ReadOnly blank As piece
@@ -418,6 +423,25 @@ Public NotInheritable Class piece
 
     Public Function CompareTo(ByVal other As piece) As Int32 Implements IComparable(Of piece).CompareTo
         Return compare(other)
+    End Function
+
+    Public Overloads Function Equals(ByVal other As piece) As Boolean Implements IEquatable(Of piece).Equals
+        Return compare(Me, other) = 0
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return Equals(TryCast(obj, piece))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        If count = uint32_0 Then
+            Return 0
+        End If
+        Dim r As UInt32 = 5381UI
+        For i As UInt32 = offset To offset + count - uint32_1
+            r = (r << 5).unchecked_inc(r).unchecked_inc(CUInt(buff(CInt(i))))
+        Next
+        Return uint32_int32(r)
     End Function
 
     Public Shared Operator +(ByVal this As piece) As Byte()

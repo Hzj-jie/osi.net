@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
 Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
@@ -201,6 +202,48 @@ Public NotInheritable Class piece_test
         offset = 2
         assertion.is_true(bytes_serializer.append_to(p, ok_bytes, offset))
         assertion.equal(offset, CUInt(11))
+    End Sub
+
+    <test>
+    Private Shared Sub equals_and_get_hash_code()
+        Dim sliced As New piece(New Byte() {0, 1, 2, 3}, 1UI, 2UI)
+        Dim full As New piece(New Byte() {1, 2})
+        Dim diff_val As New piece(New Byte() {1, 3})
+        Dim diff_len As New piece(New Byte() {1, 2, 3})
+
+        assertion.is_true(sliced.Equals(sliced))
+        assertion.is_true(sliced.Equals(full))
+        assertion.is_true(full.Equals(sliced))
+        assertion.is_true(sliced.Equals(CObj(full)))
+        assertion.equal(sliced.GetHashCode(), full.GetHashCode())
+        assertion.is_false(sliced.Equals(diff_val))
+        assertion.is_false(sliced.Equals(diff_len))
+        assertion.is_false(sliced.Equals(piece.null))
+        assertion.is_false(sliced.Equals(DirectCast(Nothing, Object)))
+        assertion.is_false(sliced.Equals(CObj("not-a-piece")))
+        assertion.is_false(sliced.Equals(CObj(New Byte() {1, 2})))
+
+        Dim empty_slice As New piece(New Byte() {9}, 1UI, 0UI)
+        assertion.is_true(piece.blank.Equals(empty_slice))
+        assertion.is_true(empty_slice.Equals(piece.blank))
+        assertion.equal(piece.blank.GetHashCode(), 0)
+        assertion.equal(empty_slice.GetHashCode(), 0)
+
+        Dim hs As New HashSet(Of piece)()
+        assertion.is_true(hs.Add(sliced))
+        assertion.is_true(hs.Contains(full))
+        assertion.is_false(hs.Contains(diff_val))
+        Dim dict As New Dictionary(Of piece, String)()
+        dict(sliced) = "ok"
+        assertion.is_true(dict.ContainsKey(full))
+        assertion.equal(dict(full), "ok")
+        Dim us As New unordered_set(Of piece)()
+        assertion.is_true(us.insert(sliced).second)
+        assertion.not_equal(us.find(full), us.end())
+        Dim um As New unordered_map(Of piece, String)()
+        um(sliced) = "found"
+        assertion.not_equal(um.find(full), um.end())
+        assertion.equal(um(full), "found")
     End Sub
 
     Private Sub New()
