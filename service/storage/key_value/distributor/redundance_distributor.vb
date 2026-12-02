@@ -291,8 +291,9 @@ Partial Public Class redundance_distributor
                                   assert(eva(result, r))
 
                                   For i As Int32 = 0 To array_size(ecs) - 1
-                                      If ecs(i).end_result() AndAlso
-                                         ((+(nr(i))) Is Nothing OrElse (+(nr(i))).empty()) Then
+                                      If Not ecs(i).end_result() OrElse
+                                         (+(nr(i))) Is Nothing OrElse
+                                         (+(nr(i))).empty() Then
                                           For j As Int32 = 0 To r.size() - 1
                                               sq.push_to_prepare_sync_queue(r(j))
                                           Next
