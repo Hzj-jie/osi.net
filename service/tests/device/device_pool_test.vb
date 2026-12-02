@@ -15,7 +15,7 @@ Public Class device_pool_test
     End Sub
 
     Private Class should_stop_once
-        Inherits repeat_case_wrapper
+        Inherits rinne_case_wrapper
 
         Public Sub New()
             MyBase.New(multithreading(New run_case(), 8), 1000)
@@ -25,15 +25,19 @@ Public Class device_pool_test
             Inherits [case]
 
             Private ReadOnly e As ManualResetEvent
+            Private ReadOnly i As atomic_int
             Private d As device_pool
 
             Public Sub New()
                 e = New ManualResetEvent(False)
+                i = New atomic_int()
             End Sub
 
             Public Overrides Function prepare() As Boolean
                 If MyBase.prepare() Then
                     e.Reset()
+                    d = Nothing
+                    i.set(0)
                     Return True
                 Else
                     Return False
@@ -42,11 +46,11 @@ Public Class device_pool_test
 
             Public Overrides Function run() As Boolean
                 If multithreading_case_wrapper.thread_id = 0 Then
-                    d = device_pool.new_for_test()
-                    Dim i As New atomic_int()
-                    AddHandler d.closing, Sub()
-                                              assertion.equal(i.increment(), 1)
-                                          End Sub
+                    Dim pool As device_pool = device_pool.new_for_test()
+                    AddHandler pool.closing, Sub()
+                                                 assertion.equal(i.increment(), 1)
+                                             End Sub
+                    d = pool
                     assert(e.Set())
                 Else
                     assert(e.WaitOne())
@@ -54,6 +58,14 @@ Public Class device_pool_test
                     d.close()
                 End If
                 Return True
+            End Function
+
+            Public Overrides Function finish() As Boolean
+                assertion.equal(+i, 1)
+                If assertion.is_not_null(d) Then
+                    assertion.is_true(d.expired())
+                End If
+                Return MyBase.finish()
             End Function
 
             Protected Overrides Sub Finalize()
