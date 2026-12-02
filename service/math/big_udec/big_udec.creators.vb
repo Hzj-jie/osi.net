@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 
 Partial Public NotInheritable Class big_udec
     Public Shared Function fraction(ByVal numerator As big_uint,
@@ -27,7 +28,7 @@ Partial Public NotInheritable Class big_udec
                                     ByVal denominator As Int32,
                                     ByRef o As big_udec) As Boolean
         If numerator < 0 AndAlso denominator < 0 Then
-            Return fraction(New big_uint(CUInt(-numerator)), New big_uint(CUInt(-denominator)), o)
+            Return fraction(New big_uint(CUInt(-CLng(numerator))), New big_uint(CUInt(-CLng(denominator))), o)
         End If
         If numerator >= 0 AndAlso denominator >= 0 Then
             Return fraction(New big_uint(CUInt(numerator)), New big_uint(CUInt(denominator)), o)
@@ -45,7 +46,9 @@ Partial Public NotInheritable Class big_udec
                                     ByVal denominator As Int64,
                                     ByRef o As big_udec) As Boolean
         If numerator < 0 AndAlso denominator < 0 Then
-            Return fraction(New big_uint(CULng(-numerator)), New big_uint(CULng(-denominator)), o)
+            Return fraction(New big_uint(CULng(-(numerator + 1L)) + uint64_1),
+                            New big_uint(CULng(-(denominator + 1L)) + uint64_1),
+                            o)
         End If
         If numerator >= 0 AndAlso denominator >= 0 Then
             Return fraction(New big_uint(CULng(numerator)), New big_uint(CULng(denominator)), o)

@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -178,6 +179,31 @@ Public NotInheritable Class big_udec_test
         assertion.equal(target, big_udec.fraction(1, 10))
         target.replace_by(Decimal.MaxValue)
         assertion.equal(target, big_udec.parse(Decimal.MaxValue.ToString()))
+    End Sub
+
+    <test>
+    Private Shared Sub fraction_handles_min_int32_and_min_int64()
+        Dim o As big_udec = Nothing
+        Dim abs_min32 As UInt32 = CUInt(1UL << 31)
+        Dim abs_min64 As UInt64 = 1UL << 63
+
+        assertion.is_true(big_udec.fraction(min_int32, -2, o))
+        assertion.equal(o, big_udec.fraction(abs_min32, 2UI))
+
+        assertion.is_true(big_udec.fraction(-2, min_int32, o))
+        assertion.equal(o, big_udec.fraction(2UI, abs_min32))
+
+        assertion.is_true(big_udec.fraction(min_int32, min_int32, o))
+        assertion.equal(o, big_udec.one())
+
+        assertion.is_true(big_udec.fraction(min_int64, -2L, o))
+        assertion.equal(o, big_udec.fraction(New big_uint(abs_min64), New big_uint(2UL)))
+
+        assertion.is_true(big_udec.fraction(-2L, min_int64, o))
+        assertion.equal(o, big_udec.fraction(New big_uint(2UL), New big_uint(abs_min64)))
+
+        assertion.is_true(big_udec.fraction(min_int64, min_int64, o))
+        assertion.equal(o, big_udec.one())
     End Sub
 
     Private Sub New()
