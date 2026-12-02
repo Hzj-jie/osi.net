@@ -18,7 +18,9 @@ Partial Public NotInheritable Class bstyle
             assert(n.child_count() = 2)
             Dim s As String = n.child(1).word().str()
             assert(s.Length() >= 2 AndAlso s(0) = character.quote AndAlso s(s.Length() - 1) = character.quote)
-            o.append(s.Substring(1, s.Length() - 2))
+            If s.Length() > 2 Then
+                o.append(s.Substring(1, s.Length() - 2))
+            End If
             o.append(newline.incode())
             Return True
         End Function
