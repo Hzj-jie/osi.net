@@ -71,12 +71,29 @@ Public NotInheritable Class console_key_info_mapping_test
         assertion.is_false(character.null.keycode(k))
     End Sub
 
+    Private Shared Sub keycode_preserves_output_on_unmapped_and_out_of_range_chars()
+        Dim sentinel_k As New keyinfo(ConsoleKey.A.as_int32(), "a"c, False, False, False)
+        Dim sentinel_v As vector(Of keyinfo) = vector.emplace_of(sentinel_k)
+        For Each ch As Char In {character.null, ChrW(1), ChrW(&HFFFF)}
+            Dim v As vector(Of keyinfo) = sentinel_v
+            assertion.is_false(ch.keycode(v))
+            assertion.reference_equal(v, sentinel_v)
+            assertion.equal(v.size(), uint32_1)
+
+            Dim k As keyinfo = sentinel_k
+            assertion.is_false(ch.keycode(k))
+            assertion.equal(k.key, sentinel_k.key)
+            assertion.equal(k.c, sentinel_k.c)
+        Next
+    End Sub
+
     Public Overrides Function run() As Boolean
         enum_def(Of ConsoleKey).foreach(Sub(ByVal x As ConsoleKey)
                                             assertion.is_true(verify(x))
                                         End Sub)
         keycode_char_preserves_output_on_unmapped_and_out_of_range()
         null_char_has_no_keycode_mapping()
+        keycode_preserves_output_on_unmapped_and_out_of_range_chars()
         Return True
     End Function
 End Class

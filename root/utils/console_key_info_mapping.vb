@@ -70,8 +70,12 @@ Public Module _console_key_info_mapping
         Dim ci As Int32 = Convert.ToInt32(c)
         If ci >= console_key_min_char_int AndAlso
            ci <= console_key_max_char_int Then
-            o = m(ci)
-            Return Not (o Is Nothing OrElse o.empty())
+            Dim r As vector(Of keyinfo) = m(ci)
+            If r.null_or_empty() Then
+                Return False
+            End If
+            o = r
+            Return True
         Else
             Return False
         End If
