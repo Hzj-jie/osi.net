@@ -117,8 +117,10 @@ Partial Public Class istrkeyvt_questioner
                      If c Is Nothing Then
                          Return False
                      End If
-                     If c.has_parameter(parameter.keys) Then
-                         Return c.parameter(parameter.keys, result)
+                     Dim b() As Byte = Nothing
+                     If c.parameter(Of parameter)(parameter.keys, b) AndAlso Not isemptyarray(b) Then
+                         Dim v As vector(Of String) = Nothing
+                         Return bytes_serializer.from_bytes(b, v) AndAlso eva(result, v)
                      End If
                      Return eva(result, New vector(Of String)())
                  End Function)

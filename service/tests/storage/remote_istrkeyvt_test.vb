@@ -131,6 +131,60 @@ Public NotInheritable Class istrkeyvt_questioner_list_test
         End Function
     End Class
 
+    <type_attribute()>
+    Private NotInheritable Class wire_dispatch_herald
+        Implements herald
+
+        Shared Sub New()
+            type_attribute.of(Of wire_dispatch_herald)().set(
+                trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Private ReadOnly d As dispatcher
+        Public raw_response As command
+        Private wire_response As command
+
+        Public Sub New(ByVal d As dispatcher)
+            assert(Not d Is Nothing)
+            Me.d = d
+        End Sub
+
+        Public Function send(ByVal i As command) As event_comb Implements T_injector(Of command).send
+            Dim ec As event_comb = Nothing
+            Return New event_comb(Function() As Boolean
+                                      raw_response = New command()
+                                      ec = d.execute(i, raw_response)
+                                      Return waitfor(ec) AndAlso
+                                             goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      If Not ec.end_result() Then
+                                          Return False
+                                      End If
+                                      Dim decoded As command = Nothing
+                                      If Not bytes_serializer.from_bytes(bytes_serializer.to_bytes(raw_response),
+                                                                         decoded) Then
+                                          Return False
+                                      End If
+                                      wire_response = decoded
+                                      Return goto_end()
+                                  End Function)
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return sync_async(Sub()
+                                  eva(pending, True)
+                              End Sub)
+        End Function
+
+        Public Function receive(ByVal o As ref(Of command)) As event_comb Implements T_pump(Of command).receive
+            Return sync_async(Sub()
+                                  eva(o, wire_response)
+                              End Sub)
+        End Function
+    End Class
+
     <test>
     Private Shared Sub list_handles_absent_valid_and_corrupted_keys()
         Dim h As New static_response_herald()
@@ -157,6 +211,59 @@ Public NotInheritable Class istrkeyvt_questioner_list_test
             New Byte() {&HFF, &HFF, &HFF})
         keys.clear()
         assertion.is_false(async_sync(q.list(keys)))
+    End Sub
+
+    <test>
+    Private Shared Sub list_handles_empty_and_null_wire_keys()
+        Dim h As New static_response_herald()
+        Dim q As istrkeyvt = istrkeyvt_questioner.ctor("test-target", New questioner(h))
+        Dim keys As New ref(Of vector(Of String))()
+
+        Dim empty_vec_cmd As command = command.[New](osi.service.commander.constants.response.success).attach(
+            osi.service.storage.constants.remote.parameter.keys,
+            New vector(Of String)())
+        assertion.is_true(bytes_serializer.from_bytes(bytes_serializer.to_bytes(empty_vec_cmd), h.response))
+        assertion.is_true(h.response.has_parameter(osi.service.storage.constants.remote.parameter.keys))
+        assertion.is_true(async_sync(q.list(keys)))
+        assertion.is_not_null(+keys)
+        assertion.is_true((+keys).empty())
+
+        h.response = command.[New](osi.service.commander.constants.response.success).attach(
+            osi.service.storage.constants.remote.parameter.keys,
+            DirectCast(Nothing, Byte()))
+        keys.clear()
+        assertion.is_true(async_sync(q.list(keys)))
+        assertion.is_not_null(+keys)
+        assertion.is_true((+keys).empty())
+
+        h.response = command.[New](osi.service.commander.constants.response.success).attach(
+            osi.service.storage.constants.remote.parameter.keys,
+            New Byte(-1) {})
+        keys.clear()
+        assertion.is_true(async_sync(q.list(keys)))
+        assertion.is_not_null(+keys)
+        assertion.is_true((+keys).empty())
+    End Sub
+
+    <test>
+    Private Shared Sub list_empty_store_round_trips_through_dispatcher_and_wire()
+        Dim name As String = guid_str()
+        Dim d As New dispatcher()
+        Dim disp As New istrkeyvt_dispatcher(d)
+        assertion.is_true(manager.register(name, memory.ctor()))
+        Try
+            Dim h As New wire_dispatch_herald(d)
+            Dim q As istrkeyvt = istrkeyvt_questioner.ctor(name, New questioner(h))
+            Dim keys As New ref(Of vector(Of String))()
+            assertion.is_true(async_sync(q.list(keys)))
+            assertion.is_not_null(h.raw_response)
+            assertion.is_false(h.raw_response.has_parameter(osi.service.storage.constants.remote.parameter.keys))
+            assertion.is_not_null(+keys)
+            assertion.is_true((+keys).empty())
+        Finally
+            assertion.is_true(disp.ignore())
+            assertion.is_true(manager.erase(name, [default](Of istrkeyvt).null))
+        End Try
     End Sub
 
     Private Sub New()

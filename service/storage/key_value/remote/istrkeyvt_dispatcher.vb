@@ -128,7 +128,7 @@ Public Class istrkeyvt_dispatcher
                           Return a_strkeyvt(strkeyvt).list(r)
                       End Function,
                       Function() As Boolean
-                          If Not (+r) Is Nothing Then
+                          If Not (+r).null_or_empty() Then
                               o.attach(parameter.keys, +r)
                           End If
                           Return True
