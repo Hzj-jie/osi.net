@@ -143,6 +143,25 @@ Public NotInheritable Class memory2_test
         assertion.array_equal(keys(0), New Byte() {1, 2, 3})
     End Sub
 
+    <test>
+    Private Shared Sub modify_preserves_existing_value_when_new_value_exceeds_capacity()
+        Dim kv As isynckeyvalue = New isynckeyvalue2_isynckeyvalue(Of store_t.iterator)(New memory2(10))
+        Dim r As Boolean = False
+        assertion.is_true(kv.modify({1}, {10, 20, 30}, r))
+        assertion.is_true(r)
+
+        Dim oversized() As Byte = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}
+        assertion.is_true(kv.modify({1}, oversized, r))
+        assertion.is_false(r)
+
+        Dim data() As Byte = Nothing
+        assertion.is_true(kv.read({1}, data))
+        assertion.array_equal(data, New Byte() {10, 20, 30})
+        Dim vs As Int64 = 0
+        assertion.is_true(kv.valuesize(vs))
+        assertion.equal(vs, 3L)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
