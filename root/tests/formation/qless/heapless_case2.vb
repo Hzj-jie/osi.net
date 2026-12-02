@@ -47,23 +47,38 @@ Friend Class heapless_case2
         finished.mark_in_use()
     End Sub
 
-    Private Sub pop_thread(ByVal finished As ref(Of singleentry))
+    Private Sub pop_thread(ByVal finished As ref(Of singleentry),
+                           ByVal pop_finished As ref(Of singleentry))
         assert(Not finished Is Nothing)
-        While Not finished.in_use()
-            If Not q.pop(Nothing) Then
-                sleep(rnd_int(-1, 2))
-            End If
-        End While
+        assert(Not pop_finished Is Nothing)
+        Try
+            While Not finished.in_use()
+                If Not q.pop(Nothing) Then
+                    sleep(rnd_int(-1, 2))
+                End If
+            End While
+        Finally
+            pop_finished.mark_in_use()
+        End Try
     End Sub
 
     Public Overrides Function reserved_processors() As Int16
         Return 2
     End Function
 
+    Public Overrides Function prepare() As Boolean
+        If MyBase.prepare() Then
+            q.clear()
+            Return True
+        End If
+        Return False
+    End Function
+
     Public Overrides Function run() As Boolean
         Dim finished As New ref(Of singleentry)()
+        Dim pop_finished As New ref(Of singleentry)()
         managed_thread_pool.push(Sub() push_thread(finished))
-        managed_thread_pool.push(Sub() pop_thread(finished))
+        managed_thread_pool.push(Sub() pop_thread(finished, pop_finished))
         While Not finished.in_use()
             Const max_checked As Int32 = 2000
             Dim s As Int64 = q.size()
@@ -81,6 +96,8 @@ Friend Class heapless_case2
                 q.clear()
             End If
         End While
+        timeslice_sleep_wait_until(Function() pop_finished.in_use())
+        q.clear()
         Return True
     End Function
 End Class
