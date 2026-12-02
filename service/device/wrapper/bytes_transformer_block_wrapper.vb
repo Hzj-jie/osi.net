@@ -31,11 +31,16 @@ Public Class bytes_transformer_block_wrapper
         If i Is Nothing Then
             Return False
         End If
-        If Not direct_cast(Of bytes_transformer_block_wrapper)(i, o) Then
-            o = New bytes_transformer_block_wrapper(i)
+        Dim r As bytes_transformer_block_wrapper = Nothing
+        If Not direct_cast(Of bytes_transformer_block_wrapper)(i, r) Then
+            r = New bytes_transformer_block_wrapper(i)
         End If
-        assert(Not o Is Nothing)
-        Return o.chain(f, s)
+        assert(Not r Is Nothing)
+        If Not r.chain(f, s) Then
+            Return False
+        End If
+        o = r
+        Return True
     End Function
 
     Public Sub clear()
@@ -72,9 +77,12 @@ Public Class bytes_transformer_block_wrapper
 
     Public Function chain(ByVal ParamArray v() As pair(Of bytes_transformer, bytes_transformer)) As Boolean
         For i As Int32 = 0 To array_size_i(v) - 1
-            If Not chain(v(i)) Then
+            If v(i) Is Nothing OrElse v(i).first Is Nothing OrElse v(i).second Is Nothing Then
                 Return False
             End If
+        Next
+        For i As Int32 = 0 To array_size_i(v) - 1
+            assert(chain(v(i)))
         Next
         Return True
     End Function

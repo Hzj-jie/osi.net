@@ -74,6 +74,44 @@ Public NotInheritable Class bytes_transformer_block_wrapper_state_test
         assertion.is_false(w.empty())
         assertion.equal(w.size(), 1UI)
     End Sub
+
+    <test>
+    Private Shared Sub create_and_paramarray_chain_preserve_state_on_failure()
+        Dim sentinel As New bytes_transformer_block_wrapper(New dummy_block())
+        Dim raw As New dummy_block()
+        Dim existing As New bytes_transformer_block_wrapper(New dummy_block())
+
+        Dim o As bytes_transformer_block_wrapper = sentinel
+        assertion.is_false(bytes_transformer_block_wrapper.create(raw, New forward_bytes_transformer(), Nothing, o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_false(bytes_transformer_block_wrapper.create(raw, Nothing, New forward_bytes_transformer(), o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_false(bytes_transformer_block_wrapper.create(existing, New forward_bytes_transformer(), Nothing, o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_false(bytes_transformer_block_wrapper.create(existing, Nothing, New forward_bytes_transformer(), o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_true(existing.empty())
+
+        Dim w As New bytes_transformer_block_wrapper(New dummy_block())
+        Dim valid_pair As pair(Of bytes_transformer, bytes_transformer) =
+            pair.emplace_of(DirectCast(New forward_bytes_transformer(), bytes_transformer),
+                            DirectCast(New forward_bytes_transformer(), bytes_transformer))
+        Dim bad_pair As pair(Of bytes_transformer, bytes_transformer) =
+            pair.emplace_of(DirectCast(New forward_bytes_transformer(), bytes_transformer),
+                            DirectCast(Nothing, bytes_transformer))
+        assertion.is_false(w.chain(valid_pair, Nothing))
+        assertion.is_true(w.empty())
+        assertion.equal(w.size(), 0UI)
+
+        assertion.is_false(w.chain(valid_pair, bad_pair))
+        assertion.is_true(w.empty())
+        assertion.equal(w.size(), 0UI)
+
+        assertion.is_true(w.chain(valid_pair, valid_pair))
+        assertion.equal(w.size(), 2UI)
+        assertion.is_false(w.chain(valid_pair, bad_pair))
+        assertion.equal(w.size(), 2UI)
+    End Sub
 End Class
 
 Public Class bytes_transformer_block_wrapper_test
