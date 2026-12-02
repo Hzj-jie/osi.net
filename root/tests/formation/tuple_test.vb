@@ -243,11 +243,45 @@ Public NotInheritable Class tuple_test
         Return True
     End Function
 
+    Private Shared Function byte_array_hash_order_and_unrelated_object_case() As Boolean
+        Dim t2a As tuple(Of Byte(), Int32) = tuple.emplace_of(New Byte() {1, 2}, 7)
+        Dim t2b As tuple(Of Byte(), Int32) = tuple.emplace_of(New Byte() {1, 2}, 7)
+        Dim t2c As tuple(Of Byte(), Int32) = tuple.emplace_of(New Byte() {1, 3}, 7)
+        assertion.is_true(t2a.EqualsT(t2b))
+        assertion.is_true(t2a.Equals(CObj(t2b)))
+        assertion.equal(t2a.GetHashCode(), t2b.GetHashCode())
+        assertion.is_false(t2a.EqualsT(t2c))
+        assertion.is_false(t2a.Equals(DirectCast(Nothing, Object)))
+        assertion.is_false(t2a.Equals(CObj("unrelated")))
+        assertion.not_equal(tuple.of(1, 2).GetHashCode(), tuple.of(2, 1).GetHashCode())
+
+        Dim hs As New System.Collections.Generic.HashSet(Of tuple(Of Byte(), Int32))()
+        assertion.is_true(hs.Add(t2a))
+        assertion.is_true(hs.Contains(t2b))
+        assertion.is_false(hs.Contains(t2c))
+
+        Dim us As New unordered_set(Of tuple(Of Byte(), Int32))()
+        assertion.is_true(us.emplace(t2a).second)
+        assertion.not_equal(us.find(t2b), us.end())
+        assertion.equal(us.find(t2c), us.end())
+
+        Dim t8a As tuple(Of Byte(), Int32, Int32, Int32, Int32, Int32, Int32, Byte()) =
+            tuple.emplace_of(New Byte() {1}, 2, 3, 4, 5, 6, 7, New Byte() {8, 9})
+        Dim t8b As tuple(Of Byte(), Int32, Int32, Int32, Int32, Int32, Int32, Byte()) =
+            tuple.emplace_of(New Byte() {1}, 2, 3, 4, 5, 6, 7, New Byte() {8, 9})
+        assertion.is_true(t8a.EqualsT(t8b))
+        assertion.equal(t8a.GetHashCode(), t8b.GetHashCode())
+        assertion.is_false(t8a.Equals(DirectCast(Nothing, Object)))
+        assertion.is_false(t8a.Equals(CObj("unrelated")))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return create_case() AndAlso
                random_compare_case() AndAlso
                predefined_compare_case() AndAlso
                object_compare_case() AndAlso
-               non_comparable_equals_case()
+               non_comparable_equals_case() AndAlso
+               byte_array_hash_order_and_unrelated_object_case()
     End Function
 End Class

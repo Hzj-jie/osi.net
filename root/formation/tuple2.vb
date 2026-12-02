@@ -374,39 +374,33 @@ Partial Public Structure tuple(Of T1, T2)
     End Function
 
     Public Overrides Function GetHashCode() As Int32
-        Dim r As Int32 = 0
-        r = r Xor If(__1 Is Nothing, 0, __1.GetHashCode())
-        r = r Xor If(__2 Is Nothing, 0, __2.GetHashCode())
+        Dim r As UInt32 = 5381UI
+        r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of T1).on(__1))
+        r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of T2).on(__2))
 #If 2 > 2 Then
-        r = r Xor If(__3 Is Nothing, 0, __3.GetHashCode())
+        r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of T3).on(__3))
 #End If
 #If 2 > 3 Then
-        r = r Xor If(__4 Is Nothing, 0, __4.GetHashCode())
+        r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of T4).on(__4))
 #End If
 #If 2 > 4 Then
-        r = r Xor If(__5 Is Nothing, 0, __5.GetHashCode())
+        r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of T5).on(__5))
 #End If
 #If 2 > 5 Then
-        r = r Xor If(__6 Is Nothing, 0, __6.GetHashCode())
+        r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of T6).on(__6))
 #End If
 #If 2 > 6 Then
-        r = r Xor If(__7 Is Nothing, 0, __7.GetHashCode())
+        r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of T7).on(__7))
 #End If
 #If 2 > 7 Then
-        r = r Xor If(__8 Is Nothing, 0, __8.GetHashCode())
+        r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of T8).on(__8))
 #End If
-        Return r
+        Return uint32_int32(r)
     End Function
 
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
-        If obj Is Nothing Then
-            Return False
-        End If
-        Dim other As tuple(Of T1, T2) = Nothing
-        If cast(Of tuple(Of T1, T2))().from(obj, other) Then
-            Return EqualsT(other)
-        End If
-        Return False
+        Return TypeOf obj Is tuple(Of T1, T2) AndAlso
+               EqualsT(DirectCast(obj, tuple(Of T1, T2)))
     End Function
 
     Public Function EqualsT(ByVal that As tuple(Of T1, T2)) As Boolean _
