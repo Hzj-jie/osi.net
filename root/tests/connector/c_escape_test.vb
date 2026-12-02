@@ -143,6 +143,17 @@ Public NotInheritable Class c_escape_test
             pos = uint32_1
             assertion.is_false("ab\q".c_unescape(uint32_0, CUInt(4), buf, pos, CUInt(3)))
             assertion.equal(pos, uint32_1)
+
+            For Each bad_u As String In {"\U00010041", "\U12340041", "\UFFFFFFFF", "a\U00010041"}
+                assertion.is_false(bad_u.c_unescape(out_s), bad_u)
+                pos = uint32_1
+                assertion.is_false(bad_u.c_unescape(uint32_0, strlen(bad_u), buf, pos, CUInt(3)), bad_u)
+                assertion.equal(pos, uint32_1, bad_u)
+            Next
+            assertion.is_true("\U00000041".c_unescape(out_s))
+            assertion.equal(out_s, "A")
+            assertion.is_true("\U0000FEFF".c_unescape(out_s))
+            assertion.equal(out_s, Convert.ToString(Convert.ToChar(&HFEFF)))
             Return True
         End Function
     End Class

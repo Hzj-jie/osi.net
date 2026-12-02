@@ -325,6 +325,7 @@ Public Module _c_escape
                         assert(s.hex_bytes_len(CInt(i) + 1, U_size) <= array_size(b))
                         If Not s.hex_bytes(CInt(i) + 1, U_size, b) OrElse
                                Not big_endian_bytes_char(b, c) OrElse
+                               c <> character.null OrElse
                                Not big_endian_bytes_char(b, c, (array_size(b) >> 1)) Then
                             Return False
                         End If
