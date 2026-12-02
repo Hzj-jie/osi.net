@@ -15,7 +15,8 @@ Public Module _lcs
             Dim l(,) As UInt32 = Nothing
             ReDim l(1, array_size(that) - 1)
             Dim cl As Int32 = 0
-            len = 0
+            Dim best_start As UInt32 = 0
+            Dim best_len As UInt32 = 0
             For i As UInt32 = 0 To array_size(this) - 1
                 cl = (i And uint32_1)
                 For j As UInt32 = 0 To array_size(that) - 1
@@ -25,16 +26,21 @@ Public Module _lcs
                             l(cl, j) += l(1 - cl, j - 1)
                         End If
 
-                        If l(cl, j) > len Then
-                            len = l(cl, j)
-                            start = i + uint32_1 - len
+                        If l(cl, j) > best_len Then
+                            best_len = l(cl, j)
+                            best_start = i + uint32_1 - best_len
                         End If
                     Else
                         l(cl, j) = 0
                     End If
                 Next
             Next
-            Return len > 0
+            If best_len > 0 Then
+                start = best_start
+                len = best_len
+                Return True
+            End If
+            Return False
         End If
     End Function
 

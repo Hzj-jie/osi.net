@@ -38,3 +38,48 @@ Public Class lcs_test
         End Function
     End Class
 End Class
+
+<attributes.test>
+Public NotInheritable Class lcs_bounds_test
+    <attributes.test>
+    Private Shared Sub lcs_preserves_outputs_on_disjoint_and_empty_inputs()
+        Dim start As UInt32 = 77
+        Dim len As UInt32 = 88
+
+        assertion.is_false("abc".lcs("xyz", start, len))
+        assertion.equal(start, CUInt(77))
+        assertion.equal(len, CUInt(88))
+
+        assertion.is_false((New Int32() {1, 2, 3}).lcs(New Int32() {4, 5, 6}, start, len))
+        assertion.equal(start, CUInt(77))
+        assertion.equal(len, CUInt(88))
+
+        assertion.is_false("".lcs("abc", start, len))
+        assertion.equal(start, CUInt(77))
+        assertion.equal(len, CUInt(88))
+
+        assertion.is_false(DirectCast(Nothing, String).lcs("abc", start, len))
+        assertion.equal(start, CUInt(77))
+        assertion.equal(len, CUInt(88))
+
+        assertion.is_false(DirectCast(Nothing, Int32()).lcs(New Int32() {1}, start, len))
+        assertion.equal(start, CUInt(77))
+        assertion.equal(len, CUInt(88))
+
+        assertion.is_false("abc".have_common_subsequence("xyz"))
+        assertion.is_false((New Int32() {1, 2}).have_common_subsequence(New Int32() {3, 4}))
+
+        assertion.is_true("xxabcyy".lcs("zzabcww", start, len))
+        assertion.equal(start, uint32_2)
+        assertion.equal(len, CUInt(3))
+        assertion.is_true("xxabcyy".have_common_subsequence("zzabcww"))
+
+        assertion.is_true((New Int32() {9, 1, 2, 8}).lcs(New Int32() {7, 1, 2, 6}, start, len))
+        assertion.equal(start, uint32_1)
+        assertion.equal(len, uint32_2)
+        assertion.is_true((New Int32() {9, 1, 2, 8}).have_common_subsequence(New Int32() {7, 1, 2, 6}))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
