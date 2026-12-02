@@ -23,6 +23,12 @@ Public NotInheritable Class enum_def_test
         COUNT
     End Enum
 
+    Private Enum alias_enum
+        Primary = 1
+        AliasOne = 1
+        Second = 2
+    End Enum
+
     Private Enum sbyte_enum As SByte
         min = min_int8
         neg = -1
@@ -186,6 +192,45 @@ Public NotInheritable Class enum_def_test
         Return True
     End Function
 
+    Private Shared Function alias_case() As Boolean
+        Dim seen_primary As Boolean = False
+        Dim seen_alias As Boolean = False
+        Dim seen_second As Boolean = False
+        Dim count As Int32 = 0
+        enum_def(Of alias_enum).foreach(Sub(ByVal v As alias_enum, ByVal s As String)
+                                            count += 1
+                                            Select Case s
+                                                Case "Primary"
+                                                    assertion.equal(v, alias_enum.Primary)
+                                                    seen_primary = True
+                                                Case "AliasOne"
+                                                    assertion.equal(v, alias_enum.AliasOne)
+                                                    seen_alias = True
+                                                Case "Second"
+                                                    assertion.equal(v, alias_enum.Second)
+                                                    seen_second = True
+                                                Case Else
+                                                    assertion.is_true(False, s)
+                                            End Select
+                                        End Sub)
+        assertion.equal(count, 3)
+        assertion.is_true(seen_primary)
+        assertion.is_true(seen_alias)
+        assertion.is_true(seen_second)
+        assertion.is_true(enum_def(Of alias_enum).has(1))
+        assertion.is_true(enum_def(Of alias_enum).has(2))
+        assertion.is_false(enum_def(Of alias_enum).has(3))
+        Dim parsed As alias_enum = Nothing
+        assertion.is_true(enum_def(Of alias_enum).from(1, parsed))
+        assertion.equal(parsed, alias_enum.Primary)
+        Dim names() As String = enum_def(Of alias_enum).strings()
+        assertion.equal(array_size_i(names), 3)
+        assertion.is_true(Array.IndexOf(names, "Primary") >= 0)
+        assertion.is_true(Array.IndexOf(names, "AliasOne") >= 0)
+        assertion.is_true(Array.IndexOf(names, "Second") >= 0)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return traversal_case() AndAlso
                has_case() AndAlso
@@ -193,6 +238,7 @@ Public NotInheritable Class enum_def_test
                cast_case2() AndAlso
                bytes_case() AndAlso
                str_case() AndAlso
-               to_string_case()
+               to_string_case() AndAlso
+               alias_case()
     End Function
 End Class

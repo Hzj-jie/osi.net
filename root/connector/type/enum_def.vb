@@ -12,11 +12,20 @@ Public NotInheritable Class enum_definition(Of T)
     Private Shared ReadOnly type As Type = GetType(T)
     Private Shared ReadOnly _underlying_type As Type = type.GetEnumUnderlyingType()
     Private Shared ReadOnly values As Array = [Enum].GetValues(type)
+    Private Shared ReadOnly names() As String = [Enum].GetNames(type)
+    Private Shared ReadOnly named_values() As T
     Private Shared ReadOnly _width As Byte = CByte(sizeof(_underlying_type))
 
     Shared Sub New()
         assert(type_info(Of T).is_enum)
         assert(Not values Is Nothing AndAlso values.Length() >= 0)
+        assert(Not names Is Nothing AndAlso names.Length() = values.Length())
+        If names.Length() > 0 Then
+            ReDim named_values(names.Length() - 1)
+            For i As Int32 = 0 To names.Length() - 1
+                named_values(i) = cast_from([Enum].Parse(type, names(i))).to(Of T)()
+            Next
+        End If
         bytes_serializer.fixed.register(Of T)(AddressOf instance.append_to, AddressOf instance.consume_from)
         string_serializer.register(Of T)(AddressOf instance.write_to, AddressOf instance.read_from)
     End Sub
@@ -39,9 +48,9 @@ Public NotInheritable Class enum_definition(Of T)
 
     Public Sub foreach(ByVal d As Action(Of T, String))
         assert(Not d Is Nothing)
-        For Each value As T In values
+        For i As Int32 = 0 To names.Length() - 1
             Try
-                d(value, [Enum].GetName(type, value))
+                d(named_values(i), names(i))
             Catch ex As break_lambda
                 Exit For
             End Try
