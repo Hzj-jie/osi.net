@@ -93,6 +93,9 @@ Public Class isolate_case_wrapper
     End Sub
 
     Protected NotOverridable Overrides Function init_process(ByVal p As shell_less_process) As Boolean
+        For Each k As String In envs.env_keys("utt", "repeat")
+            p.start_info().EnvironmentVariables().Remove(k)
+        Next
         p.start_info().EnvironmentVariables()("no_file_log") = "1"
         p.start_info().EnvironmentVariables()("utt_report_case_name") = "1"
         p.start_info().EnvironmentVariables()("strong_assert") = "1"

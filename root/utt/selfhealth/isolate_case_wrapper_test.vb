@@ -3,9 +3,13 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
+Imports osi.root.utils
 
 Public NotInheritable Class isolate_case_wrapper_test
     Inherits [case]
@@ -57,6 +61,11 @@ Public NotInheritable Class isolate_case_wrapper_test
         assertion.is_true(ue.finish())
         assertion.equal(ue.assertion_failures(), uint32_0)
         assertion.equal(ue.unsatisfied_expectations(), uint32_2)
+
+        Dim re As New repeat_env_stripped_executor()
+        assertion.is_true(re.prepare())
+        assertion.is_true(re.run())
+        assertion.is_true(re.finish())
 
         Return True
     End Function
@@ -162,5 +171,84 @@ Public NotInheritable Class isolate_case_wrapper_test
                                              expectation.equal(0, 1)
                                          End Sub))
         End Sub
+    End Class
+
+    Public NotInheritable Class repeat_env_stripped_case
+        Inherits commandline_specified_case_wrapper
+
+        Public Sub New()
+            MyBase.New(New delegate_case(Sub()
+                                             assertion.equal(env_vars.repeat_per_case, uint32_2)
+                                             Dim ue As isolate_case_wrapper = isolated(New unsatisfied_expectation_case())
+                                             assertion.is_true(ue.prepare())
+                                             assertion.is_true(ue.run())
+                                             assertion.is_true(ue.finish())
+                                             assertion.equal(ue.assertion_failures(), uint32_0)
+                                             assertion.equal(ue.unsatisfied_expectations(), uint32_2)
+                                         End Sub))
+        End Sub
+    End Class
+
+    Private NotInheritable Class repeat_env_stripped_executor
+        Inherits osi.root.utt.exec_case
+
+        Private ReadOnly c As [case]
+        Private ReadOnly failures As atomic_int
+        Private ReadOnly finished_runs As atomic_int
+
+        Public Sub New()
+            Me.New(New repeat_env_stripped_case())
+        End Sub
+
+        Private Sub New(ByVal c As [case])
+            MyBase.New(envs.application_full_path,
+                       String.Concat("""", c.full_name, """"),
+                       ignore_error:=True,
+                       expected_return:=If(envs.os.windows_major = envs.os.windows_major_t._5, 128, 0))
+            Me.c = c
+            Me.failures = New atomic_int()
+            Me.finished_runs = New atomic_int()
+            AddHandler receive_output, AddressOf received
+            AddHandler receive_error, AddressOf received
+        End Sub
+
+        Public Overrides Function prepare() As Boolean
+            failures.set(0)
+            finished_runs.set(0)
+            Return MyBase.prepare()
+        End Function
+
+        Private Sub received(ByVal s As String)
+            If Not error_message.is_message_line(s, error_type.other, constants.utt.errortype_char) Then
+                Return
+            End If
+            If s.Contains(String.Concat(", finish running ", c.full_name)) Then
+                finished_runs.increment()
+            ElseIf s.Contains(" assertion failure, ") Then
+                failures.increment()
+            End If
+        End Sub
+
+        Protected Overrides Function init_process(ByVal p As shell_less_process) As Boolean
+            For Each k As String In envs.env_keys("utt", "repeat")
+                p.start_info().EnvironmentVariables().Remove(k)
+            Next
+            p.start_info().EnvironmentVariables()("no_file_log") = "1"
+            p.start_info().EnvironmentVariables()("utt_report_case_name") = "1"
+            p.start_info().EnvironmentVariables()("strong_assert") = "1"
+            p.start_info().EnvironmentVariables()("utt_repeat") = "2"
+            p.start_info().EnvironmentVariables()("UTTREPEAT") = "2"
+            Return MyBase.init_process(p)
+        End Function
+
+        Protected Overrides Function inputs() As IEnumerable(Of String)
+            Return const_array.elements(newline.incode(), newline.incode()).as_array()
+        End Function
+
+        Public Overrides Function finish() As Boolean
+            Return assertion.equal(finished_runs.get(), 1) And
+                   assertion.equal(failures.get(), 0) AndAlso
+                   MyBase.finish()
+        End Function
     End Class
 End Class
