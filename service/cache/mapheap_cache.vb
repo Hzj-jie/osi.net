@@ -89,9 +89,9 @@ Friend NotInheritable Class mapheap_cache(Of KEY_T As IComparable(Of KEY_T), VAL
         m(key) = value
         update_refer_ticks(key)
         If size() > max_size Then
+            assert(Not mh.empty())
             Dim oldname As KEY_T = Nothing
             mh.pop_front(oldname, Nothing)
-            assert(Not oldname Is Nothing)
             assert(m.erase(oldname))
             assert(size() = max_size)
         End If

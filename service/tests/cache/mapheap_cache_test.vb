@@ -141,6 +141,30 @@ Public Class mapheap_cache_test
         Return True
     End Function
 
+    Private Function null_key_eviction_test() As Boolean
+        assert(c.empty())
+        Dim null_val() As Byte = {1, 2, 3}
+        c.set(Nothing, null_val)
+        assertion.is_true(c.have(Nothing))
+        Dim got() As Byte = Nothing
+        assertion.is_true(c.get(Nothing, got))
+        assertion.array_equal(got, null_val)
+
+        clock.advance_ticks(1)
+        Dim v As vector(Of pair(Of String, Byte())) = create_data(CInt(max_size))
+        For i As UInt32 = 0 To v.size() - uint32_1
+            c.set(v(i).first, v(i).second)
+        Next
+
+        assertion.equal(c.size(), Convert.ToInt64(max_size))
+        assertion.is_false(c.have(Nothing))
+        For i As UInt32 = 0 To v.size() - uint32_1
+            assertion.is_true(c.have(v(i).first))
+        Next
+        c.clear()
+        Return True
+    End Function
+
     Public Overrides Function reserved_processors() As Int16
         Return CShort(Environment.ProcessorCount())
     End Function
@@ -148,6 +172,7 @@ Public Class mapheap_cache_test
     Public Overrides Function run() As Boolean
         Return retired_test() AndAlso
                oversize_test() AndAlso
-               backward_clock_step_test()
+               backward_clock_step_test() AndAlso
+               null_key_eviction_test()
     End Function
 End Class
