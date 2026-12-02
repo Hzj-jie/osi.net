@@ -38,9 +38,7 @@
     Public Function entire_##PREFIX##bytes_##NAME##(
                         ByVal i() As Byte,
                         ByRef o As ##TYPE##) As Boolean
-        Dim p As UInt32 = 0
-        Return ##PREFIX##bytes_##NAME##(i, o, p) AndAlso
-               p = array_size(i)
+        Return ##PREFIX##bytes_##NAME##(i, uint32_0, array_size(i), o)
     End Function
 
     Public Function entire_##PREFIX##bytes_##NAME##(ByVal i() As Byte) As ##TYPE##

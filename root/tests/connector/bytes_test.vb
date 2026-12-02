@@ -130,6 +130,54 @@ Public NotInheritable Class bytes_offset_and_bounds_test
         assertion.is_false(int32_little_endian_bytes(i32, buf, off))
     End Sub
 
+    <attributes.test>
+    Private Shared Sub entire_bytes_preserves_output_on_short_and_oversized_arrays()
+        Dim i32_bytes() As Byte = int32_bytes(&H12345678)
+        Dim o_i32 As Int32 = -999
+        assertion.is_false(entire_bytes_int32(New Byte() {1, 2, 3}, o_i32))
+        assertion.equal(o_i32, -999)
+        assertion.is_false(entire_bytes_int32(array_concat(i32_bytes, New Byte() {9}), o_i32))
+        assertion.equal(o_i32, -999)
+        assertion.is_true(entire_bytes_int32(i32_bytes, o_i32))
+        assertion.equal(o_i32, &H12345678)
+
+        Dim u32_be() As Byte = uint32_big_endian_bytes(&H89ABCDEFUI)
+        Dim o_u32 As UInt32 = 777UI
+        assertion.is_false(entire_big_endian_bytes_uint32(New Byte() {1, 2}, o_u32))
+        assertion.equal(o_u32, 777UI)
+        assertion.is_false(entire_big_endian_bytes_uint32(array_concat(u32_be, New Byte() {0}), o_u32))
+        assertion.equal(o_u32, 777UI)
+        assertion.is_true(entire_big_endian_bytes_uint32(u32_be, o_u32))
+        assertion.equal(o_u32, &H89ABCDEFUI)
+
+        Dim i64_le() As Byte = int64_little_endian_bytes(&H1122334455667788L)
+        Dim o_i64 As Int64 = -123456L
+        assertion.is_false(entire_little_endian_bytes_int64(New Byte() {1, 2, 3, 4}, o_i64))
+        assertion.equal(o_i64, -123456L)
+        assertion.is_false(entire_little_endian_bytes_int64(array_concat(i64_le, New Byte() {1}), o_i64))
+        assertion.equal(o_i64, -123456L)
+        assertion.is_true(entire_little_endian_bytes_int64(i64_le, o_i64))
+        assertion.equal(o_i64, &H1122334455667788L)
+
+        Dim b_bytes() As Byte = bool_bytes(False)
+        Dim o_bool As Boolean = True
+        assertion.is_false(entire_bytes_bool(New Byte() {}, o_bool))
+        assertion.is_true(o_bool)
+        assertion.is_false(entire_bytes_bool(array_concat(b_bytes, New Byte() {1}), o_bool))
+        assertion.is_true(o_bool)
+        assertion.is_true(entire_bytes_bool(b_bytes, o_bool))
+        assertion.is_false(o_bool)
+
+        Dim c_bytes() As Byte = char_bytes("A"c)
+        Dim o_char As Char = "Z"c
+        assertion.is_false(entire_bytes_char(New Byte() {1}, o_char))
+        assertion.equal(o_char, "Z"c)
+        assertion.is_false(entire_bytes_char(array_concat(c_bytes, New Byte() {2}), o_char))
+        assertion.equal(o_char, "Z"c)
+        assertion.is_true(entire_bytes_char(c_bytes, o_char))
+        assertion.equal(o_char, "A"c)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
