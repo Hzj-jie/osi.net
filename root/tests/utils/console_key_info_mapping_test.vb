@@ -64,11 +64,19 @@ Public NotInheritable Class console_key_info_mapping_test
         assertion.equal(o, "Z"c)
     End Sub
 
+    Private Shared Sub null_char_has_no_keycode_mapping()
+        Dim v As vector(Of keyinfo) = Nothing
+        Dim k As keyinfo = Nothing
+        assertion.is_false(character.null.keycode(v))
+        assertion.is_false(character.null.keycode(k))
+    End Sub
+
     Public Overrides Function run() As Boolean
         enum_def(Of ConsoleKey).foreach(Sub(ByVal x As ConsoleKey)
                                             assertion.is_true(verify(x))
                                         End Sub)
         keycode_char_preserves_output_on_unmapped_and_out_of_range()
+        null_char_has_no_keycode_mapping()
         Return True
     End Function
 End Class

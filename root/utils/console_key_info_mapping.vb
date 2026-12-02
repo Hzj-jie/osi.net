@@ -51,6 +51,9 @@ Public Module _console_key_info_mapping
                     Dim shift As Boolean = False
                     console_key_info_mapping_column(j, caps_lock, num_lock, shift)
                     c = console_key_info_mapping(i, j)
+                    If c = character.null Then
+                        Continue For
+                    End If
                     ci = Convert.ToInt32(c)
                     k = New keyinfo(i, c, caps_lock, num_lock, shift)
                     If m(ci) Is Nothing Then
