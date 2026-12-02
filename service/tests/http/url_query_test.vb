@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.Net
+Imports System.Text
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
@@ -86,6 +87,69 @@ Public NotInheritable Class url_query_test
             End Try
             assertion.equal(s.connection_count(), 0)
         End If
+    End Sub
+
+    <test>
+    Private Shared Sub parse_www_form_urlencoded_request_body_preserves_outputs_on_failure()
+        Dim port As UInt16 = rnd_port()
+        Using listener As New HttpListener()
+            listener.Prefixes.Add(strcat("http://127.0.0.1:", port, "/"))
+            listener.Start()
+
+            Dim post_body As Action(Of String, Boolean) =
+                Sub(ByVal body As String, ByVal expect_ok As Boolean)
+                    Dim server_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                        Sub()
+                            Dim ctx As HttpListenerContext = listener.GetContext()
+                            Try
+                                Dim sentinel_map As New map(Of String, vector(Of String))()
+                                sentinel_map("keep").emplace_back("val")
+                                Dim res As map(Of String, vector(Of String)) = sentinel_map
+                                Dim cs As String = "keep_cs"
+                                Dim enc As Encoding = Encoding.ASCII
+                                Dim body_piece As New piece(Encoding.UTF8.GetBytes(body))
+                                assertion.equal(url_query.parse_www_form_urlencoded_request_body(
+                                                    ctx.Request(),
+                                                    body_piece,
+                                                    res,
+                                                    cs,
+                                                    enc),
+                                                expect_ok,
+                                                body)
+                                If expect_ok Then
+                                    assertion.equal(cs, "utf-8", body)
+                                    assertion.is_true(strsame(enc.WebName(), "utf-8", False), body)
+                                    assertion.equal(res("a"), vector.of("1"), body)
+                                Else
+                                    assertion.reference_equal(res, sentinel_map, body)
+                                    assertion.equal(res.size(), CUInt(1), body)
+                                    assertion.equal(res("keep"), vector.of("val"), body)
+                                    assertion.equal(cs, "keep_cs", body)
+                                    assertion.reference_equal(enc, Encoding.ASCII, body)
+                                End If
+                                ctx.Response().StatusCode() = CInt(HttpStatusCode.OK)
+                                ctx.Response().ContentLength64() = 0
+                            Finally
+                                ctx.Response().Close()
+                            End Try
+                        End Sub)
+                    Dim resp As New client.string_response()
+                    assertion.is_true(async_sync(request_builder.[New]().
+                                                     with_url(strcat("http://127.0.0.1:", port, "/")).
+                                                     with_method(constants.request_method.POST).
+                                                     with_header("Content-Type", "application/x-www-form-urlencoded; charset=utf-8").
+                                                     with_body(body).
+                                                     request(resp),
+                                                 seconds_to_milliseconds(15)))
+                    server_task.GetAwaiter().GetResult()
+                End Sub
+
+            post_body("=bad", False)
+            post_body("&&&", False)
+            post_body("a=1", True)
+
+            listener.Stop()
+        End Using
     End Sub
 
     Private Sub New()

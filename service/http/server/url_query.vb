@@ -83,19 +83,26 @@ Public NotInheritable Class url_query
             Return False
         End If
 
-        If Not request.is_www_form_urlencoded(charset, encoder) Then
+        Dim c As String = Nothing
+        Dim e As Encoding = Nothing
+        If Not request.is_www_form_urlencoded(c, e) Then
             Return False
         End If
 
-        assert(Not encoder Is Nothing)
+        assert(Not e Is Nothing)
         Dim s As String = Nothing
         Try
-            s = encoder.GetString(+request_body)
+            s = e.GetString(+request_body)
         Catch ex As Exception
-            raise_error(error_type.user, "Cannot decode input byte array with ", encoder.WebName(), ", ", ex.details())
+            raise_error(error_type.user, "Cannot decode input byte array with ", e.WebName(), ", ", ex.details())
             Return False
         End Try
 
-        Return parse(s, result, encoder)
+        If Not parse(s, result, e) Then
+            Return False
+        End If
+        charset = c
+        encoder = e
+        Return True
     End Function
 End Class
