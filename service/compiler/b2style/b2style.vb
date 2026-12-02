@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.IO
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.template
 Imports osi.root.utils
@@ -142,7 +143,7 @@ Partial Public NotInheritable Class b2style
                                              assert(Not o Is Nothing)
                                              assert(n.child_count() = 4)
                                              Dim name As String = scope.variable_name.of(n.child(2))
-                                             If Not logic.variable.is_heap_name(name) AndAlso
+                                             If Not name.Contains(character.left_mid_bracket) AndAlso
                                                 scope.current().variables().defined(name) Then
                                                  assert(scope.current().variables().undefine(name))
                                              End If

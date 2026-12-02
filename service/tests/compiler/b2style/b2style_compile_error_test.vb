@@ -232,6 +232,20 @@ Public MustInherit Class b2style_compile_error_test_runner
         run(str_bytes(src), "MissingBase")
     End Sub
 
+    <test>
+    Private Sub heap_struct_name_rejected_in_undefine_dealloc_and_casts()
+        Dim header As String = strcat("#include <b2style.h>", character.newline,
+                                      "struct S { int x; };", character.newline,
+                                      "void main() {", character.newline,
+                                      "  S arr[2];", character.newline)
+        run(str_bytes(strcat(header, "  undefine(arr[0].x);", character.newline, "}", character.newline)), "arr")
+        run(str_bytes(strcat(header, "  dealloc(arr[0].x);", character.newline, "}", character.newline)), "arr")
+        run(str_bytes(strcat(header, "  static_cast(arr[0].x, int);", character.newline, "}", character.newline)),
+            "Cannot static_cast heap element")
+        run(str_bytes(strcat(header, "  reinterpret_cast(arr[0].x, int);", character.newline, "}", character.newline)),
+            "Cannot reinterpret_cast heap element")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

@@ -19,7 +19,7 @@ Partial Public NotInheritable Class bstyle
             assert(Not o Is Nothing)
             assert(n.child_count() = 6)
             Dim name As String = scope.fully_qualified_variable_name.of(n.child(2))
-            If compiler.logic.variable.is_heap_name(name) Then
+            If name.Contains(character.left_mid_bracket) Then
                 raise_error(error_type.user, "Cannot static_cast heap element ", name)
                 Return False
             End If

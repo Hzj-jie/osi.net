@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.IO
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.template
 Imports osi.root.utils
@@ -281,8 +282,9 @@ Partial Public NotInheritable Class b3style
         End Function
 
         Private Shared Function resolve_primitive_name(ByRef name As String) As Boolean
-            If compiler.logic.variable.is_heap_name(name) Then
-                Return True
+            If name.Contains(character.left_mid_bracket) Then
+                raise_error(error_type.user, "Cannot resolve heap element ", name)
+                Return False
             End If
             Dim p As builders.parameter = Nothing
             If Not scope.current().variables().resolve(name, p, Nothing) Then
