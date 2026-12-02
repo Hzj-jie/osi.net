@@ -197,6 +197,22 @@ Public NotInheritable Class type_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub null_type_constructor_and_alloc_helpers_return_null_or_false()
+        Dim null_type As Type = Nothing
+        assertion.is_null(null_type.constructors())
+        assertion.is_null(null_type.first_constructor())
+
+        Dim sentinel As New Object()
+        Dim o As Object = sentinel
+        assertion.is_false(null_type.alloc_with_parameterless_constructor(o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_false(null_type.alloc_with_public_parameterless_constructor(o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_null(null_type.alloc_with_parameterless_constructor())
+        assertion.is_null(null_type.alloc_with_public_parameterless_constructor())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

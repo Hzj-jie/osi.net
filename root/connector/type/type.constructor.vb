@@ -19,6 +19,9 @@ Public Module _constructor
     End Function
 
     <Extension()> Public Function constructors(ByVal t As Type) As ConstructorInfo()
+        If t Is Nothing Then
+            Return Nothing
+        End If
         Try
             Return t.GetConstructors(BindingFlags.Instance Or
                                      BindingFlags.Public Or
@@ -117,6 +120,9 @@ Public Module _constructor
     Private Function alloc_with_parameterless_constructor(ByVal t As Type,
                                                           ByRef o As Object,
                                                           ByVal non_public As Boolean) As Boolean
+        If t Is Nothing Then
+            Return False
+        End If
         Try
             o = Activator.CreateInstance(t, non_public)
             Return True
