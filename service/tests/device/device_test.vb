@@ -365,3 +365,63 @@ Public NotInheritable Class device_exporter_exported_count_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class device_creator_output_preservation_test
+    <attributes.test>
+    Private Shared Sub create_valid_device_preserves_output_on_failure()
+        Dim sentinel As idevice(Of Int32) = (100).make_device()
+        Dim o As idevice(Of Int32) = sentinel
+        Try
+            Dim fail_dummy As idevice(Of Int32) = (1).make_device()
+            Dim failing_creator As idevice_creator(Of Int32) =
+                delegate_device_creator.[New](Function(ByRef d As idevice(Of Int32)) As Boolean
+                                                  d = fail_dummy
+                                                  Return False
+                                              End Function)
+            assertion.is_false(failing_creator.create_valid_device(o))
+            assertion.reference_equal(o, sentinel)
+            fail_dummy.close()
+
+            Dim null_creator As idevice_creator(Of Int32) =
+                delegate_device_creator.[New](Function(ByRef d As idevice(Of Int32)) As Boolean
+                                                  d = Nothing
+                                                  Return True
+                                              End Function)
+            assertion.is_false(null_creator.create_valid_device(o))
+            assertion.reference_equal(o, sentinel)
+
+            Dim close_count As Int32 = 0
+            Dim invalid_dev As idevice(Of Int32) =
+                (2).make_device(validator:=Function(ByVal x As Int32) As Boolean
+                                               Return False
+                                           End Function,
+                                closer:=Sub(ByVal x As Int32)
+                                            close_count += 1
+                                        End Sub)
+            Dim invalid_creator As idevice_creator(Of Int32) =
+                delegate_device_creator.[New](Function(ByRef d As idevice(Of Int32)) As Boolean
+                                                  d = invalid_dev
+                                                  Return True
+                                              End Function)
+            assertion.is_false(invalid_creator.create_valid_device(o))
+            assertion.reference_equal(o, sentinel)
+            assertion.equal(close_count, 1)
+
+            Dim valid_dev As idevice(Of Int32) = (3).make_device()
+            Dim valid_creator As idevice_creator(Of Int32) =
+                delegate_device_creator.[New](Function(ByRef d As idevice(Of Int32)) As Boolean
+                                                  d = valid_dev
+                                                  Return True
+                                              End Function)
+            assertion.is_true(valid_creator.create_valid_device(o))
+            assertion.reference_equal(o, valid_dev)
+            valid_dev.close()
+        Finally
+            sentinel.close()
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

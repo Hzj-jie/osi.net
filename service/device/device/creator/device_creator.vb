@@ -7,13 +7,15 @@ Public Module _device_creator
     <Extension()> Public Function create_valid_device(Of T)(ByVal this As idevice_creator(Of T),
                                                             ByRef o As idevice(Of T)) As Boolean
         assert(Not this Is Nothing)
-        If this.create(o) Then
-            If o Is Nothing Then
+        Dim d As idevice(Of T) = Nothing
+        If this.create(d) Then
+            If d Is Nothing Then
                 Return False
-            ElseIf o.is_valid() Then
+            ElseIf d.is_valid() Then
+                o = d
                 Return True
             Else
-                o.close()
+                d.close()
                 Return False
             End If
         Else
