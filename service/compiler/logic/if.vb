@@ -39,27 +39,30 @@ Partial Public NotInheritable Class logic
 
         Private Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
             assert(Not o Is Nothing)
-            Dim var As variable = Nothing
-            If Not variable.of(v, o, var) Then
-                Return False
-            End If
+            Using scope.current().start_scope()
+                Dim var As variable = Nothing
+                If Not variable.of(v, o, var) Then
+                    Return False
+                End If
+                Dim var_ref As String = var.ToString()
 
-            Dim true_o As New vector(Of String)()
-            If Not true_path.build(true_o) Then
-                Return False
-            End If
+                Dim true_o As New vector(Of String)()
+                If Not true_path.build(true_o) Then
+                    Return False
+                End If
 
-            Dim false_o As New vector(Of String)()
-            If Not false_path Is Nothing AndAlso Not false_path.build(false_o) Then
-                Return False
-            End If
-            false_o.emplace_back(instruction_builder.str(command.jump, data_ref.rel(true_o.size() + uint32_1)))
+                Dim false_o As New vector(Of String)()
+                If Not false_path Is Nothing AndAlso Not false_path.build(false_o) Then
+                    Return False
+                End If
+                false_o.emplace_back(instruction_builder.str(command.jump, data_ref.rel(true_o.size() + uint32_1)))
 
-            o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(false_o.size() + uint32_1), var))
-            assert(o.emplace_back(false_o))
-            assert(o.emplace_back(true_o))
+                o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(false_o.size() + uint32_1), var_ref))
+                assert(o.emplace_back(false_o))
+                assert(o.emplace_back(true_o))
 
-            Return True
+                Return True
+            End Using
         End Function
     End Class
 End Class

@@ -31,12 +31,13 @@ Partial Public NotInheritable Class logic
                 If Not variable.of(v, o, var) Then
                     Return False
                 End If
+                Dim var_ref As String = var.ToString()
                 Dim po As New vector(Of String)()
                 If Not p.build(po) Then
                     Return False
                 End If
 
-                o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(2), var))
+                o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(2), var_ref))
                 o.emplace_back(instruction_builder.str(command.jump, data_ref.rel(po.size() + 2)))
                 assert(o.emplace_back(po))
                 o.emplace_back(instruction_builder.str(command.jump, data_ref.rel(-po.size() - 2)))

@@ -213,6 +213,70 @@ Namespace logic
             Next
         End Sub
 
+        <test>
+        Private Shared Sub if_and_while_then_handle_undefine_condition_and_heap_cleanup()
+            Dim code As String = make_case(
+                "type int 4",
+                "type bool 1",
+                "define out_if_true int",
+                "define out_if_false int",
+                "define out_while int",
+                "define out_heap_if int",
+                "start_scope {",
+                "define c1 bool",
+                "copy_const c1 a01",
+                "if c1 {",
+                "copy_const out_if_true i11",
+                "undefine c1",
+                "} else {",
+                "copy_const out_if_true i99",
+                "}",
+                "define c2 bool",
+                "copy_const c2 a00",
+                "if c2 {",
+                "copy_const out_if_false i99",
+                "undefine c2",
+                "} else {",
+                "copy_const out_if_false i22",
+                "}",
+                "define w bool",
+                "copy_const w a01",
+                "while_then w {",
+                "copy_const out_while i33",
+                "copy_const w a00",
+                "undefine w",
+                "}",
+                "}",
+                "define len int",
+                "copy_const len i2",
+                "define_heap arr bool len",
+                "define idx int",
+                "copy_const idx i1",
+                "start_scope {",
+                "copy_const arr[idx] a01",
+                "}",
+                "if arr[idx] {",
+                "copy_const out_heap_if i44",
+                "}",
+                "if arr[idx] {",
+                "copy_const out_heap_if i44",
+                "}",
+                "stop")
+            Dim e As executor = Nothing
+            If assertion.is_true(New importer().import(code, e)) AndAlso
+               assertion.is_not_null(e) Then
+                e.execute()
+                assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+                Dim sim As simulator = direct_cast(Of simulator)(e)
+                assertion.equal(sim.access_as_uint32(data_ref.abs(0)), CUInt(11))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(1)), CUInt(22))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(2)), CUInt(33))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(3)), CUInt(44))
+                ' 4 out vars + len + arr + idx = 7 (temp heap pointer from if arr[idx] must already be popped).
+                assertion.equal(sim.stack_size(), CULng(7))
+            End If
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
