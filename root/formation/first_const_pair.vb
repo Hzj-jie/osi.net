@@ -359,7 +359,10 @@ Public NotInheritable Class first_const_pair(Of FT, ST)
     End Function
 
     Public Overrides Function GetHashCode() As Int32
-        Return (If(first Is Nothing, 0, first.GetHashCode()) Xor If(second Is Nothing, 0, second.GetHashCode()))
+        Dim r As UInt32 = 5381UI
+        r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of FT).on(first))
+        r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of ST).on(second))
+        Return uint32_int32(r)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -374,7 +377,7 @@ Public NotInheritable Class first_const_pair(Of FT, ST)
     End Function
 
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
-        Return Equals(cast(Of first_const_pair(Of FT, ST))().from(obj, False))
+        Return Equals(TryCast(obj, first_const_pair(Of FT, ST)))
     End Function
 
 #If Not IS_CONST Then

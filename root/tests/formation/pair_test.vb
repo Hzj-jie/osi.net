@@ -251,6 +251,51 @@ Public NotInheritable Class pair_test
         assertion.is_false(fcp1.Equals(str_obj))
     End Sub
 
+    <test>
+    Private Shared Sub byte_array_hash_order_and_unrelated_object()
+        Dim p1 As pair(Of Byte(), Int32) = pair.emplace_of(New Byte() {1, 2}, 9)
+        Dim p2 As pair(Of Byte(), Int32) = pair.emplace_of(New Byte() {1, 2}, 9)
+        Dim p3 As pair(Of Byte(), Int32) = pair.emplace_of(New Byte() {1, 3}, 9)
+        assertion.is_true(p1.Equals(p2))
+        assertion.equal(p1.GetHashCode(), p2.GetHashCode())
+        assertion.is_false(p1.Equals(p3))
+        assertion.is_false(p1.Equals(CObj("unrelated")))
+        assertion.not_equal(pair.emplace_of(1, 2).GetHashCode(), pair.emplace_of(2, 1).GetHashCode())
+        Dim hs_p As New System.Collections.Generic.HashSet(Of pair(Of Byte(), Int32))()
+        assertion.is_true(hs_p.Add(p1))
+        assertion.is_true(hs_p.Contains(p2))
+        Dim us_p As New unordered_set(Of pair(Of Byte(), Int32))()
+        assertion.is_true(us_p.emplace(p1).second)
+        assertion.not_equal(us_p.find(p2), us_p.end())
+
+        Dim cp1 As const_pair(Of Byte(), Int32) = const_pair.emplace_of(New Byte() {1, 2}, 9)
+        Dim cp2 As const_pair(Of Byte(), Int32) = const_pair.emplace_of(New Byte() {1, 2}, 9)
+        assertion.is_true(cp1.Equals(cp2))
+        assertion.equal(cp1.GetHashCode(), cp2.GetHashCode())
+        assertion.is_false(cp1.Equals(CObj("unrelated")))
+        assertion.not_equal(const_pair.emplace_of(1, 2).GetHashCode(), const_pair.emplace_of(2, 1).GetHashCode())
+        Dim hs_cp As New System.Collections.Generic.HashSet(Of const_pair(Of Byte(), Int32))()
+        assertion.is_true(hs_cp.Add(cp1))
+        assertion.is_true(hs_cp.Contains(cp2))
+        Dim us_cp As New unordered_set(Of const_pair(Of Byte(), Int32))()
+        assertion.is_true(us_cp.emplace(cp1).second)
+        assertion.not_equal(us_cp.find(cp2), us_cp.end())
+
+        Dim fcp1 As first_const_pair(Of Byte(), Int32) = first_const_pair.emplace_of(New Byte() {1, 2}, 9)
+        Dim fcp2 As first_const_pair(Of Byte(), Int32) = first_const_pair.emplace_of(New Byte() {1, 2}, 9)
+        assertion.is_true(fcp1.Equals(fcp2))
+        assertion.equal(fcp1.GetHashCode(), fcp2.GetHashCode())
+        assertion.is_false(fcp1.Equals(CObj("unrelated")))
+        assertion.not_equal(first_const_pair.emplace_of(1, 2).GetHashCode(),
+                            first_const_pair.emplace_of(2, 1).GetHashCode())
+        Dim hs_fcp As New System.Collections.Generic.HashSet(Of first_const_pair(Of Byte(), Int32))()
+        assertion.is_true(hs_fcp.Add(fcp1))
+        assertion.is_true(hs_fcp.Contains(fcp2))
+        Dim us_fcp As New unordered_set(Of first_const_pair(Of Byte(), Int32))()
+        assertion.is_true(us_fcp.emplace(fcp1).second)
+        assertion.not_equal(us_fcp.find(fcp2), us_fcp.end())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
