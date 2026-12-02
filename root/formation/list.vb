@@ -44,7 +44,7 @@ Public NotInheritable Class list
 End Class
 
 Partial Public NotInheritable Class list(Of T)
-    Implements IComparable(Of list(Of T)), IComparable, ICloneable, ICloneable(Of list(Of T))
+    Implements IComparable(Of list(Of T)), IComparable, IEquatable(Of list(Of T)), ICloneable, ICloneable(Of list(Of T))
 
     Friend NotInheritable Class node
         Inherits ref_node(Of T)
@@ -168,7 +168,7 @@ Partial Public NotInheritable Class list(Of T)
     Public Function find(ByVal v As T) As iterator
         Dim it As iterator = begin()
         While it <> [end]()
-            If compare(v, +it) = 0 Then
+            If equal(v, +it) Then
                 Return it
             End If
 
@@ -181,7 +181,7 @@ Partial Public NotInheritable Class list(Of T)
     Public Function rfind(ByVal v As T) As iterator
         Dim it As iterator = rbegin()
         While it <> rend()
-            If compare(v, +it) = 0 Then
+            If equal(v, +it) Then
                 Return it
             End If
 
@@ -413,6 +413,32 @@ Partial Public NotInheritable Class list(Of T)
         Return CompareTo(cast(Of list(Of T))(that, False))
     End Function
 
+    Public Overloads Function Equals(ByVal that As list(Of T)) As Boolean _
+                                    Implements IEquatable(Of list(Of T)).Equals
+        Dim c As Int32 = object_compare(Me, that)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not that Is Nothing)
+        If size() <> that.size() Then
+            Return False
+        End If
+        Dim i As iterator = begin()
+        Dim j As iterator = that.begin()
+        While i <> [end]()
+            If Not equal(+i, +j) Then
+                Return False
+            End If
+            i += 1
+            j += 1
+        End While
+        Return True
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return Equals(TryCast(obj, list(Of T)))
+    End Function
+
     Public Shared Operator =(ByVal this As list(Of T), ByVal that As list(Of T)) As Boolean
         Return equal(this, that)
     End Operator
@@ -422,7 +448,12 @@ Partial Public NotInheritable Class list(Of T)
     End Operator
 
     Public Shared Operator =(ByVal this As list(Of T), ByVal that As Object) As Boolean
-        Return equal(this, that)
+        Dim c As Int32 = object_compare(this, that)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not this Is Nothing)
+        Return this.Equals(that)
     End Operator
 
     Public Shared Operator <>(ByVal this As list(Of T), ByVal that As Object) As Boolean
