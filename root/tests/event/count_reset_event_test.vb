@@ -89,6 +89,16 @@ Public Class count_reset_event_concurrently_release_test
             pending = New atomic_int()
         End Sub
 
+        Public Overrides Function prepare() As Boolean
+            If MyBase.prepare() Then
+                e.reset()
+                pending.set(0)
+                atomic.eva(this_round, int64_0)
+                Return True
+            End If
+            Return False
+        End Function
+
         Public Overrides Function run() As Boolean
             round += int64_1
             If multithreading_case_wrapper.thread_id() = 0 Then
