@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
 Imports System.ComponentModel
 Imports System.Diagnostics
 Imports System.IO
@@ -91,6 +92,86 @@ Public NotInheritable Class shell_less_process_start_failure_test
         p.dispose()
         assertion.is_true(p.disposed())
         assertion.is_true(lazy_sleep_wait_until(Function() process_exited_by_id(pid), seconds_to_milliseconds(5)))
+    End Sub
+
+    Private Shared Sub configure_stdout_stderr_exit(ByVal p As shell_less_process)
+        If osi.root.envs.os.is_windows Then
+            p.start_info().FileName() = "cmd.exe"
+            p.start_info().Arguments() = "/c echo out1& echo out2& echo out3& echo err1>&2& echo err2>&2"
+        Else
+            p.start_info().FileName() = "/bin/sh"
+            p.start_info().Arguments() = "-c ""printf 'out1\nout2\nout3\n'; printf 'err1\nerr2\n' >&2"""
+        End If
+    End Sub
+
+    <test>
+    Private Shared Sub wait_for_exit_flushes_async_stdout_and_stderr_and_supports_restart()
+        Dim expected_out() As String = {"out1", "out2", "out3"}
+        Dim expected_err() As String = {"err1", "err2"}
+        For i As Int32 = 0 To 49
+            Using p As New shell_less_process(True)
+                configure_stdout_stderr_exit(p)
+                Dim outs As New List(Of String)()
+                Dim errs As New List(Of String)()
+                AddHandler p.receive_output, Sub(ByVal s As String)
+                                                 SyncLock outs
+                                                     outs.Add(s)
+                                                 End SyncLock
+                                             End Sub
+                AddHandler p.receive_error, Sub(ByVal s As String)
+                                                SyncLock errs
+                                                    errs.Add(s)
+                                                End SyncLock
+                                            End Sub
+                assertion.is_true(p.start())
+                If (i And 1) = 0 Then
+                    assertion.is_true(p.wait_for_exit(-1))
+                Else
+                    assertion.is_true(p.wait_for_exit(30000))
+                End If
+                SyncLock outs
+                    assertion.array_equal(outs.ToArray(), expected_out)
+                End SyncLock
+                SyncLock errs
+                    assertion.array_equal(errs.ToArray(), expected_err)
+                End SyncLock
+            End Using
+        Next
+
+        Using p As New shell_less_process(True)
+            configure_stdout_stderr_exit(p)
+            Dim outs As New List(Of String)()
+            Dim errs As New List(Of String)()
+            AddHandler p.receive_output, Sub(ByVal s As String)
+                                             SyncLock outs
+                                                 outs.Add(s)
+                                             End SyncLock
+                                         End Sub
+            AddHandler p.receive_error, Sub(ByVal s As String)
+                                            SyncLock errs
+                                                errs.Add(s)
+                                            End SyncLock
+                                        End Sub
+            For r As Int32 = 0 To 1
+                SyncLock outs
+                    outs.Clear()
+                End SyncLock
+                SyncLock errs
+                    errs.Clear()
+                End SyncLock
+                assertion.is_true(p.start())
+                assertion.is_true(p.wait_for_exit(If(r = 0, 30000, -1)))
+                SyncLock outs
+                    assertion.array_equal(outs.ToArray(), expected_out)
+                End SyncLock
+                SyncLock errs
+                    assertion.array_equal(errs.ToArray(), expected_err)
+                End SyncLock
+                If r = 0 Then
+                    assertion.is_true(lazy_sleep_wait_until(Function() p.exited(), seconds_to_milliseconds(5)))
+                End If
+            Next
+        End Using
     End Sub
 
     Private Sub New()

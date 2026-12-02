@@ -129,12 +129,6 @@ Public NotInheritable Class shell_less_process
         assert(ce.wait())
         proc_started.release()
         RaiseEvent process_exit()
-        If enable_raise_event Then
-            void_(Sub()
-                      proc().CancelOutputRead()
-                      proc().CancelErrorRead()
-                  End Sub)
-        End If
 #If USE_EXIT_SIGNAL Then
         exit_signal.force_set()
 #End If
@@ -172,6 +166,12 @@ Public NotInheritable Class shell_less_process
         End If
         Using scoped.count_event(ce)
             If proc_exited.in_use() Then
+                If enable_raise_event Then
+                    void_(Sub()
+                              proc().CancelOutputRead()
+                              proc().CancelErrorRead()
+                          End Sub)
+                End If
                 proc_exited.release()
             End If
             start_info().UseShellExecute() = False
@@ -218,7 +218,17 @@ Public NotInheritable Class shell_less_process
 #If USE_EXIT_SIGNAL Then
         Return exit_signal.wait(wait_ms)
 #Else
-        Return proc().WaitForExit(If(wait_ms < 0, max_int32, wait_ms))
+        If wait_ms < 0 Then
+            proc().WaitForExit()
+            Return True
+        End If
+        If Not proc().WaitForExit(wait_ms) Then
+            Return False
+        End If
+        If enable_raise_event Then
+            proc().WaitForExit()
+        End If
+        Return True
 #End If
     End Function
 
