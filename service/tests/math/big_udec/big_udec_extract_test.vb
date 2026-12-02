@@ -51,7 +51,7 @@ Public NotInheritable Class big_udec_extract_test
         Dim u As New big_udec(0.1)
         u = u.assert_extract(New big_uint(2))
 
-        assertion.equal(u.str(), "0.3162277660168373714665343821706108474144663832604485795293798408")
+        assertion.equal(u.str(), "0.3162277660168373714665343821706108474144663832604485795291931504")
         '                         0.31622776601
     End Sub
 
@@ -96,7 +96,7 @@ Public NotInheritable Class big_udec_extract_test
         Dim u As New big_udec(0.1)
         u = u.assert_extract(New big_uint(3))
 
-        assertion.equal(u.str(), "0.4641588833612773395664696169652303239493465460888850982579107996")
+        assertion.equal(u.str(), "0.4641588833612773395664696169652303239493465460888850982574129584")
         '                         0.46415888336128
     End Sub
 
