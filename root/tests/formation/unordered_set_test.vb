@@ -156,3 +156,31 @@ Public Class unordered_set_more_items_string_test
         MyBase.New(high_item_count_percentages())
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class unordered_set_ext_test
+    <attributes.test>
+    Private Shared Sub of_and_emplace_of_handle_null_array_and_values()
+        Dim s1 As unordered_set(Of Int32) = unordered_set.of(DirectCast(Nothing, Int32()))
+        assertion.is_not_null(s1)
+        assertion.is_true(s1.empty())
+
+        Dim s2 As unordered_set(Of Int32) = unordered_set.emplace_of(DirectCast(Nothing, Int32()))
+        assertion.is_not_null(s2)
+        assertion.is_true(s2.empty())
+
+        Dim s3 As unordered_set(Of Int32) = unordered_set.of(1, 2, 2, 3)
+        assertion.equal(s3.size(), CUInt(3))
+        assertion.not_equal(s3.find(1), s3.end())
+        assertion.not_equal(s3.find(2), s3.end())
+        assertion.not_equal(s3.find(3), s3.end())
+
+        Dim s4 As unordered_set(Of String) = unordered_set.emplace_of("a", "b", "a")
+        assertion.equal(s4.size(), uint32_2)
+        assertion.not_equal(s4.find("a"), s4.end())
+        assertion.not_equal(s4.find("b"), s4.end())
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
