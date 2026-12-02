@@ -68,6 +68,15 @@ Partial Public NotInheritable Class b3style
     Public NotInheritable Class logic_gens_t
         Inherits __do(Of vector(Of Action(Of code_gens(Of logic_writer))))
 
+        Private Shared Function build_statement_child(ByVal c As typed_node, ByVal o As logic_writer) As Boolean
+            assert(Not c Is Nothing)
+            If c.type_name.Equals("pre-operation-value") OrElse
+               c.type_name.Equals("post-operation-value") Then
+                Return unary_operation_value.without_return(c, o)
+            End If
+            Return code_gen_of(c).build(o)
+        End Function
+
         Protected Overrides Function at() As vector(Of Action(Of code_gens(Of logic_writer)))
             Return New code_gens_registrar(Of logic_writer)().
                 with_of_only_childs(
@@ -80,7 +89,6 @@ Partial Public NotInheritable Class b3style
                     "value-without-bracket",
                     "base-value-without-bracket",
                     "variable-name",
-                    "for-increase",
                     "base-for-increase",
                     "unary-operation-value",
                     "type-name"
@@ -94,7 +102,20 @@ Partial Public NotInheritable Class b3style
                 ).
                 with(code_gen.of_ignore_last_child(Of logic_writer)("root-type-with-semi-colon")).
                 with(code_gen.of_ignore_last_child(Of logic_writer)("base-sentence-with-semi-colon")).
-                with(code_gen.of_ignore_last_child(Of logic_writer)("b2style-sentence-with-semi-colon")).
+                with_delegate("b2style-sentence-with-semi-colon",
+                              Function(ByVal n As typed_node, ByVal o As logic_writer) As Boolean
+                                  assert(Not n Is Nothing)
+                                  assert(n.child_count() = 1 OrElse n.child_count() = 2)
+                                  If n.child_count() = 1 Then
+                                      Return True
+                                  End If
+                                  Return build_statement_child(n.child(0), o)
+                              End Function).
+                with_delegate("for-increase",
+                              Function(ByVal n As typed_node, ByVal o As logic_writer) As Boolean
+                                  assert(Not n Is Nothing)
+                                  Return build_statement_child(n.child(), o)
+                              End Function).
                 with(code_gen.of_first_child(Of logic_writer)("param-with-comma")).
                 with(code_gen.of_first_child(Of logic_writer)("value-with-comma")).
                 with(code_gen.of_first_child(Of logic_writer)("paramtype-with-comma")).
@@ -215,8 +236,8 @@ Partial Public NotInheritable Class b3style
                 with(Of name)().
                 with(Of _namespace)().
                 with(Of binary_operation_value)().
-                with("pre-operation-value", New unary_operation_value(0, "_pre")).
-                with("post-operation-value", New unary_operation_value(1, "_post")).
+                with("pre-operation-value", unary_operation_value.pre).
+                with("post-operation-value", unary_operation_value.post).
                 with_delegate("self-value-clause", AddressOf binary_operation_value.without_return).
                 with(Of _class)().
                 with(Of class_initializer)().

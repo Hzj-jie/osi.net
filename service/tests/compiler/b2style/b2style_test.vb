@@ -1519,6 +1519,49 @@ Public MustInherit Class b2style_test_runner_b3style_supported
             End Sub)
     End Sub
 
+    <test>
+    Private Sub statement_position_unary_operators()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "struct Counter { int v; };", character.newline,
+                                   "namespace b2style {", character.newline,
+                                   "  ::void self_inc_pre(::Counter& c) { c.v = c.v + 1; }", character.newline,
+                                   "  ::void self_inc_post(::Counter& c) { c.v = c.v + 10; }", character.newline,
+                                   "  ::void self_dec_pre(::Counter& c) { c.v = c.v - 1; }", character.newline,
+                                   "  ::void self_dec_post(::Counter& c) { c.v = c.v - 10; }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Counter c;", character.newline,
+                                   "  c.v = 0;", character.newline,
+                                   "  ++c;", character.newline,
+                                   "  c++;", character.newline,
+                                   "  --c;", character.newline,
+                                   "  c--;", character.newline,
+                                   "  for (; c.v < 3; ++c) {}", character.newline,
+                                   "  for (; c.v < 23; c++) {}", character.newline,
+                                   "  int x = 5;", character.newline,
+                                   "  ++x;", character.newline,
+                                   "  x++;", character.newline,
+                                   "  --x;", character.newline,
+                                   "  x--;", character.newline,
+                                   "  int sum = 0;", character.newline,
+                                   "  for (int i = 0; i < 3; ++i) sum = sum + i;", character.newline,
+                                   "  for (int j = 0; j < 3; j++) sum = sum + j;", character.newline,
+                                   "  int after = x + sum;", character.newline,
+                                   "  b2style::std_out(c.v);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(x);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(after);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "23,5,11")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
