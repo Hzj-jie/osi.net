@@ -312,6 +312,47 @@ Public NotInheritable Class bytes_serializer_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub memory_stream_write_returns_false_on_undersized_fixed_buffer()
+        Dim payload() As Byte = {1, 2, 3, 4, 5}
+        Using src As New MemoryStream(payload, 0, payload.Length(), False, True)
+            Using small_write As New MemoryStream(New Byte(2) {}, 0, 3, True, True)
+                assertion.is_false(bytes_serializer.write_to(src, small_write))
+            End Using
+
+            Using small_append As New MemoryStream(New Byte(5) {}, 0, 6, True, True)
+                assertion.is_false(bytes_serializer.append_to(src, small_append))
+            End Using
+
+            Dim small_bytes(7) As Byte
+            Dim offset As UInt32 = 2
+            assertion.is_false(bytes_serializer.append_to(src, small_bytes, offset))
+            assertion.equal(offset, CUInt(2))
+
+            Using ok_write As New MemoryStream(New Byte(4) {}, 0, 5, True, True)
+                assertion.is_true(bytes_serializer.write_to(src, ok_write))
+                assertion.equal(ok_write.Position(), 5L)
+                assertion.array_equal(ok_write.ToArray(), payload)
+            End Using
+
+            Using ok_append As New MemoryStream(New Byte(8) {}, 0, 9, True, True)
+                assertion.is_true(bytes_serializer.append_to(src, ok_append))
+                assertion.equal(ok_append.Position(), 9L)
+                ok_append.Position() = 0
+                Dim decoded As MemoryStream = Nothing
+                assertion.is_true(bytes_serializer.consume_from(ok_append, decoded))
+                Using decoded
+                    assertion.array_equal(decoded.ToArray(), payload)
+                End Using
+            End Using
+
+            Dim ok_bytes(10) As Byte
+            offset = 2
+            assertion.is_true(bytes_serializer.append_to(src, ok_bytes, offset))
+            assertion.equal(offset, CUInt(11))
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

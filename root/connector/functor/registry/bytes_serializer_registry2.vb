@@ -92,8 +92,12 @@ Friend NotInheritable Class bytes_serializer_registry2
                                             Function(ByVal i As MemoryStream, ByVal o As MemoryStream) As Boolean
                                                 assert(Not i Is Nothing)
                                                 assert(Not o Is Nothing)
-                                                i.WriteTo(o)
-                                                Return True
+                                                Try
+                                                    i.WriteTo(o)
+                                                    Return True
+                                                Catch
+                                                    Return False
+                                                End Try
                                             End Function,
                                             Function(ByVal l As UInt32,
                                                      ByVal i As MemoryStream,
