@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.Net
+Imports System.Net.Sockets
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
@@ -146,6 +147,17 @@ Public NotInheritable Class udp_connector_sources_test
         assertion.is_true(powerpoint.creator.from_var(New var(strcat("--local-port=", port)), o))
         assertion.not_reference_equal(o, sentinel)
         assertion.is_true(o.valid())
+    End Sub
+
+    <test>
+    Private Shared Sub new_rejects_null_powerpoint_and_preserves_output()
+        Using sentinel As New UdpClient()
+            Dim c As UdpClient = sentinel
+            assertion.is_false(connector.[New](DirectCast(Nothing, powerpoint), c))
+            assertion.reference_equal(c, sentinel)
+            assertion.is_false(connector.[New](DirectCast(Nothing, powerpoint), 0US, c))
+            assertion.reference_equal(c, sentinel)
+        End Using
     End Sub
 End Class
 

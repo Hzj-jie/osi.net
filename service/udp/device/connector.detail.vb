@@ -48,6 +48,9 @@ Partial Public NotInheritable Class connector
     End Function
 
     Public Shared Function [New](ByVal p As powerpoint, ByRef c As UdpClient) As Boolean
+        If p Is Nothing Then
+            Return False
+        End If
         Return [New](p, p.local_port, c)
     End Function
 
