@@ -30,10 +30,12 @@ Public NotInheritable Class invoker_post_alloc_bind_test
                 with_name("check").
                 build()
         assert(i.post_binding())
+        Dim base_constructed As UInt32 = test_class.constructed()
         For j As UInt32 = 0 To 10
-            assertion.equal(test_class.constructed(), j)
+            assertion.equal(test_class.constructed(), base_constructed + j)
             i.post_alloc_bind()()
         Next
+        assertion.equal(test_class.constructed(), base_constructed + CUInt(11))
     End Sub
 
     Private Structure test_struct
