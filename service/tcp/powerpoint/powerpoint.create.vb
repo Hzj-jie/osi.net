@@ -85,9 +85,13 @@ Partial Public Class powerpoint
             If v Is Nothing Then
                 Return False
             Else
-                o = creator.[New]().with_var(v)
-                o.normalize_max_connecting()
-                Return o.valid()
+                Dim r As creator = creator.[New]().with_var(v)
+                r.normalize_max_connecting()
+                If Not r.valid() Then
+                    Return False
+                End If
+                o = r
+                Return True
             End If
         End Function
 

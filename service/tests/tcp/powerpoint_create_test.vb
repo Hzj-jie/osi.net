@@ -352,6 +352,18 @@ Public NotInheritable Class powerpoint_create_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub creator_from_var_preserves_output_on_invalid_var()
+        Dim sentinel As powerpoint.creator = powerpoint.creator.[New]().with_port(rnd_port())
+        Dim o As powerpoint.creator = sentinel
+        For Each raw As String In {"", "--is-outgoing=true"}
+            assertion.is_false(powerpoint.creator.from_var(New var(raw), o), raw)
+            assertion.reference_equal(o, sentinel, raw)
+        Next
+        assertion.is_false(powerpoint.creator.from_var(Nothing, o))
+        assertion.reference_equal(o, sentinel)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
