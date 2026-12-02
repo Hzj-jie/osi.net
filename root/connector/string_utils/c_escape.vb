@@ -73,16 +73,17 @@ Public Module _c_escape
                                            ByVal buff As StringBuilder,
                                            ByRef buff_start As UInt32,
                                            ByVal buff_len As UInt32) As Boolean
-        If str_len = 0 Then
-            Return True
-        End If
         If str_start > strlen(s) OrElse
            str_len > strlen(s) - str_start OrElse
            buff_start > strlen(buff) OrElse
            buff_len > strlen(buff) - buff_start Then
             Return False
         End If
-        Dim buff_end As UInt32 = buff_start + buff_len
+        If str_len = 0 Then
+            Return True
+        End If
+        Dim pos As UInt32 = buff_start
+        Dim buff_end As UInt32 = pos + buff_len
         For i As UInt32 = str_start To str_start + str_len - uint32_1
             Dim c As Char = Nothing
             Select Case s(CInt(i))
@@ -113,22 +114,23 @@ Public Module _c_escape
                 Case Else
                     c = Nothing
             End Select
-            If buff_start = buff_end Then
+            If pos = buff_end Then
                 Return False
             End If
             If c = Nothing Then
-                buff(CInt(buff_start)) = s(CInt(i))
-                buff_start += uint32_1
+                buff(CInt(pos)) = s(CInt(i))
+                pos += uint32_1
             Else
-                buff(CInt(buff_start)) = escape_char
-                buff_start += uint32_1
-                If buff_start = buff_end Then
+                buff(CInt(pos)) = escape_char
+                pos += uint32_1
+                If pos = buff_end Then
                     Return False
                 End If
-                buff(CInt(buff_start)) = c
-                buff_start += uint32_1
+                buff(CInt(pos)) = c
+                pos += uint32_1
             End If
         Next
+        buff_start = pos
         Return True
     End Function
 
@@ -257,16 +259,17 @@ Public Module _c_escape
                                              ByVal buff As StringBuilder,
                                              ByRef buff_start As UInt32,
                                              ByVal buff_len As UInt32) As Boolean
-        If str_len = 0 Then
-            Return True
-        End If
         If str_start > strlen(s) OrElse
            str_len > strlen(s) - str_start OrElse
            buff_start > strlen(buff) OrElse
            buff_len > strlen(buff) - buff_start Then
             Return False
         End If
-        Dim buff_end As UInt32 = buff_start + buff_len
+        If str_len = 0 Then
+            Return True
+        End If
+        Dim pos As UInt32 = buff_start
+        Dim buff_end As UInt32 = pos + buff_len
         Dim b() As Byte = Nothing
         ReDim b(4 - 1)
         For i As UInt32 = str_start To str_start + str_len - uint32_1
@@ -374,12 +377,13 @@ Public Module _c_escape
                 End Select
             End If
             'out of buff
-            If buff_start = buff_end Then
+            If pos = buff_end Then
                 Return False
             End If
-            buff(CInt(buff_start)) = c
-            buff_start += uint32_1
+            buff(CInt(pos)) = c
+            pos += uint32_1
         Next
+        buff_start = pos
         Return True
     End Function
 

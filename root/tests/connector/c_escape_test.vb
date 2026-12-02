@@ -104,6 +104,45 @@ Public NotInheritable Class c_escape_test
             assertion.equal(out_s, "A")
             assertion.is_true("zz\x41xx".c_unescape(uint32_2, CUInt(4), out_s))
             assertion.equal(out_s, "A")
+
+            Dim buf As New StringBuilder("____")
+            Dim pos As UInt32 = uint32_1
+            assertion.is_false("ab".c_escape(CUInt(3), uint32_0, buf, pos, uint32_1))
+            assertion.equal(pos, uint32_1)
+            pos = CUInt(5)
+            assertion.is_false("ab".c_escape(uint32_0, uint32_0, buf, pos, uint32_0))
+            assertion.equal(pos, CUInt(5))
+            pos = uint32_2
+            assertion.is_false("ab".c_escape(uint32_0, uint32_0, buf, pos, CUInt(3)))
+            assertion.equal(pos, uint32_2)
+            assertion.is_true("ab".c_escape(uint32_2, uint32_0, buf, pos, uint32_2))
+            assertion.equal(pos, uint32_2)
+
+            pos = uint32_1
+            assertion.is_false("ab".c_unescape(CUInt(3), uint32_0, buf, pos, uint32_1))
+            assertion.equal(pos, uint32_1)
+            pos = CUInt(5)
+            assertion.is_false("ab".c_unescape(uint32_0, uint32_0, buf, pos, uint32_0))
+            assertion.equal(pos, CUInt(5))
+            pos = uint32_2
+            assertion.is_false("ab".c_unescape(uint32_0, uint32_0, buf, pos, CUInt(3)))
+            assertion.equal(pos, uint32_2)
+            assertion.is_true("ab".c_unescape(uint32_2, uint32_0, buf, pos, uint32_2))
+            assertion.equal(pos, uint32_2)
+
+            pos = uint32_1
+            assertion.is_false("abc".c_escape(uint32_0, CUInt(3), buf, pos, uint32_2))
+            assertion.equal(pos, uint32_1)
+            pos = uint32_1
+            assertion.is_false(("a" & character.newline).c_escape(uint32_0, uint32_2, buf, pos, uint32_2))
+            assertion.equal(pos, uint32_1)
+
+            pos = uint32_1
+            assertion.is_false("abc".c_unescape(uint32_0, CUInt(3), buf, pos, uint32_2))
+            assertion.equal(pos, uint32_1)
+            pos = uint32_1
+            assertion.is_false("ab\q".c_unescape(uint32_0, CUInt(4), buf, pos, CUInt(3)))
+            assertion.equal(pos, uint32_1)
             Return True
         End Function
     End Class
