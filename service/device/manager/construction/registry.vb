@@ -160,6 +160,11 @@ Public NotInheritable Class registry(Of T)
                            fms = v(failure_wait_ms).to(Of Int64)(constants.default_auto_generation_failure_wait_ms)
                            mc = v(max_concurrent_generations).to(Of Int32)(
                                     constants.default_auto_generation_max_concurrent_generations)
+                           If (cms <> npos AndAlso cms <= 0) OrElse
+                              (fms <> npos AndAlso fms <= 0) OrElse
+                              (mc <> npos AndAlso mc <= 0) Then
+                               Return False
+                           End If
                            If Not x Is Nothing Then
                                o = auto_device_exporter.[New](x, cms, fms, mc)
                            ElseIf Not y Is Nothing Then
@@ -181,7 +186,9 @@ Public NotInheritable Class registry(Of T)
                            If Not constructor.resolve(v, d) Then
                                Return False
                            End If
-                           o = auto_pre_generated_device_pool.[New](d, max_count(v), identity(v))
+                           If Not auto_pre_generated_device_pool.[New](d, max_count(v), identity(v), o) Then
+                               Return False
+                           End If
                            attach_checker(v, o)
                            Return True
                        End Function))

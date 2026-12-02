@@ -537,6 +537,26 @@ Public Class registry_test
         Return True
     End Function
 
+    Private Shared Function invalid_arguments_case() As Boolean
+        For Each args As String In {"", "--max-count=0"}
+            Dim ap As auto_pre_generated_device_pool(Of mock_dev) = Nothing
+            assertion.is_false(constructor.resolve(New var(args), ap), args)
+            assertion.is_null(ap, args)
+        Next
+
+        For Each args As String In {"--check-interval-ms=0",
+                                    "--check-interval-ms=-2",
+                                    "--failure-wait-ms=0",
+                                    "--failure-wait-ms=-2",
+                                    "--max-concurrent-generations=0",
+                                    "--max-concurrent-generations=-2"}
+            Dim exp As iauto_device_exporter(Of mock_dev) = Nothing
+            assertion.is_false(constructor.resolve(New var(args), exp), args)
+            assertion.is_null(exp, args)
+        Next
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return mock_dev_case() AndAlso
                idevice_case() AndAlso
@@ -547,7 +567,8 @@ Public Class registry_test
                manual_pre_generated_device_pool_case() AndAlso
                one_off_device_pool_case() AndAlso
                singleton_device_pool_case() AndAlso
-               idevice_pool_case()
+               idevice_pool_case() AndAlso
+               invalid_arguments_case()
     End Function
 
     Public Overrides Function finish() As Boolean
