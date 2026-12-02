@@ -62,7 +62,7 @@ Partial Public Class cluster
                eva(prev_id, p)
     End Function
 
-    Private Function write_structure() As event_comb
+    Friend Function write_structure() As event_comb
         Dim ec As event_comb = Nothing
         Dim struct() As Byte = Nothing
         Return New event_comb(Function() As Boolean

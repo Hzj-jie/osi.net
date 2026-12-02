@@ -393,4 +393,53 @@ Public NotInheritable Class cluster_data_test
             assertion.array_equal(+read_back, payload)
         End If
     End Sub
+
+    <test>
+    Private Shared Sub alloc_persists_fresh_and_recycled_empty_clusters_across_reopen()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim fc As New ref(Of free_cluster)()
+        assertion.is_true(async_sync(free_cluster.ctor(fc, vd)))
+
+        Dim id1 As New ref(Of Int64)()
+        assertion.is_true(async_sync((+fc).alloc(64UL, id1)))
+        Dim ok As New ref(Of Boolean)()
+        assertion.is_true(async_sync((+fc).append(+id1, New Byte() {}, ok)))
+        assertion.is_true(+ok)
+
+        Dim reopened1 As New ref(Of free_cluster)()
+        assertion.is_true(async_sync(free_cluster.ctor(reopened1, vd)))
+        Dim found As New ref(Of Boolean)()
+        assertion.is_true(async_sync((+reopened1).seek(+id1, found)))
+        assertion.is_true(+found)
+        Dim sz As New ref(Of Int64)()
+        assertion.is_true(async_sync((+reopened1).sizeof(+id1, sz)))
+        assertion.equal(+sz, 0L)
+        Dim data As New ref(Of Byte())()
+        assertion.is_true(async_sync((+reopened1).read(+id1, data)))
+        assertion.is_true(isemptyarray(+data))
+
+        Dim id2 As New ref(Of Int64)()
+        assertion.is_true(async_sync((+reopened1).alloc(64UL, id2)))
+        assertion.not_equal(+id2, +id1)
+
+        assertion.is_true(async_sync((+reopened1).delete(+id1, ok)))
+        assertion.is_true(+ok)
+        Dim id3 As New ref(Of Int64)()
+        assertion.is_true(async_sync((+reopened1).alloc(64UL, id3)))
+        assertion.equal(+id3, +id1)
+
+        Dim reopened2 As New ref(Of free_cluster)()
+        assertion.is_true(async_sync(free_cluster.ctor(reopened2, vd)))
+        assertion.is_true(async_sync((+reopened2).seek(+id3, found)))
+        assertion.is_true(+found)
+        assertion.is_true(async_sync((+reopened2).sizeof(+id3, sz)))
+        assertion.equal(+sz, 0L)
+        assertion.is_true(async_sync((+reopened2).read(+id3, data)))
+        assertion.is_true(isemptyarray(+data))
+
+        Dim id4 As New ref(Of Int64)()
+        assertion.is_true(async_sync((+reopened2).alloc(64UL, id4)))
+        assertion.not_equal(+id4, +id3)
+        assertion.not_equal(+id4, +id2)
+    End Sub
 End Class

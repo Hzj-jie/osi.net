@@ -273,11 +273,22 @@ Partial Public NotInheritable Class free_cluster
                                   If ec.end_result() Then
                                       assert(Not (+c) Is Nothing)
                                       assert((+c).mark_free_as_empty())
+                                      ec = (+c).write_structure()
+                                      Return waitfor(ec) AndAlso
+                                             goto_next()
+                                  Else
+                                      Return False
+                                  End If
+                              End Function,
+                              Function() As Boolean
+                                  If ec.end_result() Then
                                       assert(hcs.find((+c).id()) = hcs.end())
                                       hcs((+c).id()) = (+c)
                                       Return eva(id, (+c).id()) AndAlso
                                              goto_end()
                                   Else
+                                      Call (+c).mark_empty_as_free()
+                                      assert(fcs.push(+c))
                                       Return False
                                   End If
                               End Function)

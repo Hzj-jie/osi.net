@@ -77,6 +77,12 @@ Partial Public Class cluster
         End If
     End Function
 
+    Friend Sub mark_empty_as_free()
+        assert(empty())
+        _used = FREE_USED
+        assert(free())
+    End Sub
+
     Public Shared Function chain(ByVal h As cluster, ByVal others() As cluster) As event_comb
         Dim ecs() As event_comb = Nothing
         Return New event_comb(Function() As Boolean
