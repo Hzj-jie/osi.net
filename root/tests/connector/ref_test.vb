@@ -240,6 +240,26 @@ Public NotInheritable Class ref_test
             GC.KeepAlive(ws)
             assertion.equal((New weak_ref(Of String)()).ToString(), "")
 
+            Dim b1() As Byte = {1, 2}
+            Dim b2() As Byte = {1, 2}
+            Dim b3() As Byte = {1, 3}
+            Dim rb1 As ref(Of Byte()) = ref.of(b1)
+            Dim rb2 As ref(Of Byte()) = ref.of(b2)
+            Dim rb3 As ref(Of Byte()) = ref.of(b3)
+            assertion.is_true(rb1.Equals(rb2))
+            assertion.equal(rb1.GetHashCode(), rb2.GetHashCode())
+            assertion.is_false(rb1.Equals(rb3))
+
+            Dim wb1 As weak_ref(Of Byte()) = weak_ref.of(b1)
+            Dim wb2 As weak_ref(Of Byte()) = weak_ref.of(b2)
+            Dim wb3 As weak_ref(Of Byte()) = weak_ref.of(b3)
+            assertion.is_true(wb1.Equals(wb2))
+            assertion.equal(wb1.GetHashCode(), wb2.GetHashCode())
+            assertion.is_false(wb1.Equals(wb3))
+            GC.KeepAlive(b1)
+            GC.KeepAlive(b2)
+            GC.KeepAlive(b3)
+
             Return True
         End Function
 
