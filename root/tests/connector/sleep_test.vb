@@ -127,9 +127,24 @@ Public NotInheritable Class sleep_test
                timeout(Function(timeout_ms) sleep_wait_when(Function() True, 0, timeout_ms))
     End Function
 
+    Private Shared Function negative_and_non_finite_sleep() As Boolean
+        Using assertion.timelimited_operation(0, second_milli)
+            sleep(-1L)
+            sleep(CLng(min_int32) - 1)
+            sleep(min_int64)
+            sleep(-1.0)
+            sleep(CDbl(min_int32) - 1)
+            sleep(Double.MinValue)
+            sleep(Double.NegativeInfinity)
+            sleep(Double.NaN)
+        End Using
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return succ_no_timeout() AndAlso
                succ_timeout() AndAlso
-               timeout()
+               timeout() AndAlso
+               negative_and_non_finite_sleep()
     End Function
 End Class

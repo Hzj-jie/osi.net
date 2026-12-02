@@ -37,6 +37,9 @@ Public Module _sleep
     End Sub
 
     Public Sub sleep(ByVal ms As Int64)
+        If ms < 0 Then
+            Return
+        End If
         If ms > max_int32 Then
             sleep(max_int32)
         Else
@@ -45,6 +48,9 @@ Public Module _sleep
     End Sub
 
     Public Sub sleep(ByVal ms As Double)
+        If Not (ms >= 0) Then
+            Return
+        End If
         If ms > max_int32 Then
             sleep(max_int32)
         Else
