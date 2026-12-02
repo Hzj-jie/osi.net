@@ -46,6 +46,25 @@ Public NotInheritable Class stream_aggregators_test
         assertion.equal(
             streams.of(Of Double)(-Double.MaxValue, Double.MaxValue).aggregate(double_stream.aggregators.average()),
             0.0)
+        assertion.equal(
+            streams.of(Of Double)(Double.PositiveInfinity, Double.PositiveInfinity).
+                    aggregate(double_stream.aggregators.average()),
+            Double.PositiveInfinity)
+        assertion.equal(
+            streams.of(Of Double)(Double.NegativeInfinity, Double.NegativeInfinity).
+                    aggregate(double_stream.aggregators.average()),
+            Double.NegativeInfinity)
+        assertion.equal(
+            streams.of(Of Double)(Double.PositiveInfinity, 1.0).aggregate(double_stream.aggregators.average()),
+            Double.PositiveInfinity)
+        assertion.equal(
+            streams.of(Of Double)(Double.NegativeInfinity, 1.0).aggregate(double_stream.aggregators.average()),
+            Double.NegativeInfinity)
+        assertion.is_true(Double.IsNaN(
+            streams.of(Of Double)(Double.PositiveInfinity, Double.NegativeInfinity).
+                    aggregate(double_stream.aggregators.average())))
+        assertion.is_true(Double.IsNaN(
+            streams.of(Of Double)(Double.NaN, 1.0).aggregate(double_stream.aggregators.average())))
     End Sub
 
     <test>
