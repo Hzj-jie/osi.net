@@ -210,16 +210,15 @@ Public Class segment_tree(Of T As IComparable(Of T), is_acc As _boolean)
     End Function
 
     Public Function emplace(ByVal min As Int64, ByVal max As Int64, ByVal value As T) As Boolean
+        If min > max OrElse min < root_range_min OrElse max > root_range_max Then
+            Return False
+        End If
         If root Is Nothing Then
             root = create_node(root_range_min, root_range_max)
         End If
-        If min <= max AndAlso
-           root.cover(min, max) Then
-            emplace(root, min, max, value)
-            Return True
-        Else
-            Return False
-        End If
+        assert(root.cover(min, max))
+        emplace(root, min, max, value)
+        Return True
     End Function
 
     Public Function insert(ByVal position As Int64, ByVal value As T) As Boolean

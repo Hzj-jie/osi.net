@@ -36,6 +36,43 @@ Public NotInheritable Class segment_tree_bounds_and_move_test
     End Sub
 
     <attributes.test>
+    Private Shared Sub rejected_emplace_or_insert_keeps_empty_tree_empty()
+        Dim bad_ranges() As pair(Of Int64, Int64) = {
+            pair.emplace_of(15L, 12L),
+            pair.emplace_of(5L, 15L),
+            pair.emplace_of(15L, 25L),
+            pair.emplace_of(0L, 5L),
+            pair.emplace_of(25L, 30L)
+        }
+        For Each r As pair(Of Int64, Int64) In bad_ranges
+            Dim t1 As New segment_tree(Of Int64)(10, 20)
+            assertion.is_false(t1.emplace(r.first, r.second, 1))
+            assertion.is_true(t1.empty())
+            assertion.is_true(t1.find(15).is_end())
+            assertion.is_null(t1.find(10, 20))
+
+            Dim t2 As New segment_tree(Of Int64)(10, 20)
+            assertion.is_false(t2.insert(r.first, r.second, 1))
+            assertion.is_true(t2.empty())
+            assertion.is_true(t2.find(15).is_end())
+            assertion.is_null(t2.find(10, 20))
+
+            Dim v As Int64 = 99
+            Dim a1 As New accumulate_segment_tree(Of Int64)(10, 20)
+            assertion.is_false(a1.emplace(r.first, r.second, 1))
+            assertion.is_true(a1.empty())
+            assertion.is_false(a1.accumulate(15, v))
+            assertion.equal(v, 99L)
+
+            Dim a2 As New accumulate_segment_tree(Of Int64)(10, 20)
+            assertion.is_false(a2.insert(r.first, r.second, 1))
+            assertion.is_true(a2.empty())
+            assertion.is_false(a2.accumulate(15, v))
+            assertion.equal(v, 99L)
+        Next
+    End Sub
+
+    <attributes.test>
     Private Shared Sub accumulate_resets_output_and_preserves_it_on_miss()
         Dim acc As New accumulate_segment_tree(Of Int64)(0, 20)
         assertion.is_true(acc.emplace(0, 10, 5))
