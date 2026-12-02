@@ -132,6 +132,7 @@ Public Class calculator(Of T)
     End Sub
 
     Public Sub emplace(ByVal op As [operator], ByRef e As calculator_error)
+        e = Nothing
         If expect_operand Then
             e = calculator_error.operand_mismatch_error
             Return
@@ -182,6 +183,7 @@ Public Class calculator(Of T)
     End Function
 
     Public Sub emplace(ByVal br As bracket, ByRef e As calculator_error)
+        e = Nothing
         Select Case br
             Case calculator(Of T).bracket.left
                 If Not expect_operand Then
@@ -203,6 +205,7 @@ Public Class calculator(Of T)
     End Sub
 
     Public Sub emplace(ByVal v As T, ByRef e As calculator_error)
+        e = Nothing
         If Not expect_operand OrElse ts.size() <> os.size() Then
             e = calculator_error.operand_mismatch_error
         Else

@@ -142,11 +142,50 @@ Public Class calculator_test
         Return True
     End Function
 
+    Private Shared Function emplace_clears_stale_error_case() As Boolean
+        Dim c As New calculator(Of Int32)(int_binary_calculator.instance)
+        Dim err As calculator_error = calculator_error.bracket_mismatch_error
+        c.emplace(calculator(Of Int32).bracket.left, err)
+        assertion.is_null(err)
+
+        err = calculator_error.operand_mismatch_error
+        c.emplace(2, err)
+        assertion.is_null(err)
+
+        ' Operator without triggering reduction
+        err = calculator_error.bracket_mismatch_error
+        c.emplace(calculator(Of Int32).operator.increment, err)
+        assertion.is_null(err)
+
+        err = calculator_error.operand_mismatch_error
+        c.emplace(3, err)
+        assertion.is_null(err)
+
+        ' Operator triggering reduction (2 + 3 before +)
+        err = calculator_error.bracket_mismatch_error
+        c.emplace(calculator(Of Int32).operator.increment, err)
+        assertion.is_null(err)
+
+        err = calculator_error.operand_mismatch_error
+        c.emplace(4, err)
+        assertion.is_null(err)
+
+        err = calculator_error.operand_mismatch_error
+        c.emplace(calculator(Of Int32).bracket.right, err)
+        assertion.is_null(err)
+
+        err = calculator_error.operand_mismatch_error
+        assertion.equal(c.execute(err), 9)
+        assertion.is_null(err)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Dim e As New int_basic_expression()
         Return predefined_case(e) AndAlso
                failure_case(e) AndAlso
                empty_stack_case() AndAlso
-               parser_overflow_preserves_output_case()
+               parser_overflow_preserves_output_case() AndAlso
+               emplace_clears_stale_error_case()
     End Function
 End Class
