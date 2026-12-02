@@ -41,12 +41,19 @@ Partial Public NotInheritable Class logic
             If Not variable.of(Me.size, o, size) Then
                 Return False
             End If
+            Dim size_ref As data_ref = scope.current().variables().export(size.name).data_ref
+            If size_ref.relative() Then
+                size_ref = data_ref.rel(size_ref.offset() + 1)
+            End If
+            If size.index Then
+                size_ref = size_ref.to_heap()
+            End If
             Dim offset As UInt64 = 0
             If Not scope.current().variables().define(name, resolved_type, offset) Then
                 Return False
             End If
             o.emplace_back(command_str(command.push))
-            o.emplace_back(instruction_builder.str(command.alloc, "rel0", size))
+            o.emplace_back(instruction_builder.str(command.alloc, "rel0", size_ref))
             scope.current().when_end_scope(Sub()
                                                If scope.current().variables().defined_in_current_scope(name, offset) Then
                                                    ' The heap ptr has not been removed.

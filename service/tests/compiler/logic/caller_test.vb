@@ -268,6 +268,58 @@ Namespace logic
             End If
         End Sub
 
+        <test>
+        Private Shared Sub define_heap_shadowing_size_variable()
+            Dim code As String = make_case(
+                "type int 4",
+                "define out_global int",
+                "define out_local int",
+                "define out_heap int",
+                "define g int",
+                "copy_const g i3",
+                "start_scope {",
+                "define_heap g int g",
+                "define idx int",
+                "copy_const idx i2",
+                "copy_const g[idx] i41",
+                "copy out_global g[idx]",
+                "}",
+                "start_scope {",
+                "define n int",
+                "copy_const n i3",
+                "start_scope {",
+                "define_heap n int n",
+                "define idx int",
+                "copy_const idx i2",
+                "copy_const n[idx] i42",
+                "copy out_local n[idx]",
+                "}",
+                "}",
+                "define one int",
+                "copy_const one i1",
+                "define_heap a int one",
+                "define z int",
+                "copy_const z i0",
+                "copy_const a[z] i3",
+                "start_scope {",
+                "define_heap a int a[z]",
+                "define idx int",
+                "copy_const idx i2",
+                "copy_const a[idx] i43",
+                "copy out_heap a[idx]",
+                "}")
+            Dim e As executor = Nothing
+            If assertion.is_true(New importer().import(code, e)) AndAlso
+               assertion.is_not_null(e) Then
+                e.execute()
+                assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+                Dim sim As simulator = direct_cast(Of simulator)(e)
+                assertion.equal(sim.access_as_uint32(data_ref.abs(0)), CUInt(41))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(1)), CUInt(42))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(2)), CUInt(43))
+            End If
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

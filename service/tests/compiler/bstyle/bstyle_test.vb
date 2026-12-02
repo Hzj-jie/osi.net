@@ -672,6 +672,47 @@ Public MustInherit Class bstyle_test_runner
             End Sub)
     End Sub
 
+    <test>
+    Private Sub heap_declaration_shadowing_size_variable()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "int gn;", character.newline,
+                                   "void main() {", character.newline,
+                                   "  gn = 3;", character.newline,
+                                   "  {", character.newline,
+                                   "    int gn[gn];", character.newline,
+                                   "    gn[0] = 65;", character.newline,
+                                   "    gn[2] = 66;", character.newline,
+                                   "    putchar(gn[0]);", character.newline,
+                                   "    putchar(gn[2]);", character.newline,
+                                   "  }", character.newline,
+                                   "  int n;", character.newline,
+                                   "  n = 3;", character.newline,
+                                   "  {", character.newline,
+                                   "    int n[n];", character.newline,
+                                   "    n[0] = 67;", character.newline,
+                                   "    n[2] = 68;", character.newline,
+                                   "    putchar(n[0]);", character.newline,
+                                   "    putchar(n[2]);", character.newline,
+                                   "  }", character.newline,
+                                   "  int a[1];", character.newline,
+                                   "  a[0] = 2;", character.newline,
+                                   "  {", character.newline,
+                                   "    int a[a[0]];", character.newline,
+                                   "    a[0] = 69;", character.newline,
+                                   "    a[1] = 70;", character.newline,
+                                   "    putchar(a[0]);", character.newline,
+                                   "    putchar(a[1]);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABCDEF")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
