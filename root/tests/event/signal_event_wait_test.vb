@@ -4,12 +4,13 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.event
 Imports osi.root.lock
 Imports osi.root.utt
 
 Public NotInheritable Class signal_event_wait_test
-    Inherits repeat_case_wrapper
+    Inherits rinne_case_wrapper
 
     Private Const thread_count As UInt32 = 8
 
@@ -32,12 +33,26 @@ Public NotInheritable Class signal_event_wait_test
             i = New atomic_int()
         End Sub
 
+        Public Overrides Function prepare() As Boolean
+            If MyBase.prepare() Then
+                e.unmark()
+                i.set(0)
+                Return True
+            End If
+            Return False
+        End Function
+
+        Public Overrides Function finish() As Boolean
+            assertion.equal(+i, CInt(thread_count - uint32_1))
+            Return MyBase.finish()
+        End Function
+
         Private Function sender() As Boolean
             If rnd_bool() Then
                 sleep(rnd_int(0, 100))
             End If
             e.mark()
-            assertion.is_true(timeslice_sleep_wait_when(Function() (+i) < thread_count - 1, seconds_to_milliseconds(1)))
+            assertion.is_true(sleep_wait_when(Function() (+i) < thread_count - 1, 1, seconds_to_milliseconds(1)))
             Return True
         End Function
 
