@@ -179,6 +179,24 @@ Public NotInheritable Class type_test
         assertion.is_false(GetType(c3(Of Int32)).generic_type_is(GetType(c1(Of ))))
     End Sub
 
+    <test>
+    Private Shared Sub new_preserves_output_on_failed_lookups()
+        Dim sentinel As Type = GetType(type_test)
+        Dim asm As System.Reflection.Assembly = sentinel.Assembly
+        Dim t As Type = sentinel
+
+        For Each bad As String In {"", Nothing, "osi.nonexistent.missing_type"}
+            assertion.is_false(t.[New](bad))
+            assertion.reference_equal(t, sentinel)
+            assertion.is_false(t.[New](asm, bad))
+            assertion.reference_equal(t, sentinel)
+            assertion.is_false(t.[New](bad, asm.GetName().Name))
+            assertion.reference_equal(t, sentinel)
+            assertion.is_false(t.[New](asm, bad, asm.GetName().Name))
+            assertion.reference_equal(t, sentinel)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

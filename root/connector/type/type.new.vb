@@ -23,17 +23,22 @@ Public Module _type
     End Function
 
     Private Function create(ByVal type_name As String, ByVal assembly As Assembly, ByRef o As Type) As Boolean
+        Dim t As Type = Nothing
         Try
             If assembly Is Nothing Then
-                o = Type.GetType(type_name)
+                t = Type.GetType(type_name)
             Else
-                o = assembly.GetType(type_name)
+                t = assembly.GetType(type_name)
             End If
         Catch ex As Exception
             raise_error(error_type.warning, "Type.GetType(", type_name, ") throws exception ", ex.details())
             Return False
         End Try
-        Return Not o Is Nothing
+        If t Is Nothing Then
+            Return False
+        End If
+        o = t
+        Return True
     End Function
 
     <Extension()> Public Function [New](ByRef o As Type,
