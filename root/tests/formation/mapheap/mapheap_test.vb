@@ -41,6 +41,16 @@ Public NotInheritable Class mapheap_clone_and_heap_compare_test
         assertion.equal(h1.CompareTo(h2), 0)
     End Sub
 
+    <test>
+    Private Shared Sub mapheap_case_without_validation_runs_cleanly()
+        Dim c As New mapheap_case(False)
+        assertion.is_true(c.prepare())
+        For i As Int32 = 0 To 255
+            assertion.is_true(c.run())
+        Next
+        assertion.is_true(c.finish())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

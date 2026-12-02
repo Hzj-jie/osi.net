@@ -100,6 +100,7 @@ Friend NotInheritable Class mapheap_case
         Dim k As String = rnd_key()
         If Not validation() Then
             mh.accumulate(k, 1)
+            Return
         End If
         Dim it As mapheap(Of String, Int64).iterator = mh.find(k)
         Dim v As Int64 = 0
