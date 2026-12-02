@@ -207,11 +207,10 @@ Public Class lexer
     End Function
 
     Public Function parse(ByVal s As String, ByRef o As vector(Of word)) As Boolean
-        o.renew()
         Dim b() As Byte = Nothing
         b = str_bytes(s)
         Dim uw As unknown_word = Nothing
-        Dim result As vector(Of word) = o
+        Dim result As New vector(Of word)()
         If adfa.parse(b,
                       result,
                       Function(NIU() As Byte, pos As UInt32) As Boolean
@@ -229,9 +228,10 @@ Public Class lexer
                           Return True
                       End Function) Then
             If Not uw Is Nothing Then
-                o.emplace_back(uw.output)
+                result.emplace_back(uw.output)
             End If
-            o.emplace_back(word.end_word)
+            result.emplace_back(word.end_word)
+            o = result
             Return True
         Else
             Return False

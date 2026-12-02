@@ -237,6 +237,21 @@ Public NotInheritable Class lexer_test
                     Return False
                 End If
             Next
+
+            Dim null_out As vector(Of lexer.word) = Nothing
+            assertion.is_false(l.parse("", null_out))
+            assertion.is_null(null_out)
+            assertion.is_false(l.parse(Nothing, null_out))
+            assertion.is_null(null_out)
+
+            Dim sentinel As vector(Of lexer.word) = vector.emplace_of(lexer.word.end_word)
+            Dim existing As vector(Of lexer.word) = sentinel
+            assertion.is_false(l.parse("", existing))
+            assertion.reference_equal(existing, sentinel)
+            assertion.equal(existing.size(), uint32_1)
+            assertion.is_false(l.parse(Nothing, existing))
+            assertion.reference_equal(existing, sentinel)
+            assertion.equal(existing.size(), uint32_1)
             Return True
         End Function
     End Class
