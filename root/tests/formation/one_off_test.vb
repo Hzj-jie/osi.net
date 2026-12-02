@@ -17,12 +17,12 @@ Public NotInheritable Class one_off_test
     Private ReadOnly mre As New ManualResetEvent(False)
     Private ReadOnly suc_times As New atomic_int()
     Private ReadOnly read_thread_count As New atomic_int()
-    Private running As Boolean
+    Private ReadOnly running As New atomic_bool()
     Private is_get As Boolean
 
     Private Sub read_thread()
         read_thread_count.increment()
-        While running
+        While +running
             assert(mre.WaitOne())
             If is_get Then
                 If x.get(Nothing) Then
@@ -39,51 +39,56 @@ Public NotInheritable Class one_off_test
 
     Private Sub run_case()
         Const thread_count As Int32 = 8
-        running = True
-        For i As Int32 = 0 To thread_count - 1
-            Dim t As New Thread(AddressOf read_thread)
-            t.Start()
-        Next
-        assertion.is_true(timeslice_sleep_wait_until(Function() As Boolean
-                                                         Return (+read_thread_count) > 1
-                                                     End Function,
-                                               seconds_to_milliseconds(10)))
         Const times As Int32 = 1024
-        suc_times.exchange(0)
-        If Not is_get Then
-            assertion.is_true(x.set(New Object()))
-        End If
-        For i As Int32 = 0 To times - 1
-            If is_get Then
+        Dim threads(thread_count - 1) As Thread
+        assert(running.init_state())
+        running.set(True)
+        Try
+            For i As Int32 = 0 To thread_count - 1
+                Dim t As New Thread(AddressOf read_thread)
+                t.Start()
+                threads(i) = t
+            Next
+            assertion.is_true(timeslice_sleep_wait_until(Function() As Boolean
+                                                             Return (+read_thread_count) = thread_count
+                                                         End Function,
+                                                   seconds_to_milliseconds(10)))
+            suc_times.exchange(0)
+            If Not is_get Then
                 assertion.is_true(x.set(New Object()))
-            Else
-                assertion.is_true(x.get(Nothing))
             End If
+            For i As Int32 = 0 To times - 1
+                If is_get Then
+                    assertion.is_true(x.set(New Object()))
+                Else
+                    assertion.is_true(x.get(Nothing))
+                End If
+                assert(mre.Set())
+                lazy_wait_when(Function() As Boolean
+                                   If is_get Then
+                                       Return x.has()
+                                   Else
+                                       Return Not x.has()
+                                   End If
+                               End Function)
+                assert(mre.Reset())
+            Next
+        Finally
+            running.set(False)
             assert(mre.Set())
-            lazy_wait_when(Function() As Boolean
-                               If is_get Then
-                                   Return x.has()
-                               Else
-                                   Return Not x.has()
-                               End If
-                           End Function)
+            For i As Int32 = 0 To thread_count - 1
+                If Not threads(i) Is Nothing Then
+                    threads(i).Join()
+                End If
+            Next
             assert(mre.Reset())
-        Next
-        assertion.is_true(timeslice_sleep_wait_until(Function() As Boolean
-                                                         Return ((+suc_times) = times)
-                                                     End Function,
-                                               seconds_to_milliseconds(10)))
+        End Try
+        assertion.equal(+read_thread_count, 0)
         assertion.equal(+suc_times, times)
         If Not is_get Then
             assertion.is_true(x.get(Nothing))
         End If
-        running = False
-        assert(mre.Set())
-        assertion.is_true(timeslice_sleep_wait_when(Function() As Boolean
-                                                        Return (+read_thread_count) > 0
-                                                    End Function,
-                                              seconds_to_milliseconds(10)))
-        assert(mre.Reset())
+        assertion.is_false(x.has())
     End Sub
 
     Private Shared Sub tostring_does_not_consume()
