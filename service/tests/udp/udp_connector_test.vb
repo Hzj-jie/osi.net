@@ -9,6 +9,7 @@ Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
+Imports osi.service.argument
 Imports osi.service.selector
 Imports osi.service.device
 Imports osi.service.udp
@@ -130,6 +131,21 @@ Public NotInheritable Class udp_connector_sources_test
             assertion.is_false(async_sync(c_host.connect(r2)))
             assertion.is_true(r2.empty())
         End Using
+    End Sub
+
+    <test>
+    Private Shared Sub creator_from_var_preserves_output_on_invalid_var()
+        Dim sentinel As powerpoint.creator = powerpoint.creator.[New]().with_local_port(rnd_port())
+        Dim o As powerpoint.creator = sentinel
+        assertion.is_false(powerpoint.creator.from_var(New var(""), o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_false(powerpoint.creator.from_var(Nothing, o))
+        assertion.reference_equal(o, sentinel)
+
+        Dim port As UInt16 = rnd_port()
+        assertion.is_true(powerpoint.creator.from_var(New var(strcat("--local-port=", port)), o))
+        assertion.not_reference_equal(o, sentinel)
+        assertion.is_true(o.valid())
     End Sub
 End Class
 
