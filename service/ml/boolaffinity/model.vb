@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.IO
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 
 Partial Public NotInheritable Class boolaffinity(Of K)
@@ -35,7 +36,15 @@ Partial Public NotInheritable Class boolaffinity(Of K)
             End Function
 
             Public Overrides Function Equals(ByVal obj As Object) As Boolean
-                Return Equals(cast(Of affinity)(obj, False))
+                If Not TypeOf obj Is affinity Then
+                    Return False
+                End If
+                Return Equals(DirectCast(obj, affinity))
+            End Function
+
+            Public Overrides Function GetHashCode() As Int32
+                Return uint32_int32(CUInt(((CULng(int32_uint32((true_affinity + 0.0).GetHashCode())) * 2654435761UL) And max_uint32) Xor
+                                          CULng(int32_uint32((false_affinity + 0.0).GetHashCode()))))
             End Function
         End Structure
 
@@ -103,6 +112,10 @@ Partial Public NotInheritable Class boolaffinity(Of K)
 
         Public Overrides Function Equals(ByVal other As Object) As Boolean
             Return Equals(cast(Of model)(other, False))
+        End Function
+
+        Public Overrides Function GetHashCode() As Int32
+            Return m.GetHashCode()
         End Function
     End Class
 End Class
