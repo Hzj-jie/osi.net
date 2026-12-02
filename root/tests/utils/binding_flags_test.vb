@@ -89,6 +89,36 @@ Public NotInheritable Class binding_flags_test
         assertion.equal(nbf, bf Or BindingFlags.InvokeMethod)
     End Sub
 
+    <test>
+    Private Shared Sub failed_parse_preserves_target_and_method_binding_flags_serializer()
+        For Each bad As String In {"what's this", "private|public?"}
+            Dim bf As BindingFlags = BindingFlags.Instance
+            assertion.is_false(bf.from_str(bad), bad)
+            assertion.equal(bf, BindingFlags.Instance, bad)
+
+            bf = BindingFlags.Instance
+            assertion.is_false(bf.method_from_str(bad), bad)
+            assertion.equal(bf, BindingFlags.Instance, bad)
+
+            Dim mbf As New method_binding_flags(BindingFlags.Static)
+            assertion.is_false(string_serializer.from_str(bad, mbf), bad)
+            assertion.equal(CType(mbf, BindingFlags), BindingFlags.Static Or BindingFlags.InvokeMethod, bad)
+        Next
+
+        Dim cases() As Tuple(Of String, BindingFlags) = {
+            Tuple.Create("private", BindingFlags.NonPublic Or BindingFlags.InvokeMethod),
+            Tuple.Create("protected", BindingFlags.NonPublic Or BindingFlags.InvokeMethod),
+            Tuple.Create("public|static", BindingFlags.Public Or BindingFlags.Static Or BindingFlags.InvokeMethod),
+            Tuple.Create("public, instance", BindingFlags.Public Or BindingFlags.Instance Or BindingFlags.InvokeMethod),
+            Tuple.Create("", BindingFlags.Default Or BindingFlags.InvokeMethod)
+        }
+        For Each c As Tuple(Of String, BindingFlags) In cases
+            Dim mbf As method_binding_flags = Nothing
+            assertion.is_true(string_serializer.from_str(c.Item1, mbf), c.Item1)
+            assertion.equal(CType(mbf, BindingFlags), c.Item2, c.Item1)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

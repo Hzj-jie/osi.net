@@ -45,20 +45,26 @@ Public Module _binding_flags
             Return True
         End If
 
+        Dim r As BindingFlags = bf
         For i As UInt32 = 0 To v.size() - uint32_1
             Dim it As map(Of String, BindingFlags).iterator = m.find(strtolower(v(i)))
             If it = m.end() Then
                 Return False
             End If
 
-            bf = bf Or (+it).second
+            r = r Or (+it).second
         Next
+        bf = r
         Return True
     End Function
 
     <Extension()> Public Function method_from_str(ByRef bf As BindingFlags, ByVal s As String) As Boolean
-        bf = bf Or BindingFlags.InvokeMethod
-        Return from_str(bf, s)
+        Dim r As BindingFlags = bf Or BindingFlags.InvokeMethod
+        If from_str(r, s) Then
+            bf = r
+            Return True
+        End If
+        Return False
     End Function
 
     Private Sub init()
@@ -67,7 +73,7 @@ Public Module _binding_flags
         string_serializer.register(Function(ByVal i As StringReader, ByRef o As method_binding_flags) As Boolean
                                        assert(Not i Is Nothing)
                                        Dim bf As BindingFlags = Nothing
-                                       If string_serializer.from_str(i, bf) Then
+                                       If bf.from_str(i.ReadToEnd()) Then
                                            o = New method_binding_flags(bf)
                                            Return True
                                        Else
