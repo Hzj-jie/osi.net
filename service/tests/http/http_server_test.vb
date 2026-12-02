@@ -254,4 +254,43 @@ Public NotInheritable Class http_server_max_connection_count_test
             End If
         Next
     End Sub
+
+    <test>
+    Private Shared Sub unlimited_link_status_does_not_immediately_time_out_context()
+        Dim port As UInt16 = rnd_port()
+        Dim s As New server(New server.configuration() With {
+            .ls = link_status.unlimited
+        })
+        AddHandler s.context_received,
+            Sub(ByVal ctx As server.context)
+                Dim ec As event_comb = Nothing
+                procedure_handle.process_context(
+                    ctx,
+                    New event_comb(Function() As Boolean
+                                       Return waitfor(100) AndAlso goto_next()
+                                   End Function,
+                                   Function() As Boolean
+                                       ec = ctx.respond("hello-unlimited")
+                                       Return waitfor(ec) AndAlso goto_next()
+                                   End Function,
+                                   Function() As Boolean
+                                       Return ec.end_result() AndAlso goto_end()
+                                   End Function))
+            End Sub
+        If assertion.is_true(s.add_port(port)) AndAlso assertion.is_true(s.start()) Then
+            Try
+                Dim resp As New client.string_response()
+                assertion.is_true(async_sync(request_builder.[New]().
+                                                 with_url(generate_url("localhost", port, "/")).
+                                                 request(resp),
+                                             seconds_to_milliseconds(15)))
+                assertion.equal(resp.status(), HttpStatusCode.OK)
+                assertion.equal(resp.result(), "hello-unlimited")
+            Finally
+                s.stop(CUInt(seconds_to_milliseconds(30)))
+            End Try
+            assertion.equal(s.connection_count(), 0)
+        End If
+    End Sub
+
 End Class

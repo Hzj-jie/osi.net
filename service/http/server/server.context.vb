@@ -54,16 +54,20 @@ Partial Public NotInheritable Class server
             Me.f = New once_action(Sub()
                                        server.end_context(context, abort)
                                    End Sub)
-            Me.se = stopwatch.push(ls.timeout_ms,
-                                   Sub()
-                                       f.run()
-                                   End Sub)
-            assert(Not se Is Nothing)
+            If ls.timeout_ms >= 0 Then
+                Me.se = stopwatch.push(ls.timeout_ms,
+                                       Sub()
+                                           f.run()
+                                       End Sub)
+                assert(Not se Is Nothing)
+            End If
         End Sub
 
         Public Sub finish()
             f.run()
-            se.cancel()
+            If Not se Is Nothing Then
+                se.cancel()
+            End If
         End Sub
 
         Public Sub finish(ByVal abort As Boolean)
