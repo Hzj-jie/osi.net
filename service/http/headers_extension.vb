@@ -240,14 +240,26 @@ Public Module _headers_extension
     <Extension()> Public Function is_www_form_urlencoded(ByVal r As HttpListenerRequest,
                                                          Optional ByRef cs As String = Nothing,
                                                          Optional ByRef encoder As Text.Encoding = Nothing) As Boolean
-        Return Not r Is Nothing AndAlso
-               r.HasEntityBody() AndAlso
-               strsame(r.ContentType(),
-                       constants.headers.values.content_type.request.www_form_urlencoded,
-                       strlen(constants.headers.values.content_type.request.www_form_urlencoded),
-                       False) AndAlso
-               parse_charset(r.ContentType(), cs) AndAlso
-               parse_encoding(r.ContentType(), encoder)
+        If r Is Nothing OrElse Not r.HasEntityBody() Then
+            Return False
+        End If
+        Dim ct As String = r.ContentType()
+        If ct.null_or_empty() Then
+            Return False
+        End If
+        Dim semi As Int32 = ct.IndexOf(";"c)
+        Dim media_type As String = If(semi >= 0, ct.Substring(0, semi), ct).Trim()
+        If Not strsame(media_type, constants.headers.values.content_type.request.www_form_urlencoded, False) Then
+            Return False
+        End If
+        Dim parsed_cs As String = Nothing
+        Dim parsed_enc As Text.Encoding = Nothing
+        If Not parse_charset(ct, parsed_cs) OrElse Not try_get_encoding(parsed_cs, parsed_enc) Then
+            Return False
+        End If
+        cs = parsed_cs
+        encoder = parsed_enc
+        Return True
     End Function
 
     <Extension()> Public Function is_www_form_urlencoded(ByVal ctx As HttpListenerContext,

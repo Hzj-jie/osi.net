@@ -575,6 +575,60 @@ Public NotInheritable Class headers_extension_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub is_www_form_urlencoded_matches_exact_media_type_and_preserves_outputs()
+        Dim port As UInt16 = rnd_port()
+        Using listener As New HttpListener()
+            listener.Prefixes.Add(strcat("http://127.0.0.1:", port, "/"))
+            listener.Start()
+
+            Dim check_case As Action(Of String, Boolean, String, String) =
+                Sub(ByVal content_type As String,
+                    ByVal expected As Boolean,
+                    ByVal expected_cs As String,
+                    ByVal expected_enc_name As String)
+                    Dim server_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                        Sub()
+                            Dim ctx As HttpListenerContext = listener.GetContext()
+                            Try
+                                Dim cs As String = "keep_cs"
+                                Dim enc As Encoding = Encoding.ASCII
+                                assertion.equal(ctx.Request().is_www_form_urlencoded(cs, enc), expected, content_type)
+                                If expected Then
+                                    assertion.equal(cs, expected_cs, content_type)
+                                    If assertion.is_not_null(enc, content_type) Then
+                                        assertion.is_true(strsame(enc.WebName(), expected_enc_name, False), content_type)
+                                    End If
+                                Else
+                                    assertion.equal(cs, "keep_cs", content_type)
+                                    assertion.reference_equal(enc, Encoding.ASCII, content_type)
+                                End If
+                                ctx.Response().StatusCode() = CInt(HttpStatusCode.OK)
+                                ctx.Response().ContentLength64() = 0
+                            Finally
+                                ctx.Response().Close()
+                            End Try
+                        End Sub)
+                    send_raw_http(port,
+                                  "POST / HTTP/1.1" & vbCrLf &
+                                  "Host: 127.0.0.1" & vbCrLf &
+                                  "Content-Type: " & content_type & vbCrLf &
+                                  "Content-Length: 3" & vbCrLf &
+                                  "Connection: close" & vbCrLf &
+                                  vbCrLf &
+                                  "a=1")
+                    server_task.GetAwaiter().GetResult()
+                End Sub
+
+            check_case("application/x-www-form-urlencoded; charset=utf-8", True, "utf-8", "utf-8")
+            check_case("  APPLICATION/X-WWW-FORM-URLENCODED ; charset=UTF-8", True, "UTF-8", "utf-8")
+            check_case("application/x-www-form-urlencoded-custom; charset=utf-8", False, Nothing, Nothing)
+            check_case("application/x-www-form-urlencoded; charset=no-such-encoding-xyz", False, Nothing, Nothing)
+
+            listener.Stop()
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
