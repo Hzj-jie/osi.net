@@ -120,7 +120,7 @@ Public NotInheritable Class reverse(Of T)
     End Function
 
     Public Overrides Function GetHashCode() As Int32
-        Return Not If(v Is Nothing, 0, v.GetHashCode())
+        Return Not uint32_int32(fast_to_uint32(Of T).on(v))
     End Function
 
     Public Function Clone() As Object Implements ICloneable.Clone

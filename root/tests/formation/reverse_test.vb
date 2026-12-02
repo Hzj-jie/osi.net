@@ -114,6 +114,28 @@ Public NotInheritable Class reverse_test
         assertion.is_false(e1.Equals(CObj("wrong")))
     End Sub
 
+    <test>
+    Private Shared Sub byte_array_hash_matches_equality()
+        Dim r1 As reverse(Of Byte()) = reverse.[New](New Byte() {1, 2, 3})
+        Dim r2 As reverse(Of Byte()) = reverse.[New](New Byte() {1, 2, 3})
+        Dim r3 As reverse(Of Byte()) = reverse.[New](New Byte() {1, 2, 4})
+        assertion.is_true(r1.Equals(r2))
+        assertion.equal(r1.GetHashCode(), r2.GetHashCode())
+        assertion.is_false(r1.Equals(r3))
+        assertion.equal(reverse.[New](DirectCast(Nothing, Byte())).GetHashCode(),
+                        reverse.[New](DirectCast(Nothing, Byte())).GetHashCode())
+
+        Dim hs As New System.Collections.Generic.HashSet(Of reverse(Of Byte()))()
+        assertion.is_true(hs.Add(r1))
+        assertion.is_true(hs.Contains(r2))
+        assertion.is_false(hs.Contains(r3))
+
+        Dim us As New unordered_set(Of reverse(Of Byte()))()
+        assertion.is_true(us.emplace(r1).second)
+        assertion.not_equal(us.find(r2), us.end())
+        assertion.equal(us.find(r3), us.end())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
