@@ -256,7 +256,10 @@ Partial Public NotInheritable Class b3style
 
             Public Function run(ByVal i As String, ByVal j As typed_node, ByVal k As logic_writer) As Boolean _
                                Implements func_t(Of String, typed_node, logic_writer, Boolean).run
-                Return heap_name.build(j.child(0), k)
+                Dim t As tuple(Of String, typed_node) = b2style.heap_struct_name.logic_order(j)
+                Dim r As tuple(Of String, String) = Nothing
+                assert(b2style.function_call.split_struct_function(t.first(), r))
+                Return heap_name.as_raw_variable_name(t.second(), r.first(), k)
             End Function
         End Structure
     End Class

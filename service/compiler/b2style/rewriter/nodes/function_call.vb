@@ -67,9 +67,15 @@ Partial Public NotInheritable Class b2style
             o.append(function_name)
             o.append("(")
             If n.child(0).type_name.Equals("heap-struct-name") Then
-                If Not code_gen_of(n.child(0).child(0)).build(o) Then
+                Dim t As tuple(Of String, typed_node) = heap_struct_name.logic_order(n.child(0))
+                Dim r As tuple(Of String, String) = Nothing
+                assert(split_struct_function(t.first(), r))
+                o.append(_namespace.bstyle_format.of(r.first()))
+                o.append(n.child(0).child(0).child(1).input_without_ignored())
+                If Not code_gen_of(t.second()).build(o) Then
                     Return False
                 End If
+                o.append(n.child(0).child(0).child(3).input_without_ignored())
             Else
                 o.append(_namespace.bstyle_format.of(p.first()))
             End If

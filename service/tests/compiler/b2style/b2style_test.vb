@@ -1602,6 +1602,54 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         End If
     End Sub
 
+    <test>
+    Private Sub heap_struct_function_call_nested_fields()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "class Leaf {", character.newline,
+                                   "  int v;", character.newline,
+                                   "  void set(int x) { this.v = x; }", character.newline,
+                                   "  int get() { return this.v; }", character.newline,
+                                   "};", character.newline,
+                                   "struct Mid { Leaf b; };", character.newline,
+                                   "struct Outer { Leaf inner; Mid a; };", character.newline,
+                                   "namespace ns {", character.newline,
+                                   "  ::Outer garr[2];", character.newline,
+                                   "  ::void run() {", character.newline,
+                                   "    ::Outer larr[2];", character.newline,
+                                   "    ::int i = 0;", character.newline,
+                                   "    larr[i + 1].inner.set(11);", character.newline,
+                                   "    larr[i + 1].a.b.set(22);", character.newline,
+                                   "    garr[0].inner.set(33);", character.newline,
+                                   "    garr[i + 1].a.b.set(44);", character.newline,
+                                   "    ::b2style::std_out(larr[1].inner.get());", character.newline,
+                                   "    ::b2style::std_out("","");", character.newline,
+                                   "    ::b2style::std_out(larr[1].a.b.get());", character.newline,
+                                   "    ::b2style::std_out("","");", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Outer arr[2];", character.newline,
+                                   "  int idx = 1;", character.newline,
+                                   "  arr[idx].inner.set(5);", character.newline,
+                                   "  arr[idx].a.b.set(9);", character.newline,
+                                   "  b2style::std_out(arr[idx].inner.get());", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(arr[idx].a.b.get());", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  ns::run();", character.newline,
+                                   "  b2style::std_out(ns::garr[0].inner.get());", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(ns::garr[idx].a.b.get());", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "5,9,11,22,33,44")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
