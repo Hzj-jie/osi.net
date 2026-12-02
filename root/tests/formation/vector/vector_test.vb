@@ -332,3 +332,82 @@ Partial Public NotInheritable Class vector_test
         End Function
     End Class
 End Class
+
+<test>
+Public NotInheritable Class vector_equals_test
+    Private NotInheritable Class equatable_only
+        Implements IEquatable(Of equatable_only)
+
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Overloads Function Equals(ByVal other As equatable_only) As Boolean _
+                Implements IEquatable(Of equatable_only).Equals
+            Return Not other Is Nothing AndAlso v = other.v
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, equatable_only))
+        End Function
+    End Class
+
+    Private NotInheritable Class plain_ref
+    End Class
+
+    <test>
+    Private Shared Sub equals_supports_non_comparable_elements()
+        Dim m1 As New unordered_map(Of String, Int32)()
+        m1.emplace("k", 1)
+        Dim m2 As New unordered_map(Of String, Int32)()
+        m2.emplace("k", 1)
+        Dim m3 As New unordered_map(Of String, Int32)()
+        m3.emplace("k", 2)
+
+        Dim vm1 As vector(Of unordered_map(Of String, Int32)) = vector.emplace_of(m1)
+        Dim vm2 As vector(Of unordered_map(Of String, Int32)) = vector.emplace_of(m2)
+        Dim vm3 As vector(Of unordered_map(Of String, Int32)) = vector.emplace_of(m3)
+        Dim vm4 As vector(Of unordered_map(Of String, Int32)) = vector.emplace_of(m1, m2)
+        assertion.is_true(vm1.Equals(vm2))
+        assertion.is_true(vm1.Equals(DirectCast(vm2, Object)))
+        assertion.is_true(equal(vm1, vm2))
+        assertion.is_false(vm1.Equals(vm3))
+        assertion.is_false(equal(vm1, vm3))
+        assertion.is_false(vm1.Equals(vm4))
+        assertion.is_false(vm1.Equals(DirectCast(Nothing, vector(Of unordered_map(Of String, Int32)))))
+        assertion.is_false(vm1.Equals(DirectCast(Nothing, Object)))
+        assertion.is_false(vm1.Equals(DirectCast("not a vector", Object)))
+
+        Dim ve1 As vector(Of equatable_only) = vector.emplace_of(New equatable_only(7), New equatable_only(8))
+        Dim ve2 As vector(Of equatable_only) = vector.emplace_of(New equatable_only(7), New equatable_only(8))
+        Dim ve3 As vector(Of equatable_only) = vector.emplace_of(New equatable_only(7), New equatable_only(9))
+        assertion.is_true(ve1.Equals(ve2))
+        assertion.is_true(ve1.Equals(DirectCast(ve2, Object)))
+        assertion.is_true(equal(ve1, ve2))
+        assertion.is_false(ve1.Equals(ve3))
+        assertion.is_false(equal(ve1, ve3))
+
+        Dim p1 As New plain_ref()
+        Dim p2 As New plain_ref()
+        Dim vp1 As vector(Of plain_ref) = vector.emplace_of(p1)
+        Dim vp2 As vector(Of plain_ref) = vector.emplace_of(p1)
+        Dim vp3 As vector(Of plain_ref) = vector.emplace_of(p2)
+        assertion.is_true(vp1.Equals(vp2))
+        assertion.is_true(equal(vp1, vp2))
+        assertion.is_false(vp1.Equals(vp3))
+        assertion.is_false(equal(vp1, vp3))
+
+        Dim empty1 As New vector(Of equatable_only)()
+        Dim empty2 As New vector(Of equatable_only)()
+        assertion.is_true(empty1.Equals(empty2))
+        Dim moved As vector(Of equatable_only) = vector.move(ve1)
+        assertion.is_true(moved.Equals(ve2))
+        assertion.is_true(ve1.Equals(empty1))
+        assertion.is_false(ve1.Equals(moved))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

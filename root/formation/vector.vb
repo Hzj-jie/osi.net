@@ -361,11 +361,19 @@ Public NotInheritable Class vector(Of T)
     End Sub
 
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
-        Return CompareTo(obj) = 0
+        Return Equals(direct_cast(Of vector(Of T))(obj, False))
     End Function
 
     Public Overloads Function Equals(ByVal other As vector(Of T)) As Boolean _
                                     Implements IEquatable(Of vector(Of T)).Equals
-        Return CompareTo(other) = 0
+        Dim c As Int32 = object_compare(Me, other)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not other Is Nothing)
+        If size() <> other.size() Then
+            Return False
+        End If
+        Return mem_equal(v.data(), other.v.data(), size())
     End Function
 End Class
