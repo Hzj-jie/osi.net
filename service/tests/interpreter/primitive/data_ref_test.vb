@@ -168,5 +168,34 @@ Namespace primitive
             assertion.is_false(data_ref.abs(0).to_rel(CULng(data_ref.max_value) + 2UL, o))
             assertion.is_false(data_ref.habs(0).to_rel(CULng(data_ref.max_value) + 2UL, o))
         End Sub
+
+        <test>
+        Private Shared Sub equals_and_get_hash_code()
+            Dim pairs() As pair(Of data_ref, data_ref) = {
+                pair.emplace_of(data_ref.abs(5), data_ref.abs(5)),
+                pair.emplace_of(data_ref.rel(-5), data_ref.rel(-5)),
+                pair.emplace_of(data_ref.habs(5), data_ref.habs(5)),
+                pair.emplace_of(data_ref.hrel(-5), data_ref.hrel(-5))
+            }
+            Dim hs As New System.Collections.Generic.HashSet(Of data_ref)()
+            Dim us As New unordered_set(Of data_ref)()
+            For Each p As pair(Of data_ref, data_ref) In pairs
+                assertion.is_true(p.first.Equals(p.first))
+                assertion.is_true(p.first.Equals(p.second))
+                assertion.is_true(p.first.Equals(CObj(p.second)))
+                assertion.equal(p.first.GetHashCode(), p.second.GetHashCode())
+                assertion.is_false(p.first.Equals(DirectCast(Nothing, data_ref)))
+                assertion.is_false(p.first.Equals(DirectCast(Nothing, Object)))
+                assertion.is_false(p.first.Equals(CObj("not-a-ref")))
+                assertion.more(p.first.CompareTo(CObj("not-a-ref")), 0)
+                assertion.is_true(hs.Add(p.first))
+                assertion.is_true(hs.Contains(p.second))
+                assertion.is_true(us.emplace(p.first).second)
+                assertion.not_equal(us.find(p.second), us.end())
+            Next
+            assertion.is_false(data_ref.abs(5).Equals(data_ref.abs(6)))
+            assertion.is_false(data_ref.abs(5).Equals(data_ref.habs(5)))
+            assertion.is_false(data_ref.rel(5).Equals(data_ref.hrel(5)))
+        End Sub
     End Class
 End Namespace

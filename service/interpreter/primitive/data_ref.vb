@@ -9,7 +9,7 @@ Imports osi.root.formation
 
 Namespace primitive
     Public NotInheritable Class data_ref
-        Implements exportable, IComparable(Of data_ref), IComparable
+        Implements exportable, IComparable(Of data_ref), IComparable, IEquatable(Of data_ref)
 
         Public Const max_value As Int64 = (max_int64 >> 2)
         Public Const rel_min_value As Int64 = (min_int64 >> 2)
@@ -239,7 +239,7 @@ Namespace primitive
         End Function
 
         Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-            Return CompareTo(cast(Of data_ref)(obj, False))
+            Return CompareTo(TryCast(obj, data_ref))
         End Function
 
         Public Function CompareTo(ByVal other As data_ref) As Int32 Implements IComparable(Of data_ref).CompareTo
@@ -249,6 +249,23 @@ Namespace primitive
             End If
             assert(Not other Is Nothing)
             Return export().CompareTo(other.export())
+        End Function
+
+        Public Overloads Function Equals(ByVal other As data_ref) As Boolean Implements IEquatable(Of data_ref).Equals
+            Dim c As Int32 = object_compare(Me, other)
+            If c <> object_compare_undetermined Then
+                Return c = 0
+            End If
+            assert(Not other Is Nothing)
+            Return export() = other.export()
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, data_ref))
+        End Function
+
+        Public Overrides Function GetHashCode() As Int32
+            Return export().GetHashCode()
         End Function
 
         Public Overrides Function ToString() As String
