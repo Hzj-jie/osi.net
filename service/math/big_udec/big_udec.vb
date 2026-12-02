@@ -70,6 +70,7 @@ Partial Public NotInheritable Class big_udec
             max_shift -= uint32_1
         End While
         assert(n.replace_by(System.Math.Round(v)))
+        fast_reduce_fraction(n, d)
     End Sub
 
     Public Sub replace_by(ByVal v As Double)
@@ -154,6 +155,7 @@ Partial Public NotInheritable Class big_udec
         End If
         Me.n.replace_by(n.export())
         assert(Me.d.replace_by(bd))
+        fast_reduce_fraction(Me.n, Me.d)
         Return True
     End Function
 

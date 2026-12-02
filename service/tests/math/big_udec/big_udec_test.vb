@@ -206,6 +206,36 @@ Public NotInheritable Class big_udec_test
         assertion.equal(o, big_udec.one())
     End Sub
 
+    <test>
+    Private Shared Sub replace_by_double_and_bytes_reduce_fractions()
+        Dim one_approx As New big_udec(0.9, uint32_1)
+        assertion.equal(one_approx.fractional_str(), "1 / 1")
+        assertion.is_true(one_approx.odd())
+        assertion.is_false(one_approx.even())
+        assertion.is_true(one_approx.is_one())
+
+        Dim zero_approx As New big_udec(0.01, uint32_1)
+        assertion.equal(zero_approx.fractional_str(), "0 / 1")
+        assertion.is_true(zero_approx.is_zero())
+
+        Dim half_approx As New big_udec(0.51, uint32_2)
+        assertion.equal(half_approx.fractional_str(), "1 / 2")
+
+        Dim target As New big_udec()
+        assertion.is_true(target.replace_by(array_concat(uint32_bytes(CUInt(4)),
+                                                         uint32_bytes(CUInt(0)),
+                                                         uint32_bytes(CUInt(5)))))
+        assertion.equal(target.fractional_str(), "0 / 1")
+        assertion.is_true(target.is_zero())
+
+        assertion.is_true(target.replace_by(array_concat(uint32_bytes(CUInt(4)),
+                                                         uint32_bytes(CUInt(2)),
+                                                         uint32_bytes(CUInt(2)))))
+        assertion.equal(target.fractional_str(), "1 / 1")
+        assertion.is_true(target.odd())
+        assertion.is_true(target.is_one())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
