@@ -172,6 +172,105 @@ Public Class compare_predefined_test
         Return True
     End Function
 
+    Private Shared Function int_float_precision_compare() As Boolean
+        ' (Int32, Single)
+        assertion.equal(compare(16777216, 16777216.0F), 0)
+        assertion.equal(compare(16777216.0F, 16777216), 0)
+        assertion.more(compare(16777217, 16777216.0F), 0)
+        assertion.less(compare(16777216.0F, 16777217), 0)
+        assertion.less(compare(-16777217, -16777216.0F), 0)
+        assertion.more(compare(-16777216.0F, -16777217), 0)
+        assertion.less(compare(Int32.MaxValue, 2147483648.0F), 0)
+        assertion.more(compare(2147483648.0F, Int32.MaxValue), 0)
+        assertion.equal(compare(Int32.MinValue, -2147483648.0F), 0)
+        assertion.equal(compare(-2147483648.0F, Int32.MinValue), 0)
+        assertion.less(compare(0, Single.PositiveInfinity), 0)
+        assertion.more(compare(Single.PositiveInfinity, 0), 0)
+        assertion.more(compare(0, Single.NegativeInfinity), 0)
+        assertion.less(compare(Single.NegativeInfinity, 0), 0)
+        assertion.more(compare(0, Single.NaN), 0)
+        assertion.less(compare(Single.NaN, 0), 0)
+
+        ' (UInt32, Single)
+        assertion.equal(compare(16777216UI, 16777216.0F), 0)
+        assertion.equal(compare(16777216.0F, 16777216UI), 0)
+        assertion.more(compare(16777217UI, 16777216.0F), 0)
+        assertion.less(compare(16777216.0F, 16777217UI), 0)
+        assertion.less(compare(UInt32.MaxValue, 4294967296.0F), 0)
+        assertion.more(compare(4294967296.0F, UInt32.MaxValue), 0)
+        assertion.less(compare(0UI, Single.PositiveInfinity), 0)
+        assertion.more(compare(Single.PositiveInfinity, 0UI), 0)
+        assertion.more(compare(0UI, Single.NegativeInfinity), 0)
+        assertion.less(compare(Single.NegativeInfinity, 0UI), 0)
+        assertion.more(compare(0UI, Single.NaN), 0)
+        assertion.less(compare(Single.NaN, 0UI), 0)
+
+        ' (Int64, Single)
+        assertion.equal(compare(16777216L, 16777216.0F), 0)
+        assertion.equal(compare(16777216.0F, 16777216L), 0)
+        assertion.more(compare(16777217L, 16777216.0F), 0)
+        assertion.less(compare(16777216.0F, 16777217L), 0)
+        assertion.less(compare(-16777217L, -16777216.0F), 0)
+        assertion.more(compare(-16777216.0F, -16777217L), 0)
+        assertion.less(compare(Int64.MaxValue, 9223372036854775808.0F), 0)
+        assertion.more(compare(9223372036854775808.0F, Int64.MaxValue), 0)
+        assertion.equal(compare(Int64.MinValue, -9223372036854775808.0F), 0)
+        assertion.equal(compare(-9223372036854775808.0F, Int64.MinValue), 0)
+        assertion.less(compare(0L, Single.PositiveInfinity), 0)
+        assertion.more(compare(Single.PositiveInfinity, 0L), 0)
+        assertion.more(compare(0L, Single.NegativeInfinity), 0)
+        assertion.less(compare(Single.NegativeInfinity, 0L), 0)
+        assertion.more(compare(0L, Single.NaN), 0)
+        assertion.less(compare(Single.NaN, 0L), 0)
+
+        ' (Int64, Double)
+        assertion.equal(compare(9007199254740992L, 9007199254740992.0), 0)
+        assertion.equal(compare(9007199254740992.0, 9007199254740992L), 0)
+        assertion.more(compare(9007199254740993L, 9007199254740992.0), 0)
+        assertion.less(compare(9007199254740992.0, 9007199254740993L), 0)
+        assertion.less(compare(-9007199254740993L, -9007199254740992.0), 0)
+        assertion.more(compare(-9007199254740992.0, -9007199254740993L), 0)
+        assertion.less(compare(Int64.MaxValue, 9223372036854775808.0), 0)
+        assertion.more(compare(9223372036854775808.0, Int64.MaxValue), 0)
+        assertion.equal(compare(Int64.MinValue, -9223372036854775808.0), 0)
+        assertion.equal(compare(-9223372036854775808.0, Int64.MinValue), 0)
+        assertion.less(compare(0L, Double.PositiveInfinity), 0)
+        assertion.more(compare(Double.PositiveInfinity, 0L), 0)
+        assertion.more(compare(0L, Double.NegativeInfinity), 0)
+        assertion.less(compare(Double.NegativeInfinity, 0L), 0)
+        assertion.more(compare(0L, Double.NaN), 0)
+        assertion.less(compare(Double.NaN, 0L), 0)
+
+        ' (UInt64, Single)
+        assertion.equal(compare(16777216UL, 16777216.0F), 0)
+        assertion.equal(compare(16777216.0F, 16777216UL), 0)
+        assertion.more(compare(16777217UL, 16777216.0F), 0)
+        assertion.less(compare(16777216.0F, 16777217UL), 0)
+        assertion.less(compare(UInt64.MaxValue, 18446744073709551616.0F), 0)
+        assertion.more(compare(18446744073709551616.0F, UInt64.MaxValue), 0)
+        assertion.less(compare(0UL, Single.PositiveInfinity), 0)
+        assertion.more(compare(Single.PositiveInfinity, 0UL), 0)
+        assertion.more(compare(0UL, Single.NegativeInfinity), 0)
+        assertion.less(compare(Single.NegativeInfinity, 0UL), 0)
+        assertion.more(compare(0UL, Single.NaN), 0)
+        assertion.less(compare(Single.NaN, 0UL), 0)
+
+        ' (UInt64, Double)
+        assertion.equal(compare(9007199254740992UL, 9007199254740992.0), 0)
+        assertion.equal(compare(9007199254740992.0, 9007199254740992UL), 0)
+        assertion.more(compare(9007199254740993UL, 9007199254740992.0), 0)
+        assertion.less(compare(9007199254740992.0, 9007199254740993UL), 0)
+        assertion.less(compare(UInt64.MaxValue, 18446744073709551616.0), 0)
+        assertion.more(compare(18446744073709551616.0, UInt64.MaxValue), 0)
+        assertion.less(compare(0UL, Double.PositiveInfinity), 0)
+        assertion.more(compare(Double.PositiveInfinity, 0UL), 0)
+        assertion.more(compare(0UL, Double.NegativeInfinity), 0)
+        assertion.less(compare(Double.NegativeInfinity, 0UL), 0)
+        assertion.more(compare(0UL, Double.NaN), 0)
+        assertion.less(compare(Double.NaN, 0UL), 0)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Using scoped.atomic_bool(suppress.compare_error)
             Return value_type_with_null() AndAlso
@@ -180,7 +279,8 @@ Public Class compare_predefined_test
                    nullable_compare() AndAlso
                    int32_to_int64() AndAlso
                    array_compare() AndAlso
-                   numeric_cross_type_compare()
+                   numeric_cross_type_compare() AndAlso
+                   int_float_precision_compare()
         End Using
     End Function
 End Class

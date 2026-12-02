@@ -144,7 +144,7 @@ Friend Module _comparer_registry
                               Return CDec(i).CompareTo(j)
                           End Function)
         comparer.register(Function(ByVal i As Int32, ByVal j As Single) As Int32
-                              Return comparer.reverse(j.CompareTo(i))
+                              Return CDbl(i).CompareTo(CDbl(j))
                           End Function)
         comparer.register(Function(ByVal i As Int32, ByVal j As Double) As Int32
                               Return comparer.reverse(j.CompareTo(i))
@@ -160,7 +160,7 @@ Friend Module _comparer_registry
                               Return comparer.reverse(j.CompareTo(i))
                           End Function)
         comparer.register(Function(ByVal i As UInt32, ByVal j As Single) As Int32
-                              Return comparer.reverse(j.CompareTo(i))
+                              Return CDbl(i).CompareTo(CDbl(j))
                           End Function)
         comparer.register(Function(ByVal i As UInt32, ByVal j As Double) As Int32
                               Return comparer.reverse(j.CompareTo(i))
@@ -173,20 +173,20 @@ Friend Module _comparer_registry
                               Return CDec(i).CompareTo(j)
                           End Function)
         comparer.register(Function(ByVal i As Int64, ByVal j As Single) As Int32
-                              Return comparer.reverse(j.CompareTo(i))
+                              Return comparer.reverse(compare_double_decimal(CDbl(j), CDec(i)))
                           End Function)
         comparer.register(Function(ByVal i As Int64, ByVal j As Double) As Int32
-                              Return comparer.reverse(j.CompareTo(i))
+                              Return comparer.reverse(compare_double_decimal(j, CDec(i)))
                           End Function)
         comparer.register(Function(ByVal i As Int64, ByVal j As Decimal) As Int32
                               Return comparer.reverse(j.CompareTo(i))
                           End Function)
 
         comparer.register(Function(ByVal i As UInt64, ByVal j As Single) As Int32
-                              Return comparer.reverse(j.CompareTo(i))
+                              Return comparer.reverse(compare_double_decimal(CDbl(j), CDec(i)))
                           End Function)
         comparer.register(Function(ByVal i As UInt64, ByVal j As Double) As Int32
-                              Return comparer.reverse(j.CompareTo(i))
+                              Return comparer.reverse(compare_double_decimal(j, CDec(i)))
                           End Function)
         comparer.register(Function(ByVal i As UInt64, ByVal j As Decimal) As Int32
                               Return comparer.reverse(j.CompareTo(i))
