@@ -57,18 +57,30 @@ Partial Public NotInheritable Class tar
         Public Function [next](ByRef name As String, ByRef o As MemoryStream) As Boolean
             While m.eos() AndAlso i < v.size()
                 m.clear()
+                Dim ok As Boolean = False
                 Using m.keep_position()
-                    If Not fs.read(v(i), m) Then
-                        Return False
-                    End If
+                    ok = fs.read(v(i), m)
                 End Using
+                If Not ok Then
+                    m.clear()
+                    Return False
+                End If
                 i += uint32_1
             End While
             If m.eos() Then
                 Return False
             End If
-            Return bytes_serializer.consume_from(m, name) AndAlso
-                   bytes_serializer.consume_from(m, o)
+            Dim pos As Int64 = m.Position()
+            Dim n As String = Nothing
+            Dim r As MemoryStream = Nothing
+            If Not bytes_serializer.consume_from(m, n) OrElse
+               Not bytes_serializer.consume_from(m, r) Then
+                m.Position() = pos
+                Return False
+            End If
+            name = n
+            o = r
+            Return True
         End Function
 
         Public Sub foreach(ByVal f As Action(Of String, MemoryStream))

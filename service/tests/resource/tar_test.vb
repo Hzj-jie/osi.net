@@ -230,6 +230,98 @@ Public NotInheritable Class tar_test
         End Try
     End Sub
 
+    Private NotInheritable Class partial_failing_fs
+        Implements tar.fs
+
+        Public calls As Int32 = 0
+        Private ReadOnly partial_bytes() As Byte
+        Private ReadOnly valid_bytes() As Byte
+
+        Public Sub New(ByVal partial_bytes() As Byte, ByVal valid_bytes() As Byte)
+            Me.partial_bytes = partial_bytes
+            Me.valid_bytes = valid_bytes
+        End Sub
+
+        Public Function read(ByVal file As String, ByVal o As MemoryStream) As Boolean Implements tar.fs.read
+            calls += 1
+            If calls = 1 Then
+                o.Write(partial_bytes, 0, partial_bytes.Length())
+                Return False
+            End If
+            o.Write(valid_bytes, 0, valid_bytes.Length())
+            Return True
+        End Function
+
+        Public Function write(ByVal file As String, ByVal i As MemoryStream) As Boolean Implements tar.fs.write
+            assert(False)
+            Return False
+        End Function
+
+        Public Function exists(ByVal file As String) As Boolean Implements tar.fs.exists
+            Return True
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub reader_next_preserves_outputs_and_rolls_back_on_failure()
+        Using truncated As New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to("entry_name", truncated))
+            assertion.is_true(bytes_serializer.append_to(CUInt(100), truncated))
+            truncated.Write(New Byte() {1, 2, 3}, 0, 3)
+            truncated.Position() = 0
+
+            Dim r As tar.reader = tar.reader.in_mem(truncated)
+            Using sentinel_stream As New MemoryStream()
+                Dim name As String = "keep_name"
+                Dim out_ms As MemoryStream = sentinel_stream
+                assertion.is_false(r.next(name, out_ms))
+                assertion.equal(name, "keep_name")
+                assertion.reference_equal(out_ms, sentinel_stream)
+
+                assertion.is_false(r.next(name, out_ms))
+                assertion.equal(name, "keep_name")
+                assertion.reference_equal(out_ms, sentinel_stream)
+            End Using
+        End Using
+
+        Dim partial_bytes() As Byte = Nothing
+        Using pms As New MemoryStream(),
+              ppayload As New MemoryStream(New Byte() {7, 8})
+            assertion.is_true(bytes_serializer.append_to("bogus", pms))
+            assertion.is_true(bytes_serializer.append_to(ppayload, pms))
+            partial_bytes = pms.ToArray()
+        End Using
+        Dim valid_bytes() As Byte = Nothing
+        Using vms As New MemoryStream(),
+              vpayload As New MemoryStream(New Byte() {9, 10})
+            assertion.is_true(bytes_serializer.append_to("real", vms))
+            assertion.is_true(bytes_serializer.append_to(vpayload, vms))
+            valid_bytes = vms.ToArray()
+        End Using
+
+        Dim fake_fs As New partial_failing_fs(partial_bytes, valid_bytes)
+        Dim ctor As Reflection.ConstructorInfo =
+            GetType(tar.reader).GetConstructor(Reflection.BindingFlags.Instance Or Reflection.BindingFlags.NonPublic,
+                                               Nothing,
+                                               New Type() {GetType(tar.fs), GetType(vector(Of String))},
+                                               Nothing)
+        assert(Not ctor Is Nothing)
+        Dim rr As tar.reader = DirectCast(ctor.Invoke(New Object() {fake_fs, vector.of("f")}), tar.reader)
+        Dim n As String = "orig"
+        Dim ms As MemoryStream = Nothing
+        assertion.is_false(rr.next(n, ms))
+        assertion.equal(n, "orig")
+        assertion.is_null(ms)
+        assertion.equal(fake_fs.calls, 1)
+
+        assertion.is_true(rr.next(n, ms))
+        assertion.equal(fake_fs.calls, 2)
+        assertion.equal(n, "real")
+        Using ms
+            assertion.array_equal(ms.ToArray(), New Byte() {9, 10})
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
