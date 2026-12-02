@@ -181,9 +181,6 @@ Public Class ref_node(Of T)
     End Function
 
     Public Overrides Function GetHashCode() As Int32
-        If Not data() Is Nothing Then
-            Return data().GetHashCode()
-        End If
-        Return 0
+        Return uint32_int32(fast_to_uint32(Of T).on(data()))
     End Function
 End Class

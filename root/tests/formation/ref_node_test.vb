@@ -136,6 +136,27 @@ Public NotInheritable Class ref_node_test
         assertion.is_true(equal(nm1, m2))
     End Sub
 
+    <test>
+    Private Shared Sub byte_array_hash_matches_equality()
+        Dim n1 As New ref_node(Of Byte())(1, New Byte() {1, 2, 3})
+        Dim n2 As New ref_node(Of Byte())(1, New Byte() {1, 2, 3})
+        Dim n3 As New ref_node(Of Byte())(1, New Byte() {1, 2, 4})
+        assertion.is_true(n1.Equals(n2))
+        assertion.equal(n1.GetHashCode(), n2.GetHashCode())
+        assertion.is_false(n1.Equals(n3))
+        assertion.equal((New ref_node(Of Byte())(1, Nothing)).GetHashCode(), 0)
+
+        Dim hs As New System.Collections.Generic.HashSet(Of ref_node(Of Byte()))()
+        assertion.is_true(hs.Add(n1))
+        assertion.is_true(hs.Contains(n2))
+        assertion.is_false(hs.Contains(n3))
+
+        Dim us As New unordered_set(Of ref_node(Of Byte()))()
+        assertion.is_true(us.emplace(n1).second)
+        assertion.not_equal(us.find(n2), us.end())
+        assertion.equal(us.find(n3), us.end())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
