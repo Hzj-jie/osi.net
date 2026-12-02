@@ -10,7 +10,12 @@ Imports osi.service.math
 
 Namespace primitive
     Public NotInheritable Class data_block
-        Implements exportable, IComparable(Of data_block), IComparable, ICloneable(Of data_block), ICloneable
+        Implements exportable,
+                   IComparable(Of data_block),
+                   IComparable,
+                   IEquatable(Of data_block),
+                   ICloneable(Of data_block),
+                   ICloneable
 
         Public NotInheritable Class prefix
             Public Const [int] As Char = "i"c
@@ -307,7 +312,7 @@ Namespace primitive
         End Function
 
         Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-            Return CompareTo(cast(Of data_block)(obj, False))
+            Return CompareTo(TryCast(obj, data_block))
         End Function
 
         Public Function CompareTo(ByVal other As data_block) As Int32 Implements IComparable(Of data_block).CompareTo
@@ -317,6 +322,24 @@ Namespace primitive
                 Return memcmp(buff, other.buff)
             End If
             Return c
+        End Function
+
+        Public Overloads Function Equals(ByVal other As data_block) As Boolean _
+                                        Implements IEquatable(Of data_block).Equals
+            Dim c As Int32 = object_compare(Me, other)
+            If c <> object_compare_undetermined Then
+                Return c = 0
+            End If
+            assert(Not other Is Nothing)
+            Return memcmp(buff, other.buff) = 0
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, data_block))
+        End Function
+
+        Public Overrides Function GetHashCode() As Int32
+            Return buff.hash()
         End Function
 
         Public Overrides Function ToString() As String

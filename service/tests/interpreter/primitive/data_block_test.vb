@@ -106,6 +106,39 @@ Namespace primitive
             Next
         End Sub
 
+        <test>
+        Private Shared Sub equals_and_get_hash_code()
+            Dim a As New data_block(New Byte() {1, 2, 3})
+            Dim b As New data_block(New Byte() {1, 2, 3})
+            Dim c As New data_block(New Byte() {1, 2, 4})
+            assertion.is_true(a.Equals(a))
+            assertion.is_true(a.Equals(b))
+            assertion.is_true(a.Equals(CObj(b)))
+            assertion.equal(a.GetHashCode(), b.GetHashCode())
+            assertion.is_false(a.Equals(c))
+            assertion.is_false(a.Equals(DirectCast(Nothing, data_block)))
+            assertion.is_false(a.Equals(DirectCast(Nothing, Object)))
+            assertion.is_false(a.Equals(CObj("not-a-block")))
+            assertion.more(a.CompareTo(CObj("not-a-block")), 0)
+
+            Dim empty_null As New data_block()
+            Dim empty_arr As New data_block(New Byte() {})
+            assertion.is_true(empty_null.Equals(empty_arr))
+            assertion.is_true(empty_arr.Equals(empty_null))
+            assertion.equal(empty_null.GetHashCode(), 0)
+            assertion.equal(empty_arr.GetHashCode(), 0)
+
+            Dim hs As New System.Collections.Generic.HashSet(Of data_block)()
+            assertion.is_true(hs.Add(a))
+            assertion.is_true(hs.Contains(b))
+            assertion.is_false(hs.Contains(c))
+
+            Dim us As New unordered_set(Of data_block)()
+            assertion.is_true(us.emplace(a).second)
+            assertion.not_equal(us.find(b), us.end())
+            assertion.equal(us.find(c), us.end())
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
