@@ -60,10 +60,11 @@ Public Class event_sync_T_pump_T_receiver_adapter(Of T)
         Return New event_comb(Function() As Boolean
                                   If Not started Then
                                       started = True
-                                      If timeout_ms < 0 Then
+                                      Dim now_ms As Int64 = nowadays.milliseconds()
+                                      If timeout_ms < 0 OrElse timeout_ms > max_int64 - now_ms Then
                                           end_time = max_int64
                                       Else
-                                          end_time = nowadays.milliseconds() + timeout_ms
+                                          end_time = now_ms + timeout_ms
                                       End If
                                   End If
                                   If p.pending() Then

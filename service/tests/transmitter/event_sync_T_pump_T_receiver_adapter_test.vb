@@ -79,6 +79,24 @@ Public Class event_sync_T_pump_T_receiver_adapter_test
                 assertion.equal(+p, v)
             End If
 
+            v = rnd_int()
+            sp.emplace(v)
+            assertion.is_true(async_sync(r.sense(b.renew(), max_int64), seconds_to_milliseconds(10)))
+            assertion.is_true(+b)
+            assertion.is_true(async_sync(r.receive(p.renew()), seconds_to_milliseconds(10)))
+            assertion.equal(+p, v)
+
+            v = rnd_int()
+            ec = r.sense(b.renew(), max_int64)
+            assert_begin(ec)
+            sp.emplace(v)
+            If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(10))) Then
+                assertion.is_true(ec.end_result())
+                assertion.is_true(+b)
+            End If
+            assertion.is_true(async_sync(r.receive(p.renew()), seconds_to_milliseconds(10)))
+            assertion.equal(+p, v)
+
             Return True
         End Function
     End Class
