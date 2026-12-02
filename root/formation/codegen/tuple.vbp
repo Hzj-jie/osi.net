@@ -235,25 +235,25 @@ Partial Public Structure ##TYPE_NAME##(Of ##TEMPLATE_LIST##)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Operator =(ByVal this As ##TYPE_NAME##(Of ##TEMPLATE_LIST##),
                              ByVal that As ##TYPE_NAME##(Of ##TEMPLATE_LIST##)) As Boolean
-        Return this.CompareTo(that) = 0
+        Return this.EqualsT(that)
     End Operator
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Operator =(ByVal this As ##TYPE_NAME##(Of ##TEMPLATE_LIST##),
                              ByVal that As Object) As Boolean
-        Return this.CompareTo(that) = 0
+        Return this.Equals(that)
     End Operator
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Operator <>(ByVal this As ##TYPE_NAME##(Of ##TEMPLATE_LIST##),
                               ByVal that As ##TYPE_NAME##(Of ##TEMPLATE_LIST##)) As Boolean
-        Return this.CompareTo(that) <> 0
+        Return Not this.EqualsT(that)
     End Operator
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Operator <>(ByVal this As ##TYPE_NAME##(Of ##TEMPLATE_LIST##),
                               ByVal that As Object) As Boolean
-        Return this.CompareTo(that) <> 0
+        Return Not this.Equals(that)
     End Operator
 
     Public Overrides Function ToString() As String
@@ -315,12 +315,55 @@ Partial Public Structure ##TYPE_NAME##(Of ##TEMPLATE_LIST##)
     End Function
 
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
-        Return CompareTo(obj) = 0
+        If obj Is Nothing Then
+            Return False
+        End If
+        Dim other As ##TYPE_NAME##(Of ##TEMPLATE_LIST##) = Nothing
+        If cast(Of ##TYPE_NAME##(Of ##TEMPLATE_LIST##))().from(obj, other) Then
+            Return EqualsT(other)
+        End If
+        Return False
     End Function
 
     Public Function EqualsT(ByVal that As ##TYPE_NAME##(Of ##TEMPLATE_LIST##)) As Boolean _
                            Implements IEquatable(Of ##TYPE_NAME##(Of ##TEMPLATE_LIST##)).Equals
-        Return CompareTo(that) = 0
+        If Not equal(__1, that.__1) Then
+            Return False
+        End If
+        If Not equal(__2, that.__2) Then
+            Return False
+        End If
+#If ##SIZE## > 2 Then
+        If Not equal(__3, that.__3) Then
+            Return False
+        End If
+#End If
+#If ##SIZE## > 3 Then
+        If Not equal(__4, that.__4) Then
+            Return False
+        End If
+#End If
+#If ##SIZE## > 4 Then
+        If Not equal(__5, that.__5) Then
+            Return False
+        End If
+#End If
+#If ##SIZE## > 5 Then
+        If Not equal(__6, that.__6) Then
+            Return False
+        End If
+#End If
+#If ##SIZE## > 6 Then
+        If Not equal(__7, that.__7) Then
+            Return False
+        End If
+#End If
+#If ##SIZE## > 7 Then
+        If Not equal(__8, that.__8) Then
+            Return False
+        End If
+#End If
+        Return True
     End Function
 
     ' tuple is a value-type, but if the template types are nullable, this function can be used to check if the struct

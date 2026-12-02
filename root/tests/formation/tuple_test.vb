@@ -150,10 +150,104 @@ Public NotInheritable Class tuple_test
         Return True
     End Function
 
+    Private NotInheritable Class equatable_only
+        Implements IEquatable(Of equatable_only)
+
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Overloads Function Equals(ByVal other As equatable_only) As Boolean _
+                Implements IEquatable(Of equatable_only).Equals
+            Return Not other Is Nothing AndAlso v = other.v
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, equatable_only))
+        End Function
+    End Class
+
+    Private NotInheritable Class plain_ref
+    End Class
+
+    Private Shared Function non_comparable_equals_case() As Boolean
+        Dim m1 As New unordered_map(Of String, Int32)()
+        m1.emplace("k", 10)
+        Dim m2 As New unordered_map(Of String, Int32)()
+        m2.emplace("k", 10)
+        Dim m3 As New unordered_map(Of String, Int32)()
+        m3.emplace("k", 20)
+        Dim p1 As New plain_ref()
+        Dim p2 As New plain_ref()
+        Dim null_obj As Object = Nothing
+        Dim str_obj As Object = "other"
+
+        Dim t2a As tuple(Of unordered_map(Of String, Int32), equatable_only) =
+            tuple.emplace_of(m1, New equatable_only(5))
+        Dim t2b As tuple(Of unordered_map(Of String, Int32), equatable_only) =
+            tuple.emplace_of(m2, New equatable_only(5))
+        Dim t2c As tuple(Of unordered_map(Of String, Int32), equatable_only) =
+            tuple.emplace_of(m3, New equatable_only(5))
+        assertion.is_true(t2a.EqualsT(t2b))
+        assertion.is_true(t2a.Equals(DirectCast(t2b, Object)))
+        assertion.is_true(t2a = t2b)
+        assertion.is_false(t2a <> t2b)
+        assertion.is_true(t2a = DirectCast(t2b, Object))
+        assertion.is_false(t2a <> DirectCast(t2b, Object))
+        assertion.is_true(equal(t2a, t2b))
+        assertion.is_false(t2a.EqualsT(t2c))
+        assertion.is_false(t2a = t2c)
+        assertion.is_true(t2a <> t2c)
+        assertion.is_false(equal(t2a, t2c))
+        assertion.is_false(t2a.Equals(null_obj))
+        assertion.is_false(t2a.Equals(str_obj))
+        assertion.is_false(t2a = null_obj)
+        assertion.is_true(t2a <> null_obj)
+        assertion.is_false(t2a = str_obj)
+        assertion.is_true(t2a <> str_obj)
+
+        Dim t3a As tuple(Of unordered_map(Of String, Int32), equatable_only, plain_ref) =
+            tuple.emplace_of(m1, New equatable_only(5), p1)
+        Dim t3b As tuple(Of unordered_map(Of String, Int32), equatable_only, plain_ref) =
+            tuple.emplace_of(m2, New equatable_only(5), p1)
+        Dim t3c As tuple(Of unordered_map(Of String, Int32), equatable_only, plain_ref) =
+            tuple.emplace_of(m2, New equatable_only(5), p2)
+        assertion.is_true(t3a.EqualsT(t3b))
+        assertion.is_true(t3a.Equals(DirectCast(t3b, Object)))
+        assertion.is_true(t3a = t3b)
+        assertion.is_false(t3a <> t3b)
+        assertion.is_true(equal(t3a, t3b))
+        assertion.is_false(t3a.EqualsT(t3c))
+        assertion.is_false(t3a = t3c)
+        assertion.is_true(t3a <> t3c)
+        assertion.is_false(t3a.Equals(DirectCast(t2a, Object)))
+
+        Dim t8a As tuple(Of Int32, String, Boolean, Int64, UInt32, unordered_map(Of String, Int32), equatable_only, plain_ref) =
+            tuple.emplace_of(1, "x", True, 2L, 3UI, m1, New equatable_only(9), p1)
+        Dim t8b As tuple(Of Int32, String, Boolean, Int64, UInt32, unordered_map(Of String, Int32), equatable_only, plain_ref) =
+            tuple.emplace_of(1, "x", True, 2L, 3UI, m2, New equatable_only(9), p1)
+        Dim t8c As tuple(Of Int32, String, Boolean, Int64, UInt32, unordered_map(Of String, Int32), equatable_only, plain_ref) =
+            tuple.emplace_of(1, "x", True, 2L, 3UI, m2, New equatable_only(9), p2)
+        assertion.is_true(t8a.EqualsT(t8b))
+        assertion.is_true(t8a.Equals(DirectCast(t8b, Object)))
+        assertion.is_true(t8a = t8b)
+        assertion.is_false(t8a <> t8b)
+        assertion.is_true(equal(t8a, t8b))
+        assertion.is_false(t8a.EqualsT(t8c))
+        assertion.is_false(t8a = t8c)
+        assertion.is_true(t8a <> t8c)
+        assertion.is_false(t8a.Equals(null_obj))
+        assertion.is_false(t8a.Equals(str_obj))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return create_case() AndAlso
                random_compare_case() AndAlso
                predefined_compare_case() AndAlso
-               object_compare_case()
+               object_compare_case() AndAlso
+               non_comparable_equals_case()
     End Function
 End Class
