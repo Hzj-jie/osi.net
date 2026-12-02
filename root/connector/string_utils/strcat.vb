@@ -240,8 +240,11 @@ Public Module _strcat
         Dim s As StringBuilder = Nothing
         If Not vs Is Nothing Then
             s = New StringBuilder()
+            Dim first As Boolean = True
             For Each x As T In vs
-                If strlen(s) > 0 Then
+                If first Then
+                    first = False
+                Else
                     s.Append(sep)
                 End If
                 s.Append(x)

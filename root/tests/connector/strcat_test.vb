@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
 Imports osi.root.connector
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -66,6 +67,18 @@ Public NotInheritable Class strcat_test
         Dim many As String = "ab"
         assertion.equal(many.str_repeat(3UI), "ababab")
         assertion.equal(many, "ababab")
+    End Sub
+
+    <test>
+    Private Shared Sub strjoin_enumerable_preserves_empty_leading_elements()
+        assertion.equal(strjoin(",", DirectCast(New List(Of String) From {"", "a", "b"}, IEnumerable(Of String))), ",a,b")
+        assertion.equal(strjoin(",", DirectCast(New List(Of String) From {Nothing, "a"}, IEnumerable(Of String))), ",a")
+        assertion.equal(strjoin(",", DirectCast(New List(Of String) From {"", "", ""}, IEnumerable(Of String))), ",,")
+        assertion.equal(strjoin(",", DirectCast(New List(Of String) From {""}, IEnumerable(Of String))), "")
+        assertion.equal(strjoin(",", DirectCast(New List(Of String)(), IEnumerable(Of String))), "")
+        assertion.equal(strjoin(",", DirectCast(Nothing, IEnumerable(Of String))), "")
+        assertion.equal(strjoin(",", DirectCast(New List(Of String) From {"a", "", "b"}, IEnumerable(Of String))), "a,,b")
+        assertion.equal(strjoin(",", DirectCast(New List(Of String) From {"a", "b", "c"}, IEnumerable(Of String))), "a,b,c")
     End Sub
 
     Private Sub New()
