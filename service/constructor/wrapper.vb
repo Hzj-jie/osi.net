@@ -103,21 +103,33 @@ Public NotInheritable Class wrapper(Of T)
         End SyncLock
     End Sub
 
-    Private Shared Function wrap(ByVal vs As collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)),
+    Private Shared Function snapshot(ByVal vs As collectionless(Of _do_val_val_ref(Of var, T, T, Boolean))) _
+                                    As vector(Of _do_val_val_ref(Of var, T, T, Boolean))
+        assert(Not vs Is Nothing)
+        Dim r As New vector(Of _do_val_val_ref(Of var, T, T, Boolean))()
+        Dim j As UInt32 = uint32_0
+        While j < vs.pool_size()
+            Dim x As [optional](Of _do_val_val_ref(Of var, T, T, Boolean)) = vs.optional(j)
+            If x Then
+                r.emplace_back(+x)
+            End If
+            j += uint32_1
+        End While
+        Return r
+    End Function
+
+    Private Shared Function wrap(ByVal vs As vector(Of _do_val_val_ref(Of var, T, T, Boolean)),
                                  ByVal v As var,
                                  ByVal i As T,
                                  ByRef o As T) As Boolean
         assert(Not vs Is Nothing)
         o = i
         Dim j As UInt32 = uint32_0
-        While j < vs.pool_size()
-            Dim x As [optional](Of _do_val_val_ref(Of var, T, T, Boolean)) = vs.optional(j)
-            If x Then
-                If Not (+x)(v, i, o) Then
-                    Return False
-                End If
-                i = o
+        While j < vs.size()
+            If Not vs(j)(v, i, o) Then
+                Return False
             End If
+            i = o
             j += uint32_1
         End While
         Return True
@@ -132,12 +144,14 @@ Public NotInheritable Class wrapper(Of T)
             assert(Not ss.null_or_empty())
             Dim j As UInt32 = uint32_0
             While j < ss.size()
-                Dim vs As collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)) = Nothing
-                Dim found As Boolean = False
+                Dim snapped As vector(Of _do_val_val_ref(Of var, T, T, Boolean)) = Nothing
                 SyncLock l
-                    found = wt.get(ss(j), vs)
+                    Dim vs As collectionless(Of _do_val_val_ref(Of var, T, T, Boolean)) = Nothing
+                    If wt.get(ss(j), vs) Then
+                        snapped = snapshot(vs)
+                    End If
                 End SyncLock
-                If found AndAlso wrap(vs, v, i, o) Then
+                If Not snapped Is Nothing AndAlso wrap(snapped, v, i, o) Then
                     i = o
                 Else
                     Return False
@@ -145,7 +159,17 @@ Public NotInheritable Class wrapper(Of T)
                 j += uint32_1
             End While
         End If
-        Return wrap(w, v, i, o)
+        Dim global_snapped As vector(Of _do_val_val_ref(Of var, T, T, Boolean)) = Nothing
+        SyncLock l
+            If Not w.empty() Then
+                global_snapped = snapshot(w)
+            End If
+        End SyncLock
+        If global_snapped Is Nothing Then
+            o = i
+            Return True
+        End If
+        Return wrap(global_snapped, v, i, o)
     End Function
 
     Private Sub New()

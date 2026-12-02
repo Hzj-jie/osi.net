@@ -202,6 +202,89 @@ Partial Public NotInheritable Class wrapper_test
         assertion.is_false(wrapper(Of test_class(Of erase_by_index_protector)).erase(type))
     End Sub
 
+    Private Interface concurrent_wrap_protector
+    End Interface
+
+    <test>
+    Private Shared Sub concurrent_register_erase_and_wrap()
+        Const type As String = "concurrent_wrap_type"
+        Const iterations As Int32 = 200
+        Const mutators As Int32 = 4
+        Const readers As Int32 = 4
+        Dim fn As Func(Of var, test_class(Of concurrent_wrap_protector), test_class(Of concurrent_wrap_protector)) =
+            Function(ByVal v As var,
+                     ByVal j As test_class(Of concurrent_wrap_protector)) As test_class(Of concurrent_wrap_protector)
+                Return New test_class(Of concurrent_wrap_protector)(j)
+            End Function
+
+        Dim stop_flag As Int32 = 0
+        Dim err As Exception = Nothing
+        Try
+            Using ready As New System.Threading.CountdownEvent(mutators + readers),
+                  go As New System.Threading.ManualResetEvent(False)
+                Dim mut_threads(mutators - 1) As System.Threading.Thread
+                For t As Int32 = 0 To mutators - 1
+                    mut_threads(t) = New System.Threading.Thread(
+                        Sub()
+                            Try
+                                ready.Signal()
+                                go.WaitOne()
+                                For i As Int32 = 0 To iterations - 1
+                                    Dim gidx As UInt32 = 0
+                                    If wrapper.register(fn, gidx) Then
+                                        wrapper(Of test_class(Of concurrent_wrap_protector)).erase(gidx)
+                                    End If
+                                    Dim tidx As UInt32 = 0
+                                    If wrapper.register(type, fn, tidx) Then
+                                        wrapper(Of test_class(Of concurrent_wrap_protector)).erase(type, tidx)
+                                    End If
+                                Next
+                            Catch ex As Exception
+                                System.Threading.Interlocked.CompareExchange(err, ex, Nothing)
+                            End Try
+                        End Sub)
+                    mut_threads(t).Start()
+                Next
+
+                Dim rdr_threads(readers - 1) As System.Threading.Thread
+                For t As Int32 = 0 To readers - 1
+                    rdr_threads(t) = New System.Threading.Thread(
+                        Sub()
+                            Try
+                                ready.Signal()
+                                go.WaitOne()
+                                Dim seed As New test_class(Of concurrent_wrap_protector)()
+                                Dim global_v As New var()
+                                Dim typed_v As New var(strcat("--wrapper=", type))
+                                While System.Threading.Interlocked.CompareExchange(stop_flag, 0, 0) = 0
+                                    Dim r As test_class(Of concurrent_wrap_protector) = Nothing
+                                    assertion.is_true(wrapper.wrap(global_v, seed, r))
+                                    assertion.is_not_null(r)
+                                    wrapper.wrap(typed_v, seed, r)
+                                End While
+                            Catch ex As Exception
+                                System.Threading.Interlocked.CompareExchange(err, ex, Nothing)
+                            End Try
+                        End Sub)
+                    rdr_threads(t).Start()
+                Next
+
+                ready.Wait()
+                go.Set()
+                For t As Int32 = 0 To mutators - 1
+                    mut_threads(t).Join()
+                Next
+                System.Threading.Interlocked.Exchange(stop_flag, 1)
+                For t As Int32 = 0 To readers - 1
+                    rdr_threads(t).Join()
+                Next
+            End Using
+            assertion.is_null(err)
+        Finally
+            wrapper(Of test_class(Of concurrent_wrap_protector)).clear()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
