@@ -35,6 +35,7 @@ Public Class constructor_test
     End Sub
 
     Public Overrides Function prepare() As Boolean
+        garbage_collector.repeat_collect()
         mock_dev(Of protector1).reset()
         mock_dev(Of protector2).reset()
         Return assertion.is_true(constructor(Of mock_dev_interface).register(
@@ -115,6 +116,7 @@ Public Class constructor_test
         assertion.equal(mock_dev(Of protector1).constructed(), uint32_1)
         assertion.equal(mock_dev(Of protector1).closed_instance_count(), uint32_0)
         assertion.equal(mock_dev(Of protector1).destructed(), uint32_0)
+        GC.KeepAlive(r)
 
         Dim name As String = strcat("mock_dev_interface + ", guid_str())
         r = Nothing
@@ -126,6 +128,7 @@ Public Class constructor_test
         assertion.equal(mock_dev(Of protector2).constructed(), uint32_1)
         assertion.equal(mock_dev(Of protector2).closed_instance_count(), uint32_0)
         assertion.equal(mock_dev(Of protector2).destructed(), uint32_0)
+        GC.KeepAlive(r)
         If assertion.is_true(device_pool_manager.register(name, singleton_device_pool.[New](r.make_device()))) Then
             Dim p As singleton_device_pool(Of mock_dev_interface) = Nothing
             assertion.is_true(
