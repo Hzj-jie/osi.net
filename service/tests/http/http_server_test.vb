@@ -118,6 +118,16 @@ Public Class http_server_test
                                   End Function)
         End Function
 
+        Public Overrides Function prepare() As Boolean
+            If MyBase.prepare() Then
+                request_times.set(0)
+                response_times.set(0)
+                started = False
+                Return True
+            End If
+            Return False
+        End Function
+
         Public Overrides Function run() As Boolean
             started = True
 
