@@ -146,6 +146,63 @@ Public NotInheritable Class invoker_post_alloc_bind_test
         '             End Sub)
     End Sub
 
+    Private MustInherit Class abstract_base
+        Public Function read_tag(ByVal prefix As String) As String
+            Return prefix + tag()
+        End Function
+
+        Protected MustOverride Function tag() As String
+    End Class
+
+    Private NotInheritable Class concrete_derived_from_abstract
+        Inherits abstract_base
+
+        Protected Overrides Function tag() As String
+            Return "from_abstract_derived"
+        End Function
+    End Class
+
+    Private Class concrete_base
+        Public Function read_tag(ByVal prefix As String) As String
+            Return prefix + tag()
+        End Function
+
+        Protected Overridable Function tag() As String
+            Return "from_base"
+        End Function
+    End Class
+
+    Private NotInheritable Class concrete_derived_override
+        Inherits concrete_base
+
+        Protected Overrides Function tag() As String
+            Return "from_derived_override"
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub inherited_method_allocates_reflected_derived_type()
+        Dim i1 As invoker(Of Func(Of String, String)) = Nothing
+        i1 = invoker.of(i1).
+                 with_type(Of concrete_derived_from_abstract)().
+                 with_binding_flags(binding_flags.instance_public_method).
+                 with_name("read_tag").
+                 build()
+        assert(i1.post_binding())
+        assertion.reference_equal(i1.target_type(), GetType(concrete_derived_from_abstract))
+        assertion.equal(i1.post_alloc_bind()("p:"), "p:from_abstract_derived")
+
+        Dim i2 As invoker(Of Func(Of String, String)) = Nothing
+        i2 = invoker.of(i2).
+                 with_type(Of concrete_derived_override)().
+                 with_binding_flags(binding_flags.instance_public_method).
+                 with_name("read_tag").
+                 build()
+        assert(i2.post_binding())
+        assertion.reference_equal(i2.target_type(), GetType(concrete_derived_override))
+        assertion.equal(i2.post_alloc_bind()("p:"), "p:from_derived_override")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -49,7 +49,7 @@ Public MustInherit Class invocable(Of delegate_t)
     End Property
 
     Public Function target_type() As Type
-        Return method_info().DeclaringType()
+        Return If(method_info().ReflectedType(), method_info().DeclaringType())
     End Function
 
     Public Function identity() As String
