@@ -23,8 +23,7 @@ Public NotInheritable Class reference_count_event_comb_test
         Public ReadOnly c1 As atomic_int
         Public ReadOnly c2 As ref(Of unchecked_int)
 
-        <Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Usage",
-                                                  "CA2214:DoNotCallOverridableMethodsInConstructors")>
+        <Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Usage", "CA2214:DoNotCallOverridableMethodsInConstructors")>
         Public Sub New()
             c1 = New atomic_int()
             c2 = New ref(Of unchecked_int)()
@@ -84,9 +83,9 @@ Public NotInheritable Class reference_count_event_comb_test
         Inherits [case]
 
         Public Overrides Function run() As Boolean
-            Dim r As reference_count_event_comb_1 = reference_count_event_comb_1.ctor(Function() As event_comb
-                                                                                          Return Nothing
-                                                                                      End Function)
+            Dim r As reference_count_event_comb = reference_count_event_comb.ctor(Function() As event_comb
+                                                      Return Nothing
+                                                  End Function)
             For i As Int32 = 0 To 1000
                 assert(r.bind())
                 sleep(10)
