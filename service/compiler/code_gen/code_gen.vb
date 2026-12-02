@@ -130,7 +130,7 @@ Partial Public NotInheritable Class code_gens(Of WRITER As New)
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Function dump(ByRef o As vector(Of String)) As Boolean
-            o.renew()
+            Dim r As New vector(Of String)()
             Dim i As UInt32 = 0
             While i < n.child_count()
                 Dim s As String = Nothing
@@ -138,9 +138,10 @@ Partial Public NotInheritable Class code_gens(Of WRITER As New)
                     raise_error(error_type.warning, "Failed to dump ", n.child(i).input())
                     Return False
                 End If
-                o.emplace_back(s)
+                r.emplace_back(s)
                 i += uint32_1
             End While
+            o = r
             Return True
         End Function
 

@@ -3,9 +3,12 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Text
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
+Imports osi.service.automata
 Imports osi.service.compiler
 Imports builders = osi.service.compiler.logic.builders
 
@@ -110,6 +113,58 @@ Public NotInheritable Class scope_struct_test
         assertion.more(b.CompareTo(a), 0)
         assertion.less(def_a.CompareTo(a), 0)
         assertion.more(a.CompareTo(def_a), 0)
+    End Sub
+
+    Private NotInheritable Class stub_code_gen
+        Implements code_gen(Of StringBuilder)
+
+        Private ReadOnly ok As Boolean
+        Private ReadOnly text As String
+
+        Public Sub New(ByVal ok As Boolean, ByVal text As String)
+            Me.ok = ok
+            Me.text = text
+        End Sub
+
+        Public Function build(ByVal n As typed_node, ByVal o As StringBuilder) As Boolean _
+                             Implements code_gen(Of StringBuilder).build
+            If ok Then
+                o.Append(text)
+            End If
+            Return ok
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub code_gen_all_children_dump_preserves_output_on_failure()
+        Dim words As vector(Of typed_word) = vector.emplace_of(New typed_word("ab", 0, 1, 1),
+                                                               New typed_word("ab", 1, 2, 2))
+        Dim g As New code_gens(Of StringBuilder)()
+        g.register("ok1", New stub_code_gen(True, "first"))
+        g.register("ok2", New stub_code_gen(True, "second"))
+        g.register("fail", New stub_code_gen(False, "bad"))
+
+        Dim fail_root As typed_node = typed_node.of_root(words)
+        fail_root.attach(vector.emplace_of(New typed_node(words, 1, "ok1", 0, 1),
+                                           New typed_node(words, 2, "fail", 1, 2)))
+
+        Dim sentinel As vector(Of String) = vector.of("keep")
+        Dim existing As vector(Of String) = sentinel
+        assertion.is_false(g.of_all_children(fail_root).dump(existing))
+        assertion.reference_equal(existing, sentinel)
+        assertion.equal(existing.size(), uint32_1)
+        assertion.equal(existing(0), "keep")
+
+        Dim null_out As vector(Of String) = Nothing
+        assertion.is_false(g.of_all_children(fail_root).dump(null_out))
+        assertion.is_null(null_out)
+
+        Dim ok_root As typed_node = typed_node.of_root(words)
+        ok_root.attach(vector.emplace_of(New typed_node(words, 1, "ok1", 0, 1),
+                                         New typed_node(words, 2, "ok2", 1, 2)))
+        Dim dumped As vector(Of String) = Nothing
+        assertion.is_true(g.of_all_children(ok_root).dump(dumped))
+        assertion.equal(dumped, vector.of("first", "second"))
     End Sub
 
     Private Sub New()
