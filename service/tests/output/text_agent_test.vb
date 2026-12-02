@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
@@ -131,6 +132,41 @@ Public NotInheritable Class text_agent_test
         assertion.equal(g, CByte(6))
         assertion.equal(b, CByte(7))
         assertion.equal(a, CByte(8))
+    End Sub
+
+    <test>
+    Private Shared Sub bytes_serializer_round_trip_and_truncated_stream()
+        Dim samples() As output_case = {
+            text_output_case("hello"),
+            text_error_output_case("boom"),
+            text_cursor_position_case(12, 34),
+            text_change_foreground_color_case(10, 20, 30, 40),
+            text_change_background_color_case(50, 60, 70, 80),
+            New output_case(mode.signal, action.exit, New Byte() {}),
+            New output_case(mode.void, action.void, Nothing)
+        }
+        For Each sample As output_case In samples
+            Dim encoded() As Byte = bytes_serializer.to_bytes(sample)
+            Dim decoded As output_case = Nothing
+            assertion.is_true(bytes_serializer.from_bytes(encoded, decoded))
+            If assertion.is_not_null(decoded) Then
+                assertion.equal(decoded.mode, sample.mode)
+                assertion.equal(decoded.action, sample.action)
+                If isemptyarray(sample.meta) Then
+                    assertion.is_true(isemptyarray(decoded.meta))
+                Else
+                    assertion.array_equal(decoded.meta, sample.meta)
+                End If
+            End If
+        Next
+
+        Dim full() As Byte = bytes_serializer.to_bytes(text_output_case("hello"))
+        Dim truncated(full.Length() - 2) As Byte
+        arrays.copy(truncated, full, CUInt(truncated.Length()))
+        Dim keep As output_case = text_output_case("keep")
+        Dim out_c As output_case = keep
+        assertion.is_false(bytes_serializer.from_bytes(truncated, out_c))
+        assertion.reference_equal(out_c, keep)
     End Sub
 
     Private Sub New()

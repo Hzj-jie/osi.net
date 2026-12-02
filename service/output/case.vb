@@ -68,6 +68,7 @@ Public NotInheritable Class [case]
                                                bytes_serializer.consume_from(i, a) AndAlso
                                                bytes_serializer.consume_from(i, b) Then
                                                 o = New [case](m, a, b, True)
+                                                Return True
                                             End If
                                             Return False
                                         End Function)
