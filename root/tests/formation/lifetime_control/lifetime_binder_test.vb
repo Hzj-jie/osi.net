@@ -55,6 +55,7 @@ Public Class lifetime_binder_test
         End Sub
 
         Private Shared Function natural_lifetime_binder_case() As Boolean
+            garbage_collector.repeat_collect()
             test_class.clear_finalized()
             Const refer_only As String = "refer-only"
             Const bind As String = "bind"
@@ -124,6 +125,7 @@ Public Class lifetime_binder_test
         End Sub
 
         Private Shared Function lifetime_binder_with_allocate_test_objects_case() As Boolean
+            garbage_collector.repeat_collect()
             test_class.clear_finalized()
             Const refer_only As String = "refer-only"
             Const bind As String = "bind"
