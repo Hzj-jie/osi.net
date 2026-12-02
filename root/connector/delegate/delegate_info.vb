@@ -16,7 +16,12 @@ Public NotInheritable Class delegate_info(Of T)
         End Function()
 
     Private Shared Function compatible(ByVal src As Type, ByVal dst As Type) As Boolean
-        Return (src Is dst) OrElse (Not src.IsValueType() AndAlso Not dst.IsValueType() AndAlso src.is(dst))
+        Return (src Is dst) OrElse
+               (Not src.IsValueType() AndAlso
+                Not dst.IsValueType() AndAlso
+                Not src.IsByRef() AndAlso
+                Not dst.IsByRef() AndAlso
+                dst.IsAssignableFrom(src))
     End Function
 
     ' Return true if one delegate of T can be created from mi.

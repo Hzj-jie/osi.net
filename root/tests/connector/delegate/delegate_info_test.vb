@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Collections.Generic
 Imports System.Reflection
 Imports osi.root.connector
 Imports osi.root.constants
@@ -44,6 +45,51 @@ Public NotInheritable Class delegate_info_test
     End Sub
 
     Private Shared Sub open_generic(Of U)(ByVal x As U)
+    End Sub
+
+    Private Shared Function ret_i1() As i1
+        Return Nothing
+    End Function
+
+    Private Shared Function ret_c_arr() As c()
+        Return Nothing
+    End Function
+
+    Private Shared Function ret_b_arr() As b()
+        Return Nothing
+    End Function
+
+    Private Shared Function ret_c_arr2d() As c(,)
+        Return Nothing
+    End Function
+
+    Private Shared Function ret_str_arr() As String()
+        Return Nothing
+    End Function
+
+    Private Shared Function ret_int_arr() As Int32()
+        Return Nothing
+    End Function
+
+    Private Shared Function ret_enum_c() As IEnumerable(Of c)
+        Return Nothing
+    End Function
+
+    Private Shared Function ret_func_c() As Func(Of c)
+        Return Nothing
+    End Function
+
+    Private Shared Function ret_action_b() As Action(Of b)
+        Return Nothing
+    End Function
+
+    Private Delegate Sub byref_b_delegate(ByRef x As b)
+    Private Delegate Sub byref_c_delegate(ByRef x As c)
+
+    Private Shared Sub take_byref_b(ByRef x As b)
+    End Sub
+
+    Private Shared Sub take_byref_c(ByRef x As c)
     End Sub
 
     Private Shared Function can_create_delegate(Of D)(ByVal mi As MethodInfo) As Boolean
@@ -92,6 +138,63 @@ Public NotInheritable Class delegate_info_test
         assert_matches_runtime(Of Action(Of Object))(open_gen_mi.MakeGenericMethod(GetType(Int32)), False)
         assert_matches_runtime(Of Action(Of String))(open_gen_mi.MakeGenericMethod(GetType(Object)), True)
         assert_matches_runtime(Of Action(Of Int32))(open_gen_mi.MakeGenericMethod(GetType(Object)), False)
+    End Sub
+
+    <test>
+    Private Shared Sub variance_interface_array_and_byref_cases()
+        Dim ret_i1_mi As MethodInfo = GetType(delegate_info_test).GetMethod("ret_i1",
+                                                                            binding_flags.static_private_method)
+        assert_matches_runtime(Of Func(Of Object))(ret_i1_mi, True)
+
+        Dim take_obj_mi As MethodInfo = GetType(delegate_info_test).GetMethod("take_obj",
+                                                                              binding_flags.static_private_method)
+        assert_matches_runtime(Of Action(Of i1))(take_obj_mi, True)
+
+        Dim ret_c_arr_mi As MethodInfo = GetType(delegate_info_test).GetMethod("ret_c_arr",
+                                                                               binding_flags.static_private_method)
+        assert_matches_runtime(Of Func(Of b()))(ret_c_arr_mi, True)
+        assert_matches_runtime(Of Func(Of i1()))(ret_c_arr_mi, True)
+
+        Dim ret_c_arr2d_mi As MethodInfo = GetType(delegate_info_test).GetMethod("ret_c_arr2d",
+                                                                                 binding_flags.static_private_method)
+        assert_matches_runtime(Of Func(Of b(,)))(ret_c_arr2d_mi, True)
+
+        Dim ret_str_arr_mi As MethodInfo = GetType(delegate_info_test).GetMethod("ret_str_arr",
+                                                                                 binding_flags.static_private_method)
+        assert_matches_runtime(Of Func(Of Object()))(ret_str_arr_mi, True)
+
+        Dim ret_enum_c_mi As MethodInfo = GetType(delegate_info_test).GetMethod("ret_enum_c",
+                                                                                binding_flags.static_private_method)
+        assert_matches_runtime(Of Func(Of IEnumerable(Of b)))(ret_enum_c_mi, True)
+
+        Dim ret_func_c_mi As MethodInfo = GetType(delegate_info_test).GetMethod("ret_func_c",
+                                                                                binding_flags.static_private_method)
+        assert_matches_runtime(Of Func(Of Func(Of b)))(ret_func_c_mi, True)
+
+        Dim ret_action_b_mi As MethodInfo = GetType(delegate_info_test).GetMethod("ret_action_b",
+                                                                                  binding_flags.static_private_method)
+        assert_matches_runtime(Of Func(Of Action(Of c)))(ret_action_b_mi, True)
+
+        Dim ret_b_arr_mi As MethodInfo = GetType(delegate_info_test).GetMethod("ret_b_arr",
+                                                                               binding_flags.static_private_method)
+        assert_matches_runtime(Of Func(Of c()))(ret_b_arr_mi, False)
+
+        Dim ret_int_arr_mi As MethodInfo = GetType(delegate_info_test).GetMethod("ret_int_arr",
+                                                                                 binding_flags.static_private_method)
+        assert_matches_runtime(Of Func(Of Object()))(ret_int_arr_mi, False)
+        assert_matches_runtime(Of Func(Of Int64()))(ret_int_arr_mi, False)
+        ' CLR treats same-width signed/unsigned primitive arrays as compatible in CreateDelegate.
+        assert_matches_runtime(Of Func(Of UInt32()))(ret_int_arr_mi, True)
+
+        Dim take_byref_b_mi As MethodInfo = GetType(delegate_info_test).GetMethod("take_byref_b",
+                                                                                  binding_flags.static_private_method)
+        assert_matches_runtime(Of byref_b_delegate)(take_byref_b_mi, True)
+        assert_matches_runtime(Of byref_c_delegate)(take_byref_b_mi, False)
+
+        Dim take_byref_c_mi As MethodInfo = GetType(delegate_info_test).GetMethod("take_byref_c",
+                                                                                  binding_flags.static_private_method)
+        assert_matches_runtime(Of byref_c_delegate)(take_byref_c_mi, True)
+        assert_matches_runtime(Of byref_b_delegate)(take_byref_c_mi, False)
     End Sub
 
     <test>
