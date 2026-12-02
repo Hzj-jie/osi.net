@@ -3,30 +3,30 @@
 ##DEFAULT INPUT_UNSIGNED_TYPE U##INPUT_SIGNED_TYPE##
 
     Public Sub New(ByVal i As ##INPUT_SIGNED_TYPE##)
-#If Not ##ACCEPT_ZERO## Then
-        If i = 0 Then
+        If i < 0 Then
             n = True
             Return
         End If
-#End If
 #If "##INPUT_SIGNED_TYPE##" <> "##SIGNED_TYPE##" Then
         If i > ##MAX## Then
             n = True
             Return
         End If
 #End If
-#If Not ##ACCEPT_MAX## Then
-        If i = ##MAX## Then
+        Dim v As U##SIGNED_TYPE## = ##CAST##(i)
+#If Not ##ACCEPT_ZERO## Then
+        If v = 0 Then
             n = True
             Return
         End If
 #End If
-
-        If i < 0 Then
+#If Not ##ACCEPT_MAX## Then
+        If v = ##MAX## Then
             n = True
-        Else
-            Me.i = ##CAST##(i)
+            Return
         End If
+#End If
+        Me.i = v
     End Sub
 
 #If ##HAS_UNSIGNED_TYPE## Then

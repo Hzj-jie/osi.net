@@ -228,6 +228,47 @@ Public NotInheritable Class npos_uint_ops_test
         verify_compare_obj(timeout_ms_t.zero, timeout_ms_t.inf)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub decimal_ctor_checks_bounds_after_rounding()
+        For Each d As Decimal In {-0.4D, 0.4D, 0.5D}
+            assertion.is_true((New positive_npos_uint(d)).npos())
+            assertion.is_true((New positive_npos_uint32(d)).npos())
+            assertion.is_true((New positive_npos_uint64(d)).npos())
+            assertion.is_true((New positive_size_t(d)).npos())
+            assertion.is_true((New positive_size_t_32(d)).npos())
+            assertion.is_true((New positive_size_t_64(d)).npos())
+        Next
+
+        assertion.is_true((New retry_times_t(-0.4D)).infinite())
+        assertion.is_true((New retry_times_t(CDec(max_uint32) - 0.1D)).infinite())
+        assertion.is_true((New retry_times_t(CDec(max_uint32) + 0.1D)).infinite())
+        Dim rt_ok As New retry_times_t(CDec(max_uint32) - 0.6D)
+        assertion.is_false(rt_ok.infinite())
+        assertion.equal(rt_ok.attempts(), max_uint32)
+
+        assertion.is_true((New size_t(CDec(max_uint32) + 0.1D)).npos())
+        assertion.is_true((New size_t_32(CDec(max_uint32) + 0.1D)).npos())
+        assertion.is_true((New size_t_64(CDec(max_uint64) + 0.1D)).npos())
+        assertion.is_true((New positive_size_t(CDec(max_uint32) + 0.1D)).npos())
+        assertion.is_true((New positive_size_t_32(CDec(max_uint32) + 0.1D)).npos())
+        assertion.is_true((New positive_size_t_64(CDec(max_uint64) + 0.1D)).npos())
+
+        assertion.equal((New size_t(CDec(max_uint32) - 0.1D)).value(), max_uint32)
+        assertion.equal((New size_t_32(CDec(max_uint32) - 0.1D)).value(), max_uint32)
+        assertion.equal((New size_t_64(CDec(max_uint64) - 0.1D)).value(), max_uint64)
+        assertion.equal((New positive_size_t(CDec(max_uint32) - 0.1D)).value(), max_uint32)
+        assertion.equal((New positive_size_t_32(CDec(max_uint32) - 0.1D)).value(), max_uint32)
+        assertion.equal((New positive_size_t_64(CDec(max_uint64) - 0.1D)).value(), max_uint64)
+
+        assertion.equal((New positive_npos_uint(1.4D)).value(), uint32_1)
+        assertion.equal((New positive_npos_uint32(1.4D)).value(), uint32_1)
+        assertion.equal((New positive_npos_uint64(1.4D)).value(), uint64_1)
+        assertion.equal((New positive_size_t(1.4D)).value(), uint32_1)
+        assertion.equal((New positive_size_t_32(1.4D)).value(), uint32_1)
+        assertion.equal((New positive_size_t_64(1.4D)).value(), uint64_1)
+        assertion.equal((New retry_times_t(1.4D)).attempts(), CUInt(2))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
