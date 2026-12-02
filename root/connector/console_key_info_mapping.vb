@@ -88,8 +88,12 @@ Public Module _console_key_info_mapping
         If k < 0 OrElse k >= console_key_info_mapping_height Then
             Return False
         Else
-            o = console_key_info_mapping(k, console_key_info_mapping_column(caps_lock, num_lock, shift))
-            Return o <> character.null
+            Dim c As Char = console_key_info_mapping(k, console_key_info_mapping_column(caps_lock, num_lock, shift))
+            If c = character.null Then
+                Return False
+            End If
+            o = c
+            Return True
         End If
     End Function
 

@@ -52,10 +52,23 @@ Public NotInheritable Class console_key_info_mapping_test
                verify(x, True, True, True)
     End Function
 
+    Private Shared Sub keycode_char_preserves_output_on_unmapped_and_out_of_range()
+        Dim o As Char = "Z"c
+        assertion.is_false(0.keycode_char(o))
+        assertion.equal(o, "Z"c)
+        assertion.is_false(ConsoleKey.LeftWindows.char(o))
+        assertion.equal(o, "Z"c)
+        assertion.is_false((-1).keycode_char(o))
+        assertion.equal(o, "Z"c)
+        assertion.is_false(console_key_info_mapping_height.keycode_char(o))
+        assertion.equal(o, "Z"c)
+    End Sub
+
     Public Overrides Function run() As Boolean
         enum_def(Of ConsoleKey).foreach(Sub(ByVal x As ConsoleKey)
                                             assertion.is_true(verify(x))
                                         End Sub)
+        keycode_char_preserves_output_on_unmapped_and_out_of_range()
         Return True
     End Function
 End Class
