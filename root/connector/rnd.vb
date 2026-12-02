@@ -544,8 +544,8 @@ Public Module _rnd
         If isemptyarray(v) Then
             Return v
         End If
-        For i As Int32 = 0 To array_size_i(v) - 1
-            Dim j As Int32 = rnd_int(r, 0, array_size_i(v))
+        For i As Int32 = 0 To array_size_i(v) - 2
+            Dim j As Int32 = rnd_int(r, i, array_size_i(v))
             If j <> i Then
                 swap(v(i), v(j))
             End If
