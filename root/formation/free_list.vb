@@ -92,7 +92,7 @@ Public NotInheritable Class free_list(Of T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function [optional](ByVal p As UInt32) As [optional](Of T)
         If has(p) Then
-            Return formation.[optional].of(v(p))
+            Return formation.[optional].of_nullable(v(p))
         End If
         Return formation.[optional].empty(Of T)()
     End Function

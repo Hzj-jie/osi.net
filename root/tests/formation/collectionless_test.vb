@@ -89,6 +89,30 @@ Public NotInheritable Class collectionless_exception_safety_test
         End Using
     End Sub
 
+    <attributes.test>
+    Private Shared Sub optional_handles_null_value_erased_and_out_of_range()
+        Dim fl As New free_list(Of String)()
+        Dim fl_null As UInt32 = fl.emplace(Nothing)
+        Dim fl_val As UInt32 = fl.emplace("hello")
+        assertion.is_true(fl.has(fl_null))
+        assertion.is_true(fl.optional(fl_null).empty())
+        assertion.is_false(fl.optional(fl_val).empty())
+        assertion.equal(fl.optional(fl_val).or_assert(), "hello")
+        fl.erase(fl_val)
+        assertion.is_true(fl.optional(fl_val).empty())
+        assertion.is_true(fl.optional(999UI).empty())
+
+        Dim cl As New collectionless(Of String)()
+        Dim cl_null As UInt32 = cl.emplace(Nothing)
+        Dim cl_val As UInt32 = cl.emplace("world")
+        assertion.is_true(cl.optional(cl_null).empty())
+        assertion.is_false(cl.optional(cl_val).empty())
+        assertion.equal(cl.optional(cl_val).or_assert(), "world")
+        cl.erase(cl_val)
+        assertion.is_true(cl.optional(cl_val).empty())
+        assertion.is_true(cl.optional(999UI).empty())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
