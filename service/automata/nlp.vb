@@ -48,7 +48,11 @@ Public NotInheritable Class nlp
         If Not s(j) Then
             Return False
         End If
-        Return [of](i, j.export().syntaxer, o)
+        Dim se As syntaxer.rule.exporter = Nothing
+        If Not j.export(se) Then
+            Return False
+        End If
+        Return [of](i, se.syntaxer, o)
     End Function
 
     Public Shared Function of_file(ByVal n As String, ByVal s As String, ByRef o As nlp) As Boolean
