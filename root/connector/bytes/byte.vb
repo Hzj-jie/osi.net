@@ -129,10 +129,13 @@ Public Module _byte
         If buff_len < (str_len \ expected_hex_byte_length) Then
             Return False
         End If
-        For i As Int32 = str_start To str_start + str_len - 1 Step expected_hex_byte_length
-            If Not s.hex_byte(i, buff(buff_start + ((i - str_start) \ expected_hex_byte_length))) Then
+        For i As Int32 = str_start To str_start + str_len - 1
+            If Not s(i).hex() Then
                 Return False
             End If
+        Next
+        For i As Int32 = str_start To str_start + str_len - 1 Step expected_hex_byte_length
+            assert(s.hex_byte(i, buff(buff_start + ((i - str_start) \ expected_hex_byte_length))))
         Next
         Return True
     End Function

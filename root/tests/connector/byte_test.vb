@@ -96,6 +96,14 @@ Public Class byte_test
         assertion.is_true(assertion.death(Sub()
                                               hex_bytes("a")
                                           End Sub))
+
+        Dim sentinel_dst() As Byte = {&H11, &H22, &H33, &H44, &H55}
+        assertion.is_false("ABCDEFGH".hex_bytes(0, 8, sentinel_dst, 0, 4))
+        assertion.array_equal(sentinel_dst, New Byte() {&H11, &H22, &H33, &H44, &H55})
+        assertion.is_false("0A0BZZ".hex_bytes(0, 6, sentinel_dst, 1, 3))
+        assertion.array_equal(sentinel_dst, New Byte() {&H11, &H22, &H33, &H44, &H55})
+        assertion.is_false("0A0B0G".hex_bytes(0, 6, sentinel_dst, 2, 3))
+        assertion.array_equal(sentinel_dst, New Byte() {&H11, &H22, &H33, &H44, &H55})
         Return True
     End Function
 
