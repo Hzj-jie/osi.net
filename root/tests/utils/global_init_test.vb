@@ -186,39 +186,50 @@ Public NotInheritable Class global_init_test
         End Sub
     End Class
 
+    Private Shared executed_not_run As Boolean = False
+
     Public Overrides Function run() As Boolean
         type_lock(Of global_init).wait()
-        init_in_class_private_init_not_once.i.set(0)
-        global_init.execute()
-        global_init.execute()
-        global_init.execute(global_init_level.max - 1)
+        Try
+            init_in_class_private_init_not_once.i.set(0)
+            global_init.execute()
+            global_init.execute()
+            global_init.execute(global_init_level.max - 1)
 
-        ' global_init is executd at least once in utt/app.
-        assertion.more(global_init.init_times(), 3)
+            ' global_init is executd at least once in utt/app.
+            assertion.more(global_init.init_times(), 3)
 
-        assertion.equal(init_in_class_init.invoke_times(), 1)
+            assertion.equal(init_in_class_init.invoke_times(), 1)
 
-        assertion.equal(init_in_class_init_not_once.invoke_times(), global_init.init_times())
+            assertion.equal(init_in_class_init_not_once.invoke_times(), global_init.init_times())
 
-        assertion.equal(init_in_class_cctor_without_init_holder.invoke_times(), 1)
+            assertion.equal(init_in_class_cctor_without_init_holder.invoke_times(), 1)
 
-        assertion.equal(init_in_class_cctor_and_init.invoke_times(), 2)
+            assertion.equal(init_in_class_cctor_and_init.invoke_times(), 2)
 
-        assertion.equal(init_in_class_private_init.invoke_times(), 1)
+            assertion.equal(init_in_class_private_init.invoke_times(), 1)
 
-        assertion.equal(init_in_module.invoke_times(), 1)
+            assertion.equal(init_in_module.invoke_times(), 1)
 
-        assertion.equal(init_in_module_cctor_holder.invoke_times(), 0)
+            assertion.equal(init_in_module_cctor_holder.invoke_times(), 0)
 
-        assertion.equal(init_in_module_cctor_with_init_holder.invoke_times(), 1)
+            assertion.equal(init_in_module_cctor_with_init_holder.invoke_times(), 1)
 
-        assertion.equal(init_in_class_private_init_not_once.invoke_times(), 2)
+            assertion.equal(init_in_class_private_init_not_once.invoke_times(), 2)
 
-        assertions.of(+should_not_invoke_cctor_until_init_holder.count).equal(0)
-        global_init.execute(global_init_level.not_run)
-        assertions.of(+should_not_invoke_cctor_until_init_holder.count).equal(2)
-
-        type_lock(Of global_init).release()
+            If Not executed_not_run Then
+                assertions.of(+should_not_invoke_cctor_until_init_holder.count).equal(0)
+                global_init.execute(global_init_level.not_run)
+                assertions.of(+should_not_invoke_cctor_until_init_holder.count).equal(2)
+                executed_not_run = True
+            Else
+                Dim before As Int32 = +should_not_invoke_cctor_until_init_holder.count
+                global_init.execute(global_init_level.not_run)
+                assertions.of(+should_not_invoke_cctor_until_init_holder.count).equal(before + 1)
+            End If
+        Finally
+            type_lock(Of global_init).release()
+        End Try
         Return True
     End Function
 End Class
