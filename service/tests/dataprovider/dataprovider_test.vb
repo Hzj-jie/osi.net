@@ -18,32 +18,39 @@ Imports osi.service.dataprovider
 Public NotInheritable Class dataprovider_test
     Inherits [case]
 
-    Private Shared ReadOnly filename As String = Path.Combine(deploys.temp_folder, guid_str())
     Private Shared ReadOnly ds() As String = {"first text",
                                               "second text",
                                               "third text",
                                               "forth text"}
 
-    Private Overloads Shared Function run(ByVal ctor As Func(Of idataprovider)) As Boolean
+    Private Overloads Shared Function run(ByVal ctor As Func(Of String, idataprovider)) As Boolean
         assert(Not ctor Is Nothing)
+        Dim filename As String = Path.Combine(deploys.temp_folder, guid_str())
         File.Delete(filename)
         Dim sz As Int64 = collection.dataprovider_count()
-        Dim dp As dataprovider(Of String) = cast(Of dataprovider(Of String))(ctor())
-        assertion.equal(collection.dataprovider_count(), sz + 1)
-        assertion.is_false(dp.valid())
-        For i As Int32 = 0 To array_size_i(ds) - 1
-            File.WriteAllText(filename, ds(i))
-            sleep()
+        Dim dp As dataprovider(Of String) = cast(Of dataprovider(Of String))(ctor(filename))
+        Try
+            assertion.equal(collection.dataprovider_count(), sz + 1)
+            assertion.is_false(dp.valid())
+            For i As Int32 = 0 To array_size_i(ds) - 1
+                Dim expected As String = ds(i)
+                File.WriteAllText(filename, expected)
+                assertion.is_true(sleep_wait_until(Function() dp.valid() AndAlso strsame(dp.get(), expected),
+                                                   10,
+                                                   seconds_to_milliseconds(10)))
+                If assertion.is_true(dp.valid()) Then
+                    assertion.equal(dp.get(), expected)
+                End If
+            Next
+            File.Delete(filename)
             If assertion.is_true(dp.valid()) Then
-                assertion.equal(dp.get(), ds(i))
+                assertion.equal(dp.get(), ds(array_size_i(ds) - 1))
             End If
-        Next
-        File.Delete(filename)
-        If assertion.is_true(dp.valid()) Then
-            assertion.equal(dp.get(), ds(array_size_i(ds) - 1))
-        End If
-        dp.expire()
-        Return True
+            Return True
+        Finally
+            dp.expire()
+            File.Delete(filename)
+        End Try
     End Function
 
     Public Overrides Function reserved_processors() As Int16
@@ -53,8 +60,8 @@ Public NotInheritable Class dataprovider_test
     Public Overrides Function run() As Boolean
         collection.stop_auto_cleanup()
         collection.waitfor_auto_cleanup_stop()
-        Return run(Function() file_content_dataprovider.generate(filename, 500)) AndAlso
-               run(Function() localfile_content_dataprovider.generate(filename))
+        Return run(Function(ByVal filename As String) file_content_dataprovider.generate(filename, 500)) AndAlso
+               run(Function(ByVal filename As String) localfile_content_dataprovider.generate(filename))
     End Function
 End Class
 
