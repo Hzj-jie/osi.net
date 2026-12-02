@@ -20,10 +20,16 @@ Partial Public Class checks(Of IS_TRUE_FUNC As __void(Of Boolean, Object()))
         End Sub
 
         Public Shadows Function equal(ByVal j As vector(Of T), ByVal ParamArray msg() As Object) As Boolean
+            If i Is Nothing OrElse j Is Nothing Then
+                Return check(Of IS_TRUE_FUNC).equal(i, j, msg)
+            End If
             Return check(Of IS_TRUE_FUNC).array_equal(+i, +j, msg)
         End Function
 
         Public Shadows Function not_equal(ByVal j As vector(Of T), ByVal ParamArray msg() As Object) As Boolean
+            If i Is Nothing OrElse j Is Nothing Then
+                Return check(Of IS_TRUE_FUNC).not_equal(i, j, msg)
+            End If
             Return check(Of IS_TRUE_FUNC).array_not_equal(+i, +j, msg)
         End Function
 

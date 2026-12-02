@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.formation
 Imports osi.root.template
 Imports osi.root.utt.attributes
 
@@ -124,6 +125,33 @@ Public NotInheritable Class check_array_test
         assertion.is_false(silent_check.str_contains("abcdef", New String() {"ab", "zz"}))
         assertion.is_true(silent_check.str_not_contains("abcdef", New String() {"xx", "yy"}))
         assertion.is_false(silent_check.str_not_contains("abcdef", New String() {"xx", "cd"}))
+    End Sub
+
+    <test>
+    Private Shared Sub vector_equal_and_not_equal_distinguish_null_from_empty()
+        Dim null_v As vector(Of Int32) = Nothing
+        Dim empty_a As New vector(Of Int32)()
+        Dim empty_b As New vector(Of Int32)()
+        Dim a As vector(Of Int32) = vector.emplace_of(1, 2)
+        Dim b As vector(Of Int32) = vector.emplace_of(1, 2)
+        Dim c As vector(Of Int32) = vector.emplace_of(1, 3)
+
+        assertion.is_true(silent_checks.of(null_v).equal(null_v))
+        assertion.is_false(silent_checks.of(null_v).not_equal(null_v))
+
+        assertion.is_false(silent_checks.of(empty_a).equal(null_v))
+        assertion.is_true(silent_checks.of(empty_a).not_equal(null_v))
+        assertion.is_false(silent_checks.of(null_v).equal(empty_a))
+        assertion.is_true(silent_checks.of(null_v).not_equal(empty_a))
+
+        assertion.is_true(silent_checks.of(empty_a).equal(empty_b))
+        assertion.is_false(silent_checks.of(empty_a).not_equal(empty_b))
+
+        assertion.is_true(silent_checks.of(a).equal(b))
+        assertion.is_false(silent_checks.of(a).not_equal(b))
+
+        assertion.is_false(silent_checks.of(a).equal(c))
+        assertion.is_true(silent_checks.of(a).not_equal(c))
     End Sub
 
     Private Sub New()
