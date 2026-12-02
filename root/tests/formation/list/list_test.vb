@@ -207,6 +207,38 @@ Public NotInheritable Class list_unit_test
         assert_iterator_contract(t1.find("a"), t1.find("a"), t1.find("b"), t1.end(), New stringtrie(Of Int32).iterator())
     End Sub
 
+    <attributes.test>
+    Private Shared Sub get_hash_code_matches_equality_and_order()
+        assertion.equal((New list(Of Int32)()).GetHashCode(), 0)
+        assertion.equal((New list(Of Int32)()).GetHashCode(), (New list(Of Int32)()).GetHashCode())
+
+        Dim l1 As list(Of Int32) = list.of(1, 2, 3)
+        Dim l2 As list(Of Int32) = list.of(1, 2, 3)
+        assertion.is_true(l1.Equals(l2))
+        assertion.equal(l1.GetHashCode(), l2.GetHashCode())
+        assertion.not_equal(list.of(1, 2).GetHashCode(), list.of(2, 1).GetHashCode())
+
+        Dim s1 As list(Of String) = list.emplace_of(DirectCast(Nothing, String), "a", DirectCast(Nothing, String))
+        Dim s2 As list(Of String) = list.emplace_of(DirectCast(Nothing, String), "a", DirectCast(Nothing, String))
+        assertion.is_true(s1.Equals(s2))
+        assertion.equal(s1.GetHashCode(), s2.GetHashCode())
+
+        Dim hs As New System.Collections.Generic.HashSet(Of list(Of Int32))()
+        assertion.is_true(hs.Add(l1))
+        assertion.is_true(hs.Contains(l2))
+        Dim dict As New System.Collections.Generic.Dictionary(Of list(Of Int32), String)()
+        dict(l1) = "ok"
+        assertion.is_true(dict.ContainsKey(l2))
+        assertion.equal(dict(l2), "ok")
+        Dim us As New unordered_set(Of list(Of Int32))()
+        assertion.is_true(us.insert(l1).second)
+        assertion.not_equal(us.find(l2), us.end())
+        Dim um As New unordered_map(Of list(Of Int32), String)()
+        um(l1) = "found"
+        assertion.not_equal(um.find(l2), um.end())
+        assertion.equal(um(l2), "found")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

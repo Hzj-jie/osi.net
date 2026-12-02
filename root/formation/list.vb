@@ -439,6 +439,19 @@ Partial Public NotInheritable Class list(Of T)
         Return Equals(TryCast(obj, list(Of T)))
     End Function
 
+    Public Overrides Function GetHashCode() As Int32
+        If empty() Then
+            Return 0
+        End If
+        Dim r As UInt32 = 5381UI
+        Dim it As iterator = begin()
+        While it <> [end]()
+            r = (r << 5).unchecked_inc(r).unchecked_inc(fast_to_uint32(Of T).on(+it))
+            it += 1
+        End While
+        Return uint32_int32(r)
+    End Function
+
     Public Shared Operator =(ByVal this As list(Of T), ByVal that As list(Of T)) As Boolean
         Return equal(this, that)
     End Operator
