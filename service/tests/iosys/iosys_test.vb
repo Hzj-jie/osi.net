@@ -33,7 +33,7 @@ Public Class iosys_test
             If this Is Nothing Then
                 Return Nothing
             End If
-            Return command.[New]().attach(this.value)
+            Return command.[New]().attach(osi.service.iosys.constants.remote.parameters.bytes, this.value)
         End Operator
 
         Public Shared Narrowing Operator CType(ByVal this As command) As iosys_test_case
@@ -41,7 +41,7 @@ Public Class iosys_test
                 Return Nothing
             End If
             Dim v As Int32 = 0
-            If bytes_serializer.from_bytes(this.action(), v) Then
+            If this.parameter(osi.service.iosys.constants.remote.parameters.bytes, v) Then
                 Return New iosys_test_case(v)
             End If
             Return Nothing
