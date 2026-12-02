@@ -11,7 +11,11 @@ Partial Public NotInheritable Class double_stream
             Dim c As UInt32 = 0
             Return Function(ByVal l As Double, ByVal r As Double) As Double
                        c += uint32_1
-                       Return (l * c + r) / (c + uint32_1)
+                       Dim d As Double = r - l
+                       If Double.IsInfinity(d) Then
+                           Return l / (c + uint32_1) * c + r / (c + uint32_1)
+                       End If
+                       Return l + d / (c + uint32_1)
                    End Function
         End Function
 

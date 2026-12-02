@@ -34,6 +34,18 @@ Public NotInheritable Class stream_aggregators_test
     <test>
     Private Shared Sub double_average_case()
         assertion.equal(streams.of(Of Double)(1, 2, 3).aggregate(double_stream.aggregators.average()), 2)
+        assertion.equal(
+            streams.of(Of Double)(Double.MaxValue, Double.MaxValue).aggregate(double_stream.aggregators.average()),
+            Double.MaxValue)
+        assertion.equal(
+            streams.of(Of Double)(1.0E+308, 1.0E+308, 1.0E+308).aggregate(double_stream.aggregators.average()),
+            1.0E+308)
+        assertion.equal(
+            streams.of(Of Double)(-Double.MaxValue, -Double.MaxValue).aggregate(double_stream.aggregators.average()),
+            -Double.MaxValue)
+        assertion.equal(
+            streams.of(Of Double)(-Double.MaxValue, Double.MaxValue).aggregate(double_stream.aggregators.average()),
+            0.0)
     End Sub
 
     <test>
