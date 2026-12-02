@@ -46,6 +46,20 @@ Partial Public NotInheritable Class b3style
                                                              scope.fully_qualified_function_name.of(value),
                                                              +delegate_definition.get().parameters)
                 If scope.current().functions().is_defined(target_function_name) Then
+                    Dim fn_return_type As String = Nothing
+                    assert(scope.current().functions().return_type_of(target_function_name, fn_return_type))
+                    If Not fn_return_type.Equals(delegate_definition.get().return_type) Then
+                        raise_error(error_type.user,
+                                    "Return type ",
+                                    fn_return_type,
+                                    " of ",
+                                    target_function_name,
+                                    " does not match delegate ",
+                                    name,
+                                    " return type ",
+                                    delegate_definition.get().return_type)
+                        Return False
+                    End If
                     ' Use address-of to copy a function address to the target.
                     ' TODO: Need to use logic_name here.
                     scope.current().call_hierarchy().to(target_function_name)

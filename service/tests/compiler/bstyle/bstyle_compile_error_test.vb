@@ -132,6 +132,27 @@ Public NotInheritable Class bstyle_compile_error_test
         Next
     End Sub
 
+    <test>
+    Private Sub delegate_assignment_rejects_mismatched_return_type()
+        Dim to_string As String = strcat("#include <bstyle.h>", character.newline,
+                                         "delegate string cb(int);", character.newline,
+                                         "int foo(int x) { return x; }", character.newline,
+                                         "void main() {", character.newline,
+                                         "  cb d;", character.newline,
+                                         "  d = foo;", character.newline,
+                                         "}", character.newline)
+        run(str_bytes(to_string), "Return type", "does not match delegate", "d")
+
+        Dim to_void As String = strcat("#include <bstyle.h>", character.newline,
+                                       "delegate void cb(int);", character.newline,
+                                       "int foo(int x) { return x; }", character.newline,
+                                       "void main() {", character.newline,
+                                       "  cb d;", character.newline,
+                                       "  d = foo;", character.newline,
+                                       "}", character.newline)
+        run(str_bytes(to_void), "Return type", "does not match delegate", "d")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return bstyle.with_default_functions().compile(content, Nothing)
     End Function
