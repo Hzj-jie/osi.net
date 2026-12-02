@@ -114,24 +114,19 @@ Public Module _sleep
 #Else
         Dim sw As Diagnostics.Stopwatch = Diagnostics.Stopwatch.StartNew()
 #End If
-        Dim timeouted As Boolean = False
-        sleep_wait_when(Function(ByRef x) As Boolean
-                            If Not d(x) Then
-                                Return False
-                            End If
+        While d(i)
 #If NET8_0_OR_GREATER Then
-                            If Environment.TickCount64() - start_ms >= timeout_ms Then
+            Dim elapsed_ms As Int64 = Environment.TickCount64() - start_ms
 #Else
-                            If sw.ElapsedMilliseconds() >= timeout_ms Then
+            Dim elapsed_ms As Int64 = sw.ElapsedMilliseconds()
 #End If
-                                timeouted = True
-                                Return False
-                            End If
-                            Return True
-                        End Function,
-                        i,
-                        ms)
-        Return Not timeouted
+            If elapsed_ms >= timeout_ms Then
+                Return False
+            End If
+            Dim remaining_ms As Int64 = timeout_ms - elapsed_ms
+            sleep(If(ms > remaining_ms, remaining_ms, ms))
+        End While
+        Return True
     End Function
 
     Public Sub sleep_wait_until(Of T)(ByVal d As _do(Of T, Boolean), ByRef i As T, ByVal ms As Int64)

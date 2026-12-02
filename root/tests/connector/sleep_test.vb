@@ -141,10 +141,30 @@ Public NotInheritable Class sleep_test
         Return True
     End Function
 
+    Private Shared Function clamped_sleep_wait_timeout() As Boolean
+        Const long_sleep_ms As Int64 = 10 * second_milli
+        Const short_timeout_ms As Int64 = 50
+        Dim state As Int32 = 0
+        Using assertion.timelimited_operation(0, second_milli)
+            assertion.is_false(sleep_wait_when(Function() True, long_sleep_ms, short_timeout_ms))
+        End Using
+        Using assertion.timelimited_operation(0, second_milli)
+            assertion.is_false(sleep_wait_when(Function(ByRef x As Int32) True, state, long_sleep_ms, short_timeout_ms))
+        End Using
+        Using assertion.timelimited_operation(0, second_milli)
+            assertion.is_false(sleep_wait_until(Function() False, long_sleep_ms, short_timeout_ms))
+        End Using
+        Using assertion.timelimited_operation(0, second_milli)
+            assertion.is_false(sleep_wait_until(Function(ByRef x As Int32) False, state, long_sleep_ms, short_timeout_ms))
+        End Using
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return succ_no_timeout() AndAlso
                succ_timeout() AndAlso
                timeout() AndAlso
-               negative_and_non_finite_sleep()
+               negative_and_non_finite_sleep() AndAlso
+               clamped_sleep_wait_timeout()
     End Function
 End Class
