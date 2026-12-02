@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Diagnostics.CodeAnalysis
 Imports osi.root.connector
 
 Public NotInheritable Class reverse
@@ -18,8 +19,17 @@ Public NotInheritable Class reverse
     End Sub
 End Class
 
+<SuppressMessage("", "BC42333")>
 Public NotInheritable Class reverse(Of T)
-    Implements IComparable(Of reverse(Of T)), IComparable(Of T), IComparable, ICloneable, ICloneable(Of reverse(Of T))
+#Disable Warning BC42333
+    Implements IComparable(Of reverse(Of T)),
+               IComparable(Of T),
+               IComparable,
+               IEquatable(Of reverse(Of T)),
+               IEquatable(Of T),
+               ICloneable,
+               ICloneable(Of reverse(Of T))
+#Enable Warning BC42333
 
     Private ReadOnly v As T
 
@@ -74,6 +84,35 @@ Public NotInheritable Class reverse(Of T)
 
     Public Function CompareTo(ByVal other As T) As Int32 Implements IComparable(Of T).CompareTo
         Return compare(other, +Me)
+    End Function
+
+    Public Overloads Function Equals(ByVal other As reverse(Of T)) As Boolean _
+                                    Implements IEquatable(Of reverse(Of T)).Equals
+        Dim c As Int32 = object_compare(Me, other)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not other Is Nothing)
+        Return equal(v, +other)
+    End Function
+
+    Public Overloads Function Equals(ByVal other As T) As Boolean Implements IEquatable(Of T).Equals
+        Return equal(v, other)
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        If obj Is Nothing Then
+            Return False
+        End If
+        Dim r As reverse(Of T) = Nothing
+        If cast(obj, r) Then
+            Return Equals(r)
+        End If
+        Dim x As T = Nothing
+        If cast(obj, x) Then
+            Return Equals(x)
+        End If
+        Return False
     End Function
 
     Public Overrides Function ToString() As String
