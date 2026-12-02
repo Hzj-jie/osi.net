@@ -36,9 +36,23 @@ Public Class to_uint32_test
 
     Private Shared Function _int64_to_uint32_case() As Boolean
         Dim x As New _int64_to_uint32()
-        x.reverse(x(min_int64))
-        x.reverse(x(0))
-        x.reverse(x(max_int64))
+        Dim m As Int64 = CLng(max_uint32)
+        assertion.equal(x(0L), uint32_0)
+        assertion.equal(x(1L), uint32_1)
+        assertion.equal(x(m - 1L), max_uint32 - uint32_1)
+        assertion.equal(x(m), uint32_0)
+        assertion.equal(x(-1L), max_uint32 - uint32_1)
+        assertion.equal(x(-m), uint32_0)
+        assertion.equal(x(-2L * m), uint32_0)
+
+        For Each k As Int64 In {min_int64, -2L * m - 1L, -2L * m, -m - 1L, -m, -1L, 0L, 1L, m - 1L, m, max_int64}
+            Dim u As UInt32 = x(k)
+            assertion.less(u, max_uint32, k)
+            assertion.equal(x.reverse(u), CLng(u), k)
+            If k <= max_int64 - m Then
+                assertion.equal(x(k + m), u, k)
+            End If
+        Next
         Return True
     End Function
 

@@ -107,10 +107,11 @@ Public NotInheritable Class _int64_to_uint32
     Inherits _to_uint32(Of Int64)
 
     Public Overrides Function at(ByRef k As Int64) As UInt32
-        If k < 0 Then
-            Return CUInt((k Mod max_uint32) + max_uint32)
+        Dim r As Int64 = k Mod max_uint32
+        If r < 0 Then
+            r += max_uint32
         End If
-        Return CUInt(k Mod max_uint32)
+        Return CUInt(r)
     End Function
 
     Public Overrides Function reverse(ByVal i As UInt32) As Int64
