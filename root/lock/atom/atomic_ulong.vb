@@ -76,7 +76,7 @@ Public Class atomic_ulong
     End Function
 
     Public Shared Operator +(ByVal i As atomic_ulong) As UInt64
-        Return i.get()
+        Return If(i Is Nothing, Nothing, i.get())
     End Operator
 
     Public Shared Widening Operator CType(ByVal this As Int64) As atomic_ulong

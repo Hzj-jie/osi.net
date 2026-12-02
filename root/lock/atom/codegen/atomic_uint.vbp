@@ -65,7 +65,7 @@ Public Class atomic_##NAME##
     End Function
 
     Public Shared Operator +(ByVal i As atomic_##NAME##) As ##OUT_TYPE##
-        Return i.get()
+        Return If(i Is Nothing, Nothing, i.get())
     End Operator
 
     Public Shared Widening Operator CType(ByVal this As ##STORE_TYPE##) As atomic_##NAME##

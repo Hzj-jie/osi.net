@@ -235,6 +235,23 @@ Public NotInheritable Class atomic_ops_test
         assertion.equal(+destroyed, 1)
     End Sub
 
+    <test>
+    Private Shared Sub atomic_uint_null_operators_return_zero()
+        Dim nu As atomic_uint = Nothing
+        Dim nu32 As atomic_uint32 = Nothing
+        Dim nu64 As atomic_uint64 = Nothing
+        Dim nul As atomic_ulong = Nothing
+
+        assertion.equal(+nu, CUInt(0))
+        assertion.equal(CType(nu, UInt32), CUInt(0))
+        assertion.equal(+nu32, CUInt(0))
+        assertion.equal(CType(nu32, UInt32), CUInt(0))
+        assertion.equal(+nu64, CULng(0))
+        assertion.equal(CType(nu64, UInt64), CULng(0))
+        assertion.equal(+nul, CULng(0))
+        assertion.equal(CType(nul, UInt64), CULng(0))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

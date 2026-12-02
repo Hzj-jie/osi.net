@@ -82,7 +82,7 @@ Public Class atomic_uint64
     End Function
 
     Public Shared Operator +(ByVal i As atomic_uint64) As UInt64
-        Return i.get()
+        Return If(i Is Nothing, Nothing, i.get())
     End Operator
 
     Public Shared Widening Operator CType(ByVal this As Int64) As atomic_uint64
