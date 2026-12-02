@@ -8,7 +8,11 @@ Imports osi.root.constants
 
 ' make sure T is comparable
 Public Class heap(Of T As IComparable(Of T))
-    Implements ICloneable, ICloneable(Of heap(Of T)), IComparable, IComparable(Of heap(Of T))
+    Implements ICloneable,
+               ICloneable(Of heap(Of T)),
+               IComparable,
+               IComparable(Of heap(Of T)),
+               IEquatable(Of heap(Of T))
 
     Private Const head As Int64 = 0
     Private ReadOnly d As vector(Of T)
@@ -207,8 +211,31 @@ Public Class heap(Of T As IComparable(Of T))
     End Operator
 
     Public Shared Operator =(ByVal this As heap(Of T), ByVal that As heap(Of T)) As Boolean
-        Return compare(this, that) = 0
+        Dim cmp As Int32 = object_compare(this, that)
+        If cmp <> object_compare_undetermined Then
+            Return cmp = 0
+        End If
+        assert(Not this Is Nothing)
+        Return this.Equals(that)
     End Operator
+
+    Public Overloads Function Equals(ByVal other As heap(Of T)) As Boolean _
+                                    Implements IEquatable(Of heap(Of T)).Equals
+        Dim cmp As Int32 = object_compare(Me, other)
+        If cmp <> object_compare_undetermined Then
+            Return cmp = 0
+        End If
+        assert(Not other Is Nothing)
+        Return equal(d, other.d)
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return Equals(TryCast(obj, heap(Of T)))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return d.GetHashCode()
+    End Function
 
     Public Function CompareTo(ByVal other As heap(Of T)) As Int32 _
                              Implements IComparable(Of heap(Of T)).CompareTo

@@ -42,6 +42,42 @@ Public NotInheritable Class mapheap_clone_and_heap_compare_test
     End Sub
 
     <test>
+    Private Shared Sub heap_equals_and_get_hash_code_work()
+        Dim h1 As New heap(Of Int32)()
+        Dim h2 As New heap(Of Int32)()
+        Dim h3 As New heap(Of Int32)()
+        For Each v As Int32 In New Int32() {1, 2, 3}
+            h1.push(v)
+            h2.push(v)
+        Next
+        h3.push(1)
+        h3.push(2)
+        h3.push(4)
+
+        assertion.is_true(h1.Equals(h1))
+        assertion.is_true(h1.Equals(h2))
+        assertion.is_true(h2.Equals(h1))
+        assertion.is_true(h1.Equals(DirectCast(h2, Object)))
+        assertion.is_true(h1 = h2)
+        assertion.is_false(h1 <> h2)
+        assertion.equal(h1.GetHashCode(), h2.GetHashCode())
+
+        assertion.is_false(h1.Equals(h3))
+        assertion.is_false(h1.Equals(DirectCast(h3, Object)))
+        assertion.is_false(h1 = h3)
+        assertion.is_true(h1 <> h3)
+
+        Dim nh As heap(Of Int32) = Nothing
+        assertion.is_false(h1.Equals(nh))
+        assertion.is_false(h1.Equals(DirectCast(Nothing, Object)))
+        assertion.is_false(h1 = nh)
+        assertion.is_true(h1 <> nh)
+        assertion.is_true(nh = nh)
+        assertion.is_false(nh <> nh)
+        assertion.is_false(h1.Equals(DirectCast("not a heap", Object)))
+    End Sub
+
+    <test>
     Private Shared Sub mapheap_case_without_validation_runs_cleanly()
         Dim c As New mapheap_case(False)
         assertion.is_true(c.prepare())
