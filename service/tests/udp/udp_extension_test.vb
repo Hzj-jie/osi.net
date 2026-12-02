@@ -17,12 +17,16 @@ Public Class udp_extension_test
     Shared Sub New()
         match_cases = {
             pair.emplace_of("10.0.0.1", "10.0.0.255"),
-            pair.emplace_of("10.0.0.1", "10.255.255.255")
+            pair.emplace_of("10.0.0.1", "10.255.255.255"),
+            pair.emplace_of("127.0.0.1", "0.0.0.0"),
+            pair.emplace_of("::1", "::")
         }
 
         unmatch_cases = {
             pair.emplace_of("10.0.0.1", "10.0.0.254"),
-            pair.emplace_of("10.0.0.1", "10.0.1.255")
+            pair.emplace_of("10.0.0.1", "10.0.1.255"),
+            pair.emplace_of("::1", "0.0.0.0"),
+            pair.emplace_of("127.0.0.1", "::")
         }
     End Sub
 
@@ -32,6 +36,8 @@ Public Class udp_extension_test
                         New IPEndPoint(IPAddress.Parse(match_cases(i).second), 1000)))
             assertion.is_true(New IPEndPoint(IPAddress.Parse(match_cases(i).first), 1000).match_endpoint(
                         New IPEndPoint(IPAddress.Parse(match_cases(i).second), 0)))
+            assertion.is_false(New IPEndPoint(IPAddress.Parse(match_cases(i).first), 1000).match_endpoint(
+                         New IPEndPoint(IPAddress.Parse(match_cases(i).second), 1001)))
         Next
         For i As Int32 = 0 To array_size(unmatch_cases) - 1
             assertion.is_false(New IPEndPoint(IPAddress.Parse(unmatch_cases(i).first), 1000).match_endpoint(

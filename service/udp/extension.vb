@@ -147,6 +147,8 @@ Public Module _extension
         End If
         If received_from.Equals(expected) Then
             Return True
+        ElseIf received_from.AddressFamily() <> expected.AddressFamily() Then
+            Return False
         Else
             Dim rp As UInt16 = uint16_0
             Dim ep As UInt16 = uint16_0
