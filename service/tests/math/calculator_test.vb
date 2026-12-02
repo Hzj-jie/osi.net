@@ -115,10 +115,38 @@ Public Class calculator_test
         Return True
     End Function
 
+    Private Shared Function parser_overflow_preserves_output_case() As Boolean
+        Dim iv As Int32 = 12345
+        assertion.is_false(int_parser.instance.parse("2147483648", 10, iv))
+        assertion.equal(iv, 12345)
+        assertion.is_false(int_parser.instance.parse("-2147483649", 10, iv))
+        assertion.equal(iv, 12345)
+        assertion.is_false(int_parser.instance.parse("notanumber", 10, iv))
+        assertion.equal(iv, 12345)
+        assertion.is_true(int_parser.instance.parse("2147483647", 10, iv))
+        assertion.equal(iv, Int32.MaxValue)
+        assertion.is_true(int_parser.instance.parse("-2147483648", 10, iv))
+        assertion.equal(iv, Int32.MinValue)
+
+        Dim uv As UInt32 = 54321
+        assertion.is_false(uint_parser.instance.parse("4294967296", 10, uv))
+        assertion.equal(uv, CUInt(54321))
+        assertion.is_false(uint_parser.instance.parse("-1", 10, uv))
+        assertion.equal(uv, CUInt(54321))
+        assertion.is_false(uint_parser.instance.parse("notanumber", 10, uv))
+        assertion.equal(uv, CUInt(54321))
+        assertion.is_true(uint_parser.instance.parse("0", 10, uv))
+        assertion.equal(uv, CUInt(0))
+        assertion.is_true(uint_parser.instance.parse("4294967295", 10, uv))
+        assertion.equal(uv, UInt32.MaxValue)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Dim e As New int_basic_expression()
         Return predefined_case(e) AndAlso
                failure_case(e) AndAlso
-               empty_stack_case()
+               empty_stack_case() AndAlso
+               parser_overflow_preserves_output_case()
     End Function
 End Class

@@ -21,8 +21,12 @@ Public Class int_parser
         Dim r As big_int = Nothing
         If big_int.parse(this, r, base) Then
             Dim o As Boolean = False
-            that = r.as_int32(o)
-            Return Not o
+            Dim v As Int32 = r.as_int32(o)
+            If Not o Then
+                that = v
+                Return True
+            End If
+            Return False
         Else
             Return False
         End If
@@ -47,8 +51,12 @@ Public Class uint_parser
         Dim r As big_uint = Nothing
         If big_uint.parse(this, r, base) Then
             Dim o As Boolean = False
-            that = r.as_uint32(o)
-            Return Not o
+            Dim v As UInt32 = r.as_uint32(o)
+            If Not o Then
+                that = v
+                Return True
+            End If
+            Return False
         Else
             Return False
         End If
