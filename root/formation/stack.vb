@@ -6,7 +6,11 @@ Option Strict On
 Imports osi.root.connector
 
 Public NotInheritable Class stack(Of T)
-    Implements ICloneable, ICloneable(Of stack(Of T)), IComparable, IComparable(Of stack(Of T))
+    Implements ICloneable,
+               ICloneable(Of stack(Of T)),
+               IComparable,
+               IComparable(Of stack(Of T)),
+               IEquatable(Of stack(Of T))
 
     Private ReadOnly d As vector(Of T) = Nothing
 
@@ -70,6 +74,23 @@ Public NotInheritable Class stack(Of T)
         End If
         assert(Not other Is Nothing)
         Return d.CompareTo(other.d)
+    End Function
+
+    Public Overloads Function Equals(ByVal other As stack(Of T)) As Boolean Implements IEquatable(Of stack(Of T)).Equals
+        Dim cmp As Int32 = object_compare(Me, other)
+        If cmp <> object_compare_undetermined Then
+            Return cmp = 0
+        End If
+        assert(Not other Is Nothing)
+        Return d.Equals(other.d)
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return Equals(TryCast(obj, stack(Of T)))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return d.GetHashCode()
     End Function
 
     Public Overrides Function ToString() As String

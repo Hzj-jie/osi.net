@@ -65,6 +65,78 @@ Public NotInheritable Class stack_test
         assertion.equal(from_vec.back(), 50)
     End Sub
 
+    Private NotInheritable Class eq_only
+        Implements IEquatable(Of eq_only)
+
+        Private ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Overloads Function Equals(ByVal other As eq_only) As Boolean Implements IEquatable(Of eq_only).Equals
+            Return Not other Is Nothing AndAlso v = other.v
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, eq_only))
+        End Function
+
+        Public Overrides Function GetHashCode() As Int32
+            Return v
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub equals_and_get_hash_code()
+        Dim e1 As New stack(Of Int32)()
+        Dim e2 As New stack(Of Int32)()
+        assertion.is_true(e1.Equals(e2))
+        assertion.is_true(e1.Equals(CObj(e2)))
+        assertion.equal(e1.GetHashCode(), e2.GetHashCode())
+
+        Dim a As New stack(Of Int32)()
+        Dim b As New stack(Of Int32)()
+        Dim c As New stack(Of Int32)()
+        a.push(1)
+        a.push(2)
+        b.push(1)
+        b.push(2)
+        c.push(2)
+        c.push(1)
+        assertion.is_true(a.Equals(a))
+        assertion.is_true(a.Equals(b))
+        assertion.is_true(a.Equals(CObj(b)))
+        assertion.is_true(equal(a, b))
+        assertion.equal(a.GetHashCode(), b.GetHashCode())
+        assertion.is_false(a.Equals(c))
+        assertion.is_false(a.Equals(CObj(c)))
+        assertion.is_false(a.Equals(DirectCast(Nothing, stack(Of Int32))))
+        assertion.is_false(a.Equals(DirectCast(Nothing, Object)))
+        assertion.is_false(a.Equals(CObj("not-a-stack")))
+
+        Dim hs As New System.Collections.Generic.HashSet(Of stack(Of Int32))()
+        assertion.is_true(hs.Add(a))
+        assertion.is_true(hs.Contains(b))
+        assertion.is_false(hs.Contains(c))
+        Dim us As New unordered_set(Of stack(Of Int32))()
+        assertion.is_true(us.insert(a).second)
+        assertion.not_equal(us.find(b), us.end())
+        assertion.equal(us.find(c), us.end())
+
+        Dim ea As New stack(Of eq_only)()
+        Dim eb As New stack(Of eq_only)()
+        Dim ec As New stack(Of eq_only)()
+        ea.emplace(New eq_only(7))
+        eb.emplace(New eq_only(7))
+        ec.emplace(New eq_only(8))
+        assertion.is_true(ea.Equals(eb))
+        assertion.is_true(equal(ea, eb))
+        assertion.equal(ea.GetHashCode(), eb.GetHashCode())
+        assertion.is_false(ea.Equals(ec))
+        assertion.is_false(equal(ea, ec))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
