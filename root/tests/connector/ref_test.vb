@@ -53,6 +53,7 @@ Public NotInheritable Class ref_test
         End Class
 
         Private Shared Function hosting_and_release() As Boolean
+            garbage_collector.repeat_collect()
             test_class.clear_finalized()
 
             Dim count As Int32 = rnd_int(100, 1000)
@@ -108,6 +109,7 @@ Public NotInheritable Class ref_test
         End Function
 
         Private Shared Function hosting_and_release_with_allocate_test_objects() As Boolean
+            garbage_collector.repeat_collect()
             test_class.clear_finalized()
 
             Dim count As Int32 = rnd_int(100, 1000)
