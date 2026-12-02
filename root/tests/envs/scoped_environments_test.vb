@@ -195,6 +195,89 @@ Public Class scoped_environments_test
         Return True
     End Function
 
+    Private Shared Function env_value_preserves_output_on_failure_case() As Boolean
+        Dim key As String = guid_str()
+        Dim missing() As String = {Nothing, "", key}
+        Dim s As String = "keep"
+        Dim i32 As Int32 = 12345
+        Dim i64 As Int64 = 987654321012L
+
+        assertion.is_false(env_value(DirectCast(Nothing, String), s))
+        assertion.equal(s, "keep")
+        assertion.is_false(env_value("", s))
+        assertion.equal(s, "keep")
+        assertion.is_false(env_value(key, s))
+        assertion.equal(s, "keep")
+        assertion.is_false(env_value(DirectCast(Nothing, String()), s))
+        assertion.equal(s, "keep")
+        assertion.is_false(env_value(New String(-1) {}, s))
+        assertion.equal(s, "keep")
+        assertion.is_false(env_value(missing, s))
+        assertion.equal(s, "keep")
+
+        assertion.is_false(env_value(DirectCast(Nothing, String), i32))
+        assertion.equal(i32, 12345)
+        assertion.is_false(env_value("", i32))
+        assertion.equal(i32, 12345)
+        assertion.is_false(env_value(key, i32))
+        assertion.equal(i32, 12345)
+        assertion.is_false(env_value(missing, i32))
+        assertion.equal(i32, 12345)
+
+        assertion.is_false(env_value(DirectCast(Nothing, String), i64))
+        assertion.equal(i64, 987654321012L)
+        assertion.is_false(env_value("", i64))
+        assertion.equal(i64, 987654321012L)
+        assertion.is_false(env_value(key, i64))
+        assertion.equal(i64, 987654321012L)
+        assertion.is_false(env_value(missing, i64))
+        assertion.equal(i64, 987654321012L)
+
+        Using New scoped_environments(key, "not-a-number")
+            assertion.is_false(env_value(key, i32))
+            assertion.equal(i32, 12345)
+            assertion.is_false(env_value(missing, i32))
+            assertion.equal(i32, 12345)
+            assertion.is_false(env_value(key, i64))
+            assertion.equal(i64, 987654321012L)
+            assertion.is_false(env_value(missing, i64))
+            assertion.equal(i64, 987654321012L)
+            assertion.is_true(env_value(key, s))
+            assertion.equal(s, "not-a-number")
+            s = "keep"
+            assertion.is_true(env_value(missing, s))
+            assertion.equal(s, "not-a-number")
+        End Using
+
+        Using New scoped_environments(key, "42")
+            assertion.is_true(env_value(key, i32))
+            assertion.equal(i32, 42)
+            i32 = 12345
+            assertion.is_true(env_value(missing, i32))
+            assertion.equal(i32, 42)
+            assertion.is_true(env_value(key, i64))
+            assertion.equal(i64, 42L)
+            i64 = 987654321012L
+            assertion.is_true(env_value(missing, i64))
+            assertion.equal(i64, 42L)
+        End Using
+
+        Using New scoped_environments(key, "5000000000")
+            i32 = 12345
+            assertion.is_false(env_value(key, i32))
+            assertion.equal(i32, 12345)
+            assertion.is_false(env_value(missing, i32))
+            assertion.equal(i32, 12345)
+            assertion.is_true(env_value(key, i64))
+            assertion.equal(i64, 5000000000L)
+            i64 = 987654321012L
+            assertion.is_true(env_value(missing, i64))
+            assertion.equal(i64, 5000000000L)
+        End Using
+
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return case1() AndAlso
                case2() AndAlso
@@ -202,6 +285,7 @@ Public Class scoped_environments_test
                nested_restore_case() AndAlso
                duplicate_keys_restore_case() AndAlso
                env_value_array_null_or_empty_case() AndAlso
-               dispose_is_idempotent_case()
+               dispose_is_idempotent_case() AndAlso
+               env_value_preserves_output_on_failure_case()
     End Function
 End Class

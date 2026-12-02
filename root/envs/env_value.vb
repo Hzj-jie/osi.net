@@ -34,23 +34,34 @@ Public Module _env_value
 
     Public Function env_value(ByVal str() As String, ByRef o As Int32) As Boolean
         Dim s As String = Nothing
-        Return env_value(str, s) AndAlso
-               Int32.TryParse(s, o)
+        Dim v As Int32 = 0
+        If env_value(str, s) AndAlso Int32.TryParse(s, v) Then
+            o = v
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function env_value(ByVal str() As String, ByRef o As Int64) As Boolean
         Dim s As String = Nothing
-        Return env_value(str, s) AndAlso
-               Int64.TryParse(s, o)
+        Dim v As Int64 = 0
+        If env_value(str, s) AndAlso Int64.TryParse(s, v) Then
+            o = v
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function env_value(ByVal i As String, ByRef o As String) As Boolean
         If i.null_or_empty() Then
             Return False
-        Else
-            o = Environment.GetEnvironmentVariable(i)
-            Return Not o Is Nothing
         End If
+        Dim v As String = Environment.GetEnvironmentVariable(i)
+        If v Is Nothing Then
+            Return False
+        End If
+        o = v
+        Return True
     End Function
 
     Public Function env_bool(ByVal i As String) As Boolean
@@ -59,14 +70,22 @@ Public Module _env_value
 
     Public Function env_value(ByVal i As String, ByRef o As Int32) As Boolean
         Dim s As String = Nothing
-        Return env_value(i, s) AndAlso
-               Int32.TryParse(s, o)
+        Dim v As Int32 = 0
+        If env_value(i, s) AndAlso Int32.TryParse(s, v) Then
+            o = v
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function env_value(ByVal i As String, ByRef o As Int64) As Boolean
         Dim s As String = Nothing
-        Return env_value(i, s) AndAlso
-               Int64.TryParse(s, o)
+        Dim v As Int64 = 0
+        If env_value(i, s) AndAlso Int64.TryParse(s, v) Then
+            o = v
+            Return True
+        End If
+        Return False
     End Function
 
     Public Function set_env(ByVal name As String, ByVal value As String) As Boolean
