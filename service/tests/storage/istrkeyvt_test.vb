@@ -261,6 +261,56 @@ Public NotInheritable Class memory_test
         assertion.is_true(async_sync(kv.stop()))
     End Sub
 
+    <test>
+    Private Shared Sub ikeyvt_false_rolls_back_orphaned_value_when_timestamp_exceeds_capacity()
+        Dim assert_empty As Action(Of istrkeyvt, String) =
+            Sub(ByVal target As istrkeyvt, ByVal key As String)
+                Dim b As New ref(Of Boolean)()
+                Dim n As New ref(Of Int64)()
+                Dim keys As New ref(Of vector(Of String))()
+                assertion.is_true(async_sync(target.empty(b)))
+                assertion.is_true(+b)
+                assertion.is_true(async_sync(target.valuesize(n)))
+                assertion.equal(+n, 0L)
+                assertion.is_true(async_sync(target.sizeof(key, n)))
+                assertion.equal(+n, CLng(npos))
+                assertion.is_true(async_sync(target.seek(key, b)))
+                assertion.is_false(+b)
+                assertion.is_true(async_sync(target.list(keys)))
+                assertions.of(+keys).empty()
+            End Sub
+
+        Dim kv As istrkeyvt = adapt(New memory(12))
+        Dim five() As Byte = {1, 2, 3, 4, 5}
+        Dim res As New ref(Of Boolean)()
+
+        assertion.is_true(async_sync(kv.modify("k", five, 100L, res)))
+        assertion.is_false(+res)
+        assert_empty(kv, "k")
+
+        assertion.is_true(async_sync(kv.append("k", five, 100L, res)))
+        assertion.is_false(+res)
+        assert_empty(kv, "k")
+
+        assertion.is_true(async_sync(kv.unique_write("k", five, 100L, res)))
+        assertion.is_false(+res)
+        assert_empty(kv, "k")
+
+        Dim four1() As Byte = {1, 2, 3, 4}
+        Dim four2() As Byte = {5, 6, 7, 8}
+        assertion.is_true(async_sync(kv.modify("k", four1, 100L, res)))
+        assertion.is_true(+res)
+        assertion.is_true(async_sync(kv.modify("k", four2, 200L, res)))
+        assertion.is_true(+res)
+
+        Dim out_val As New ref(Of Byte())()
+        Dim out_ts As New ref(Of Int64)()
+        assertion.is_true(async_sync(kv.read("k", out_val, out_ts)))
+        assertion.array_equal(+out_val, four2)
+        assertion.equal(+out_ts, 200L)
+        assertion.is_true(async_sync(kv.stop()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

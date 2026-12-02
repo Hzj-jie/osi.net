@@ -54,6 +54,8 @@ Friend Class ikeyvalue_ikeyvt_false
                                                           event_comb)) As event_comb
         assert(Not op Is Nothing)
         Dim ec As event_comb = Nothing
+        Dim existed As ref(Of Boolean) = Nothing
+        Dim deleted As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
                                   ec = op(value_key(key), value, result)
                                   Return waitfor(ec) AndAlso
@@ -73,19 +75,33 @@ Friend Class ikeyvalue_ikeyvt_false
                                   End If
                               End Function,
                               Function() As Boolean
-                                  'the size of timestamp has not changed,
-                                  'so there is no possibility for the underline ikeyvalue to
-                                  'complain the storage has been full
-                                  'but if so, just return false
-                                  If ec.end_result() Then
-                                      If +result Then
-                                          Return goto_end()
-                                      Else
-                                          Return False
-                                      End If
-                                  Else
+                                  If Not ec.end_result() Then
                                       Return False
                                   End If
+                                  If +result Then
+                                      Return goto_end()
+                                  End If
+                                  existed = New ref(Of Boolean)()
+                                  ec = s.seek(timestamp_key(key), existed)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
+                                  If +existed Then
+                                      Return False
+                                  End If
+                                  deleted = New ref(Of Boolean)()
+                                  ec = s.delete(value_key(key), deleted)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  Return ec.end_result() AndAlso
+                                         eva(result, False) AndAlso
+                                         goto_end()
                               End Function)
     End Function
 
