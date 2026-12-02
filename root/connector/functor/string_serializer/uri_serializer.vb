@@ -7,6 +7,10 @@ Imports System.IO
 Imports osi.root.delegates
 
 Public NotInheritable Class uri_serializer
+    Public Shared Sub register(Of T)(ByVal to_str As Func(Of T, StringWriter, Boolean))
+        uri_serializer(Of T).register(to_str)
+    End Sub
+
     Public Shared Sub register(Of T)(ByVal to_str As Action(Of T, StringWriter))
         uri_serializer(Of T).register(to_str)
     End Sub

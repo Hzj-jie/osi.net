@@ -7,12 +7,22 @@ Imports System.IO
 Imports osi.root.delegates
 
 Partial Public NotInheritable Class string_serializer
+    Public Shared Sub register(Of T)(ByVal to_str As Func(Of T, StringWriter, Boolean))
+        string_serializer(Of T).register(to_str)
+    End Sub
+
     Public Shared Sub register(Of T)(ByVal to_str As Action(Of T, StringWriter))
         string_serializer(Of T).register(to_str)
     End Sub
 
     Public Shared Sub register(Of T)(ByVal from_str As _do_val_ref(Of StringReader, T, Boolean))
         string_serializer(Of T).register(from_str)
+    End Sub
+
+    Public Shared Sub register(Of T)(ByVal to_str As Func(Of T, StringWriter, Boolean),
+                                     ByVal from_str As _do_val_ref(Of StringReader, T, Boolean))
+        register(to_str)
+        register(from_str)
     End Sub
 
     Public Shared Sub register(Of T)(ByVal to_str As Action(Of T, StringWriter),

@@ -161,6 +161,38 @@ Public NotInheritable Class json_serializer_test
         assertion.equal(json_serializer.to_str(DirectCast(Nothing, registered_outer_struct_class)), "null")
     End Sub
 
+    Private NotInheritable Class failing_json_type
+        Shared Sub New()
+            json_serializer.register(
+                Function(ByVal i As failing_json_type, ByVal o As StringWriter) As Boolean
+                    Return False
+                End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class registered_failing_field_struct
+        Public ReadOnly bad As failing_json_type
+
+        Shared Sub New()
+            struct(Of registered_failing_field_struct).register()
+        End Sub
+
+        Public Sub New(ByVal bad As failing_json_type)
+            Me.bad = bad
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub to_str_propagates_failure_from_registered_serializer_and_struct()
+        Using w As New StringWriter()
+            assertion.is_false(json_serializer.to_str(
+                New registered_failing_field_struct(New failing_json_type()), w))
+            assertion.is_false(json_serializer.to_str(New failing_json_type(), w))
+            assertion.is_false(json_serializer.to_str(vector.emplace_of(New failing_json_type()), w))
+            assertion.is_false(json_serializer.to_str(pair.emplace_of("k", New failing_json_type()), w))
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

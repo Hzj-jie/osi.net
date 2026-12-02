@@ -204,6 +204,52 @@ Public NotInheritable Class string_serializer_test
         assertion.equal(p.v, 1)
     End Sub
 
+    Private NotInheritable Class failing_string_1arg_type
+        Shared Sub New()
+            string_serializer.register(
+                Function(ByVal i As failing_string_1arg_type, ByVal o As StringWriter) As Boolean
+                    Return False
+                End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class failing_string_2arg_type
+        Shared Sub New()
+            string_serializer.register(
+                Function(ByVal i As failing_string_2arg_type, ByVal o As StringWriter) As Boolean
+                    Return False
+                End Function,
+                Function(ByVal i As StringReader, ByRef o As failing_string_2arg_type) As Boolean
+                    Return False
+                End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class failing_uri_inferred_type
+        Shared Sub New()
+            uri_serializer.register(
+                Function(ByVal i As failing_uri_inferred_type, ByVal o As StringWriter) As Boolean
+                    Return False
+                End Function)
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub register_func_overloads_propagate_failure()
+        Dim s As String = Nothing
+        assertion.is_false(string_serializer.to_str(New failing_string_1arg_type(), s))
+        assertion.is_false(string_serializer.to_str(vector.emplace_of(New failing_string_1arg_type()), s))
+        assertion.is_false(string_serializer.to_str(pair.emplace_of("k", New failing_string_1arg_type()), s))
+
+        assertion.is_false(string_serializer.to_str(New failing_string_2arg_type(), s))
+        assertion.is_false(string_serializer.to_str(vector.emplace_of(New failing_string_2arg_type()), s))
+        assertion.is_false(string_serializer.to_str(pair.emplace_of("k", New failing_string_2arg_type()), s))
+
+        Using sw As New StringWriter()
+            assertion.is_false(uri_serializer.to_str(New failing_uri_inferred_type(), sw))
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
