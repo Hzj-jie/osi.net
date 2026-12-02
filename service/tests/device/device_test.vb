@@ -300,6 +300,68 @@ Public NotInheritable Class device_exporter_exported_count_test
         assertion.equal(accepted_count, 2)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub container_create_fallback_on_exhausted_pool()
+        Dim key As String = guid_str()
+        Dim pool As delay_generate_device_pool(Of item) =
+            delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As item
+                                                                               Return New item()
+                                                                           End Function),
+                                             uint32_1)
+        Dim held As idevice(Of item) = Nothing
+        assertion.is_true(pool.get(held))
+        assertion.equal(pool.free_count(), uint32_0)
+        assertion.is_true(device_pool_manager(Of item).register(key, pool))
+        Try
+            Dim out_dev As idevice(Of item) = Nothing
+            Dim out_pool As idevice_pool(Of item) = Nothing
+            assertion.is_false(device_pool_manager(Of item).get(key, out_dev, out_pool))
+            assertion.is_null(out_pool)
+
+            Dim sentinel_pool As delay_generate_device_pool(Of item) =
+                delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As item
+                                                                                   Return New item()
+                                                                               End Function),
+                                                 uint32_1)
+            Dim typed_pool As delay_generate_device_pool(Of item) = sentinel_pool
+            assertion.is_false(device_pool_manager(Of item).get(key, out_dev, typed_pool))
+            assertion.reference_equal(typed_pool, sentinel_pool)
+            sentinel_pool.close()
+
+            Dim fallback_item As New item()
+            assertion.is_true(manager(Of item).register(key, fallback_item))
+            Try
+                Dim c As container(Of item) = Nothing
+                assertion.is_true(container(Of item).create(key, c))
+                assertion.reference_equal(c.instance(), fallback_item)
+                assertion.is_null(c.device_pool())
+                assertion.is_null(c.device())
+                c.release()
+                assertion.equal(pool.free_count(), uint32_0)
+            Finally
+                manager(Of item).erase(key)
+            End Try
+
+            Dim fallback_dev As idevice(Of item) = (New item()).make_device()
+            assertion.is_true(device_manager(Of item).register(key, fallback_dev))
+            Try
+                Dim c As container(Of item) = Nothing
+                assertion.is_true(container(Of item).create(key, c))
+                assertion.reference_equal(c.device(), fallback_dev)
+                assertion.reference_equal(c.instance(), fallback_dev.get())
+                assertion.is_null(c.device_pool())
+                c.release()
+                assertion.equal(pool.free_count(), uint32_0)
+                assertion.equal(pool.total_count(), uint32_1)
+            Finally
+                device_manager(Of item).retire(key)
+            End Try
+        Finally
+            pool.release(held)
+            device_pool_manager(Of item).retire(key)
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

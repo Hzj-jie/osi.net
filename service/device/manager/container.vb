@@ -28,10 +28,14 @@ Public Class container(Of T)
         Dim pool As idevice_pool(Of T) = Nothing
         Dim dev As idevice(Of T) = Nothing
         Dim d As T = Nothing
-        If device_pool_manager(Of T).get(key, dev, pool) OrElse
-           device_manager(Of T).get(key, dev) OrElse
-           manager(Of T).get(key, d) Then
-            o = New container(Of T)(pool, dev, d)
+        If device_pool_manager(Of T).get(key, dev, pool) Then
+            o = New container(Of T)(pool, dev, Nothing)
+            Return True
+        ElseIf device_manager(Of T).get(key, dev) Then
+            o = New container(Of T)(Nothing, dev, Nothing)
+            Return True
+        ElseIf manager(Of T).get(key, d) Then
+            o = New container(Of T)(Nothing, Nothing, d)
             Return True
         Else
             Return False

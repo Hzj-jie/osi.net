@@ -71,18 +71,28 @@ Public Class device_pool_manager(Of T)
     Public Overloads Shared Function [get](ByVal key As String,
                                            ByRef o As idevice(Of T),
                                            Optional ByRef p As idevice_pool(Of T) = Nothing) As Boolean
-        Return [get](key, p) AndAlso
-               assert(Not p Is Nothing) AndAlso
-               p.get(o)
+        Dim lp As idevice_pool(Of T) = Nothing
+        If [get](key, lp) AndAlso
+           assert(Not lp Is Nothing) AndAlso
+           lp.get(o) Then
+            p = lp
+            Return True
+        End If
+        Return False
     End Function
 
     Public Overloads Shared Function [get](Of PT As idevice_pool(Of T)) _
                                           (ByVal key As String,
                                            ByRef o As idevice(Of T),
                                            ByRef p As PT) As Boolean
-        Return [get](key, p) AndAlso
-               assert(Not p Is Nothing) AndAlso
-               p.get(o)
+        Dim lp As PT = Nothing
+        If [get](key, lp) AndAlso
+           assert(Not lp Is Nothing) AndAlso
+           lp.get(o) Then
+            p = lp
+            Return True
+        End If
+        Return False
     End Function
 
     Public Shared Function release(ByVal key As String,
