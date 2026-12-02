@@ -182,11 +182,25 @@ Public NotInheritable Class json_serializer_test
         End Sub
     End Class
 
+    Private NotInheritable Class registered_unserializable_field_struct
+        Public ReadOnly bad As unserializable_type
+
+        Shared Sub New()
+            struct(Of registered_unserializable_field_struct).register()
+        End Sub
+
+        Public Sub New(ByVal bad As unserializable_type)
+            Me.bad = bad
+        End Sub
+    End Class
+
     <test>
     Private Shared Sub to_str_propagates_failure_from_registered_serializer_and_struct()
         Using w As New StringWriter()
             assertion.is_false(json_serializer.to_str(
                 New registered_failing_field_struct(New failing_json_type()), w))
+            assertion.is_false(json_serializer.to_str(
+                New registered_unserializable_field_struct(New unserializable_type()), w))
             assertion.is_false(json_serializer.to_str(New failing_json_type(), w))
             assertion.is_false(json_serializer.to_str(vector.emplace_of(New failing_json_type()), w))
             assertion.is_false(json_serializer.to_str(pair.emplace_of("k", New failing_json_type()), w))

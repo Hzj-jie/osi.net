@@ -353,6 +353,42 @@ Public NotInheritable Class bytes_serializer_test
         End Using
     End Sub
 
+    Private NotInheritable Class unregistered_field_type
+    End Class
+
+    Private NotInheritable Class registered_unregistered_field_struct
+        Public ReadOnly bad As unregistered_field_type
+
+        Shared Sub New()
+            struct(Of registered_unregistered_field_struct).register()
+        End Sub
+
+        Public Sub New(ByVal bad As unregistered_field_type)
+            Me.bad = bad
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub registered_struct_with_unregistered_field_returns_false()
+        Dim v As New registered_unregistered_field_struct(New unregistered_field_type())
+        Using ms As New MemoryStream()
+            assertion.is_false(bytes_serializer.append_to(v, ms))
+            assertion.equal(ms.Length(), 0L)
+            assertion.is_false(bytes_serializer.write_to(v, ms))
+            assertion.equal(ms.Length(), 0L)
+        End Using
+
+        Using ms As MemoryStream = memory_stream.of(New Byte() {1, 2, 3, 4})
+            Dim o As registered_unregistered_field_struct = v
+            assertion.is_false(bytes_serializer.consume_from(ms, o))
+            assertion.reference_equal(o, v)
+            assertion.equal(ms.Position(), 0L)
+            assertion.is_false(bytes_serializer.read_from(ms, o))
+            assertion.reference_equal(o, v)
+            assertion.equal(ms.Position(), 0L)
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

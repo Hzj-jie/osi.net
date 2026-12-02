@@ -120,18 +120,25 @@ Partial Public Class struct(Of T)
 
     ' Register functors for the type T as struct.
     Public Shared Sub register(ByVal op As struct(Of T))
-        bytes_serializer(Of T).fixed.register(Function(ByVal i As T, ByVal o As MemoryStream) As Boolean
-                                                  Return serialize(op,
-                                                                   i,
-                                                                   o,
-                                                                   AddressOf type_bytes_serializer.append_to)
-                                              End Function,
-                                              Function(ByVal i As MemoryStream, ByRef o As T) As Boolean
-                                                  Return deserialize(op,
-                                                                     i,
-                                                                     o,
-                                                                     AddressOf type_bytes_serializer.consume_from)
-                                              End Function)
+        bytes_serializer(Of T).fixed.register(
+            Function(ByVal i As T, ByVal o As MemoryStream) As Boolean
+                Return serialize(op,
+                                 i,
+                                 o,
+                                 Function(ByVal t As Type, ByVal v As Object, ByVal s As MemoryStream) As Boolean
+                                     Dim implemented As Boolean = False
+                                     Return type_bytes_serializer.append_to(t, implemented, v, s)
+                                 End Function)
+            End Function,
+            Function(ByVal i As MemoryStream, ByRef o As T) As Boolean
+                Return deserialize(op,
+                                   i,
+                                   o,
+                                   Function(ByVal t As Type, ByVal s As MemoryStream, ByRef v As Object) As Boolean
+                                       Dim implemented As Boolean = False
+                                       Return type_bytes_serializer.consume_from(t, implemented, s, v)
+                                   End Function)
+            End Function)
         comparer.register(Function(ByVal i As T, ByVal j As T) As Int32
                               Return compare(op, i, j)
                           End Function)
@@ -166,7 +173,11 @@ Partial Public Class struct(Of T)
                                                               Return False
                                                           End If
                                                           s.Write(":")
-                                                          Return type_json_serializer.r.to_str(v.type, v.value, s)
+                                                          Dim implemented As Boolean = False
+                                                          Return type_json_serializer.r.to_str(v.type,
+                                                                                               implemented,
+                                                                                               v.value,
+                                                                                               s)
                                                       End Function) Then
                                          Return False
                                      End If
