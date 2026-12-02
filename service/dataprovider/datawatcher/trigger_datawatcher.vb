@@ -38,7 +38,8 @@ Public Class trigger_datawatcher
                                    End Function,
                                    Function() As Boolean
                                        If ec.end_result() Then
-                                           Return waitfor(inuse, interval_ms) AndAlso
+                                           Return waitfor(Function() inuse.in_use() OrElse exp.expired(),
+                                                          interval_ms) AndAlso
                                                   goto_next()
                                        Else
                                            inuse.mark_not_in_use()

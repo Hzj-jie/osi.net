@@ -25,6 +25,7 @@ Public Class dataprovider(Of T)
     Private v As T
     Private lr As Int64
     Private lu As Int64
+    Private running As singleentry
 
     Public Sub New(ByVal watcher As idatawatcher, ByVal fetcher As idatafetcher, ByVal loader As idataloader(Of T))
         assert(Not watcher Is Nothing)
@@ -54,42 +55,59 @@ Public Class dataprovider(Of T)
         Dim f As event_comb = Nothing
         Dim l As event_comb = Nothing
         Dim r As New ref(Of T)()
-        begin_lifetime_event_comb(exp,
-                                  Function() As Boolean
-                                      w = watcher.watch(exp)
-                                      assert(Not w Is Nothing)
-                                      assert_waitfor(w)
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      If w.end_result() Then
-                                          f = fetcher.fetch(localfile)
-                                          assert(Not f Is Nothing)
-                                          assert_waitfor(f)
-                                          Return goto_next()
-                                      Else
-                                          Return goto_begin()
-                                      End If
-                                  End Function,
-                                  Function() As Boolean
-                                      If f.end_result() Then
-                                          r.clear()
-                                          l = loader.load(localfile, r)
-                                          assert(Not l Is Nothing)
-                                          assert_waitfor(l)
-                                          Return goto_next()
-                                      Else
-                                          Return goto_begin()
-                                      End If
-                                  End Function,
-                                  Function() As Boolean
-                                      If l.end_result() Then
-                                          assert(Not +r Is Nothing)
-                                          update(+r)
-                                      End If
-                                      File.Delete(localfile)
-                                      Return goto_begin()
-                                  End Function)
+        assert(running.mark_in_use())
+        assert_begin(New event_comb(Function() As Boolean
+                                        If exp.expired() Then
+                                            Return goto_last()
+                                        End If
+                                        w = watcher.watch(exp)
+                                        assert(Not w Is Nothing)
+                                        assert_waitfor(w)
+                                        Return goto_next()
+                                    End Function,
+                                    Function() As Boolean
+                                        If exp.expired() Then
+                                            Return goto_last()
+                                        End If
+                                        If w.end_result() Then
+                                            f = fetcher.fetch(localfile)
+                                            assert(Not f Is Nothing)
+                                            assert_waitfor(f)
+                                            Return goto_next()
+                                        Else
+                                            Return goto_begin()
+                                        End If
+                                    End Function,
+                                    Function() As Boolean
+                                        If exp.expired() Then
+                                            Return goto_last()
+                                        End If
+                                        If f.end_result() Then
+                                            r.clear()
+                                            l = loader.load(localfile, r)
+                                            assert(Not l Is Nothing)
+                                            assert_waitfor(l)
+                                            Return goto_next()
+                                        Else
+                                            Return goto_begin()
+                                        End If
+                                    End Function,
+                                    Function() As Boolean
+                                        If exp.expired() Then
+                                            Return goto_next()
+                                        End If
+                                        If l.end_result() Then
+                                            assert(Not +r Is Nothing)
+                                            update(+r)
+                                        End If
+                                        File.Delete(localfile)
+                                        Return goto_begin()
+                                    End Function,
+                                    Function() As Boolean
+                                        File.Delete(localfile)
+                                        running.release()
+                                        Return goto_end()
+                                    End Function))
     End Sub
 
     Public Function get_object() As Object Implements idataprovider.get_object
@@ -120,6 +138,10 @@ Public Class dataprovider(Of T)
 
     Public Sub expire() Implements idataprovider.expire
         exp.stop()
+    End Sub
+
+    Public Sub waitfor_stop()
+        sleep_wait_when(Function() running.in_use(), 1)
     End Sub
 
     Public Function expired() As Boolean Implements idataprovider.expired

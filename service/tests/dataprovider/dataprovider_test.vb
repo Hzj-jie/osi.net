@@ -49,6 +49,7 @@ Public NotInheritable Class dataprovider_test
             Return True
         Finally
             dp.expire()
+            dp.waitfor_stop()
             File.Delete(filename)
         End Try
     End Function
@@ -211,6 +212,18 @@ Public NotInheritable Class dataprovider_publication_test
             watcher.wait_done()
             watcher.close()
         End Try
+    End Sub
+
+    <test>
+    Private Shared Sub expire_wakes_long_interval_trigger_datawatcher_promptly()
+        Dim dp As New dataprovider(Of payload)(New trigger_datawatcher(minutes_to_milliseconds(60)),
+                                               New noop_fetcher(),
+                                               New counting_loader())
+        sleep(20)
+        Using assertion.timelimited_operation(0, 5000)
+            dp.expire()
+            dp.waitfor_stop()
+        End Using
     End Sub
 
     Private Sub New()
