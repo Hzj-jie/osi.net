@@ -37,7 +37,8 @@ Public Module _callstack
 
     Private Function build_stack_trace(ByVal s As StackFrame) As String
         assert(Not s Is Nothing)
-        If s.GetMethod() Is Nothing Then
+        Dim m As MethodBase = s.GetMethod()
+        If m Is Nothing Then
             Return "##NO_MANAGED_METHOD##"
         End If
         Dim r As New StringBuilder()
@@ -52,11 +53,15 @@ Public Module _callstack
             End If
             r.Append(character.colon)
         End If
-        r.Append(s.GetMethod().Module().Name())
-        r.Append(character.dot)
-        r.Append(s.GetMethod().DeclaringType().FullName())
-        r.Append(character.dot)
-        r.Append(s.GetMethod().Name())
+        If Not m.Module() Is Nothing Then
+            r.Append(m.Module().Name())
+            r.Append(character.dot)
+        End If
+        If Not m.DeclaringType() Is Nothing Then
+            r.Append(m.DeclaringType().FullName())
+            r.Append(character.dot)
+        End If
+        r.Append(m.Name())
         Return Convert.ToString(r)
     End Function
 
@@ -77,8 +82,8 @@ Public Module _callstack
     End Function
 
     Private Function should_ignore(ByVal m As MethodBase, ByVal ignore As String) As Boolean
-        Return strcontains(m.Module().Name(), ignore, False) OrElse
-               strcontains(m.DeclaringType().FullName(), ignore, False) OrElse
+        Return (Not m.Module() Is Nothing AndAlso strcontains(m.Module().Name(), ignore, False)) OrElse
+               (Not m.DeclaringType() Is Nothing AndAlso strcontains(m.DeclaringType().FullName(), ignore, False)) OrElse
                strcontains(m.Name(), ignore, False)
     End Function
 
