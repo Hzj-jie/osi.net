@@ -5,6 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.math
 Imports constants = osi.service.resources.math
@@ -40,6 +41,41 @@ Public NotInheritable Class big_udec_match_test
         Else
             match_more_digits(e.strlen())
         End If
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class big_udec_str_match_test
+    <test>
+    Private Shared Sub handles_unsupported_base_empty_and_partial_prefixes()
+        Dim v As big_udec = big_udec.parse("123.45")
+        For Each bad_base As Byte In {CByte(0), CByte(1), CByte(37)}
+            assertion.equal(v.str_match(".5", bad_base), uint32_0, bad_base)
+            assertion.equal(v.str_match(".", bad_base), uint32_0, bad_base)
+            assertion.equal(v.str_match("1.5", bad_base), uint32_0, bad_base)
+        Next
+
+        assertion.equal(v.str_match(Nothing), uint32_0)
+        assertion.equal(v.str_match(""), uint32_0)
+
+        assertion.equal(v.str_match("999"), uint32_0)
+        assertion.equal(v.str_match("12"), 2UI)
+        assertion.equal(v.str_match("124.45"), 2UI)
+        assertion.equal(v.str_match("123"), 3UI)
+        assertion.equal(v.str_match("123."), 4UI)
+        assertion.equal(v.str_match("123.4"), 5UI)
+        assertion.equal(v.str_match("123.45"), 6UI)
+        assertion.equal(v.str_match("123.46"), 5UI)
+        assertion.equal(v.str_match("123.4500"), 8UI)
+
+        assertion.equal(big_udec.fraction(1, 3).str_match("0.33334"), 6UI)
+
+        Dim hex As big_udec = big_udec.parse("255.5")
+        assertion.equal(hex.str_match("FF.8", 16), 4UI)
+        assertion.equal(hex.str_match("FA.8", 16), 1UI)
     End Sub
 
     Private Sub New()
