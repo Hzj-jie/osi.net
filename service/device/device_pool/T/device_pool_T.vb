@@ -32,11 +32,13 @@ Partial Public Class device_pool(Of T)
     End Sub
 
     Public Function [get](ByRef r As idevice(Of T)) As Boolean Implements idevice_pool(Of T).get
-        While Not expired() AndAlso get_device(r)
-            If assert(Not r Is Nothing) AndAlso Not expired() AndAlso r.is_valid() Then
+        Dim d As idevice(Of T) = Nothing
+        While Not expired() AndAlso get_device(d)
+            If assert(Not d Is Nothing) AndAlso Not expired() AndAlso d.is_valid() Then
+                r = d
                 Return True
             Else
-                assert(Not release(r))
+                assert(Not release(d))
             End If
         End While
         Return False

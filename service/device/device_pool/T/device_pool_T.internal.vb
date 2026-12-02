@@ -20,21 +20,23 @@ Partial Public Class device_pool(Of T)
 
     Protected Function create_new_device(ByRef r As idevice(Of T)) As Boolean
         If increase_total_count() Then
-            If device_creator().create_valid_device(r) Then
+            Dim d As idevice(Of T) = Nothing
+            If device_creator().create_valid_device(d) Then
                 Dim decreased As New ref(Of singleentry)()
                 Dim dec As Action = Sub()
                                         If decreased.mark_in_use() Then
                                             decrease_total_count()
                                         End If
                                     End Sub
-                AddHandler r.closing, Sub()
+                AddHandler d.closing, Sub()
                                           dec()
                                       End Sub
-                If r.closed() Then
+                If d.closed() Then
                     dec()
                     Return False
                 End If
-                raise_new_device_created(r)
+                raise_new_device_created(d)
+                r = d
                 Return True
             Else
                 decrease_total_count()

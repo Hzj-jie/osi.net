@@ -440,3 +440,121 @@ Public NotInheritable Class pre_closed_device_pool_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class device_pool_output_preservation_test
+    Private NotInheritable Class closing_after_valid_device
+        Implements idevice(Of Int32)
+
+        Private is_closed As Boolean
+        Public Event closing() Implements idevice.closing
+
+        Public Sub close() Implements idevice.close
+            is_closed = True
+            RaiseEvent closing()
+        End Sub
+
+        Public Function closed() As Boolean Implements idevice.closed
+            Return is_closed
+        End Function
+
+        Public Function identity() As String Implements idevice.identity
+            Return "closing_after_valid"
+        End Function
+
+        Public Function is_valid() As Boolean Implements idevice.is_valid
+            If is_closed Then
+                Return False
+            End If
+            is_closed = True
+            Return True
+        End Function
+
+        Public Sub check() Implements idevice.check
+        End Sub
+
+        Public Function [get]() As Int32 Implements idevice(Of Int32).get
+            Return 7
+        End Function
+    End Class
+
+    Private NotInheritable Class stub_pool
+        Inherits device_pool(Of Int32)
+
+        Private pending As idevice(Of Int32)
+        Private ReadOnly creator As idevice_creator(Of Int32)
+
+        Public Sub New(ByVal pending As idevice(Of Int32), ByVal creator As idevice_creator(Of Int32))
+            MyBase.New(uint32_0, "stub_pool")
+            Me.pending = pending
+            Me.creator = creator
+        End Sub
+
+        Public Function call_create_new_device(ByRef r As idevice(Of Int32)) As Boolean
+            Return create_new_device(r)
+        End Function
+
+        Protected Overrides Function get_device(ByRef r As idevice(Of Int32)) As Boolean
+            If pending Is Nothing Then
+                Return False
+            End If
+            r = pending
+            pending = Nothing
+            Return True
+        End Function
+
+        Protected Overrides Function release_device(ByVal c As idevice(Of Int32)) As Boolean
+            Return False
+        End Function
+
+        Protected Overrides Function get_free_count() As UInt32
+            Return uint32_0
+        End Function
+
+        Protected Overrides Sub close_devices()
+        End Sub
+
+        Protected Overrides Function device_creator() As idevice_creator(Of Int32)
+            Return creator
+        End Function
+
+        Protected Overrides Function auto_device_exporter() As iauto_device_exporter(Of Int32)
+            Return Nothing
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub get_and_create_new_device_preserve_output_on_failure()
+        Dim sentinel As idevice(Of Int32) = (99).make_device()
+        Dim invalid_close_count As Int32 = 0
+        Dim invalid_dev As idevice(Of Int32) =
+            (1).make_device(validator:=Function(ByVal x As Int32) As Boolean
+                                           Return False
+                                       End Function,
+                            closer:=Sub(ByVal x As Int32)
+                                        invalid_close_count += 1
+                                    End Sub)
+        Dim creator As idevice_creator(Of Int32) =
+            delegate_device_creator.[New](Function() As idevice(Of Int32)
+                                              Return New closing_after_valid_device()
+                                          End Function)
+        Dim p As New stub_pool(invalid_dev, creator)
+        Try
+            Dim r As idevice(Of Int32) = sentinel
+            assertion.is_false(p.get(r))
+            assertion.reference_equal(r, sentinel)
+            assertion.equal(invalid_close_count, 1)
+
+            r = sentinel
+            assertion.is_false(p.call_create_new_device(r))
+            assertion.reference_equal(r, sentinel)
+            assertion.equal(p.total_count(), uint32_0)
+        Finally
+            p.close()
+            sentinel.close()
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
