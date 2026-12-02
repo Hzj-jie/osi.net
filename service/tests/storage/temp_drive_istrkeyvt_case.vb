@@ -32,6 +32,15 @@ Public MustInherit Class temp_drive_istrkeyvt_case
                       Directory.CreateDirectory(temp_dir)
                   End Sub)
             valid = Directory.Exists(temp_dir)
+            If valid Then
+                application_lifetime.stopping_handle(Sub()
+                                                         void_(Sub()
+                                                                   If Directory.Exists(temp_dir) Then
+                                                                       Directory.Delete(temp_dir, True)
+                                                                   End If
+                                                               End Sub)
+                                                     End Sub)
+            End If
         End If
     End Sub
 
@@ -86,15 +95,19 @@ Public MustInherit Class temp_drive_istrkeyvt_case
                               Function() As Boolean
                                   If valid Then
                                       Return waitfor(Sub()
-                                                         raise_error("clean up temp data_dir ", data_dir)
-                                                         Directory.Delete(data_dir, True)
+                                                         If Directory.Exists(data_dir) Then
+                                                             raise_error("clean up temp data_dir ", data_dir)
+                                                             Directory.Delete(data_dir, True)
+                                                         End If
                                                      End Sub) AndAlso
-                                             ec.end_result() AndAlso
-                                             goto_end()
+                                             goto_next()
                                   Else
-                                      Return ec.end_result() AndAlso
-                                             goto_end()
+                                      Return goto_next()
                                   End If
+                              End Function,
+                              Function() As Boolean
+                                  Return ec.end_result() AndAlso
+                                         goto_end()
                               End Function)
     End Function
 End Class
