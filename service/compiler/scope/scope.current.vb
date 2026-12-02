@@ -29,7 +29,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
     End Function
 
     Public Function delegates() As delegate_proxy
-        Return New delegate_proxy()
+        Return New delegate_proxy(Me)
     End Function
 
     Public Function type_alias() As type_alias_proxy
@@ -37,7 +37,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
     End Function
 
     Public Function structs() As struct_proxy
-        Return New struct_proxy()
+        Return New struct_proxy(Me)
     End Function
 
     Public Function variables() As variable_proxy

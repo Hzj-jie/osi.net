@@ -1666,6 +1666,35 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         End If
     End Sub
 
+    <test>
+    Private Sub shadowed_delegate_preserves_outer_variable_signature()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "delegate int D(int);", character.newline,
+                                   "int id_int(int x) {", character.newline,
+                                   "  return x;", character.newline,
+                                   "}", character.newline,
+                                   "string id_str(string s) {", character.newline,
+                                   "  return s;", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  D outer_d = id_int;", character.newline,
+                                   "  {", character.newline,
+                                   "    delegate string D(string);", character.newline,
+                                   "    D inner_d = id_str;", character.newline,
+                                   "    b2style::std_out(outer_d(42));", character.newline,
+                                   "    b2style::std_out("","");", character.newline,
+                                   "    b2style::std_out(inner_d(""ok""));", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "42,ok")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

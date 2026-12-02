@@ -37,6 +37,13 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
     End Class
 
     Public Structure delegate_proxy
+        Private ReadOnly s As scope(Of WRITER, __BUILDER, __CODE_GENS, T)
+
+        Public Sub New(ByVal s As scope(Of WRITER, __BUILDER, __CODE_GENS, T))
+            assert(Not s Is Nothing)
+            Me.s = s
+        End Sub
+
         Public Function define(ByVal return_type As String,
                                ByVal name As String,
                                ByVal parameters() As builders.parameter_type) As Boolean
@@ -55,7 +62,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         End Function
 
         Public Function retrieve(ByVal name As String, ByRef o As function_signature) As Boolean
-            Dim s As scope(Of WRITER, __BUILDER, __CODE_GENS, T) = scope(Of T).current()
+            Dim s As scope(Of WRITER, __BUILDER, __CODE_GENS, T) = If(Me.s, scope(Of T).current())
             While Not s Is Nothing
                 If s.myself().delegates().retrieve(name, o) Then
                     Return True

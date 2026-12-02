@@ -750,6 +750,41 @@ Public MustInherit Class bstyle_test_runner
         End If
     End Sub
 
+    <test>
+    Private Sub shadowed_delegate_preserves_outer_variable_signature()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "delegate int D(int);", character.newline,
+                                   "int id_int(int x) {", character.newline,
+                                   "  return x;", character.newline,
+                                   "}", character.newline,
+                                   "string id_str(string s) {", character.newline,
+                                   "  return s;", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  D outer_d;", character.newline,
+                                   "  outer_d = id_int;", character.newline,
+                                   "  {", character.newline,
+                                   "    delegate string D(string);", character.newline,
+                                   "    D inner_d;", character.newline,
+                                   "    inner_d = id_str;", character.newline,
+                                   "    int v;", character.newline,
+                                   "    v = outer_d(65);", character.newline,
+                                   "    putchar(v);", character.newline,
+                                   "    string t;", character.newline,
+                                   "    t = inner_d(""B"");", character.newline,
+                                   "    string tmp;", character.newline,
+                                   "    logic ""interrupt stdout t tmp"";", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "AB")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

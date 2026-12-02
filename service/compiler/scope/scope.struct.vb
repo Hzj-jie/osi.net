@@ -89,6 +89,13 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
     End Class
 
     Public Structure struct_proxy
+        Private ReadOnly s As scope(Of WRITER, __BUILDER, __CODE_GENS, T)
+
+        Public Sub New(ByVal s As scope(Of WRITER, __BUILDER, __CODE_GENS, T))
+            assert(Not s Is Nothing)
+            Me.s = s
+        End Sub
+
         Public Function define(ByVal type As String,
                                ByVal members As vector(Of builders.parameter),
                                ByVal define_type As Action(Of String, UInt32)) As Boolean
@@ -98,7 +105,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         Public Function resolve(ByVal type As String,
                                 ByVal name As String,
                                 ByRef o As struct_def) As Boolean
-            Dim s As scope(Of WRITER, __BUILDER, __CODE_GENS, T) = scope(Of T).current()
+            Dim s As scope(Of WRITER, __BUILDER, __CODE_GENS, T) = If(Me.s, scope(Of T).current())
             While Not s Is Nothing
                 If s.myself().structs().resolve(type, name, o) Then
                     Return True
@@ -109,13 +116,19 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         End Function
 
         Public Structure type_proxy
+            Private ReadOnly s As scope(Of WRITER, __BUILDER, __CODE_GENS, T)
+
+            Public Sub New(ByVal s As scope(Of WRITER, __BUILDER, __CODE_GENS, T))
+                Me.s = s
+            End Sub
+
             Public Function defined(ByVal type As String) As Boolean
-                Return scope(Of T).current().structs().resolve(type, Nothing, Nothing)
+                Return If(Me.s, scope(Of T).current()).structs().resolve(type, Nothing, Nothing)
             End Function
         End Structure
 
         Public Function types() As type_proxy
-            Return New type_proxy()
+            Return New type_proxy(Me.s)
         End Function
 
         Public Structure variable_proxy
