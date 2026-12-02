@@ -40,7 +40,12 @@ Public NotInheritable Class rlp
         If r Is Nothing OrElse s Is Nothing Then
             Return False
         End If
-        Return assert(create(r.export(), s.export(), o))
+        Dim re As rlexer.rule.exporter = Nothing
+        Dim se As syntaxer.rule.exporter = Nothing
+        If Not r.export(re) OrElse Not s.export(se) Then
+            Return False
+        End If
+        Return assert(create(re, se, o))
     End Function
 
     Private Shared Function create(ByVal rl As Func(Of rlexer.rule, Boolean),
@@ -52,12 +57,19 @@ Public NotInheritable Class rlp
         If Not rl(r) Then
             Return False
         End If
-        Dim re As rlexer.rule.exporter = r.export()
+        Dim re As rlexer.rule.exporter = Nothing
+        If Not r.export(re) Then
+            Return False
+        End If
         Dim s As New syntaxer.rule(re.str_type_mapping())
         If Not sl(s) Then
             Return False
         End If
-        Return assert(create(re, s.export(), o))
+        Dim se As syntaxer.rule.exporter = Nothing
+        If Not s.export(se) Then
+            Return False
+        End If
+        Return assert(create(re, se, o))
     End Function
 
     Public Shared Function create_from_file(ByVal rlexer_rule_file As String,

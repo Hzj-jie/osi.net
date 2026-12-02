@@ -9,7 +9,17 @@ Imports osi.root.formation
 Partial Public NotInheritable Class syntaxer
     Partial Public NotInheritable Class rule
         Public Function export() As exporter
-            Return New exporter(Me)
+            Dim o As exporter = Nothing
+            assert(export(o))
+            Return o
+        End Function
+
+        Public Function export(ByRef o As exporter) As Boolean
+            If roots.empty() OrElse Not collection.complete() Then
+                Return False
+            End If
+            o = New exporter(Me)
+            Return True
         End Function
 
         Partial Public Class exporter
