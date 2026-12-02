@@ -159,6 +159,7 @@ Public Module _rr
         assert(Not fetch_stream Is Nothing)
         assert(Not get_content_length Is Nothing)
         Dim ec As event_comb = Nothing
+        Dim fixed_length As UInt64 = uint64_0
         Return New event_comb(Function() As Boolean
                                   If i Is Nothing OrElse o Is Nothing Then
                                       Return False
@@ -177,12 +178,12 @@ Public Module _rr
                                           Return goto_end()
                                       ElseIf max_content_length = 0 OrElse
                                              CULng(content_length) <= max_content_length Then
+                                          fixed_length = CULng(content_length)
                                           ec = fetch_stream(i).copy_to(o,
-                                                                       CULng(content_length),
+                                                                       fixed_length,
                                                                        buff_size,
                                                                        receive_rate_sec,
                                                                        send_rate_sec)
-                                          eva(result, CULng(content_length))
                                       Else
                                           Return False
                                       End If
@@ -192,8 +193,13 @@ Public Module _rr
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
+                                  If fixed_length > uint64_0 Then
+                                      eva(result, fixed_length)
+                                  End If
+                                  Return goto_end()
                               End Function)
     End Function
 

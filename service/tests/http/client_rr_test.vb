@@ -307,6 +307,80 @@ Public NotInheritable Class client_rr_behavior_test
     End Sub
 
     <test>
+    Private Shared Sub write_to_stream_fixed_length_preserves_result_on_failure()
+        Dim headers_fn As Func(Of Object, WebHeaderCollection) =
+            Function(x As Object) As WebHeaderCollection
+                Return New WebHeaderCollection()
+            End Function
+
+        ' Non-writable destination stream
+        Dim result As New ref(Of UInt64)(CULng(77))
+        Using src As New MemoryStream(New Byte() {1, 2, 3, 4, 5}),
+              dst As New MemoryStream(New Byte(15) {}, writable:=False)
+            assertion.is_false(async_sync(write_to_stream(New Object(),
+                                                          dst,
+                                                          CUInt(64),
+                                                          uint32_0,
+                                                          uint32_0,
+                                                          uint64_0,
+                                                          result,
+                                                          headers_fn,
+                                                          Function(x As Object) As Stream
+                                                              Return src
+                                                          End Function,
+                                                          Function(x As Object) As Int64
+                                                              Return 5L
+                                                          End Function)))
+        End Using
+        assertion.equal(+result, CULng(77))
+
+        ' Closed input stream
+        result.set(CULng(88))
+        Using src As New MemoryStream(New Byte() {1, 2, 3, 4, 5}),
+              dst As New MemoryStream()
+            src.Close()
+            assertion.is_false(async_sync(write_to_stream(New Object(),
+                                                          dst,
+                                                          CUInt(64),
+                                                          uint32_0,
+                                                          uint32_0,
+                                                          uint64_0,
+                                                          result,
+                                                          headers_fn,
+                                                          Function(x As Object) As Stream
+                                                              Return src
+                                                          End Function,
+                                                          Function(x As Object) As Int64
+                                                              Return 5L
+                                                          End Function),
+                                          seconds_to_milliseconds(10)))
+        End Using
+        assertion.equal(+result, CULng(88))
+
+        ' Successful fixed-length copy updates result accurately
+        result.set(CULng(99))
+        Using src As New MemoryStream(New Byte() {10, 20, 30, 40, 50}),
+              dst As New MemoryStream()
+            assertion.is_true(async_sync(write_to_stream(New Object(),
+                                                         dst,
+                                                         CUInt(64),
+                                                         uint32_0,
+                                                         uint32_0,
+                                                         uint64_0,
+                                                         result,
+                                                         headers_fn,
+                                                         Function(x As Object) As Stream
+                                                             Return src
+                                                         End Function,
+                                                         Function(x As Object) As Int64
+                                                             Return 5L
+                                                         End Function)))
+            assertion.array_equal(dst.ToArray(), New Byte() {10, 20, 30, 40, 50})
+        End Using
+        assertion.equal(+result, CULng(5))
+    End Sub
+
+    <test>
     Private Shared Sub parse_response_body_handles_malformed_and_valid_gzip()
         Dim h As New WebHeaderCollection()
         h.Add(HttpResponseHeader.ContentEncoding, "gzip")
