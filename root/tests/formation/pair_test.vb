@@ -155,6 +155,102 @@ Public NotInheritable Class pair_test
         assertion.equal(fcpb, fcp1)
     End Sub
 
+    Private NotInheritable Class equatable_only
+        Implements IEquatable(Of equatable_only)
+
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Overloads Function Equals(ByVal other As equatable_only) As Boolean _
+                Implements IEquatable(Of equatable_only).Equals
+            Return Not other Is Nothing AndAlso v = other.v
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, equatable_only))
+        End Function
+    End Class
+
+    Private NotInheritable Class plain_ref
+    End Class
+
+    <test>
+    Private Shared Sub equals_supports_non_comparable_elements()
+        Dim m1 As New unordered_map(Of String, Int32)()
+        m1.emplace("k", 1)
+        Dim m2 As New unordered_map(Of String, Int32)()
+        m2.emplace("k", 1)
+        Dim m3 As New unordered_map(Of String, Int32)()
+        m3.emplace("k", 2)
+        Dim r1 As New plain_ref()
+        Dim r2 As New plain_ref()
+        Dim null_obj As Object = Nothing
+        Dim str_obj As Object = "other"
+
+        Dim p1 As pair(Of unordered_map(Of String, Int32), equatable_only) =
+            pair.emplace_of(m1, New equatable_only(4))
+        Dim p2 As pair(Of unordered_map(Of String, Int32), equatable_only) =
+            pair.emplace_of(m2, New equatable_only(4))
+        Dim p3 As pair(Of unordered_map(Of String, Int32), equatable_only) =
+            pair.emplace_of(m3, New equatable_only(4))
+        Dim null_pair As pair(Of unordered_map(Of String, Int32), equatable_only) = Nothing
+        assertion.is_true(p1.Equals(p2))
+        assertion.is_true(p1.Equals(DirectCast(p2, Object)))
+        assertion.is_true(p1 = p2)
+        assertion.is_false(p1 <> p2)
+        assertion.is_true(p1 = DirectCast(p2, Object))
+        assertion.is_false(p1 <> DirectCast(p2, Object))
+        assertion.is_true(equal(p1, p2))
+        assertion.is_false(p1.Equals(p3))
+        assertion.is_false(p1 = p3)
+        assertion.is_true(p1 <> p3)
+        assertion.is_false(equal(p1, p3))
+        assertion.is_false(p1.Equals(null_pair))
+        assertion.is_false(p1.Equals(null_obj))
+        assertion.is_false(p1.Equals(str_obj))
+        assertion.is_false(p1 = null_pair)
+        assertion.is_true(p1 <> null_pair)
+        assertion.is_true(null_pair = DirectCast(Nothing, pair(Of unordered_map(Of String, Int32), equatable_only)))
+        assertion.is_false(p1 = null_obj)
+        assertion.is_true(p1 <> null_obj)
+        assertion.is_false(p1 = str_obj)
+        assertion.is_true(p1 <> str_obj)
+
+        Dim cp1 As const_pair(Of equatable_only, plain_ref) = const_pair.emplace_of(New equatable_only(6), r1)
+        Dim cp2 As const_pair(Of equatable_only, plain_ref) = const_pair.emplace_of(New equatable_only(6), r1)
+        Dim cp3 As const_pair(Of equatable_only, plain_ref) = const_pair.emplace_of(New equatable_only(6), r2)
+        assertion.is_true(cp1.Equals(cp2))
+        assertion.is_true(cp1.Equals(DirectCast(cp2, Object)))
+        assertion.is_true(cp1 = cp2)
+        assertion.is_false(cp1 <> cp2)
+        assertion.is_true(equal(cp1, cp2))
+        assertion.is_false(cp1.Equals(cp3))
+        assertion.is_false(cp1 = cp3)
+        assertion.is_true(cp1 <> cp3)
+        assertion.is_false(cp1.Equals(null_obj))
+        assertion.is_false(cp1.Equals(str_obj))
+
+        Dim fcp1 As first_const_pair(Of unordered_map(Of String, Int32), plain_ref) =
+            first_const_pair.emplace_of(m1, r1)
+        Dim fcp2 As first_const_pair(Of unordered_map(Of String, Int32), plain_ref) =
+            first_const_pair.emplace_of(m2, r1)
+        Dim fcp3 As first_const_pair(Of unordered_map(Of String, Int32), plain_ref) =
+            first_const_pair.emplace_of(m1, r2)
+        assertion.is_true(fcp1.Equals(fcp2))
+        assertion.is_true(fcp1.Equals(DirectCast(fcp2, Object)))
+        assertion.is_true(fcp1 = fcp2)
+        assertion.is_false(fcp1 <> fcp2)
+        assertion.is_true(equal(fcp1, fcp2))
+        assertion.is_false(fcp1.Equals(fcp3))
+        assertion.is_false(fcp1 = fcp3)
+        assertion.is_true(fcp1 <> fcp3)
+        assertion.is_false(fcp1.Equals(null_obj))
+        assertion.is_false(fcp1.Equals(str_obj))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

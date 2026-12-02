@@ -45,7 +45,8 @@ End Class
 
 Public NotInheritable Class pair(Of FT, ST)
     Implements IComparable(Of pair(Of FT, ST)), IComparable,
-               ICloneable(Of pair(Of FT, ST)), ICloneable
+               ICloneable(Of pair(Of FT, ST)), ICloneable,
+               IEquatable(Of pair(Of FT, ST))
 
 #If IS_CONST Then
     Public ReadOnly first As FT
@@ -309,22 +310,32 @@ Public NotInheritable Class pair(Of FT, ST)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Operator =(ByVal this As pair(Of FT, ST), ByVal that As pair(Of FT, ST)) As Boolean
-        Return compare(this, that) = 0
+        Dim c As Int32 = object_compare(this, that)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not this Is Nothing)
+        Return this.Equals(that)
     End Operator
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Operator =(ByVal this As pair(Of FT, ST), ByVal that As Object) As Boolean
-        Return compare(this, that) = 0
+        Dim c As Int32 = object_compare(this, that)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not this Is Nothing)
+        Return this.Equals(that)
     End Operator
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Operator <>(ByVal this As pair(Of FT, ST), ByVal that As pair(Of FT, ST)) As Boolean
-        Return compare(this, that) <> 0
+        Return Not (this = that)
     End Operator
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Operator <>(ByVal this As pair(Of FT, ST), ByVal that As Object) As Boolean
-        Return compare(this, that) <> 0
+        Return Not (this = that)
     End Operator
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -345,8 +356,19 @@ Public NotInheritable Class pair(Of FT, ST)
         Return (If(first Is Nothing, 0, first.GetHashCode()) Xor If(second Is Nothing, 0, second.GetHashCode()))
     End Function
 
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overloads Function Equals(ByVal other As pair(Of FT, ST)) As Boolean _
+                                    Implements IEquatable(Of pair(Of FT, ST)).Equals
+        Dim c As Int32 = object_compare(Me, other)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not other Is Nothing)
+        Return equal(first, other.first) AndAlso equal(second, other.second)
+    End Function
+
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
-        Return compare(Me, obj) = 0
+        Return Equals(cast(Of pair(Of FT, ST))().from(obj, False))
     End Function
 
 #If Not IS_CONST Then
