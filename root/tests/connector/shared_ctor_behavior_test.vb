@@ -3,11 +3,17 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.lock
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 
 <test>
 Public NotInheritable Class shared_ctor_behavior_test
+    Private Shared first_a As singleentry
+    Private Shared first_b As singleentry
+    Private Shared first_c As singleentry
+    Private Shared first_d As singleentry
+
     Private NotInheritable Class A_holder
         Public Shared v As Boolean
     End Class
@@ -28,7 +34,15 @@ Public NotInheritable Class shared_ctor_behavior_test
     ' Do not use empty init to trigger shared ctor or variable.
     <test>
     Private Shared Sub wont_trigger_shared_variable()
-        assertion.is_false(A_holder.v)
+        If first_a.mark_in_use() Then
+            assertion.is_false(A_holder.v)
+        Else
+#If DEBUG Then
+            assertion.is_true(A_holder.v)
+#Else
+            assertion.is_false(A_holder.v)
+#End If
+        End If
         A.init()
         ' If init() is inlining, the executor construction will be ignored.
 #If DEBUG Then
@@ -53,7 +67,11 @@ Public NotInheritable Class shared_ctor_behavior_test
 
     <test>
     Private Shared Sub trigger_shared_ctor()
-        assertion.is_false(B_holder.v)
+        If first_b.mark_in_use() Then
+            assertion.is_false(B_holder.v)
+        Else
+            assertion.is_true(B_holder.v)
+        End If
         B.init()
         assertion.is_true(B_holder.v)
     End Sub
@@ -81,7 +99,15 @@ Public NotInheritable Class shared_ctor_behavior_test
 
     <test>
     Private Shared Sub wont_trigger_shared_variable_if_not_using_constructor()
-        assertion.is_false(C_holder.v)
+        If first_c.mark_in_use() Then
+            assertion.is_false(C_holder.v)
+        Else
+#If DEBUG Then
+            assertion.is_true(C_holder.v)
+#Else
+            assertion.is_false(C_holder.v)
+#End If
+        End If
         C.init()
         ' If init() is inlining, the executor construction will be ignored.
 #If DEBUG Then
@@ -114,7 +140,15 @@ Public NotInheritable Class shared_ctor_behavior_test
 
     <test>
     Private Shared Sub wont_trigger_shared_variable_if_return_default()
-        assertion.is_false(D_holder.v)
+        If first_d.mark_in_use() Then
+            assertion.is_false(D_holder.v)
+        Else
+#If DEBUG Then
+            assertion.is_true(D_holder.v)
+#Else
+            assertion.is_false(D_holder.v)
+#End If
+        End If
         D.init()
         ' If init() is inlining, the executor construction will be ignored.
 #If DEBUG Then
