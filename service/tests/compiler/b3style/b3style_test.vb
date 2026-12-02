@@ -641,6 +641,31 @@ Public NotInheritable Class b3style_test
         assertion.equal(io.output(), "11,21,7")
     End Sub
 
+    <test>
+    Private Shared Sub compile_preserves_executor_on_failure()
+        Dim io As New console_io.test_wrapper()
+        Dim sentinel As executor = New simulator(New interrupts(+io))
+        Dim e As executor = sentinel
+        error_event.capture_log(
+            error_type.user,
+            Sub()
+                assertion.is_false(b3style.with_default_functions().compile("void main() { invalid syntax", e))
+            End Sub)
+        assertion.reference_equal(e, sentinel)
+
+        assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(
+            strcat("#include <b2style.h>", character.newline,
+                   "#include <b2style/stdio.h>", character.newline,
+                   "void main() {", character.newline,
+                   "  b2style::std_out(""OK"");", character.newline,
+                   "}", character.newline),
+            e))
+        assertion.is_not_null(e)
+        assertion.not_reference_equal(e, sentinel)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "OK")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

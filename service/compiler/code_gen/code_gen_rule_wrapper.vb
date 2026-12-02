@@ -155,11 +155,11 @@ Public Class code_gen_rule_wrapper(Of WRITER As New,
         End Sub
 
         Public Function compile(ByVal input As String, ByRef e As executor) As Boolean
-            e = New simulator(functions)
-            If compile(input, direct_cast(Of exportable)(e)) Then
+            Dim o As New simulator(functions)
+            If compile(input, direct_cast(Of exportable)(o)) Then
+                e = o
                 Return True
             End If
-            e = Nothing
             Return False
         End Function
 
