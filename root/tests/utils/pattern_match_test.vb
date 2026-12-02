@@ -100,8 +100,50 @@ Public NotInheritable Class pattern_match_test
         Return True
     End Function
 
+    Private Shared Function run_extra_cases() As Boolean
+        Dim prefix As String = ""
+        For i As Int32 = 0 To 19
+            prefix &= "*a"
+        Next
+        Dim repeated_a As String = New String("a"c, 40)
+        Using assertion.timelimited_operation(0, 2 * second_milli)
+            assertion.is_false(repeated_a.match_pattern(prefix & "*b"))
+            assertion.equal(repeated_a.fit_pattern(prefix & "*b"), fit_undetermind)
+            assertion.is_true(repeated_a.match_pattern(prefix & "*"))
+            assertion.is_true((repeated_a & "b").match_pattern(prefix & "*b"))
+        End Using
+
+        assertion.is_true("AbC".match_pattern("a*c", False))
+        assertion.is_false("AbC".match_pattern("a*c", True))
+        assertion.is_true("AbC".match_pattern("A?C", True))
+        assertion.equal("AbC".fit_pattern("a*c", True), fit_undetermind)
+
+        assertion.equal("abc".fit_pattern("+a*c"), fit_true)
+        assertion.is_true("abc".match_pattern("+a*c"))
+        assertion.equal("abd".fit_pattern("+a*c"), fit_undetermind)
+        assertion.is_false("abd".match_pattern("+a*c"))
+
+        Dim filters As vector(Of String) = vector.of("*.vb", "-*test.vb", "+special_test.vb")
+        assertion.is_true("foo.vb".match_patterns(filters))
+        assertion.equal("foo.vb".fit_patterns(filters), fit_true)
+        assertion.is_false("foo_test.vb".match_patterns(filters))
+        assertion.equal("foo_test.vb".fit_patterns(filters), fit_false)
+        assertion.is_true("special_test.vb".match_patterns(filters))
+        assertion.equal("special_test.vb".fit_patterns(filters), fit_true)
+        assertion.is_false("README.md".match_patterns(filters))
+        assertion.equal("README.md".fit_patterns(filters), fit_undetermind)
+        assertion.is_false("foo.VB".match_patterns(filters, True))
+        assertion.equal("foo.VB".fit_patterns(filters, True), fit_undetermind)
+        assertion.is_false("foo.vb".match_patterns(Nothing))
+        assertion.equal("foo.vb".fit_patterns(Nothing), fit_undetermind)
+        assertion.is_false("foo.vb".match_patterns(New vector(Of String)()))
+        assertion.equal("foo.vb".fit_patterns(New vector(Of String)()), fit_undetermind)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return run_fit_pattern_case() AndAlso
-               run_match_pattern_case()
+               run_match_pattern_case() AndAlso
+               run_extra_cases()
     End Function
 End Class

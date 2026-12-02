@@ -82,60 +82,39 @@ Public NotInheritable Class pattern_match
     End Function
 
     Private Shared Function match_filter_without_prefix(ByVal definition As String,
-                                                        ByVal definition_start As Int32,
                                                         ByVal name As String,
-                                                        ByVal name_start As Int32,
                                                         Optional ByVal case_sensitive As Boolean = False) As Boolean
-        Dim i As Int32 = definition_start
-        Dim j As Int32 = name_start
-        Dim definition_len As UInt32 = strlen(definition)
-        Dim name_len As UInt32 = strlen(name)
+        Dim i As Int32 = 0
+        Dim j As Int32 = 0
+        Dim definition_len As Int32 = strlen_i(definition)
+        Dim name_len As Int32 = strlen_i(name)
+        Dim star_i As Int32 = npos
+        Dim star_j As Int32 = 0
 
-        While (i < +definition_len AndAlso j < +name_len)
-            If definition(i) = multi_char_sign Then
-                i += 1
-                While (i < +definition_len AndAlso definition(i) = multi_char_sign)
+        While j < name_len
+            If i < definition_len AndAlso definition(i) = multi_char_sign Then
+                While i < definition_len AndAlso definition(i) = multi_char_sign
                     i += 1
                 End While
-                While (j <= +name_len)
-                    If match_filter_without_prefix(definition,
-                                                   i,
-                                                   name,
-                                                   j,
-                                                   case_sensitive) Then
-                        Return True
-                    Else
-                        j += 1
-                    End If
-                End While
-                Return False
-            ElseIf definition(i) = single_char_sign Then
+                star_i = i
+                star_j = j
+            ElseIf i < definition_len AndAlso
+                   (definition(i) = single_char_sign OrElse charsame(definition(i), name(j), case_sensitive)) Then
                 i += 1
                 j += 1
+            ElseIf star_i <> npos Then
+                i = star_i
+                star_j += 1
+                j = star_j
             Else
-                If charsame(definition(i), name(j), case_sensitive) Then
-                    i += 1
-                    j += 1
-                Else
-                    Exit While
-                End If
+                Return False
             End If
         End While
 
-        While i < +definition_len AndAlso definition(i) = multi_char_sign
+        While i < definition_len AndAlso definition(i) = multi_char_sign
             i += 1
         End While
-        Return i = +definition_len AndAlso j = +name_len
-    End Function
-
-    Private Shared Function match_filter_without_prefix(ByVal definition As String,
-                                                        ByVal name As String,
-                                                        Optional ByVal case_sensitive As Boolean = False) As Boolean
-        Return match_filter_without_prefix(definition,
-                                           0,
-                                           name,
-                                           0,
-                                           case_sensitive)
+        Return i = definition_len
     End Function
 
     Private Shared Function execute_filter(Of T)(ByVal definition As String,
