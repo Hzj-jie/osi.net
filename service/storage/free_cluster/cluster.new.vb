@@ -46,12 +46,24 @@ Partial Public Class cluster
                                      valid_id(id) AndAlso
                                      valid_offset(offset) AndAlso
                                      valid_length(length) Then
+                                      Dim max_data_length As UInt64 = max_uint64 - STRUCTURE_SIZE
+                                      If length > max_data_length Then
+                                          Return False
+                                      End If
                                       If length < MIN_CLUSTER_LENGTH Then
                                           length = MIN_CLUSTER_LENGTH
-                                      ElseIf ((length - MIN_CLUSTER_LENGTH) Mod DISK_CLUSTER_SIZE) <> 0 Then
-                                          length = MIN_CLUSTER_LENGTH +
-                                                   ((((length - MIN_CLUSTER_LENGTH) \ DISK_CLUSTER_SIZE) + uint64_1) *
-                                                    DISK_CLUSTER_SIZE)
+                                      Else
+                                          Dim rem_len As UInt64 = (length - MIN_CLUSTER_LENGTH) Mod DISK_CLUSTER_SIZE
+                                          If rem_len <> uint64_0 Then
+                                              Dim add As UInt64 = DISK_CLUSTER_SIZE - rem_len
+                                              If length > max_data_length - add Then
+                                                  Return False
+                                              End If
+                                              length += add
+                                          End If
+                                      End If
+                                      If offset > max_uint64 - total_length(length) Then
+                                          Return False
                                       End If
                                       assert(((length + STRUCTURE_SIZE) Mod DISK_CLUSTER_SIZE) = 0)
                                       c = New cluster(id, offset, length, vd, FREE_USED, INVALID_ID, INVALID_ID)
@@ -72,7 +84,8 @@ Partial Public Class cluster
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return c.virtdisk_is_fitting() AndAlso
+                                  Return ec.end_result() AndAlso
+                                         c.virtdisk_is_fitting() AndAlso
                                          eva(r, c) AndAlso
                                          goto_end()
                               End Function)

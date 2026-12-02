@@ -442,4 +442,33 @@ Public NotInheritable Class cluster_data_test
         assertion.not_equal(+id4, +id3)
         assertion.not_equal(+id4, +id2)
     End Sub
+
+    <test>
+    Private Shared Sub corrupt_header_and_extreme_ctor_sizes_return_false_without_overflow()
+        For Each bad_len As UInt64 In {max_uint64, max_uint64 - 16UL}
+            Dim vd As virtdisk = virtdisk.memory_virtdisk()
+            Dim init As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd, 1, 64UL, init)))
+            assertion.is_true(async_sync(vd.write(CULng(2 * sizeof_int64), sizeof_uint64, uint64_bytes(bad_len))))
+
+            Dim loaded As New ref(Of cluster)()
+            assertion.is_false(async_sync(cluster.ctor(vd, 0UL, loaded)), bad_len)
+            assertion.is_null(+loaded, bad_len)
+
+            Dim fc As New ref(Of free_cluster)()
+            assertion.is_true(async_sync(free_cluster.ctor(fc, vd)), bad_len)
+            assertion.is_not_null(+fc, bad_len)
+        Next
+
+        Dim vd2 As virtdisk = virtdisk.memory_virtdisk()
+        Dim c As New ref(Of cluster)()
+        For Each bad_len As UInt64 In {max_uint64, max_uint64 - 48UL, max_uint64 - 558UL}
+            c.clear()
+            assertion.is_false(async_sync(cluster.ctor(vd2, 1, 0UL, bad_len, c)), bad_len)
+            assertion.is_null(+c, bad_len)
+        Next
+        c.clear()
+        assertion.is_false(async_sync(cluster.ctor(vd2, 1, max_uint64 - 100UL, 64UL, c)))
+        assertion.is_null(+c)
+    End Sub
 End Class

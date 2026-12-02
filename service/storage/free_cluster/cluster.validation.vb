@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 
 Partial Public Class cluster
     Private Shared Function valid_id(ByVal id As Int64) As Boolean
@@ -181,7 +182,9 @@ Partial Public Class cluster
                                                 ByVal offset As UInt64,
                                                 ByVal length As UInt64) As Boolean
         Return valid_virtdisk(vd) AndAlso
-               vd.size() >= end_disk_offset(offset, length)
+               vd.size() >= offset AndAlso
+               length <= max_uint64 - STRUCTURE_SIZE AndAlso
+               vd.size() - offset >= total_length(length)
     End Function
 
     Private Function virtdisk_is_fitting() As Boolean
