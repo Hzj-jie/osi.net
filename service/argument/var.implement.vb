@@ -10,7 +10,7 @@ Imports osi.root.formation
 Imports cc = osi.root.connector
 
 Partial Public NotInheritable Class var
-    Implements ICloneable, ICloneable(Of var), IComparable, IComparable(Of var)
+    Implements ICloneable, ICloneable(Of var), IComparable, IComparable(Of var), IEquatable(Of var)
 
     Public Function Clone() As Object Implements ICloneable.Clone
         Return CloneT()
@@ -39,11 +39,32 @@ Partial Public NotInheritable Class var
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of var)(obj, False))
+        Return CompareTo(TryCast(obj, var))
     End Function
 
     Public Function CompareTo(ByVal other As var) As Int32 Implements IComparable(Of var).CompareTo
         Return compare(Me, other)
+    End Function
+
+    Public Overloads Function Equals(ByVal other As var) As Boolean Implements IEquatable(Of var).Equals
+        Dim c As Int32 = object_compare(Me, other)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not other Is Nothing)
+        Return raw.Equals(other.raw) AndAlso binded.Equals(other.binded) AndAlso others.Equals(other.others)
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return Equals(TryCast(obj, var))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Dim r As UInt32 = 5381UI
+        r = (r << 5).unchecked_inc(r).unchecked_inc(int32_uint32(raw.GetHashCode()))
+        r = (r << 5).unchecked_inc(r).unchecked_inc(int32_uint32(binded.GetHashCode()))
+        r = (r << 5).unchecked_inc(r).unchecked_inc(int32_uint32(others.GetHashCode()))
+        Return uint32_int32(r)
     End Function
 
     Private Sub append_map(ByVal m As map(Of String, vector(Of String)), ByVal s As StringBuilder)
