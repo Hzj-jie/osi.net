@@ -31,8 +31,15 @@ Public MustInherit Class async_getter_device(Of T)
 
     Public Function to_device(ByRef o As idevice(Of T)) As Boolean
         Dim v As T = Nothing
-        If [get]().get(v) Then
-            o = v.make_device(AddressOf validate, AddressOf close, AddressOf identity, AddressOf check)
+        If Not closed() AndAlso [get]().get(v) Then
+            o = v.make_device(Function(ByVal x As T) As Boolean
+                                  Return Not closed() AndAlso validate(x)
+                              End Function,
+                              Sub(ByVal x As T)
+                                  idevice_close()
+                              End Sub,
+                              AddressOf identity,
+                              AddressOf check)
             Return True
         Else
             Return False

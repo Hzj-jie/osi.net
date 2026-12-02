@@ -126,9 +126,54 @@ Public Class async_getter_device_test
         Return True
     End Function
 
+    Private Shared Function to_device_syncs_close_and_prevents_double_close() As Boolean
+        Dim w1 As New signal_event()
+        w1.mark()
+        Dim r1 As New mock_dev(Of async_getter_device_test)()
+        Dim ad1 As New async_getter_mock_dev_device(Of async_getter_device_test)(r1, w1)
+        assertion.is_true(ad1.get().wait_until_initialized(seconds_to_milliseconds(5)))
+        Dim closing_count As Int32 = 0
+        AddHandler ad1.closing, Sub()
+                                    Interlocked.Increment(closing_count)
+                                End Sub
+        Dim o1 As idevice(Of mock_dev(Of async_getter_device_test)) = Nothing
+        If assertion.is_true(ad1.to_device(o1)) Then
+            o1.close()
+            assertion.is_true(ad1.closed())
+            assertion.is_false(ad1.idevice_is_valid())
+            assertion.equal(closing_count, 1)
+            assertion.equal(r1.close_times(), CUInt(1))
+            ad1.idevice_close()
+            assertion.equal(closing_count, 1)
+            assertion.equal(r1.close_times(), CUInt(1))
+        End If
+
+        Dim w2 As New signal_event()
+        w2.mark()
+        Dim r2 As New mock_dev(Of async_getter_device_test)()
+        Dim ad2 As New async_getter_mock_dev_device(Of async_getter_device_test)(r2, w2)
+        assertion.is_true(ad2.get().wait_until_initialized(seconds_to_milliseconds(5)))
+        Dim o2 As idevice(Of mock_dev(Of async_getter_device_test)) = Nothing
+        If assertion.is_true(ad2.to_device(o2)) Then
+            ad2.idevice_close()
+            assertion.is_false(o2.is_valid())
+            assertion.equal(r2.close_times(), CUInt(1))
+            o2.close()
+            assertion.equal(r2.close_times(), CUInt(1))
+        End If
+
+        Dim sentinel As idevice(Of mock_dev(Of async_getter_device_test)) =
+            New delegate_device(Of mock_dev(Of async_getter_device_test))(New mock_dev(Of async_getter_device_test)())
+        Dim o3 As idevice(Of mock_dev(Of async_getter_device_test)) = sentinel
+        assertion.is_false(ad2.to_device(o3))
+        assertion.reference_equal(o3, sentinel)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return eventually_closed() AndAlso
                valid_before_initialized() AndAlso
-               concurrent_adapter_convert_runs_once()
+               concurrent_adapter_convert_runs_once() AndAlso
+               to_device_syncs_close_and_prevents_double_close()
     End Function
 End Class
