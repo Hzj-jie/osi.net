@@ -32,6 +32,15 @@ Friend Class qless_case4
             s = New atomic_int()
         End Sub
 
+        Public Overrides Function prepare() As Boolean
+            If MyBase.prepare() Then
+                q.clear()
+                s.set(0)
+                Return True
+            End If
+            Return False
+        End Function
+
         Public Overrides Function run() As Boolean
             If rnd_bool() OrElse s.get() > (multithreading_case_wrapper.running_thread_count() >> 1) Then
                 If s.decrement() >= 0 Then
@@ -52,6 +61,7 @@ Friend Class qless_case4
             While s.decrement() >= 0
                 assertion.is_true(q.pop(Nothing))
             End While
+            s.set(0)
             assertion.is_false(q.pop(Nothing))
             Return MyBase.finish()
         End Function
