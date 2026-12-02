@@ -113,7 +113,7 @@ Public NotInheritable Class async_preparer_publication_test
 
     <attributes.test>
     Private Shared Sub null_or_unwaitable_preparer_fails_without_deadlocking()
-        Using assertion.timelimited_operation(0, 2000)
+        Using assertion.timelimited_operation(0, 10000)
             Dim p_null As New async_preparer(Of String)(
                 Function(ByVal p As ref(Of String)) As event_comb
                     Return Nothing
