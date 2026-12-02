@@ -42,12 +42,13 @@ Public NotInheritable Class stack(Of T)
         d = New vector(Of T)()
     End Sub
 
+    <copy_constructor>
     Public Sub New(ByVal that As stack(Of T))
-        d = copy_no_error(that.d)
+        Me.New(assert_which.of(that).is_not_null().d)
     End Sub
 
     Public Sub New(ByVal that As vector(Of T))
-        d = copy_no_error(that)
+        d = copy_no_error(assert_which.of(that).is_not_null())
     End Sub
 
     Public Function Clone() As Object Implements ICloneable.Clone
