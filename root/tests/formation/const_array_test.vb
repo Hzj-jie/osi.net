@@ -113,6 +113,76 @@ Public NotInheritable Class const_array_test
         assertion.is_null(const_array(Of String).move(Nothing))
     End Sub
 
+    Private NotInheritable Class equatable_only
+        Implements IEquatable(Of equatable_only)
+
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Overloads Function Equals(ByVal other As equatable_only) As Boolean _
+                Implements IEquatable(Of equatable_only).Equals
+            Return Not other Is Nothing AndAlso v = other.v
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, equatable_only))
+        End Function
+    End Class
+
+    Private NotInheritable Class plain_ref
+    End Class
+
+    <test>
+    Private Shared Sub equals_supports_non_comparable_elements_case()
+        Dim m1 As New unordered_map(Of String, Int32)()
+        m1.emplace("a", 1)
+        Dim m2 As New unordered_map(Of String, Int32)()
+        m2.emplace("a", 1)
+        Dim m3 As New unordered_map(Of String, Int32)()
+        m3.emplace("a", 2)
+
+        Dim cm1 As const_array(Of unordered_map(Of String, Int32)) = const_array.elements(m1)
+        Dim cm2 As const_array(Of unordered_map(Of String, Int32)) = const_array.elements(m2)
+        Dim cm3 As const_array(Of unordered_map(Of String, Int32)) = const_array.elements(m3)
+        assertion.is_true(cm1.Equals(cm2))
+        assertion.is_true(cm1.Equals(DirectCast(cm2, Object)))
+        assertion.is_true(equal(cm1, cm2))
+        assertion.is_false(cm1.Equals(cm3))
+        assertion.is_false(equal(cm1, cm3))
+        assertion.is_false(cm1.Equals(DirectCast(Nothing, const_array(Of unordered_map(Of String, Int32)))))
+        assertion.is_false(cm1.Equals(DirectCast(Nothing, Object)))
+        assertion.is_false(cm1.Equals(DirectCast("other", Object)))
+
+        Dim ce1 As const_array(Of equatable_only) = const_array.elements(New equatable_only(3), New equatable_only(4))
+        Dim ce2 As const_array(Of equatable_only) = const_array.elements(New equatable_only(3), New equatable_only(4))
+        Dim ce3 As const_array(Of equatable_only) = const_array.elements(New equatable_only(3), New equatable_only(5))
+        assertion.is_true(ce1.Equals(ce2))
+        assertion.is_true(ce1.Equals(DirectCast(ce2, Object)))
+        assertion.is_true(equal(ce1, ce2))
+        assertion.is_false(ce1.Equals(ce3))
+        assertion.is_false(equal(ce1, ce3))
+
+        Dim p1 As New plain_ref()
+        Dim p2 As New plain_ref()
+        Dim cp1 As const_array(Of plain_ref) = const_array.elements(p1)
+        Dim cp2 As const_array(Of plain_ref) = const_array.elements(p1)
+        Dim cp3 As const_array(Of plain_ref) = const_array.elements(p2)
+        assertion.is_true(cp1.Equals(cp2))
+        assertion.is_true(cp1.Equals(DirectCast(cp2, Object)))
+        assertion.is_true(equal(cp1, cp2))
+        assertion.is_false(cp1.Equals(cp3))
+        assertion.is_false(equal(cp1, cp3))
+
+        Dim empty1 As const_array(Of equatable_only) = const_array.of(New equatable_only() {})
+        Dim empty2 As const_array(Of equatable_only) = const_array.of(New equatable_only() {})
+        assertion.is_true(empty1.Equals(empty2))
+        assertion.is_true(equal(empty1, empty2))
+        assertion.is_false(empty1.Equals(ce1))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

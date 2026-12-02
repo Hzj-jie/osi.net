@@ -192,7 +192,12 @@ Public Class const_array(Of T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Overloads Function Equals(ByVal other As const_array(Of T)) As Boolean _
             Implements IEquatable(Of const_array(Of T)).Equals
-        Return CompareTo(other) = 0
+        Dim c As Int32 = object_compare(Me, other)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not other Is Nothing)
+        Return mem_equal(Me.v, other.v)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
