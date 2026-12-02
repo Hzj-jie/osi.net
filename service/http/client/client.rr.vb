@@ -491,15 +491,17 @@ Public Module _client_rr
         If isemptyarray(this) OrElse this.GetLength(1) <> 2 Then
             Return False
         End If
+        For i As Int32 = 0 To CInt(array_size(this)) - 1
+            If this(i, 0).null_or_empty() Then
+                Return False
+            End If
+        Next
         If o Is Nothing Then
             o = New map(Of String, vector(Of String))()
         Else
             o.clear()
         End If
         For i As Int32 = 0 To CInt(array_size(this)) - 1
-            If this(i, 0).null_or_empty() Then
-                Return False
-            End If
             o(this(i, 0)).push_back(this(i, 1))
         Next
         Return True

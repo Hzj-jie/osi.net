@@ -94,6 +94,27 @@ Public Class http_client_test
         Next
         r(rnd_int(0, array_size(r) - 1), 0) = ""
         assertion.is_false(r.to_http_headers(m))
+        assertion.is_null(m)
+
+        Dim bad_empty(,) As String = {{"valid", "1"}, {"", "2"}}
+        Dim bad_null(,) As String = {{"valid", "1"}, {Nothing, "2"}}
+        Dim null_out As map(Of String, vector(Of String)) = Nothing
+        assertion.is_false(bad_empty.to_http_headers(null_out))
+        assertion.is_null(null_out)
+        assertion.is_false(bad_null.to_http_headers(null_out))
+        assertion.is_null(null_out)
+
+        Dim sentinel As New map(Of String, vector(Of String))()
+        sentinel("keep").push_back("orig")
+        Dim existing As map(Of String, vector(Of String)) = sentinel
+        assertion.is_false(bad_empty.to_http_headers(existing))
+        assertion.reference_equal(existing, sentinel)
+        assertion.equal(existing.size(), uint32_1)
+        assertion.equal(existing("keep"), vector.of("orig"))
+        assertion.is_false(bad_null.to_http_headers(existing))
+        assertion.reference_equal(existing, sentinel)
+        assertion.equal(existing.size(), uint32_1)
+        assertion.equal(existing("keep"), vector.of("orig"))
         Return True
     End Function
 
