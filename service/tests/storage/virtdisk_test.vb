@@ -28,6 +28,10 @@ Public NotInheritable Class virtdisk_bounds_test
         assertion.is_false(async_sync(vd.read(max_uint64, uint32_1, out_ref)))
         assertion.is_false(async_sync(vd.write(uint64_0, max_uint32, buff, uint32_1)))
         assertion.is_false(async_sync(vd.write(max_uint64, uint32_1, buff, uint32_0)))
+        assertion.is_false(async_sync(vd.fill(max_uint64)))
+        assertion.is_false(async_sync(vd.fill(CULng(max_int64) + uint64_1)))
+        assertion.is_false(async_sync(vd.drop(max_uint64)))
+        assertion.equal(vd.size(), CULng(4))
 
         vd.Dispose()
         out_ref.clear()

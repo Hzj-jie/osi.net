@@ -283,7 +283,7 @@ Partial Public Class virtdisk
 
     Private Function unlocked_fill(ByVal l As UInt64) As Boolean
         Dim cur As UInt64 = 0
-        Return try_stream_length(cur) AndAlso (cur >= l OrElse len(l))
+        Return l <= CULng(max_int64) AndAlso try_stream_length(cur) AndAlso (cur >= l OrElse len(l))
     End Function
 
     'drop the following data after l as the position, so l is the new length of the stream
