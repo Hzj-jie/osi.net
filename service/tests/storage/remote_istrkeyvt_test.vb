@@ -24,10 +24,10 @@ Public Class remote_istrkeyvt_test
     Inherits istrkeyvt_case
 
     Private Shared ReadOnly ls As link_status
-    Private ReadOnly http_port As UInt16
-    Private ReadOnly s As server
-    Private ReadOnly istrkeyvt_name As String
-    Private ReadOnly dispatcher As istrkeyvt_dispatcher
+    Private http_port As UInt16
+    Private s As server
+    Private istrkeyvt_name As String
+    Private dispatcher As istrkeyvt_dispatcher
 
     Shared Sub New()
         ls = New link_status(timeout_ms:=npos,
@@ -41,10 +41,6 @@ Public Class remote_istrkeyvt_test
 
     Protected Sub New(ByVal i As iistrkeyvt_case)
         MyBase.New(i)
-        s = New server()
-        http_port = rnd_port()
-        dispatcher = New istrkeyvt_dispatcher(New dispatcher())
-        istrkeyvt_name = guid_str()
     End Sub
 
     Public Overrides Function reserved_processors() As Int16
@@ -58,14 +54,29 @@ Public Class remote_istrkeyvt_test
     End Function
 
     Protected Overrides Function create_istrkeyvt() As istrkeyvt
-        assertion.is_true(s.add_port(http_port))
-        If Not assertion.is_true(s.start()) Then
+        s = New server()
+        http_port = rnd_port()
+        dispatcher = New istrkeyvt_dispatcher(New dispatcher())
+        istrkeyvt_name = guid_str()
+        If Not assertion.is_true(s.add_port(http_port)) OrElse
+           Not assertion.is_true(s.start()) Then
             'the server cannot start, so cannot go on with the following test
+            assertion.is_true(dispatcher.ignore())
+            dispatcher = Nothing
+            s = Nothing
+            http_port = 0
+            istrkeyvt_name = Nothing
             Return Nothing
         End If
-        assertion.is_true(http.responder.respond(s, ++dispatcher, ls))
-        If Not register_local_istrkeyvt() Then
+        If Not assertion.is_true(http.responder.respond(s, ++dispatcher, ls)) OrElse
+           Not register_local_istrkeyvt() Then
             'the local istrkeyvt cannot work, so cannot go on with the following test
+            assertion.is_true(dispatcher.ignore())
+            s.stop(CUInt(seconds_to_milliseconds(30)))
+            dispatcher = Nothing
+            s = Nothing
+            http_port = 0
+            istrkeyvt_name = Nothing
             Return Nothing
         End If
         Return istrkeyvt_questioner.ctor(istrkeyvt_name,
@@ -81,6 +92,10 @@ Public Class remote_istrkeyvt_test
                                   assertion.is_true(dispatcher.ignore())
                                   s.stop(CUInt(seconds_to_milliseconds(30)))
                                   assertion.is_true(manager.erase(istrkeyvt_name, [default](Of istrkeyvt).null))
+                                  dispatcher = Nothing
+                                  s = Nothing
+                                  http_port = 0
+                                  istrkeyvt_name = Nothing
                                   ec = MyBase.clean_up()
                                   Return waitfor(ec) AndAlso
                                          goto_next()
@@ -264,6 +279,44 @@ Public NotInheritable Class istrkeyvt_questioner_list_test
             assertion.is_true(disp.ignore())
             assertion.is_true(manager.erase(name, [default](Of istrkeyvt).null))
         End Try
+    End Sub
+
+    Private NotInheritable Class list_only_istrkeyvt_case
+        Implements iistrkeyvt_case
+
+        Public Function create(ByVal i As istrkeyvt) As event_comb Implements iistrkeyvt_case.create
+            Dim keys As New ref(Of vector(Of String))()
+            Dim ec As event_comb = Nothing
+            Return New event_comb(Function() As Boolean
+                                      ec = i.list(keys)
+                                      Return waitfor(ec) AndAlso goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      Return assertion.is_true(ec.end_result()) AndAlso
+                                             assertion.is_not_null(+keys) AndAlso
+                                             assertion.is_true((+keys).empty()) AndAlso
+                                             goto_end()
+                                  End Function)
+        End Function
+
+        Public Function reserved_processors() As Int16 Implements iistrkeyvt_case.reserved_processors
+            Return 1
+        End Function
+    End Class
+
+    Private NotInheritable Class reentrant_remote_istrkeyvt_test
+        Inherits remote_istrkeyvt_test
+
+        Public Sub New()
+            MyBase.New(New list_only_istrkeyvt_case())
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub remote_istrkeyvt_test_is_reentrant_across_runs()
+        Dim t As New reentrant_remote_istrkeyvt_test()
+        assertion.is_true(async_sync(t.create()))
+        assertion.is_true(async_sync(t.create()))
     End Sub
 
     Private Sub New()
