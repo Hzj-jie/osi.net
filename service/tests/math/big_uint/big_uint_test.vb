@@ -497,6 +497,49 @@ Public NotInheritable Class big_uint_cast_test
         assertion.equal(r.str(), "12345678901234567890")
     End Sub
 
+    Private Shared Function from_limbs(ByVal ParamArray limbs() As UInt32) As big_uint
+        Dim r As New big_uint()
+        For i As Int32 = limbs.Length() - 1 To 0 Step -1
+            r.left_shift(CUInt(32))
+            r.add(limbs(i))
+        Next
+        Return r
+    End Function
+
+    <test>
+    Private Shared Sub divide_and_modulus_compare_with_offset()
+        Dim verify As Action(Of UInt32(), UInt32(), UInt32(), UInt32()) =
+            Sub(ByVal a_limbs() As UInt32,
+                ByVal b_limbs() As UInt32,
+                ByVal expected_q_limbs() As UInt32,
+                ByVal expected_r_limbs() As UInt32)
+                Dim a As big_uint = from_limbs(a_limbs)
+                Dim b As big_uint = from_limbs(b_limbs)
+                Dim expected_q As big_uint = from_limbs(expected_q_limbs)
+                Dim expected_r As big_uint = from_limbs(expected_r_limbs)
+
+                Dim q As New big_uint(a)
+                Dim rem_out As big_uint = Nothing
+                assertion.reference_equal(q.divide(b, rem_out), q)
+                assertion.equal(q, expected_q)
+                assertion.equal(rem_out, expected_r)
+
+                Dim reconstructed As New big_uint(q)
+                reconstructed.multiply(b)
+                reconstructed.add(rem_out)
+                assertion.equal(reconstructed, a)
+
+                Dim m As New big_uint(a)
+                Dim div_zero As Boolean = True
+                assertion.reference_equal(m.modulus(b, div_zero), m)
+                assertion.is_false(div_zero)
+                assertion.equal(m, expected_r)
+            End Sub
+
+        verify({100UI, 9UI, 5UI, 1UI}, {10UI, 5UI, 1UI}, {max_uint32}, {110UI, 4UI, 1UI})
+        verify({0UI, 100UI, 5UI, 1UI}, {10UI, 5UI, 1UI}, {0UI, 1UI}, {0UI, 90UI})
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -59,7 +59,7 @@ Partial Public NotInheritable Class big_uint
         Dim i As UInt32 = that.v.size() - uint32_1
         While True
             If this.v.get(i + offset) <> that.v.get(i) Then
-                Return If(this.v.get(i) > that.v.get(i), 1, -1)
+                Return If(this.v.get(i + offset) > that.v.get(i), 1, -1)
             End If
             If i = 0 Then
                 Exit While
