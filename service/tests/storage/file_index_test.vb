@@ -47,6 +47,8 @@ Public NotInheritable Class file_index_seek_test
         Public fail_fn_read As Boolean
         Public hide_fn_read As Boolean
         Public empty_fn_read As Boolean
+        Public fail_fn_modify As Boolean
+        Public reject_fn_modify As Boolean
 
         Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
             Return inner.append(key, value, result)
@@ -81,6 +83,16 @@ Public NotInheritable Class file_index_seek_test
         End Function
 
         Public Function modify(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.modify
+            If Not isemptyarray(key) AndAlso key(0) = byte_1 Then
+                If fail_fn_modify Then
+                    Return event_comb.failed()
+                End If
+                If reject_fn_modify Then
+                    Return sync_async(Sub()
+                                          eva(result, False)
+                                      End Sub)
+                End If
+            End If
             Return inner.modify(key, value, result)
         End Function
 
@@ -191,6 +203,40 @@ Public NotInheritable Class file_index_seek_test
             mock.empty_fn_read = False
 
             assertion.is_true(async_sync(kv.stop()))
+        End Using
+    End Sub
+
+    <test>
+    Private Shared Sub write_new_deletes_orphaned_data_file_when_index_modify_fails_or_rejects()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("file_index_orphan_test_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Using defer.to(Sub()
+                           If Directory.Exists(dir) Then
+                               Directory.Delete(dir, True)
+                           End If
+                       End Sub)
+            Dim mock As New controllable_index_kv()
+            Dim fi As New file_index(mock, dir)
+            Dim ok As New ref(Of Boolean)()
+            Dim vs As New ref(Of Int64)()
+
+            mock.reject_fn_modify = True
+            ok.set(True)
+            assertion.is_true(async_sync(fi.write_new(str_bytes("k1"), New Byte() {1, 2, 3, 4}, ok)))
+            assertion.is_false(+ok)
+            assertion.equal(Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length(), 0)
+            assertion.is_true(async_sync(fi.valuesize(vs)))
+            assertion.equal(+vs, 0L)
+            mock.reject_fn_modify = False
+
+            mock.fail_fn_modify = True
+            assertion.is_false(async_sync(fi.write_new(str_bytes("k2"), New Byte() {5, 6, 7, 8, 9}, ok)))
+            assertion.equal(Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length(), 0)
+            assertion.is_true(async_sync(fi.valuesize(vs)))
+            assertion.equal(+vs, 0L)
+            mock.fail_fn_modify = False
+
+            assertion.is_true(async_sync(fi.stop()))
         End Using
     End Sub
 

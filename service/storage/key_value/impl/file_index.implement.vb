@@ -148,6 +148,7 @@ Partial Public Class file_index
                               ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of atom).write_new
         Dim fn As ref(Of String) = Nothing
         Dim ec As event_comb = Nothing
+        Dim modify_ok As Boolean = False
         Return New event_comb(Function() As Boolean
                                   fn = New ref(Of String)()
                                   ec = new_filename(fn)
@@ -180,7 +181,16 @@ Partial Public Class file_index
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
+                                  modify_ok = ec.end_result()
+                                  If modify_ok AndAlso (+result) Then
+                                      Return goto_end()
+                                  End If
+                                  ec = delete_file(dr.fullpath(+fn))
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  Return modify_ok AndAlso
                                          goto_end()
                               End Function)
     End Function
