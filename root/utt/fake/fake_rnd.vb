@@ -96,7 +96,7 @@ Public Module _fake_rnd
         If len = max_uint32 Then
             len = array_size(b) - start
         End If
-        If start + len > array_size(b) Then
+        If len > array_size(b) - start Then
             Return False
         End If
         If len = 0 Then

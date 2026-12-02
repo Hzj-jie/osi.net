@@ -119,6 +119,12 @@ Public NotInheritable Class fake_rnd_test
         assertion.equal(fake_rnd_uint(0UI, max_uint32, max_uint32 - uint32_1), max_uint32 - uint32_1)
         assertion.is_false(is_fake_next_bytes_chained("seed", New Byte() {1}, 0UI, 1UI))
         assertion.is_true(is_fake_next_bytes_chained("seed", Array.Empty(Of Byte)(), 0UI, 1UI))
+        Dim b() As Byte = fake_next_bytes(32UI)
+        assertion.is_true(is_fake_next_bytes(b, uint32_0, max_uint32))
+        assertion.is_false(is_fake_next_bytes(b, uint32_1, max_uint32 - uint32_1))
+        assertion.is_false(is_fake_next_bytes(b, array_size(b), max_uint32 - uint32_1))
+        assertion.is_false(is_fake_next_bytes(b, uint32_1, array_size(b)))
+        assertion.is_true(is_fake_next_bytes(b, array_size(b), uint32_0))
         Return True
     End Function
 
