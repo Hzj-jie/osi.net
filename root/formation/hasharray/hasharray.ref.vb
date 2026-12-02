@@ -63,6 +63,14 @@ Partial Public Class hasharray(Of T,
         End Function
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
+        Public Function hash_code() As Int32
+            Dim r As UInt32 = int32_uint32(RuntimeHelpers.GetHashCode(owner))
+            r = (r << 5).unchecked_inc(r).unchecked_inc(column)
+            r = (r << 5).unchecked_inc(r).unchecked_inc(row)
+            Return uint32_int32(r)
+        End Function
+
+        <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Function is_end() As Boolean
             Return owner Is Nothing
         End Function

@@ -38,6 +38,13 @@ Partial Public NotInheritable Class vector(Of T)
         End Function
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
+        Public Function hash_code() As Int32
+            Dim r As UInt32 = int32_uint32(RuntimeHelpers.GetHashCode(p))
+            r = (r << 5).unchecked_inc(r).unchecked_inc(i)
+            Return uint32_int32(r)
+        End Function
+
+        <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Function is_end() As Boolean
             If p Is Nothing Then
                 Return True

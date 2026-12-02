@@ -116,6 +116,97 @@ Public NotInheritable Class list_unit_test
         assertion.equal(e1.rfind(New equatable_only(9)), e1.rend())
     End Sub
 
+    Private Shared Sub assert_iterator_contract(Of IT As IEquatable(Of IT))(ByVal a As IT,
+                                                                            ByVal a_dup As IT,
+                                                                            ByVal b As IT,
+                                                                            ByVal e1 As IT,
+                                                                            ByVal e2 As IT)
+        assertion.is_true(a.Equals(a_dup))
+        assertion.is_true(CObj(a).Equals(CObj(a_dup)))
+        assertion.equal(a.GetHashCode(), a_dup.GetHashCode())
+        assertion.is_false(a.Equals(b))
+        assertion.is_false(CObj(a).Equals(CObj(b)))
+        assertion.is_false(a.Equals(e1))
+        assertion.is_false(CObj(a).Equals(Nothing))
+        assertion.is_false(CObj(a).Equals(CObj("not-an-iterator")))
+        assertion.is_true(e1.Equals(e2))
+        assertion.is_true(CObj(e1).Equals(CObj(e2)))
+        assertion.is_false(CObj(e1).Equals(Nothing))
+        assertion.is_false(CObj(e1).Equals(CObj("not-an-iterator")))
+        assertion.equal(e1.GetHashCode(), 0)
+        assertion.equal(e2.GetHashCode(), 0)
+
+        Dim hs As New System.Collections.Generic.HashSet(Of IT)()
+        assertion.is_true(hs.Add(a))
+        assertion.is_true(hs.Contains(a_dup))
+        assertion.is_false(hs.Add(a_dup))
+        assertion.is_false(hs.Contains(b))
+        assertion.is_true(hs.Add(b))
+        assertion.is_true(hs.Add(e1))
+        assertion.is_true(hs.Contains(e2))
+
+        Dim dict As New System.Collections.Generic.Dictionary(Of IT, String)()
+        dict(a) = "first"
+        dict(b) = "second"
+        dict(e1) = "end"
+        assertion.equal(dict(a_dup), "first")
+        assertion.equal(dict(b), "second")
+        assertion.equal(dict(e2), "end")
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub iterator_equals_and_get_hash_code_match_operator_eq()
+        Dim l As list(Of Int32) = list.of(1, 1)
+        assertion.is_true(l.begin() = l.begin())
+        assertion.is_false(l.begin() = (l.begin() + 1))
+        assert_iterator_contract(l.begin(), l.begin(), l.begin() + 1, l.end(), New list(Of Int32).iterator())
+
+        Dim v1 As vector(Of Int32) = vector.of(1)
+        Dim v2 As vector(Of Int32) = vector.of(1)
+        assertion.is_false(v1.begin() = v2.begin())
+        assert_iterator_contract(v1.begin(), v1.begin(), v2.begin(), v1.end(), v2.end())
+
+        Dim h1 As New hasharray(Of Int32)()
+        Dim h2 As New hasharray(Of Int32)()
+        h1.emplace(1)
+        h2.emplace(1)
+        assertion.is_false(h1.begin() = h2.begin())
+        assert_iterator_contract(h1.begin(), h1.begin(), h2.begin(), h1.end(), h2.end())
+
+        Dim m1 As New map(Of Int32, Int32)()
+        Dim m2 As New map(Of Int32, Int32)()
+        m1(1) = 10
+        m1(2) = 10
+        m2(1) = 10
+        assertion.is_false(m1.find(1) = m1.find(2))
+        assertion.is_false(m1.find(1) = m2.find(1))
+        assert_iterator_contract(m1.find(1), m1.find(1), m2.find(1), m1.end(), m2.end())
+        assert_iterator_contract(m1.find(1), m1.find(1), m1.find(2), m1.end(), New map(Of Int32, Int32).iterator())
+
+        Dim s1 As New [set](Of Int32)()
+        Dim s2 As New [set](Of Int32)()
+        s1.emplace(1)
+        s2.emplace(1)
+        assertion.is_false(s1.begin() = s2.begin())
+        assert_iterator_contract(s1.begin(), s1.begin(), s2.begin(), s1.end(), s2.end())
+
+        Dim mh1 As New mapheap(Of String, Int32)()
+        Dim mh2 As New mapheap(Of String, Int32)()
+        mh1.emplace("k", 1)
+        mh2.emplace("k", 1)
+        assertion.is_false(mh1.find("k") = mh2.find("k"))
+        assert_iterator_contract(mh1.find("k"), mh1.find("k"), mh2.find("k"), mh1.end(), mh2.end())
+
+        Dim t1 As New stringtrie(Of Int32)()
+        Dim t2 As New stringtrie(Of Int32)()
+        t1.emplace("a", 1)
+        t1.emplace("b", 1)
+        t2.emplace("a", 1)
+        assertion.is_false(t1.find("a") = t2.find("a"))
+        assert_iterator_contract(t1.find("a"), t1.find("a"), t2.find("a"), t1.end(), t2.end())
+        assert_iterator_contract(t1.find("a"), t1.find("a"), t1.find("b"), t1.end(), New stringtrie(Of Int32).iterator())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

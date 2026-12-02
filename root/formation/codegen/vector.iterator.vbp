@@ -30,6 +30,11 @@ Partial Public NotInheritable Class vector(Of T)
         End Function
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
+        Private Shared Function hash_code(ByVal this As ##TYPE##) As Int32
+            Return this.hash_code()
+        End Function
+
+        <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Shared Operator +(ByVal this As iterator) As T
             Return If(this = [end], Nothing, this.p.value())
         End Operator

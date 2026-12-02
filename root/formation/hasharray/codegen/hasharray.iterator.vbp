@@ -68,6 +68,11 @@ Partial Public Class hasharray(Of T,
         End Function
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
+        Private Shared Function hash_code(ByVal this As ##TYPE##) As Int32
+            Return this.hash_code()
+        End Function
+
+        <MethodImpl(method_impl_options.aggressive_inlining)>
         Friend Function ref() As ref
             Return p
         End Function

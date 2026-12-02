@@ -5,7 +5,7 @@
 ##DEFAULT USE_P_END False
 
     Partial Public Structure iterator
-        Implements IComparable(Of iterator), IComparable
+        Implements IComparable(Of iterator), IComparable, IEquatable(Of iterator)
 
         Public Shared ReadOnly [end] As iterator = New iterator()
 
@@ -42,6 +42,11 @@
         Private Shared Function is_equal(ByVal this As ##TYPE##, ByVal that As ##TYPE##) As Boolean
             Return object_compare(this, that) = 0
         End Function
+
+        <MethodImpl(method_impl_options.aggressive_inlining)>
+        Private Shared Function hash_code(ByVal this As ##TYPE##) As Int32
+            Return RuntimeHelpers.GetHashCode(this)
+        End Function
 #End If
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -59,6 +64,24 @@
         Public Shared Operator <>(ByVal this As iterator, ByVal that As iterator) As Boolean
             Return Not (this = that)
         End Operator
+
+        <MethodImpl(method_impl_options.aggressive_inlining)>
+        Public Overloads Function Equals(ByVal other As iterator) As Boolean Implements IEquatable(Of iterator).Equals
+            Return Me = other
+        End Function
+
+        <MethodImpl(method_impl_options.aggressive_inlining)>
+        Public Overrides Function Equals(ByVal other As Object) As Boolean
+            Return TypeOf other Is iterator AndAlso Me = DirectCast(other, iterator)
+        End Function
+
+        <MethodImpl(method_impl_options.aggressive_inlining)>
+        Public Overrides Function GetHashCode() As Int32
+            If is_end() Then
+                Return 0
+            End If
+            Return hash_code(p)
+        End Function
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
         Public Function CompareTo(ByVal other As iterator) As Int32 Implements IComparable(Of iterator).CompareTo
