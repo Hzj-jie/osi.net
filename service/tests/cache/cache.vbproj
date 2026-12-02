@@ -64,6 +64,7 @@
     <Compile Include="cache_test.vb" />
     <Compile Include="cache_test2.vb" />
     <Compile Include="unordered_map_cache_test.vb" />
+    <Compile Include="map_map_cache_test.vb" />
     <Compile Include="mapheap_cache_no_auto_cleanup_test.vb" />
     <Compile Include="mapheap_cache_test.vb" />
     <Compile Include="mapheap_cache_test2.vb" />

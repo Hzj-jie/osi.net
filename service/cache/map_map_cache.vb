@@ -14,10 +14,11 @@ Friend NotInheritable Class map_map_cache(Of KEY_T As IComparable(Of KEY_T), VAL
     Implements islimcache2(Of KEY_T, VALUE_T)
 
     Private ReadOnly kv As map(Of KEY_T, VALUE_T)
-    Private ReadOnly kt As map(Of KEY_T, Int64)
+    Private ReadOnly kt As map(Of KEY_T, UInt64)
     Private ReadOnly max_size As UInt64
     Private ReadOnly retire_ticks As UInt64
     Private ReadOnly update_ticks_when_refer As Boolean
+    Private ReadOnly clock As tick_clock
 
     Public Sub New(Optional ByVal max_size As UInt64 = default_max_size,
                    Optional ByVal retire_ticks As UInt64 = default_retire_ticks,
@@ -27,25 +28,28 @@ Friend NotInheritable Class map_map_cache(Of KEY_T As IComparable(Of KEY_T), VAL
         Me.retire_ticks = retire_ticks
         Me.update_ticks_when_refer = update_ticks_when_refer
         kv = New map(Of KEY_T, VALUE_T)()
-        kt = New map(Of KEY_T, Int64)()
+        kt = New map(Of KEY_T, UInt64)()
+        clock = thread_static_implementation_of(Of tick_clock).resolve_or_default(tick_clock.default)
+        assert(Not clock Is Nothing)
     End Sub
 
     Private Function no_retire() As Boolean
         Return retire_ticks = no_retire_ticks
     End Function
 
-    Private Function retired(ByVal d As Int64) As Boolean
-        Return Not no_retire() AndAlso nowadays.ticks() - d >= retire_ticks
+    Private Function retired(ByVal d As UInt64) As Boolean
+        Dim now As UInt64 = clock.ticks()
+        Return Not no_retire() AndAlso now >= d AndAlso now - d >= retire_ticks
     End Function
 
-    Private Function retired(ByVal i As map(Of KEY_T, Int64).iterator) As Boolean
+    Private Function retired(ByVal i As map(Of KEY_T, UInt64).iterator) As Boolean
         assert(Not i.is_null())
         assert(i <> kt.end())
         Return retired((+i).second)
     End Function
 
     Private Sub update_refer_ticks(ByVal k As KEY_T)
-        assert(kt.insert(k, nowadays.ticks()) <> kt.end())
+        kt(k) = clock.ticks()
     End Sub
 
     Public Sub clear() Implements islimcache(Of KEY_T, VALUE_T).clear
@@ -70,7 +74,7 @@ Friend NotInheritable Class map_map_cache(Of KEY_T As IComparable(Of KEY_T), VAL
             End If
             Return False
         End If
-        Dim j As map(Of KEY_T, Int64).iterator = kt.find(key)
+        Dim j As map(Of KEY_T, UInt64).iterator = kt.find(key)
         assert(j <> kt.end())
         If retired(j) Then
             assert([erase](key))
@@ -84,18 +88,20 @@ Friend NotInheritable Class map_map_cache(Of KEY_T As IComparable(Of KEY_T), VAL
     End Function
 
     Public Sub [set](ByVal key As KEY_T, ByVal value As VALUE_T) Implements islimcache(Of KEY_T, VALUE_T).set
-        kv.insert(key, value)
+        kv(key) = value
         update_refer_ticks(key)
         If size() > max_size Then
             Dim old_key As KEY_T = Nothing
-            Dim old As Int64 = max_int64
-            kt.stream().foreach(kt.on_pair(Sub(ByVal k As KEY_T, ByVal v As Int64)
-                                               If v < old Then
+            Dim old As UInt64 = 0
+            Dim has_old As Boolean = False
+            kt.stream().foreach(kt.on_pair(Sub(ByVal k As KEY_T, ByVal v As UInt64)
+                                               If Not has_old OrElse v < old Then
+                                                   has_old = True
                                                    old = v
                                                    old_key = k
                                                End If
                                            End Sub))
-            assert(Not old_key Is Nothing)
+            assert(has_old)
             assert([erase](old_key))
             assert(size() = max_size)
         End If
