@@ -1,5 +1,6 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt
 
 Public Class array_behavior_test
@@ -68,8 +69,17 @@ Public Class array_behavior_test
         Return True
     End Function
 
+    Private Shared Function array_to_string_large_limit_case() As Boolean
+        Dim a() As Int32 = {1, 2, 3}
+        assertion.equal(a.to_string(max_uint32), "1, 2, 3")
+        assertion.equal(a.to_string(CUInt(max_int32) + uint32_1), "1, 2, 3")
+        assertion.equal(a.to_string(CUInt(2)), "1, 2 ...")
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return array_clone_case1() AndAlso
-               array_clone_case2()
+               array_clone_case2() AndAlso
+               array_to_string_large_limit_case()
     End Function
 End Class

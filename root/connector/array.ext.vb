@@ -94,7 +94,7 @@ Public Module _array_ext
         End If
         Dim s As New StringBuilder()
         Dim i As Int32 = 0
-        For i = 0 To min(array_size_i(this), CInt(limited_length)) - 1
+        For i = 0 To CInt(min(array_size(this), limited_length)) - 1
             If i > 0 AndAlso Not separator.null_or_empty() Then
                 s.Append(separator)
             End If
