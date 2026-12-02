@@ -347,7 +347,8 @@ finish:
     End Function
 
     Public NotOverridable Overrides Function ToString() As String
-        Return Convert.ToString([get]())
+        Dim i As T() = [get]()
+        Return If(i Is Nothing, "", If(str(i), ""))
     End Function
 End Class
 'finish ref.vbp --------

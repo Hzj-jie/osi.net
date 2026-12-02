@@ -229,6 +229,16 @@ Public NotInheritable Class ref_test
             Dim p2 As New ref(Of String)(s)
             assertion.equal(p2.GetHashCode(), s.GetHashCode())
             assertion.equal(p2.ToString(), s.ToString())
+            assertion.equal((New ref(Of String)()).ToString(), "")
+
+            assertion.equal((New array_ref(Of Int32)({1, 2, 3})).ToString(), "1, 2, 3")
+            assertion.equal((New array_ref(Of Int32)(New Int32() {})).ToString(), "")
+            assertion.equal((New array_ref(Of Int32)()).ToString(), "")
+
+            Dim ws As String = "weak-val"
+            assertion.equal((New weak_ref(Of String)(ws)).ToString(), "weak-val")
+            GC.KeepAlive(ws)
+            assertion.equal((New weak_ref(Of String)()).ToString(), "")
 
             Return True
         End Function
