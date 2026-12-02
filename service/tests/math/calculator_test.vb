@@ -180,12 +180,35 @@ Public Class calculator_test
         Return True
     End Function
 
+    Private Shared Function token_array_whitespace_and_immutability_case(ByVal e As int_basic_expression) As Boolean
+        Dim ws_only() As String = {"   "}
+        Dim r1 As expression_result(Of Int32) = e.execute(ws_only)
+        assertion.is_true(r1.has_error())
+        assertion.equal(r1.str(), math_expression.error_defination.parse_error)
+        assertion.array_equal(ws_only, New String() {"   "})
+
+        Dim ws_operand() As String = {"1", "+", "   "}
+        Dim r2 As expression_result(Of Int32) = e.execute(ws_operand)
+        assertion.is_true(r2.has_error())
+        assertion.equal(r2.str(), math_expression.error_defination.parse_error)
+        assertion.array_equal(ws_operand, New String() {"1", "+", "   "})
+
+        Dim padded() As String = {"  1  ", "  +  ", "  2  "}
+        Dim r3 As expression_result(Of Int32) = e.execute(padded)
+        assertion.is_false(r3.has_error())
+        assertion.is_true(r3.has_result())
+        assertion.equal(r3.str(), "3")
+        assertion.array_equal(padded, New String() {"  1  ", "  +  ", "  2  "})
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Dim e As New int_basic_expression()
         Return predefined_case(e) AndAlso
                failure_case(e) AndAlso
                empty_stack_case() AndAlso
                parser_overflow_preserves_output_case() AndAlso
-               emplace_clears_stale_error_case()
+               emplace_clears_stale_error_case() AndAlso
+               token_array_whitespace_and_immutability_case(e)
     End Function
 End Class

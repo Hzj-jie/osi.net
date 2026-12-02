@@ -125,12 +125,12 @@ Public Class basic_expression(Of T)
         Dim err As calculator_error = Nothing
         assert(array_size(w) > 0)
         For i As UInt32 = 0 To array_size(w) - uint32_1
-            If w(i).null_or_empty() Then
+            If w(i).null_or_whitespace() Then
                 Return expression_result(Of T).parse_error_result
             End If
-            w(i) = w(i).TrimStart()
-            If operators.is_operator(w(i)) Then
-                Select Case w(i)
+            Dim token As String = w(i).Trim()
+            If operators.is_operator(token) Then
+                Select Case token
                     Case operators.increment
                         c.emplace(calculator(Of T).operator.increment, err)
                     Case operators.decrement
@@ -160,11 +160,11 @@ Public Class basic_expression(Of T)
                     Case operators.extract
                         c.emplace(calculator(Of T).operator.extract, err)
                     Case Else
-                        If operators.not_equals.has(w(i)) Then
+                        If operators.not_equals.has(token) Then
                             c.emplace(calculator(Of T).operator.not_equal, err)
-                        ElseIf operators.left_brackets.has(w(i)) Then
+                        ElseIf operators.left_brackets.has(token) Then
                             c.emplace(calculator(Of T).bracket.left, err)
-                        ElseIf operators.right_brackets.has(w(i)) Then
+                        ElseIf operators.right_brackets.has(token) Then
                             c.emplace(calculator(Of T).bracket.right, err)
                         Else
                             assert(False)
@@ -175,7 +175,7 @@ Public Class basic_expression(Of T)
                 End If
             Else
                 Dim r As T = Nothing
-                If Not n.parse(w(i), default_base, r) Then
+                If Not n.parse(token, default_base, r) Then
                     Return expression_result(Of T).parse_error_result
                 End If
                 c.emplace(r, err)
