@@ -12,6 +12,7 @@ Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.utt
 Imports osi.root.utt.attributes
+Imports osi.service.argument
 Imports osi.service.http
 Imports osi.service.transmitter
 
@@ -293,4 +294,13 @@ Public NotInheritable Class http_server_max_connection_count_test
         End If
     End Sub
 
+    <test>
+    Private Shared Sub create_preserves_output_on_failure()
+        Dim sentinel As New server()
+        Dim o As server = sentinel
+        For Each raw As String In {"", "--ports=notaport", "--prefixes=notaprefix"}
+            assertion.is_false(server.create(New var(raw), o), raw)
+            assertion.reference_equal(o, sentinel, raw)
+        Next
+    End Sub
 End Class

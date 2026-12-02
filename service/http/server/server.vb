@@ -258,19 +258,23 @@ Partial Public NotInheritable Class server
             If Not try_get_encoding(v(p_encoder), c.encoder) Then
                 raise_error(error_type.warning, "Cannot get encoder from ", v(p_encoder))
             End If
-            o = New server(c)
+            Dim r As New server(c)
             Dim s As String = Nothing
             If v.value(p_ports, s) Then
-                If Not o.add_ports(s) Then
+                If Not r.add_ports(s) Then
                     Return False
                 End If
             End If
             If v.value(p_prefixes, s) Then
-                If Not o.add_prefixes(s) Then
+                If Not r.add_prefixes(s) Then
                     Return False
                 End If
             End If
-            Return o.start()
+            If Not r.start() Then
+                Return False
+            End If
+            o = r
+            Return True
         End If
     End Function
 
