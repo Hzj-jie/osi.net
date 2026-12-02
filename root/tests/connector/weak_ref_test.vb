@@ -148,8 +148,10 @@ Public NotInheritable Class weak_ref_test
             Dim p As weak_ref(Of test_class) = weak_ref.of(c)
             assertion.is_true(p.alive())
             Dim c2 As test_class = Nothing
-            assertion.is_true(p.get(c2))
-            assertion.equal(c2.s, s)
+            If assertion.is_true(p.get(c2)) Then
+                assertion.equal(c2.s, s)
+            End If
+            GC.KeepAlive(c)
             Return p
         End Function
 
@@ -174,9 +176,11 @@ Public NotInheritable Class weak_ref_test
             For i As Int32 = 0 To size - 1
                 Dim t As test_class = Nothing
                 assertion.is_true(ps(i).alive())
-                assertion.is_true(ps(i).get(t))
-                assertion.equal(t.s, s)
+                If assertion.is_true(ps(i).get(t)) Then
+                    assertion.equal(t.s, s)
+                End If
             Next
+            cs.gc_keepalive()
             Return ps
         End Function
 
