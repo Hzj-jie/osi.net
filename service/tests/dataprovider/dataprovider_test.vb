@@ -187,7 +187,7 @@ Public NotInheritable Class dataprovider_publication_test
                 Dim expected As Int64 = target
                 watcher.trigger()
                 assertion.is_true(sleep_wait_until(Function() As Boolean
-                                                       Return loader.count() >= expected AndAlso dp.valid()
+                                                       Return dp.valid() AndAlso dp.get().a >= expected
                                                    End Function,
                                                    1,
                                                    seconds_to_milliseconds(5)))
@@ -210,6 +210,7 @@ Public NotInheritable Class dataprovider_publication_test
             dp.expire()
             watcher.trigger()
             watcher.wait_done()
+            dp.waitfor_stop()
             watcher.close()
         End Try
     End Sub
