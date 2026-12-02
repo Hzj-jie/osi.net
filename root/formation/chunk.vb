@@ -143,7 +143,7 @@ End Class
 
 ' A container of byte() with more serious restrict of the boundaries to build safer serialized data for transportation.
 Public NotInheritable Class chunks
-    Implements ICloneable(Of chunks), ICloneable, IComparable(Of chunks), IComparable
+    Implements ICloneable(Of chunks), ICloneable, IComparable(Of chunks), IComparable, IEquatable(Of chunks)
 
     Private ReadOnly v As vector(Of Byte())
 
@@ -315,6 +315,23 @@ Public NotInheritable Class chunks
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of chunks)(obj, False))
+        Return CompareTo(TryCast(obj, chunks))
+    End Function
+
+    Public Overloads Function Equals(ByVal other As chunks) As Boolean Implements IEquatable(Of chunks).Equals
+        Dim cmp As Int32 = object_compare(Me, other)
+        If cmp <> object_compare_undetermined Then
+            Return cmp = 0
+        End If
+        assert(Not other Is Nothing)
+        Return v.Equals(other.v)
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return Equals(TryCast(obj, chunks))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return v.GetHashCode()
     End Function
 End Class

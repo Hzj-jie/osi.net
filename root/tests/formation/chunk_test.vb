@@ -232,6 +232,52 @@ Public NotInheritable Class chunk_test
         assertion.equal(v, 42)
     End Sub
 
+    <test>
+    Private Shared Sub equals_and_get_hash_code()
+        Dim e1 As New chunks()
+        Dim e2 As New chunks()
+        assertion.is_true(e1.Equals(e2))
+        assertion.equal(e1.GetHashCode(), e2.GetHashCode())
+
+        Dim a As New chunks()
+        a.emplace(New Byte() {1, 2})
+        a.emplace(New Byte() {3, 4, 5})
+        Dim b As New chunks()
+        b.emplace(New Byte() {1, 2})
+        b.emplace(New Byte() {3, 4, 5})
+        Dim c As New chunks()
+        c.emplace(New Byte() {1, 2})
+        c.emplace(New Byte() {3, 4, 6})
+
+        assertion.is_true(a.Equals(a))
+        assertion.is_true(a.Equals(b))
+        assertion.is_true(b.Equals(a))
+        assertion.is_true(a.Equals(CObj(b)))
+        assertion.equal(a.GetHashCode(), b.GetHashCode())
+        assertion.is_false(a.Equals(c))
+        assertion.is_false(a.Equals(CObj(c)))
+        assertion.is_false(a.Equals(DirectCast(Nothing, chunks)))
+        assertion.is_false(a.Equals(DirectCast(Nothing, Object)))
+        assertion.is_false(a.Equals(CObj("not-chunks")))
+        assertion.more(a.CompareTo(CObj("not-chunks")), 0)
+
+        Dim hs As New System.Collections.Generic.HashSet(Of chunks)()
+        assertion.is_true(hs.Add(a))
+        assertion.is_true(hs.Contains(b))
+        assertion.is_false(hs.Contains(c))
+        Dim dict As New System.Collections.Generic.Dictionary(Of chunks, String)()
+        dict(a) = "ok"
+        assertion.is_true(dict.ContainsKey(b))
+        assertion.equal(dict(b), "ok")
+        Dim us As New unordered_set(Of chunks)()
+        assertion.is_true(us.emplace(a).second)
+        assertion.not_equal(us.find(b), us.end())
+        Dim um As New unordered_map(Of chunks, String)()
+        um(a) = "found"
+        assertion.not_equal(um.find(b), um.end())
+        assertion.equal(um(b), "found")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
