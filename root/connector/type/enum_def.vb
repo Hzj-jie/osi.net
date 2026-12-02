@@ -72,9 +72,6 @@ Public NotInheritable Class enum_definition(Of T)
     End Sub
 
     Public Function has(Of VT)(ByVal i As VT) As Boolean
-        If Not type_info(Of VT).is_integral Then
-            Return False
-        End If
         Dim i2 As T = Nothing
         If Not from(i, i2) Then
             Return False
@@ -101,16 +98,18 @@ Public NotInheritable Class enum_definition(Of T)
     End Function
 
     Public Function from(Of VT)(ByVal i As VT, ByRef o As T) As Boolean
+        If Not type_info(Of VT).is_integral Then
+            Return False
+        End If
         ' IsDefined accepts only the same type as underlying type, which does not match the requirement of this
         ' function.
-        Dim j As Object = Nothing
+        Dim converted As Object = Nothing
         Try
-            j = [Enum].ToObject(type, i)
-        Catch ex As Exception
-            log_unhandled_exception(strcat("enum_def.from(Of ", GetType(VT), ")"), ex)
+            converted = Convert.ChangeType(i, _underlying_type)
+        Catch ex As OverflowException
             Return False
         End Try
-        o = cast_from(j).to(Of T)()
+        o = cast_from([Enum].ToObject(type, converted)).to(Of T)()
         Return True
     End Function
 

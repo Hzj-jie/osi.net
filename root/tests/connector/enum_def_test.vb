@@ -231,6 +231,89 @@ Public NotInheritable Class enum_def_test
         Return True
     End Function
 
+    Private Shared Function out_of_range_and_non_integral_case() As Boolean
+        Dim b As byte_enum = byte_enum.low
+        For Each bad As Int32 In {-1, 256, 257}
+            assertion.is_false(enum_def(Of byte_enum).from(bad, b))
+            assertion.equal(b, byte_enum.low)
+            assertion.is_false(enum_def(Of byte_enum).has(bad))
+        Next
+        assertion.is_true(enum_def(Of byte_enum).from(0L, b))
+        assertion.equal(b, byte_enum.zero)
+        assertion.is_true(enum_def(Of byte_enum).from(255L, b))
+        assertion.equal(b, byte_enum.max)
+        assertion.is_true(enum_def(Of byte_enum).from(1US, b))
+        assertion.equal(b, byte_enum.low)
+
+        Dim sb As sbyte_enum = sbyte_enum.max
+        For Each bad As Int32 In {-129, 128, 255}
+            assertion.is_false(enum_def(Of sbyte_enum).from(bad, sb))
+            assertion.equal(sb, sbyte_enum.max)
+            assertion.is_false(enum_def(Of sbyte_enum).has(bad))
+        Next
+        assertion.is_true(enum_def(Of sbyte_enum).from(-128L, sb))
+        assertion.equal(sb, sbyte_enum.min)
+        assertion.is_true(enum_def(Of sbyte_enum).from(127US, sb))
+        assertion.equal(sb, sbyte_enum.max)
+        assertion.is_true(enum_def(Of sbyte_enum).from(CByte(0), sb))
+        assertion.equal(sb, sbyte_enum.zero)
+
+        Dim te As test_enum = test_enum.b
+        assertion.is_false(enum_def(Of test_enum).from(1L << 32, te))
+        assertion.equal(te, test_enum.b)
+        assertion.is_false(enum_def(Of test_enum).has(1L << 32))
+        assertion.is_false(enum_def(Of test_enum).from(max_uint32, te))
+        assertion.equal(te, test_enum.b)
+        assertion.is_false(enum_def(Of test_enum).has(max_uint32))
+        assertion.is_false(enum_def(Of test_enum).from(-1L << 33, te))
+        assertion.equal(te, test_enum.b)
+        assertion.is_true(enum_def(Of test_enum).from(CByte(1), te))
+        assertion.equal(te, test_enum.b)
+        assertion.is_true(enum_def(Of test_enum).from(2L, te))
+        assertion.equal(te, test_enum.c)
+        assertion.is_true(enum_def(Of test_enum).from(3UL, te))
+        assertion.equal(te, test_enum.d)
+
+        Dim ue As uint32_enum = uint32_enum.low
+        assertion.is_false(enum_def(Of uint32_enum).from(-1, ue))
+        assertion.equal(ue, uint32_enum.low)
+        assertion.is_false(enum_def(Of uint32_enum).has(-1))
+        assertion.is_false(enum_def(Of uint32_enum).from(1L << 32, ue))
+        assertion.equal(ue, uint32_enum.low)
+        assertion.is_false(enum_def(Of uint32_enum).has(1L << 32))
+        assertion.is_true(enum_def(Of uint32_enum).from(0, ue))
+        assertion.equal(ue, uint32_enum.zero)
+        assertion.is_true(enum_def(Of uint32_enum).from(1L, ue))
+        assertion.equal(ue, uint32_enum.low)
+        assertion.is_true(enum_def(Of uint32_enum).from(CULng(max_uint32), ue))
+        assertion.equal(ue, uint32_enum.max)
+
+        te = test_enum.c
+        assertion.is_false(enum_def(Of test_enum).from(True, te))
+        assertion.equal(te, test_enum.c)
+        assertion.is_false(enum_def(Of test_enum).has(True))
+        assertion.is_false(enum_def(Of test_enum).from(1.0, te))
+        assertion.equal(te, test_enum.c)
+        assertion.is_false(enum_def(Of test_enum).has(1.0))
+        assertion.is_false(enum_def(Of test_enum).from(1D, te))
+        assertion.equal(te, test_enum.c)
+        assertion.is_false(enum_def(Of test_enum).has(1D))
+        assertion.is_false(enum_def(Of test_enum).from("a"c, te))
+        assertion.equal(te, test_enum.c)
+        assertion.is_false(enum_def(Of test_enum).has("a"c))
+
+        b = byte_enum.high
+        assertion.is_false(enum_def(Of byte_enum).from(True, b))
+        assertion.equal(b, byte_enum.high)
+        assertion.is_false(enum_def(Of byte_enum).from(1.0, b))
+        assertion.equal(b, byte_enum.high)
+        assertion.is_false(enum_def(Of byte_enum).from(1D, b))
+        assertion.equal(b, byte_enum.high)
+        assertion.is_false(enum_def(Of byte_enum).from("a"c, b))
+        assertion.equal(b, byte_enum.high)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return traversal_case() AndAlso
                has_case() AndAlso
@@ -239,6 +322,7 @@ Public NotInheritable Class enum_def_test
                bytes_case() AndAlso
                str_case() AndAlso
                to_string_case() AndAlso
-               alias_case()
+               alias_case() AndAlso
+               out_of_range_and_non_integral_case()
     End Function
 End Class
