@@ -170,10 +170,21 @@ Public Class async_getter_device_test
         Return True
     End Function
 
+    Private Shared Function ctor_rejects_null_async_getter() As Boolean
+        assertion.is_true(assertion.death(Sub()
+                                              Dim d As New async_getter_delegate_device(Of Object)(Nothing)
+                                              GC.KeepAlive(d)
+                                          End Sub))
+        GC.Collect()
+        GC.WaitForPendingFinalizers()
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return eventually_closed() AndAlso
                valid_before_initialized() AndAlso
                concurrent_adapter_convert_runs_once() AndAlso
-               to_device_syncs_close_and_prevents_double_close()
+               to_device_syncs_close_and_prevents_double_close() AndAlso
+               ctor_rejects_null_async_getter()
     End Function
 End Class

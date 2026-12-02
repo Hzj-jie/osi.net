@@ -27,6 +27,10 @@ Public MustInherit Class async_getter_device(Of T)
 
     Public Sub New(ByVal c As async_getter(Of T))
         MyBase.New(c)
+        If c Is Nothing Then
+            GC.SuppressFinalize(Me)
+            assert(False)
+        End If
     End Sub
 
     Public Function to_device(ByRef o As idevice(Of T)) As Boolean
