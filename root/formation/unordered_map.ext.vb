@@ -56,8 +56,10 @@ Public Module _unordered_map
                                                VALUE_T,
                                                tuple(Of unordered_map(Of KEY_T, VALUE_T).iterator, Boolean))) As Boolean
         assert(Not f Is Nothing)
-        If this Is Nothing OrElse that Is Nothing Then
-            Return False
+        assert(Not this Is Nothing)
+        assert(Not that Is Nothing)
+        If object_compare(this, that) = 0 Then
+            Return True
         End If
         Dim it As unordered_map(Of KEY_T, VALUE_T).iterator = that.begin()
         While it <> that.end()
@@ -69,11 +71,17 @@ Public Module _unordered_map
 
     <Extension()> Public Function insert(Of KEY_T, VALUE_T)(ByVal this As unordered_map(Of KEY_T, VALUE_T),
                                                             ByVal that As unordered_map(Of KEY_T, VALUE_T)) As Boolean
+        If this Is Nothing OrElse that Is Nothing Then
+            Return False
+        End If
         Return insert(this, that, AddressOf this.insert)
     End Function
 
     <Extension()> Public Function emplace(Of KEY_T, VALUE_T)(ByVal this As unordered_map(Of KEY_T, VALUE_T),
                                                              ByVal that As unordered_map(Of KEY_T, VALUE_T)) As Boolean
+        If this Is Nothing OrElse that Is Nothing Then
+            Return False
+        End If
         Return insert(this, that, AddressOf this.emplace)
     End Function
 

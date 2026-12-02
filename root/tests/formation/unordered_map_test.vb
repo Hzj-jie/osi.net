@@ -171,6 +171,47 @@ Public NotInheritable Class unordered_map_clone_test
         assertion.equal(+ha2.begin(), vector.of(4, 5))
     End Sub
 
+    <attributes.test>
+    Private Shared Sub ext_insert_and_emplace_handle_null_merge_and_self()
+        Dim null_m As unordered_map(Of Int32, String) = Nothing
+        Dim m As New unordered_map(Of Int32, String)()
+        assertion.is_false(null_m.insert(m))
+        assertion.is_false(m.insert(null_m))
+        assertion.is_false(null_m.insert(null_m))
+        assertion.is_false(null_m.emplace(m))
+        assertion.is_false(m.emplace(null_m))
+        assertion.is_false(null_m.emplace(null_m))
+
+        assertion.is_true(m.insert(m))
+        assertion.is_true(m.emplace(m))
+        assertion.is_true(m.empty())
+
+        m(1) = "a"
+        Dim src As New unordered_map(Of Int32, String)()
+        src(1) = "override"
+        src(2) = "b"
+        assertion.is_true(m.insert(src))
+        assertion.equal(m.size(), 2UI)
+        assertion.equal(m(1), "a")
+        assertion.equal(m(2), "b")
+
+        Dim m2 As New unordered_map(Of Int32, String)()
+        m2(1) = "a"
+        Dim src2 As New unordered_map(Of Int32, String)()
+        src2(1) = "override"
+        src2(3) = "c"
+        assertion.is_true(m2.emplace(src2))
+        assertion.equal(m2.size(), 2UI)
+        assertion.equal(m2(1), "a")
+        assertion.equal(m2(3), "c")
+
+        assertion.is_true(m.insert(m))
+        assertion.is_true(m.emplace(m))
+        assertion.equal(m.size(), 2UI)
+        assertion.equal(m(1), "a")
+        assertion.equal(m(2), "b")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
