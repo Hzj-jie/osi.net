@@ -275,6 +275,65 @@ Public NotInheritable Class hasharray_test2
         assertion.is_true(System.Array.IndexOf(allowed, all_str) >= 0, all_str)
     End Sub
 
+    <test>
+    Private Shared Sub ext_insert_and_emplace_handle_null_and_self()
+        Dim null_h As hasharray(Of Int32) = Nothing
+        Dim h As New hasharray(Of Int32)()
+        assertion.is_false(null_h.insert(h))
+        assertion.is_false(h.insert(null_h))
+        assertion.is_false(null_h.insert(null_h))
+        assertion.is_false(null_h.emplace(h))
+        assertion.is_false(h.emplace(null_h))
+        assertion.is_false(null_h.emplace(null_h))
+
+        assertion.is_true(h.insert(h))
+        assertion.is_true(h.empty())
+        h.emplace(1)
+        h.emplace(2)
+        h.emplace(3)
+        assertion.is_true(h.insert(h))
+        assertion.is_true(h.emplace(h))
+        assertion.equal(h.size(), CUInt(3))
+        assertion.not_equal(h.find(1), h.end())
+        assertion.not_equal(h.find(2), h.end())
+        assertion.not_equal(h.find(3), h.end())
+
+        Dim mh_ins As New multi_hasharray(Of Int32)()
+        assertion.is_true(mh_ins.insert(mh_ins))
+        assertion.is_true(mh_ins.empty())
+        Const n As Int32 = 200
+        For i As Int32 = 0 To n - 1
+            mh_ins.emplace(i)
+        Next
+        assertion.is_true(mh_ins.insert(mh_ins))
+        assertion.equal(mh_ins.size(), CUInt(n * 2))
+        Dim counts(n - 1) As Int32
+        Dim it As multi_hasharray(Of Int32).iterator = mh_ins.begin()
+        While it <> mh_ins.end()
+            counts(+it) += 1
+            it += 1
+        End While
+        For i As Int32 = 0 To n - 1
+            assertion.equal(counts(i), 2)
+        Next
+
+        Dim mh_emp As New multi_hasharray(Of Int32)()
+        For i As Int32 = 0 To n - 1
+            mh_emp.emplace(i)
+        Next
+        assertion.is_true(mh_emp.emplace(mh_emp))
+        assertion.equal(mh_emp.size(), CUInt(n * 2))
+        System.Array.Clear(counts, 0, counts.Length())
+        it = mh_emp.begin()
+        While it <> mh_emp.end()
+            counts(+it) += 1
+            it += 1
+        End While
+        For i As Int32 = 0 To n - 1
+            assertion.equal(counts(i), 2)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
