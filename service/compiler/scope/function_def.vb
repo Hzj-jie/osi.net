@@ -114,7 +114,10 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                         Append(");")
                 If Not return_type.fully_qualified_name().Equals(
                            normalized_type.parameter_type_of(
-                               class_def.void_type.fully_qualified_name()).non_ref_type()) Then
+                               class_def.void_type.fully_qualified_name()).non_ref_type()) AndAlso
+                   (current().features().with_type_alias() OrElse
+                    (Not return_type.name().Equals(class_def.void_type.name()) AndAlso
+                     Not return_type.name().Equals(logic.scope.type_t.zero_type))) Then
                     content.Append("return ")
                 End If
                 content.Append(name().fully_qualified_name())

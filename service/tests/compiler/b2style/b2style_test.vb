@@ -1562,6 +1562,46 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         assertion.equal(io.output(), "23,5,11")
     End Sub
 
+    <test>
+    Private Sub inherited_void_methods_in_namespace()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  typedef ::void void;", character.newline,
+                                   "  class Base {", character.newline,
+                                   "    ::int total;", character.newline,
+                                   "    void bump0() { this.total = this.total + 1; }", character.newline,
+                                   "    void bump1(::int a) { this.total = this.total + a; }", character.newline,
+                                   "    void bump2(::int a, ::int& out_v) {", character.newline,
+                                   "      this.total = this.total + a;", character.newline,
+                                   "      out_v = this.total;", character.newline,
+                                   "    }", character.newline,
+                                   "    ::type0 bump_t0() { this.total = this.total + 10; }", character.newline,
+                                   "  };", character.newline,
+                                   "  class Derived : Base {", character.newline,
+                                   "    ::int extra;", character.newline,
+                                   "  };", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  N::Derived d;", character.newline,
+                                   "  d.total = 0;", character.newline,
+                                   "  d.bump0();", character.newline,
+                                   "  d.bump1(4);", character.newline,
+                                   "  int captured = 0;", character.newline,
+                                   "  d.bump2(7, captured);", character.newline,
+                                   "  d.bump_t0();", character.newline,
+                                   "  b2style::std_out(d.total);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(captured);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "22,12")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
