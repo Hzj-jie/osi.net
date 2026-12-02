@@ -175,6 +175,21 @@ Public Class bit_test
         assertion.is_false("10101010".bit_bytes(bit_buff, max_int32))
         assertion.is_false("1010101".bit_bytes(bit_buff, 0))
         assertion.is_false("10101012".bit_bytes(bit_buff, 0))
+
+        Dim sentinel_buff() As Byte = {&H11, &H22, &H33, &H44}
+        assertion.is_false("1010X010".bit_bytes(sentinel_buff, 0))
+        assertion.array_equal(sentinel_buff, {&H11, &H22, &H33, &H44})
+        assertion.is_false("010101010101X000".bit_bytes(sentinel_buff, 0))
+        assertion.array_equal(sentinel_buff, {&H11, &H22, &H33, &H44})
+        assertion.is_false("010101011111000010101012".bit_bytes(sentinel_buff, 1))
+        assertion.array_equal(sentinel_buff, {&H11, &H22, &H33, &H44})
+
+        Dim s8 As SByte = -42
+        assertion.is_false("0101X010".bit_int8(s8))
+        assertion.equal(s8, CSByte(-42))
+        Dim u8 As Byte = &H5A
+        assertion.is_false("0101X010".bit_uint8(u8))
+        assertion.equal(u8, CByte(&H5A))
         Return True
     End Function
 

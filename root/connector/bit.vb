@@ -349,15 +349,16 @@ Public Module _bit
            bit_count_in_byte > strlen_i(s) - start Then
             Return False
         End If
-        b = 0
+        Dim r As Byte = 0
         For i As Int32 = start To start + bit_count_in_byte - 1
             Dim v As Boolean = False
             If bit_byte(s(i), v) Then
-                setbit(b, CByte(i - start), v)
+                setbit(r, CByte(i - start), v)
             Else
                 Return False
             End If
         Next
+        b = r
         Return True
     End Function
 
@@ -370,13 +371,16 @@ Public Module _bit
            strlen_i(s) \ bit_count_in_byte > array_size_i(buff) - start Then
             Return False
         Else
-            Dim j As Int32 = start
-            For i As Int32 = 0 To strlen_i(s) - 1 Step bit_count_in_byte
-                If bit_byte(s, i, buff(j)) Then
-                    j += 1
-                Else
+            For i As Int32 = 0 To strlen_i(s) - 1
+                Dim v As Boolean = False
+                If Not bit_byte(s(i), v) Then
                     Return False
                 End If
+            Next
+            Dim j As Int32 = start
+            For i As Int32 = 0 To strlen_i(s) - 1 Step bit_count_in_byte
+                assert(bit_byte(s, i, buff(j)))
+                j += 1
             Next
             Return True
         End If
