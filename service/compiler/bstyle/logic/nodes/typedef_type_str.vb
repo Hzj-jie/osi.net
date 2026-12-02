@@ -22,6 +22,10 @@ Partial Public NotInheritable Class bstyle
                 raise_error(error_type.user, "Invalid escape sequence in typedef type string ", s)
                 Return False
             End If
+            If unescaped.null_or_whitespace() Then
+                raise_error(error_type.user, "Empty or whitespace-only typedef type string ", s)
+                Return False
+            End If
             Return assert(o.append(unescaped))
         End Function
     End Class

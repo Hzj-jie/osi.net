@@ -120,9 +120,13 @@ Partial Public NotInheritable Class bstyle
                                              assert(Not n Is Nothing)
                                              assert(Not o Is Nothing)
                                              assert(n.child_count() = 3)
-                                             Return scope.current().type_alias().define(
-                                                        code_gen_of(n.child(2)).dump(),
-                                                        code_gen_of(n.child(1)).dump())
+                                             Dim alias_type As String = Nothing
+                                             Dim canonical_type As String = Nothing
+                                             If Not code_gen_of(n.child(2)).dump(alias_type) OrElse
+                                                Not code_gen_of(n.child(1)).dump(canonical_type) Then
+                                                 Return False
+                                             End If
+                                             Return scope.current().type_alias().define(alias_type, canonical_type)
                                          End Function).
                            with(Of typedef_type_name)().
                            with(Of typedef_type_str)().
