@@ -99,6 +99,30 @@ Public NotInheritable Class input_case_serializer_test
         assertion.reference_equal(out_c, keep)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub keyboard_code_and_keyboard_case_preserve_outputs_on_failure()
+        Dim kc As Int32 = 999
+        assertion.is_false((New input_case(mode.keyboard, action.down, New Byte() {65})).keyboard_code(kc))
+        assertion.equal(kc, 999)
+        assertion.is_false((New input_case(mode.keyboard, action.down, New Byte() {65, 0, 99})).keyboard_code(kc))
+        assertion.equal(kc, 999)
+
+        Dim sentinel_case As input_case = keyboard_up_case(ConsoleKey.Z)
+        Dim sentinel_vec As New vector(Of input_case)()
+        sentinel_vec.emplace_back(sentinel_case)
+        Dim out_vec As vector(Of input_case) = sentinel_vec
+
+        assertion.is_false(ChrW(1).keyboard_case(out_vec))
+        assertion.reference_equal(out_vec, sentinel_vec)
+        assertion.equal(out_vec.size(), uint32_1)
+        assertion.reference_equal(out_vec(0), sentinel_case)
+
+        assertion.is_false(("a" & ChrW(1)).keyboard_case(out_vec))
+        assertion.reference_equal(out_vec, sentinel_vec)
+        assertion.equal(out_vec.size(), uint32_1)
+        assertion.reference_equal(out_vec(0), sentinel_case)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

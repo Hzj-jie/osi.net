@@ -28,10 +28,12 @@ Public Module _keyboard_case
     End Function
 
     Private Function keyboard_code(ByVal i() As Byte, ByRef o As Int32) As Boolean
-        Dim t As UInt32 = 0
-        Return bytes_uint16(i, o, t) AndAlso
-               valid_keyboard_meta(o) AndAlso
-               t = array_size(i)
+        Dim r As UInt16 = 0
+        If entire_bytes_uint16(i, r) AndAlso valid_keyboard_meta(r) Then
+            o = r
+            Return True
+        End If
+        Return False
     End Function
 
     'test purpose only
@@ -86,16 +88,17 @@ Public Module _keyboard_case
     End Function
 
     <Extension()> Public Function keyboard_case(ByVal c As Char, ByRef o As vector(Of [case])) As Boolean
-        o.renew()
+        Dim r As New vector(Of [case])()
         Dim caps_lock As Boolean = False
         Dim num_lock As Boolean = False
         Dim shift As Boolean = False
-        If Not keyboard_case(c, caps_lock, num_lock, shift, o) Then
+        If Not keyboard_case(c, caps_lock, num_lock, shift, r) Then
             Return False
         End If
-        status_key(caps_lock, False, o, constants.keyboard.caps_lock)
-        status_key(num_lock, False, o, constants.keyboard.num_lock)
-        status_key(shift, False, o, constants.keyboard.shift)
+        status_key(caps_lock, False, r, constants.keyboard.caps_lock)
+        status_key(num_lock, False, r, constants.keyboard.num_lock)
+        status_key(shift, False, r, constants.keyboard.shift)
+        o = r
         Return True
     End Function
 
@@ -106,24 +109,25 @@ Public Module _keyboard_case
     End Function
 
     <Extension()> Public Function keyboard_case(ByVal s As String, ByRef o As vector(Of [case])) As Boolean
-        o.renew()
+        Dim r As New vector(Of [case])()
         Dim caps_lock As Boolean = False
         Dim num_lock As Boolean = False
         Dim shift As Boolean = False
         For i As Int32 = 0 To strlen(s) - 1
-            If Not keyboard_case(s(i), caps_lock, num_lock, shift, o) Then
+            If Not keyboard_case(s(i), caps_lock, num_lock, shift, r) Then
                 Return False
             End If
         Next
         If caps_lock Then
-            o.emplace_back(keyboard_case(action.up, constants.keyboard.caps_lock))
+            r.emplace_back(keyboard_case(action.up, constants.keyboard.caps_lock))
         End If
         If num_lock Then
-            o.emplace_back(keyboard_case(action.up, constants.keyboard.num_lock))
+            r.emplace_back(keyboard_case(action.up, constants.keyboard.num_lock))
         End If
         If shift Then
-            o.emplace_back(keyboard_case(action.up, constants.keyboard.shift))
+            r.emplace_back(keyboard_case(action.up, constants.keyboard.shift))
         End If
+        o = r
         Return True
     End Function
 
