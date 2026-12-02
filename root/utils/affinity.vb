@@ -14,13 +14,14 @@ Public Module _affinity
         If isemptyarray(processors) Then
             Return False
         End If
-        mask = 0
+        Dim m As Int64 = 0
         For i As Int32 = 0 To array_size_i(processors) - 1
             If processors(i) >= processor_count OrElse processors(i) >= bit_count_in_byte * sizeof_int64 Then
                 Return False
             End If
-            mask = (mask Or (1L << CInt(processors(i))))
+            m = (m Or (1L << CInt(processors(i))))
         Next
+        mask = m
         Return True
     End Function
 

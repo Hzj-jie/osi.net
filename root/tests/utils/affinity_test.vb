@@ -47,6 +47,28 @@ Public NotInheritable Class affinity_test
         assertion.is_false(loop_set_thread_affinity())
     End Sub
 
+    <test>
+    Private Shared Sub affinity_mask_preserves_output_on_failure()
+        Const sentinel As Int64 = &H55AA1234L
+        Dim mask As Int64 = sentinel
+
+        assertion.is_false(thread_affinity_mask(64UI, Array.Empty(Of UInt32)(), mask))
+        assertion.equal(mask, sentinel)
+        assertion.is_false(thread_affinity_mask(32UI, {32UI}, mask))
+        assertion.equal(mask, sentinel)
+        assertion.is_false(thread_affinity_mask(32UI, {0UI, 32UI}, mask))
+        assertion.equal(mask, sentinel)
+        assertion.is_false(thread_affinity_mask(128UI, {0UI, 64UI}, mask))
+        assertion.equal(mask, sentinel)
+
+        assertion.is_false(loop_thread_affinity_mask(64UI, Array.Empty(Of UInt32)(), mask))
+        assertion.equal(mask, sentinel)
+        assertion.is_false(loop_thread_affinity_mask(0UI, {0UI}, mask))
+        assertion.equal(mask, sentinel)
+        assertion.is_false(loop_thread_affinity_mask(128UI, {0UI, 64UI}, mask))
+        assertion.equal(mask, sentinel)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
