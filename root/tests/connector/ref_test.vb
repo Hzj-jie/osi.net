@@ -22,7 +22,7 @@ Public NotInheritable Class ref_test
     End Function
 
     Protected Overrides Function min_upper_bound() As Int64
-        Return max(first_sample(), CLng(max_lower_bound() * 1.5 * 1.5))
+        Return first_sample() + CLng(max_lower_bound() * 1.5 * 1.5)
     End Function
 
     Protected Overrides Function last_sample_upper_bound() As Int64
@@ -377,15 +377,17 @@ Public NotInheritable Class ref_test
                 Return False
             End If
 #End If
-            Return hosting_and_release() AndAlso
-                   large_memory() AndAlso
-                   compares() AndAlso
-                   operators() AndAlso
-                   [overrides]() AndAlso
-                   clone() AndAlso
-                   empty() AndAlso
-                   null_and_unrelated_comparisons() AndAlso
-                   operator_less_or_great()
+            Dim r As Boolean = hosting_and_release() AndAlso
+                               large_memory() AndAlso
+                               compares() AndAlso
+                               operators() AndAlso
+                               [overrides]() AndAlso
+                               clone() AndAlso
+                               empty() AndAlso
+                               null_and_unrelated_comparisons() AndAlso
+                               operator_less_or_great()
+            garbage_collector.repeat_collect()
+            Return r
         End Function
     End Class
 End Class
