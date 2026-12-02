@@ -49,6 +49,29 @@ Public Class xml_component_generation_test
         assertion.is_true(create_loosen_cdata("<abc>&&]]>..", o))
         assertion.equal(o, "<![CDATA[<abc>&&] ]>..]]>")
 
+        Dim sentinel As String = "keep"
+        Dim tag_out As String = sentinel
+        Dim null_pair As pair(Of String, String) = Nothing
+        assertion.is_false(create_start_tag("tag", False, tag_out, null_pair))
+        assertion.equal(tag_out, sentinel)
+        assertion.is_false(create_start_tag("tag", False, tag_out, pair.emplace_of("key", "value"), null_pair))
+        assertion.equal(tag_out, sentinel)
+        assertion.is_false(create_start_tag("tag", False, tag_out, pair.emplace_of("", "value")))
+        assertion.equal(tag_out, sentinel)
+        assertion.is_false(create_start_tag("tag", False, tag_out, pair.emplace_of(CType(Nothing, String), "value")))
+        assertion.equal(tag_out, sentinel)
+
+        Dim vec_with_null As New vector(Of pair(Of String, String))()
+        vec_with_null.emplace_back(pair.emplace_of("key", "value"))
+        vec_with_null.emplace_back(null_pair)
+        assertion.is_false(create_start_tag("tag", vec_with_null, False, tag_out))
+        assertion.equal(tag_out, sentinel)
+
+        Dim vec_with_empty_key As New vector(Of pair(Of String, String))()
+        vec_with_empty_key.emplace_back(pair.emplace_of("", "value"))
+        assertion.is_false(create_start_tag("tag", vec_with_empty_key, False, tag_out))
+        assertion.equal(tag_out, sentinel)
+
         Return True
     End Function
 End Class

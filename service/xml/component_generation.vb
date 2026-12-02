@@ -22,7 +22,7 @@ Public Module _component_generation
         r.Append(tag_leading).Append(HttpUtility.HtmlEncode(tag))
         If Not isemptyarray(attrs) Then
             For i As Int32 = 0 To attrs.array_size_i() - 1
-                If attrs(i).first.null_or_empty() Then
+                If attrs(i) Is Nothing OrElse attrs(i).first.null_or_empty() Then
                     Return False
                 End If
                 r.Append(attributes_separator).
