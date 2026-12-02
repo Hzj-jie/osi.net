@@ -115,6 +115,33 @@ Public NotInheritable Class delegator_bidirectional_send_test
             c2.Close()
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub send_handles_zero_count_and_rejects_out_of_bounds_offset()
+        Dim l As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim r As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim c1 As New UdpClient(l.Port())
+        Try
+            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024))
+            Dim buff() As Byte = {1, 2, 3, 4}
+            Dim sent As New ref(Of UInt32)(99UI)
+            assertion.is_true(async_sync(a1.send(buff, 0UI, 0UI, sent)))
+            assertion.equal(+sent, 0UI)
+
+            sent.set(99UI)
+            assertion.is_true(async_sync(a1.send(buff, array_size(buff), 0UI, sent)))
+            assertion.equal(+sent, 0UI)
+
+            sent.set(99UI)
+            assertion.is_true(async_sync(a1.send(Nothing, 0UI, 0UI, sent)))
+            assertion.equal(+sent, 0UI)
+
+            assertion.is_false(async_sync(a1.send(buff, array_size(buff) + 1UI, 0UI, sent)))
+            assertion.is_false(async_sync(a1.send(Nothing, 1UI, 0UI, sent)))
+        Finally
+            c1.Close()
+        End Try
+    End Sub
 End Class
 
 Public Class delegator_datagram_adapter_fix_source_test

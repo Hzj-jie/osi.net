@@ -79,10 +79,14 @@ Partial Public Class delegator_datagram_adapter
         Dim ec As event_comb = Nothing
         Dim l As UInt32 = uint32_0
         Return New event_comb(Function() As Boolean
+                                  If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
+                                      Return False
+                                  End If
+                                  If count = uint32_0 Then
+                                      Return eva(sent, uint32_0) AndAlso goto_end()
+                                  End If
                                   Dim p As piece = Nothing
-                                  If offset <= array_size(buff) AndAlso
-                                     count <= array_size(buff) - offset AndAlso
-                                     piece.create(buff, offset, min(count, max_packet_size), p) Then
+                                  If piece.create(buff, offset, min(count, max_packet_size), p) Then
                                       sent.renew()
                                       Dim b() As Byte = Nothing
                                       b = p.export(l)
