@@ -99,59 +99,64 @@ Public NotInheritable Class dataprovider_collection_test
             timeslice_sleep_wait_until(Function() collection.dataprovider_count() = 0, lifetime_ms << 1)
             assertion.equal(collection.dataprovider_count(), uint32_0)
 
+            Dim wc As UInt32 = fake_datawatcher.constructed()
+            Dim fc As UInt32 = fake_datafetcher.constructed()
+            Dim wd As UInt32 = fake_datawatcher.destructed()
+            Dim fd As UInt32 = fake_datafetcher.destructed()
+
             Dim i As idataprovider = fake_dataprovider.generate()
             assertion.equal(collection.dataprovider_count(), uint32_1)
             timeslice_sleep_wait_until(Function() i.valid(), lifetime_ms >> 2)
             assertion.is_true(i.valid())
-            assertion.equal(fake_datawatcher.constructed(), uint32_1)
-            assertion.equal(fake_datafetcher.constructed(), uint32_1)
-            assertion.equal(fake_datawatcher.destructed(), uint32_0)
-            assertion.equal(fake_datafetcher.destructed(), uint32_0)
+            assertion.equal(fake_datawatcher.constructed(), wc + uint32_1)
+            assertion.equal(fake_datafetcher.constructed(), fc + uint32_1)
+            assertion.equal(fake_datawatcher.destructed(), wd)
+            assertion.equal(fake_datafetcher.destructed(), fd)
             GC.KeepAlive(i)
             i = Nothing
             sleep(lifetime_ms << 1)
             assertion.equal(collection.dataprovider_count(), uint32_0)
-            assertion.equal(fake_datawatcher.constructed(), uint32_1)
-            assertion.equal(fake_datafetcher.constructed(), uint32_1)
+            assertion.equal(fake_datawatcher.constructed(), wc + uint32_1)
+            assertion.equal(fake_datafetcher.constructed(), fc + uint32_1)
             expectation.happening(Function() As Boolean
                                       garbage_collector.repeat_collect()
-                                      Return fake_datawatcher.destructed() = uint32_1
+                                      Return fake_datawatcher.destructed() = wd + uint32_1
                                   End Function)
             expectation.happening(Function() As Boolean
                                       garbage_collector.repeat_collect()
-                                      Return fake_datafetcher.destructed() = uint32_1
+                                      Return fake_datafetcher.destructed() = fd + uint32_1
                                   End Function)
 
             i = fake_dataprovider.generate()
             assertion.equal(collection.dataprovider_count(), uint32_1)
             timeslice_sleep_wait_until(Function() i.valid(), lifetime_ms >> 2)
             assertion.is_true(i.valid())
-            expectation.equal(fake_datawatcher.constructed(), uint32_2)
-            expectation.equal(fake_datafetcher.constructed(), uint32_2)
-            expectation.equal(fake_datawatcher.destructed(), uint32_1)
-            expectation.equal(fake_datafetcher.destructed(), uint32_1)
+            expectation.equal(fake_datawatcher.constructed(), wc + uint32_2)
+            expectation.equal(fake_datafetcher.constructed(), fc + uint32_2)
+            expectation.equal(fake_datawatcher.destructed(), wd + uint32_1)
+            expectation.equal(fake_datafetcher.destructed(), fd + uint32_1)
             GC.KeepAlive(i)
             i = Nothing
             sleep(0)
             garbage_collector.repeat_collect()
             assertion.equal(collection.dataprovider_count(), uint32_1)
-            expectation.equal(fake_datawatcher.constructed(), uint32_2)
-            expectation.equal(fake_datafetcher.constructed(), uint32_2)
-            expectation.equal(fake_datawatcher.destructed(), uint32_1)
-            expectation.equal(fake_datafetcher.destructed(), uint32_1)
+            expectation.equal(fake_datawatcher.constructed(), wc + uint32_2)
+            expectation.equal(fake_datafetcher.constructed(), fc + uint32_2)
+            expectation.equal(fake_datawatcher.destructed(), wd + uint32_1)
+            expectation.equal(fake_datafetcher.destructed(), fd + uint32_1)
 
             sleep(lifetime_ms << 1)
             garbage_collector.repeat_collect()
             assertion.equal(collection.dataprovider_count(), uint32_0)
-            expectation.equal(fake_datawatcher.constructed(), uint32_2)
-            expectation.equal(fake_datafetcher.constructed(), uint32_2)
+            expectation.equal(fake_datawatcher.constructed(), wc + uint32_2)
+            expectation.equal(fake_datafetcher.constructed(), fc + uint32_2)
             expectation.happening(Function() As Boolean
                                       garbage_collector.repeat_collect()
-                                      Return fake_datawatcher.destructed() = uint32_2
+                                      Return fake_datawatcher.destructed() = wd + uint32_2
                                   End Function)
             expectation.happening(Function() As Boolean
                                       garbage_collector.repeat_collect()
-                                      Return fake_datafetcher.destructed() = uint32_2
+                                      Return fake_datafetcher.destructed() = fd + uint32_2
                                   End Function)
 
             collection.stop_auto_cleanup()
