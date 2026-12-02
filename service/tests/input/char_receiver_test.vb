@@ -64,3 +64,41 @@ Public Class char_receiver_test
         Return True
     End Function
 End Class
+
+<attributes.test>
+Public NotInheritable Class input_case_serializer_test
+    <attributes.test>
+    Private Shared Sub bytes_serializer_round_trip_and_truncated_stream()
+        Dim samples() As input_case = {
+            keyboard_down_case(ConsoleKey.A),
+            New input_case(mode.keyboard, action.press, New Byte() {1, 2, 3, 4}),
+            New input_case(mode.keyboard, action.up, New Byte() {}),
+            New input_case(mode.void, action.void, Nothing)
+        }
+        For Each sample As input_case In samples
+            Dim encoded() As Byte = bytes_serializer.to_bytes(sample)
+            Dim decoded As input_case = Nothing
+            assertion.is_true(bytes_serializer.from_bytes(encoded, decoded))
+            If assertion.is_not_null(decoded) Then
+                assertion.equal(decoded.mode, sample.mode)
+                assertion.equal(decoded.action, sample.action)
+                If isemptyarray(sample.meta) Then
+                    assertion.is_true(isemptyarray(decoded.meta))
+                Else
+                    assertion.array_equal(decoded.meta, sample.meta)
+                End If
+            End If
+        Next
+
+        Dim full() As Byte = bytes_serializer.to_bytes(keyboard_down_case(ConsoleKey.A))
+        Dim truncated(full.Length() - 2) As Byte
+        arrays.copy(truncated, full, CUInt(truncated.Length()))
+        Dim keep As input_case = keyboard_up_case(ConsoleKey.Z)
+        Dim out_c As input_case = keep
+        assertion.is_false(bytes_serializer.from_bytes(truncated, out_c))
+        assertion.reference_equal(out_c, keep)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
