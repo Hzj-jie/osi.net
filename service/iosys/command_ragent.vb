@@ -14,7 +14,8 @@ Public Class command_ragent(Of CASE_T)
         Dim c As CASE_T = Nothing
         If Not i Is Nothing AndAlso
            i.action_is(constants.remote.action.push) AndAlso
-           cast(i, c) Then
+           cast(i, c) AndAlso
+           Not c Is Nothing Then
             Dim f As Boolean = False
             received(c, f)
             Return Not f

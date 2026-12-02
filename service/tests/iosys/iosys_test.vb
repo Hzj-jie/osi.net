@@ -233,6 +233,52 @@ Public NotInheritable Class command_rreceiver_test
 End Class
 
 <test>
+Public NotInheritable Class command_ragent_test
+    Private NotInheritable Class test_case
+        Public ReadOnly value As Int32
+
+        Public Sub New(ByVal value As Int32)
+            Me.value = value
+        End Sub
+
+        Public Shared Narrowing Operator CType(ByVal this As command) As test_case
+            If this Is Nothing Then
+                Return Nothing
+            End If
+            Dim v As Int32 = 0
+            If this.parameter(osi.service.iosys.constants.remote.parameters.bytes, v) Then
+                Return New test_case(v)
+            End If
+            Return Nothing
+        End Operator
+    End Class
+
+    <test>
+    Private Shared Sub push_returns_false_when_case_is_nothing_and_delivers_valid_cases()
+        Dim ra As New command_ragent(Of test_case)()
+        Dim delivered As New vector(Of test_case)()
+        AddHandler ra.deliver, Sub(ByVal c As test_case, ByRef failed As Boolean)
+                                   delivered.emplace_back(c)
+                               End Sub
+
+        assertion.is_false(ra.push(Nothing))
+        assertion.is_false(ra.push(command.[New]().attach(SByte.MaxValue)))
+        assertion.is_false(ra.push(command.[New]().attach(osi.service.iosys.constants.remote.action.push)))
+        assertion.is_true(delivered.empty())
+
+        Dim valid As command = command.[New]().
+                                   attach(osi.service.iosys.constants.remote.action.push).
+                                   attach(osi.service.iosys.constants.remote.parameters.bytes, 123)
+        assertion.is_true(ra.push(valid))
+        assertion.equal(delivered.size(), uint32_1)
+        assertion.equal(delivered(0).value, 123)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<test>
 Public NotInheritable Class receivers_test
     Private NotInheritable Class reentrant_receiver
         Implements ireceiver(Of String)
