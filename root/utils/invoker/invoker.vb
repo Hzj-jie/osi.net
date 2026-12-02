@@ -76,7 +76,9 @@ Partial Public NotInheritable Class invoker(Of delegate_t)
         Dim match_d As Boolean = False
         If Not is_delegate_undefined Then
             match_d = delegate_info(Of delegate_t).match(mi)
-            create_delegate(obj, mi, m, suppress_error)
+            If match_d Then
+                create_delegate(obj, mi, m, suppress_error)
+            End If
         End If
 
         o = New invoker(Of delegate_t)(mi, m, match_d, obj)
