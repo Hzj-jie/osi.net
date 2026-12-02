@@ -72,12 +72,16 @@ Public NotInheritable Class manual_device_exporter(Of T)
                                   Else
                                       a = d.get()
                                       If a Is Nothing Then
+                                          d.close()
                                           Return False
                                       Else
                                           p = New ref(Of T)()
                                           ec = a.get(p)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
+                                          If waitfor(ec) Then
+                                              Return goto_next()
+                                          End If
+                                          d.close()
+                                          Return False
                                       End If
                                   End If
                               End Function,
@@ -86,6 +90,7 @@ Public NotInheritable Class manual_device_exporter(Of T)
                                       Return inject(device_adapter.[New](d, +p)) AndAlso
                                              goto_end()
                                   Else
+                                      d.close()
                                       Return False
                                   End If
                               End Function)

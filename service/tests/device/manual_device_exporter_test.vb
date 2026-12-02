@@ -7,8 +7,10 @@ Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.lock
+Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.service.device
+Imports osi.service.selector
 
 Public Class manual_device_exporter_test
     Inherits multithreading_case_wrapper
@@ -154,6 +156,93 @@ Public NotInheritable Class manual_device_exporter_lifecycle_test
         assertion.is_true(m.stopped())
         assertion.is_false(m.started())
         assertion.equal(state, 0)
+    End Sub
+
+    Private NotInheritable Class tracking_async_getter_device
+        Implements idevice(Of async_getter(Of String))
+
+        Private ReadOnly ag As async_getter(Of String)
+        Public close_count As Int32 = 0
+
+        Public Event closing() Implements idevice.closing
+
+        Public Sub New(ByVal ag As async_getter(Of String))
+            Me.ag = ag
+        End Sub
+
+        Public Sub close() Implements idevice.close
+            close_count += 1
+            RaiseEvent closing()
+        End Sub
+
+        Public Function closed() As Boolean Implements idevice.closed
+            Return close_count > 0
+        End Function
+
+        Public Function identity() As String Implements idevice.identity
+            Return "tracking"
+        End Function
+
+        Public Function is_valid() As Boolean Implements idevice.is_valid
+            Return Not closed()
+        End Function
+
+        Public Sub check() Implements idevice.check
+        End Sub
+
+        Public Function [get]() As async_getter(Of String) Implements idevice(Of async_getter(Of String)).get
+            Return ag
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub inject_async_getter_closes_device_on_every_failure_path()
+        Dim m As New manual_device_exporter(Of String)()
+        Dim exported As idevice(Of String) = Nothing
+        AddHandler m.new_device_exported,
+            Sub(ByVal d As idevice(Of String), ByRef export_result As Boolean)
+                exported = d
+                export_result = True
+            End Sub
+
+        Dim null_getter_dev As New tracking_async_getter_device(Nothing)
+        assertion.is_false(async_sync(m.inject(null_getter_dev)))
+        assertion.equal(null_getter_dev.close_count, 1)
+        assertion.is_null(exported)
+
+        Dim failing_getter As New async_thread_safe_lazier(Of String)(
+            Function(ByVal r As ref(Of String)) As event_comb
+                Return event_comb.failed()
+            End Function)
+        Dim failing_dev As New tracking_async_getter_device(failing_getter)
+        assertion.is_false(async_sync(m.inject(failing_dev)))
+        assertion.equal(failing_dev.close_count, 1)
+        assertion.is_null(exported)
+
+        Dim empty_getter As New async_thread_safe_lazier(Of String)(
+            Function(ByVal r As ref(Of String)) As event_comb
+                Return sync_async(Sub()
+                                  End Sub)
+            End Function)
+        Dim empty_dev As New tracking_async_getter_device(empty_getter)
+        assertion.is_false(async_sync(m.inject(empty_dev)))
+        assertion.equal(empty_dev.close_count, 1)
+        assertion.is_null(exported)
+
+        Dim ok_getter As New async_thread_safe_lazier(Of String)(
+            Function(ByVal r As ref(Of String)) As event_comb
+                Return sync_async(Sub()
+                                      r.set("ok")
+                                  End Sub)
+            End Function)
+        Dim ok_dev As New tracking_async_getter_device(ok_getter)
+        assertion.is_true(async_sync(m.inject(ok_dev)))
+        assertion.equal(ok_dev.close_count, 0)
+        If assertion.is_not_null(exported) Then
+            assertion.equal(exported.get(), "ok")
+            exported.close()
+        End If
+        assertion.equal(ok_dev.close_count, 1)
     End Sub
 
     Private Sub New()
