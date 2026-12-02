@@ -21,9 +21,11 @@ Partial Public NotInheritable Class bstyle
             Dim name As String = scope.current_namespace_t.of(scope.type_name.of(n.child(2)))
             Dim ps As New vector(Of builders.parameter_type)()
             If n.child_count() <> 5 Then
-                code_gens().of_all_children(n.child(4)).
-                            dump().
-                            stream().
+                Dim param_types As vector(Of String) = Nothing
+                If Not code_gens().of_all_children(n.child(4)).dump(param_types) Then
+                    Return False
+                End If
+                param_types.stream().
                             map(AddressOf scope.normalized_type.parameter_type_of).
                             foreach(Sub(ByVal pt As builders.parameter_type)
                                         assert(Not pt Is Nothing)

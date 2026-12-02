@@ -122,6 +122,14 @@ Public NotInheritable Class b3style_compile_error_test
         run(str_bytes(src), "MissingBase")
     End Sub
 
+    <test>
+    Private Sub delegate_with_undefined_template_param()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "delegate void D(MissingTemplate<int>);", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "MissingTemplate")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return b3style.with_default_functions().compile(content, Nothing)
     End Function
