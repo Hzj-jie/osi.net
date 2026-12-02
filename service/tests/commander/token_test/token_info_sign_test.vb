@@ -100,11 +100,27 @@ Public Class token_info_sign_test
         Return True
     End Function
 
+    Private Shared Function null_or_empty_code_case(ByVal s As signer) As Boolean
+        Dim f As New info(s)
+        Dim sentinel As New piece(New Byte() {1, 2, 3})
+        Dim o As piece = sentinel
+        assertion.is_false(f.sign(Nothing, DirectCast(Nothing, piece), o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_false(f.sign(Nothing, piece.blank, o))
+        assertion.reference_equal(o, sentinel)
+
+        Dim valid_sig As piece = Nothing
+        assertion.is_true(f.sign(Nothing, New piece(New Byte() {9, 8, 7}), valid_sig))
+        assertion.is_false(f.sign_match(Nothing, DirectCast(Nothing, piece), valid_sig))
+        assertion.is_false(f.sign_match(Nothing, piece.blank, valid_sig))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Dim ss() As signer = Nothing
         ss = sign.all_signers()
         For i As Int32 = 0 To array_size_i(ss) - 1
-            If Not sign_case(ss(i)) Then
+            If Not null_or_empty_code_case(ss(i)) OrElse Not sign_case(ss(i)) Then
                 Return False
             End If
         Next

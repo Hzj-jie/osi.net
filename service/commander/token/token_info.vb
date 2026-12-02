@@ -84,7 +84,7 @@ Public MustInherit Class token_info(Of COLLECTION, CONNECTION)
         Dim s As signer = signer(p)
         assert(Not s Is Nothing)
         Dim b() As Byte = Nothing
-        If code.size() > uint32_0 AndAlso
+        If Not code.null_or_empty() AndAlso
            s.sign(token(p), code, b) AndAlso
            assert(Not isemptyarray(b)) Then
             o = New piece(b)
