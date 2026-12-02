@@ -6,6 +6,7 @@ Option Strict On
 Imports System.Runtime.CompilerServices
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.lock
 Imports osi.root.template
 Imports osi.root.utils
 Imports osi.root.utt
@@ -52,14 +53,14 @@ Public NotInheritable Class reference_count_runner_test
         Private Class RC
             Inherits reference_count_runner(Of _true, _true)
 
-            Public Shared v As Boolean
+            Public Shared ReadOnly v As New atomic_bool()
 
             Protected Overrides Sub start_process()
-                v = True
+                v.set(True)
             End Sub
 
             Protected Overrides Sub stop_process()
-                v = False
+                v.reset()
             End Sub
         End Class
 
@@ -72,21 +73,23 @@ Public NotInheritable Class reference_count_runner_test
         Private Shared Sub create_and_bind()
             Dim r As RC = New RC()
             assertion.is_true(r.bind())
-            assertion.is_true(RC.v)
+            assertion.is_true(+RC.v)
+            GC.KeepAlive(r)
         End Sub
 #End If
 
         Public Overrides Function run() As Boolean
+            RC.v.reset()
 #If NET8_0_OR_GREATER Then
             create_and_bind()
 #Else
             Dim r As New RC()
             assertion.is_true(r.bind())
-            assertion.is_true(RC.v)
+            assertion.is_true(+RC.v)
             r = Nothing
 #End If
             assertion.is_true(garbage_collector.waitfor_collect_when(Function() As Boolean
-                                                                         Return RC.v
+                                                                         Return +RC.v
                                                                      End Function))
             Return True
         End Function
