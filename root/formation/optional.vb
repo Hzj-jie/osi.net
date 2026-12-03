@@ -51,6 +51,8 @@ Public NotInheritable Class [optional]
 End Class
 
 Public Structure [optional](Of T)
+    Implements IEquatable(Of [optional](Of T))
+
     Private ReadOnly b As Boolean
     Private ReadOnly v As T
 
@@ -139,6 +141,25 @@ Public Structure [optional](Of T)
         End If
         Return Nothing
     End Operator
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overloads Function Equals(ByVal other As [optional](Of T)) As Boolean _
+                                     Implements IEquatable(Of [optional](Of T)).Equals
+        Return b = other.b AndAlso (Not b OrElse equal(v, other.v))
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return TypeOf obj Is [optional](Of T) AndAlso Equals(DirectCast(obj, [optional](Of T)))
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overrides Function GetHashCode() As Int32
+        If Not b Then
+            Return 0
+        End If
+        Return uint32_int32(fast_to_uint32(Of T).on(v))
+    End Function
 
     Public Overrides Function ToString() As String
         If b Then
