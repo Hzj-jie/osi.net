@@ -230,11 +230,21 @@ Public NotInheritable Class file_index_seek_test
             mock.reject_fn_modify = False
 
             mock.fail_fn_modify = True
+            ok.set(False)
             assertion.is_false(async_sync(fi.write_new(str_bytes("k2"), New Byte() {5, 6, 7, 8, 9}, ok)))
+            assertion.is_false(+ok)
             assertion.equal(Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length(), 0)
             assertion.is_true(async_sync(fi.valuesize(vs)))
             assertion.equal(+vs, 0L)
             mock.fail_fn_modify = False
+
+            mock.reject_fn_modify = True
+            assertion.is_true(async_sync(fi.write_new(str_bytes("k3"), New Byte() {1, 2}, Nothing)))
+            assertion.equal(Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length(), 0)
+            mock.reject_fn_modify = False
+
+            assertion.is_true(async_sync(fi.write_new(str_bytes("k4"), New Byte() {3, 4}, Nothing)))
+            assertion.equal(Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length(), 1)
 
             assertion.is_true(async_sync(fi.stop()))
         End Using

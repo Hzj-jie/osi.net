@@ -147,6 +147,7 @@ Partial Public Class file_index
                               ByVal value() As Byte,
                               ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of atom).write_new
         Dim fn As ref(Of String) = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Dim ec As event_comb = Nothing
         Dim modify_ok As Boolean = False
         Return New event_comb(Function() As Boolean
@@ -157,10 +158,8 @@ Partial Public Class file_index
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      If result Is Nothing Then
-                                          result = New ref(Of Boolean)()
-                                      End If
-                                      ec = write_file(dr.fullpath(+fn), value, result, False)
+                                      r = New ref(Of Boolean)()
+                                      ec = write_file(dr.fullpath(+fn), value, r, False)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -169,12 +168,13 @@ Partial Public Class file_index
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      If (+result) Then
-                                          ec = index.modify(filename_key(key), str_bytes(+fn), result)
+                                      If (+r) Then
+                                          ec = index.modify(filename_key(key), str_bytes(+fn), r)
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
-                                          Return goto_end()
+                                          Return eva(result, +r) AndAlso
+                                                 goto_end()
                                       End If
                                   Else
                                       Return False
@@ -182,8 +182,9 @@ Partial Public Class file_index
                               End Function,
                               Function() As Boolean
                                   modify_ok = ec.end_result()
-                                  If modify_ok AndAlso (+result) Then
-                                      Return goto_end()
+                                  If modify_ok AndAlso (+r) Then
+                                      Return eva(result, +r) AndAlso
+                                             goto_end()
                                   End If
                                   ec = delete_file(dr.fullpath(+fn))
                                   Return waitfor(ec) AndAlso
@@ -191,6 +192,7 @@ Partial Public Class file_index
                               End Function,
                               Function() As Boolean
                                   Return modify_ok AndAlso
+                                         eva(result, +r) AndAlso
                                          goto_end()
                               End Function)
     End Function
