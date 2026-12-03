@@ -64,6 +64,7 @@ Public Module _stream
                                           Optional ByVal close_when_finish As Boolean = False,
                                           Optional ByVal close_when_fail As Boolean = True) As event_comb
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of UInt32) = Nothing
         Return New event_comb(Function() As Boolean
                                   If Not s.can_read() Then
                                       Return False
@@ -73,6 +74,7 @@ Public Module _stream
                                      count > array_size(buff) - offset Then
                                       Return False
                                   End If
+                                  r = New ref(Of UInt32)()
                                   ec = event_comb_async_operation.ctor(
                                            Function(ac As AsyncCallback) As IAsyncResult
                                                Return s.BeginRead(buff,
@@ -84,15 +86,22 @@ Public Module _stream
                                            Function(ar As IAsyncResult) As UInt32
                                                Return CUInt(s.EndRead(ar))
                                            End Function,
-                                           result)
+                                           r)
                                   Return waitfor(ec, rate_to_ms(rate_sec, count)) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If close_when_finish OrElse (close_when_fail AndAlso Not ec.end_result()) Then
+                                  If close_when_finish Then
                                       disposable.dispose(s)
+                                  ElseIf close_when_fail AndAlso Not ec.end_result() Then
+                                      'last failure shows error
+                                      Try
+                                          disposable.dispose(s)
+                                      Catch
+                                      End Try
                                   End If
                                   Return ec.end_result() AndAlso
+                                         eva(result, +r) AndAlso
                                          goto_end()
                               End Function)
     End Function

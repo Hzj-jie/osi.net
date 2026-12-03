@@ -128,6 +128,121 @@ Public NotInheritable Class event_comb_predefined_test
         End Try
     End Sub
 
+    Private NotInheritable Class failing_or_slow_read_stream
+        Inherits Stream
+
+        Private ReadOnly fail_read As Boolean
+        Private ReadOnly unblock As Threading.ManualResetEvent
+        Private ReadOnly done As Threading.ManualResetEvent
+        Public entered As Int32
+
+        Public Sub New(ByVal fail_read As Boolean,
+                       Optional ByVal unblock As Threading.ManualResetEvent = Nothing,
+                       Optional ByVal done As Threading.ManualResetEvent = Nothing)
+            Me.fail_read = fail_read
+            Me.unblock = unblock
+            Me.done = done
+        End Sub
+
+        Public Overrides ReadOnly Property CanRead() As Boolean
+            Get
+                Return True
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property CanSeek() As Boolean
+            Get
+                Return False
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property CanWrite() As Boolean
+            Get
+                Return False
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property Length() As Int64
+            Get
+                Return 4
+            End Get
+        End Property
+
+        Public Overrides Property Position() As Int64
+            Get
+                Return 0
+            End Get
+            Set(ByVal value As Int64)
+                Throw New NotSupportedException()
+            End Set
+        End Property
+
+        Public Overrides Sub Flush()
+        End Sub
+
+        Public Overrides Function Read(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32) As Int32
+            Threading.Interlocked.Increment(entered)
+            Try
+                If fail_read Then
+                    Throw New IOException("boom")
+                End If
+                If Not unblock Is Nothing Then
+                    unblock.WaitOne(5000)
+                End If
+                If count > 0 Then
+                    buffer(offset) = 1
+                    Return 1
+                End If
+                Return 0
+            Finally
+                If Not done Is Nothing Then
+                    done.Set()
+                End If
+            End Try
+        End Function
+
+        Public Overrides Function Seek(ByVal offset As Int64, ByVal origin As SeekOrigin) As Int64
+            Throw New NotSupportedException()
+        End Function
+
+        Public Overrides Sub SetLength(ByVal value As Int64)
+            Throw New NotSupportedException()
+        End Sub
+
+        Public Overrides Sub Write(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32)
+            Throw New NotSupportedException()
+        End Sub
+
+        Protected Overrides Sub Dispose(ByVal disposing As Boolean)
+            Throw New InvalidOperationException("dispose failed")
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub stream_receive_swallows_dispose_failure_and_preserves_result_on_timeout()
+        Dim buf(3) As Byte
+        Dim res As New ref(Of UInt32)(77UI)
+        Dim failing As New failing_or_slow_read_stream(True)
+        assertion.is_false(async_sync(failing.receive(buf, 0UI, 4UI, res, close_when_fail:=True)))
+        assertion.equal(+res, 77UI)
+
+        Using unblock As New Threading.ManualResetEvent(False),
+              done As New Threading.ManualResetEvent(False)
+            Dim slow As New failing_or_slow_read_stream(False, unblock, done)
+            res.set(88UI)
+            Try
+                assertion.is_false(async_sync(slow.receive(buf, 0UI, 4UI, res, rate_sec:=max_uint32, close_when_fail:=True)))
+            Finally
+                unblock.Set()
+                If Threading.Interlocked.CompareExchange(slow.entered, 0, 0) > 0 Then
+                    assertion.is_true(done.WaitOne(5000))
+                End If
+            End Try
+            sleep(30)
+            assertion.equal(+res, 88UI)
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
