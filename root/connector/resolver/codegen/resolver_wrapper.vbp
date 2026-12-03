@@ -22,13 +22,12 @@ Public Class ##TYPE_NAME##(Of T As Class, PROTECTOR)
     Private NotInheritable Class unregister_delegate
         Implements IDisposable
 
-        Public Shared ReadOnly instance As New unregister_delegate()
-
-        Private Sub New()
-        End Sub
+        Private disposed As Int32
 
         Public Sub Dispose() Implements IDisposable.Dispose
-            unregister()
+            If System.Threading.Interlocked.Exchange(disposed, 1) = 0 Then
+                unregister()
+            End If
         End Sub
     End Class
 
@@ -88,13 +87,13 @@ Public Class ##TYPE_NAME##(Of T As Class, PROTECTOR)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function scoped_register(ByVal i As T) As IDisposable
         assert_first_register(i)
-        Return unregister_delegate.instance
+        Return New unregister_delegate()
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shared Function scoped_register(ByVal i As Func(Of T)) As IDisposable
         assert_first_register(i)
-        Return unregister_delegate.instance
+        Return New unregister_delegate()
     End Function
 
     Protected Sub New()

@@ -133,6 +133,42 @@ Public NotInheritable Class resolver_test
         assertion.is_null(final_o)
     End Sub
 
+    Private NotInheritable Class scoped_register_protector
+        Private Sub New()
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub scoped_register_dispose_is_idempotent()
+        Dim first As New Object()
+        Dim second As New Object()
+        Dim d1 As IDisposable = global_resolver(Of Object, scoped_register_protector).scoped_register(first)
+        d1.Dispose()
+        Using global_resolver(Of Object, scoped_register_protector).scoped_register(second)
+            d1.Dispose()
+            Dim o As Object = Nothing
+            assertion.is_true(global_resolver(Of Object, scoped_register_protector).resolve(o))
+            assertion.reference_equal(o, second)
+        End Using
+        assertion.is_false(global_resolver(Of Object, scoped_register_protector).registered())
+
+        Dim d2 As IDisposable = global_resolver(Of Object, scoped_register_protector).scoped_register(
+            Function() As Object
+                Return first
+            End Function)
+        d2.Dispose()
+        Using global_resolver(Of Object, scoped_register_protector).scoped_register(
+            Function() As Object
+                Return second
+            End Function)
+            d2.Dispose()
+            Dim o As Object = Nothing
+            assertion.is_true(global_resolver(Of Object, scoped_register_protector).resolve(o))
+            assertion.reference_equal(o, second)
+        End Using
+        assertion.is_false(global_resolver(Of Object, scoped_register_protector).registered())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
