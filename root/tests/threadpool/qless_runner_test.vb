@@ -59,37 +59,38 @@ Public Class qless_runner_test
         Dim b As New bit_array_thread_safe(size)
         Dim c As New atomic_int32()
         Dim executed As New atomic_int32()
-        Dim mre As New ManualResetEvent(False)
-        Dim r As New qless_runner()
-        assertion.is_false(r.running_in_current_thread())
-        assertion.is_false(qless_runner.current_thread_is_managed())
-        For i As Int32 = 0 To size - 1
-            Dim j As UInt32 = CUInt(i)
-            r.push(Sub()
-                       assert(mre.wait())
-                       If Not r.running_in_current_thread() Then
-                           assertion.is_false(qless_runner.current_thread_is_managed())
-                           executed.increment()
-                       Else
-                           assertion.is_true(qless_runner.current_thread_is_managed())
-                       End If
-                       assertion.is_false(b(j))
-                       b(j) = True
-                       c.increment()
-                       fake_processor_ticks_work(1)
-                   End Sub)
-        Next
-        assert(mre.force_set())
-        While r.execute()
-        End While
-        assertion.is_true(timeslice_sleep_wait_until(Function() +c = size, seconds_to_milliseconds(1)))
-        assertion.is_false(r.stopping())
-        assertion.more(+executed, 0)
-        assertion.is_true(r.stop())
-        assertion.is_false(r.stop())
-        r.join()
-        assertion.is_false(r.stopping())
-        assertion.is_true(r.stopped())
+        Using mre As New ManualResetEvent(False)
+            Dim r As New qless_runner()
+            assertion.is_false(r.running_in_current_thread())
+            assertion.is_false(qless_runner.current_thread_is_managed())
+            For i As Int32 = 0 To size - 1
+                Dim j As UInt32 = CUInt(i)
+                r.push(Sub()
+                           assert(mre.wait())
+                           If Not r.running_in_current_thread() Then
+                               assertion.is_false(qless_runner.current_thread_is_managed())
+                               executed.increment()
+                           Else
+                               assertion.is_true(qless_runner.current_thread_is_managed())
+                           End If
+                           assertion.is_false(b(j))
+                           b(j) = True
+                           c.increment()
+                           fake_processor_ticks_work(1)
+                       End Sub)
+            Next
+            assert(mre.force_set())
+            While r.execute()
+            End While
+            assertion.is_true(timeslice_sleep_wait_until(Function() +c = size, seconds_to_milliseconds(1)))
+            assertion.is_false(r.stopping())
+            assertion.more(+executed, 0)
+            assertion.is_true(r.stop())
+            assertion.is_false(r.stop())
+            r.join()
+            assertion.is_false(r.stopping())
+            assertion.is_true(r.stopped())
+        End Using
         Return True
     End Function
 
