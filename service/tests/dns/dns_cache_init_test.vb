@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.Net
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utt
@@ -12,6 +13,7 @@ Imports osi.root.utt.attributes
 Imports osi.service.dns
 
 <test>
+<reserved_processors(max_int16)>
 Public NotInheritable Class dns_cache_init_test
     <test>
     Private Shared Sub init_and_reset_rebuild_caches()
