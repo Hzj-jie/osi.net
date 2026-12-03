@@ -313,6 +313,59 @@ Public NotInheritable Class server_context_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub respond_handles_null_and_empty_payloads()
+        Dim responders() As Func(Of server.context, event_comb) = {
+            Function(ByVal ctx As server.context) As event_comb
+                Return ctx.respond(DirectCast(Nothing, String))
+            End Function,
+            Function(ByVal ctx As server.context) As event_comb
+                Return ctx.respond("")
+            End Function,
+            Function(ByVal ctx As server.context) As event_comb
+                Return ctx.respond(DirectCast(Nothing, Byte()))
+            End Function,
+            Function(ByVal ctx As server.context) As event_comb
+                Return ctx.respond(DirectCast(Nothing, piece))
+            End Function
+        }
+        For Each responder As Func(Of server.context, event_comb) In responders
+            Dim active As Func(Of server.context, event_comb) = responder
+            Dim port As UInt16 = rnd_port()
+            Dim s As New server(New server.configuration() With {.ls = New link_status(seconds_to_milliseconds(15))})
+            Dim handled As Boolean = False
+            AddHandler s.context_received,
+                Sub(ByVal ctx As server.context)
+                    Dim ec As event_comb = Nothing
+                    assert_begin(New event_comb(Function() As Boolean
+                                                    ec = active(ctx)
+                                                    Return waitfor(ec) AndAlso goto_next()
+                                                End Function,
+                                                Function() As Boolean
+                                                    assertion.is_true(ec.end_result())
+                                                    handled = True
+                                                    ctx.finish()
+                                                    Return goto_end()
+                                                End Function))
+                End Sub
+            If assertion.is_true(s.add_port(port)) AndAlso
+               assertion.is_true(s.start()) Then
+                Try
+                    Dim resp As New client.string_response()
+                    assertion.is_true(async_sync(request_builder.[New]().
+                                                     with_url(strcat("http://localhost:", port, "/")).
+                                                     request(resp)))
+                    assertion.equal(resp.status(), HttpStatusCode.OK)
+                    assertion.is_true(resp.result().null_or_empty())
+                    assertion.is_true(handled)
+                Finally
+                    s.stop(CUInt(seconds_to_milliseconds(30)))
+                End Try
+                assertion.equal(s.connection_count(), 0)
+            End If
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

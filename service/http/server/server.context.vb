@@ -126,6 +126,9 @@ Partial Public NotInheritable Class server
         End Function
 
         Public Function respond(ByVal s As String) As event_comb
+            If s Is Nothing Then
+                Return respond(DirectCast(Nothing, Byte()))
+            End If
             Dim ec As event_comb = Nothing
             Return New event_comb(Function() As Boolean
                                       Dim b() As Byte = Nothing
