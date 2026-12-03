@@ -26,7 +26,7 @@ Partial Public NotInheritable Class big_uint
 
     <MethodImpl(math_debug.aggressive_inlining)>
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return compare(cast(Of big_uint)().from(obj, False))
+        Return compare(TryCast(obj, big_uint))
     End Function
 
     <MethodImpl(math_debug.aggressive_inlining)>

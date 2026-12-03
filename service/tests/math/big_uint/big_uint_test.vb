@@ -559,6 +559,31 @@ Public NotInheritable Class big_uint_cast_test
         assertion.equal(nz, New big_uint(123456789UL))
     End Sub
 
+    <test>
+    Private Shared Sub object_equals_and_compare_are_type_exact_and_symmetric()
+        Dim five As New big_uint(5UI)
+        Dim five2 As New big_uint(5UL)
+        Dim six As New big_uint(6UI)
+        Dim one As New big_uint(1UI)
+
+        assertion.is_true(five.Equals(CObj(five2)))
+        assertion.is_true(five2.Equals(CObj(five)))
+        assertion.equal(five.CompareTo(CObj(five2)), 0)
+        assertion.is_false(five.Equals(CObj(six)))
+        assertion.less(five.CompareTo(CObj(six)), 0)
+        assertion.is_false(five.Equals(Nothing))
+        assertion.more(five.CompareTo(CObj(Nothing)), 0)
+
+        For Each other As Object In New Object() {5UI, 5UL, New big_int(5), New big_udec(5UI), "5"}
+            assertion.is_false(five.Equals(other))
+            assertion.is_false(other.Equals(CObj(five)))
+            assertion.more(five.CompareTo(other), 0)
+        Next
+        assertion.is_false(one.Equals(CObj(True)))
+        assertion.is_false(CObj(True).Equals(CObj(one)))
+        assertion.more(one.CompareTo(CObj(True)), 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
