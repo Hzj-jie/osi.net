@@ -6,9 +6,11 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.service.commander
 Imports osi.service.secure
+Imports osi.service.transmitter
 
 Public Class token_info_sign_test
     Inherits [case]
@@ -175,6 +177,117 @@ Public NotInheritable Class token_info_create_herald_test
         o = Nothing
         assertion.is_true(ti.create_responder_herald(0, "c", o))
         assertion.reference_equal(o, expected)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<attributes.test>
+Public NotInheritable Class token2_defender_failure_test
+    Private NotInheritable Class mock_ppt
+    End Class
+
+    Private NotInheritable Class test_token_info
+        Inherits token_info(Of mock_ppt, String)
+
+        Private ReadOnly k() As Byte = {1, 2, 3, 4, 5, 6, 7, 8}
+        Public h As herald
+        Public shutdown_count As Int32
+
+        Public Overrides Function identity(ByVal p As mock_ppt) As String
+            Return "p"
+        End Function
+
+        Public Overrides Function identity(ByVal c As String) As String
+            Return c
+        End Function
+
+        Public Overrides Function response_timeout_ms(ByVal p As mock_ppt) As Int64
+            Return 1000
+        End Function
+
+        Public Overrides Sub shutdown(ByVal c As String)
+            shutdown_count += 1
+        End Sub
+
+        Public Overrides Function token(ByVal p As mock_ppt) As Byte()
+            Return k
+        End Function
+
+        Protected Overrides Function create_herald(ByVal p As mock_ppt, ByVal c As String) As herald
+            Return h
+        End Function
+    End Class
+
+    Private NotInheritable Class drop_before_ack_herald
+        Implements herald
+
+        Private ReadOnly ti As test_token_info
+        Private ReadOnly ppt As mock_ppt
+        Private send_step As Int32
+        Private recv_step As Int32
+        Private signed_challenge As piece
+
+        Public Sub New(ByVal ti As test_token_info, ByVal ppt As mock_ppt)
+            Me.ti = ti
+            Me.ppt = ppt
+        End Sub
+
+        Public Function send(ByVal i As command) As event_comb Implements T_injector(Of command).send
+            Return sync_async(Function() As Boolean
+                                  send_step += 1
+                                  If send_step = 1 Then
+                                      Dim code As piece = New piece(i.action()).consume(
+                                                              osi.service.commander.constants.token2_prefix_len)
+                                      Return ti.sign(ppt, code, signed_challenge)
+                                  End If
+                                  Return True
+                              End Function)
+        End Function
+
+        Public Function receive(ByVal o As ref(Of command)) As event_comb Implements T_pump(Of command).receive
+            recv_step += 1
+            If recv_step = 1 Then
+                Return sync_async(Sub()
+                                      o.set(command.[New]().attach(signed_challenge.export()))
+                                  End Sub)
+            End If
+            Return event_comb.failed()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return sync_async(Sub()
+                                  pending.set(True)
+                              End Sub)
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub preserves_caller_ref_and_does_not_leak_collection_on_failure()
+        Dim ti As New test_token_info()
+        Dim ppts As New object_unique_set(Of mock_ppt)()
+        Dim d As token2_defender(Of mock_ppt, String) = token2_defender.[New](ppts, ti)
+
+        Dim sentinel As New mock_ppt()
+        Dim r As New ref(Of mock_ppt)(sentinel)
+        assertion.is_false(async_sync(d("c0", r)))
+        assertion.equal(ti.shutdown_count, 1)
+        assertion.reference_equal(+r, sentinel)
+
+        Dim matched As New mock_ppt()
+        assertion.is_true(ppts.insert(matched))
+        ti.h = New drop_before_ack_herald(ti, matched)
+        assertion.is_false(async_sync(d("c1", r)))
+        assertion.equal(ti.shutdown_count, 2)
+        assertion.reference_equal(+r, sentinel)
+
+        ti.h = New drop_before_ack_herald(ti, matched)
+        Dim empty_r As New ref(Of mock_ppt)()
+        assertion.is_false(async_sync(d("c2", empty_r)))
+        assertion.equal(ti.shutdown_count, 3)
+        assertion.is_true(empty_r.empty())
     End Sub
 
     Private Sub New()

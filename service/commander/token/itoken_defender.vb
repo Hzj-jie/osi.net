@@ -164,23 +164,25 @@ Public MustInherit Class itoken_defender(Of COLLECTION As Class, CONNECTION)
         Get
             assert(Not c Is Nothing)
             Dim ec As event_comb = Nothing
+            Dim local_r As ref(Of COLLECTION) = Nothing
             Return New event_comb(Function() As Boolean
                                       If max_connecting > 0 AndAlso connecting.increment() > max_connecting Then
                                           connecting.decrement()
                                           Return waitfor(accepting_over_max_connecting_wait_ms)
                                       Else
-                                          r.renew()
-                                          ec = accepting(c, r)
+                                          local_r = New ref(Of COLLECTION)()
+                                          ec = accepting(c, local_r)
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       End If
                                   End Function,
                                   Function() As Boolean
                                       assert(connecting.decrement() >= 0)
-                                      If Not ec.end_result() OrElse +r Is Nothing Then
+                                      If Not ec.end_result() OrElse +local_r Is Nothing Then
                                           info.shutdown(c)
                                       End If
                                       Return ec.end_result() AndAlso
+                                             eva(r, +local_r) AndAlso
                                              goto_end()
                                   End Function)
         End Get
