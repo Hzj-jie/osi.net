@@ -26,9 +26,24 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function preserves_output_on_failure_case() As Boolean
+            Dim sentinel As vector(Of UInt32) = vector.of(99UI)
+            Dim o As vector(Of UInt32) = sentinel
+            assertion.is_false(DirectCast(Nothing, matching_group).match("abc", o))
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_false((New any_character_matching_group()).match("", o))
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_false((New string_matching_group("xyz")).match("abc", o))
+            assertion.reference_equal(o, sentinel)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
-                   case2()
+                   case2() AndAlso
+                   preserves_output_on_failure_case()
         End Function
     End Class
 End Namespace

@@ -20,10 +20,13 @@ Public Module _rlexer_matching_group
                                         ByRef o As vector(Of UInt32)) As Boolean
         If g Is Nothing Then
             Return False
-        Else
-            o = g.match(i, pos)
-            Return Not o.null_or_empty()
         End If
+        Dim r As vector(Of UInt32) = g.match(i, pos)
+        If r.null_or_empty() Then
+            Return False
+        End If
+        o = r
+        Return True
     End Function
 
     <Extension()> Public Function match(ByVal g As rlexer.matching_group, ByVal i As String) As vector(Of UInt32)
