@@ -89,7 +89,7 @@ Public Class responder
                                    ByVal e As executor,
                                    ByVal s As Func(Of Boolean),
                                    ByRef o As responder) As Boolean
-        If v Is Nothing OrElse e Is Nothing Then
+        If v Is Nothing OrElse e Is Nothing OrElse s Is Nothing Then
             Return False
         End If
         Dim pending_request_timeout_ms As Int64 = 0

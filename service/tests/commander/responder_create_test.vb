@@ -125,6 +125,13 @@ Public NotInheritable Class responder_create_test
                                              stopping,
                                              r))
         assertion.is_null(r)
+
+        assertion.is_false(parameter_resolve(AddressOf constructor.resolve,
+                                             New var("--name=responder_create_test_null_stopping"),
+                                             DirectCast(exec, executor),
+                                             DirectCast(Nothing, Func(Of Boolean)),
+                                             r))
+        assertion.is_null(r)
     End Sub
 
     <test>
