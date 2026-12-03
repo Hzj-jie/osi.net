@@ -33,8 +33,9 @@ Public Module _section
         assert(Not ss.null_or_empty())
         Dim r As New vector(Of T)()
         For i As UInt32 = 0 To ss.size() - uint32_1
+            Dim raw As String = Nothing
             Dim v As T = Nothing
-            If convert(s(ss(i), variants), v) Then
+            If s.get(ss(i), raw, variants) AndAlso convert(raw, v) Then
                 r.emplace_back(v)
             End If
         Next

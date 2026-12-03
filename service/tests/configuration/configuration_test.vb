@@ -254,3 +254,83 @@ Public NotInheritable Class variants_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class section_extension_test
+    <test>
+    Private Shared Sub secondary_array_skips_missing_and_filtered_keys_without_user_error()
+        Dim f As String = Path.Combine(deploys.temp_folder, guid_str().with_file_extension("ini"))
+        File.WriteAllLines(f, New String() {
+            "env=string",
+            "[sec]",
+            "nums=n1 missing filtered n2",
+            "nums_with_bad=n1 missing filtered bad n2",
+            "strs=s1 missing filtered s2",
+            "n1=10",
+            "n2=20",
+            "filtered@env:prod=30",
+            "bad=not_an_int",
+            "s1=alpha",
+            "s2=beta"
+        })
+        Using defer.to(Sub()
+                           c.default().unload(f)
+                           sleep()
+                           If File.Exists(f) Then
+                               File.Delete(f)
+                           End If
+                       End Sub)
+            assertion.is_true(c.default().load(seconds_to_milliseconds(10), f))
+            Dim secs As vector(Of section) = c.default()(f).[get]("sec")
+            assertion.equal(secs.size(), uint32_1)
+            Dim sec As section = secs(0)
+
+            Dim dev As vector(Of pair(Of String, String)) = create_variants("env", "dev")
+            Dim prod As vector(Of pair(Of String, String)) = create_variants("env", "prod")
+
+            Dim dev_nums As vector(Of Int32) = Nothing
+            Dim dev_nums_log As String = error_event.capture_log(error_type.user,
+                                                                 Sub()
+                                                                     dev_nums = sec.secondary_array(Of Int32)("nums", dev)
+                                                                 End Sub)
+            assertion.equal(dev_nums_log, "")
+            assertion.array_equal(+dev_nums, New Int32() {10, 20})
+
+            Dim dev_strs As vector(Of String) = Nothing
+            Dim dev_strs_log As String = error_event.capture_log(error_type.user,
+                                                                 Sub()
+                                                                     dev_strs = sec.secondary_array(Of String)("strs", dev)
+                                                                 End Sub)
+            assertion.equal(dev_strs_log, "")
+            assertion.array_equal(+dev_strs, New String() {"alpha", "beta"})
+
+            Dim prod_nums As vector(Of Int32) = Nothing
+            Dim prod_nums_log As String = error_event.capture_log(error_type.user,
+                                                                  Sub()
+                                                                      prod_nums = sec.secondary_array(Of Int32)("nums", prod)
+                                                                  End Sub)
+            assertion.equal(prod_nums_log, "")
+            assertion.array_equal(+prod_nums, New Int32() {10, 30, 20})
+
+            Dim prod_strs As vector(Of String) = Nothing
+            Dim prod_strs_log As String = error_event.capture_log(error_type.user,
+                                                                  Sub()
+                                                                      prod_strs = sec.secondary_array(Of String)("strs", prod)
+                                                                  End Sub)
+            assertion.equal(prod_strs_log, "")
+            assertion.array_equal(+prod_strs, New String() {"alpha", "30", "beta"})
+
+            Dim bad_nums As vector(Of Int32) = Nothing
+            Dim bad_log As String = error_event.capture_log(error_type.user,
+                                                            Sub()
+                                                                bad_nums = sec.secondary_array(Of Int32)("nums_with_bad", dev)
+                                                            End Sub)
+            assertion.array_equal(+bad_nums, New Int32() {10, 20})
+            assertions.of(bad_log).contains("Failed to convert parameter not_an_int to ")
+            assertion.is_false(bad_log.Contains("Failed to convert parameter  to "))
+        End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
