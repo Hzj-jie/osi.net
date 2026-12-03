@@ -176,6 +176,73 @@ Public NotInheritable Class fces_key_isolation_test
         assertion.is_true(async_sync((+f4_ok).stop()))
     End Sub
 
+    <test>
+    Private Shared Sub delete_existing_erases_key_when_content_delete_returns_false_or_fails()
+        Dim index_fc As New ref(Of free_cluster)()
+        Dim content_fc As New ref(Of free_cluster)()
+        assertion.is_true(async_sync(free_cluster.ctor(index_fc, virtdisk.memory_virtdisk())))
+        assertion.is_true(async_sync(free_cluster.ctor(content_fc, virtdisk.memory_virtdisk())))
+        Dim f As New ref(Of fces)()
+        assertion.is_true(async_sync(fces.ctor(f, +index_fc, +content_fc)))
+
+        Dim ok As New ref(Of Boolean)()
+        assertion.is_true(async_sync((+f).write_new(New Byte() {1, 2}, New Byte() {10, 20}, ok)))
+        assertion.is_true(+ok)
+
+        Dim it As New ref(Of store_t.iterator)()
+        Dim exists As New ref(Of Boolean)()
+        assertion.is_true(async_sync((+f).seek(New Byte() {1, 2}, it, exists)))
+        assertion.is_true(+exists)
+        Dim iid As Int64 = (+(+it)).second.first
+        Dim cid As Int64 = (+(+it)).second.second
+
+        Dim del_ok As New ref(Of Boolean)()
+        assertion.is_true(async_sync((+content_fc).delete(cid, del_ok)))
+        assertion.is_true(+del_ok)
+
+        assertion.is_true(async_sync((+f).delete_existing(+it, del_ok)))
+        assertion.is_false(+del_ok)
+
+        Dim it_after As New ref(Of store_t.iterator)()
+        assertion.is_true(async_sync((+f).seek(New Byte() {1, 2}, it_after, exists)))
+        assertion.is_false(+exists)
+
+        assertion.is_true(async_sync((+f).write_new(New Byte() {3, 4}, New Byte() {30, 40}, ok)))
+        assertion.is_true(+ok)
+        Dim it_new As New ref(Of store_t.iterator)()
+        assertion.is_true(async_sync((+f).seek(New Byte() {3, 4}, it_new, exists)))
+        assertion.is_true(+exists)
+        assertion.equal((+(+it_new)).second.first, iid)
+        Dim read_val As New ref(Of Byte())()
+        assertion.is_true(async_sync((+f).read_existing(+it_new, read_val)))
+        assertion.array_equal(+read_val, New Byte() {30, 40})
+        assertion.is_true(async_sync((+f).seek(New Byte() {1, 2}, it_after, exists)))
+        assertion.is_false(+exists)
+        Dim keys As New ref(Of vector(Of Byte()))()
+        assertion.is_true(async_sync((+f).list(keys)))
+        assertion.equal((+keys).size(), uint32_1)
+        assertion.array_equal((+keys)(0), New Byte() {3, 4})
+        assertion.is_true(async_sync((+f).stop()))
+
+        Dim index_vd2 As virtdisk = virtdisk.memory_virtdisk()
+        Dim content_vd2 As virtdisk = virtdisk.memory_virtdisk()
+        Dim index_fc2 As New ref(Of free_cluster)()
+        Dim content_fc2 As New ref(Of free_cluster)()
+        assertion.is_true(async_sync(free_cluster.ctor(index_fc2, index_vd2)))
+        assertion.is_true(async_sync(free_cluster.ctor(content_fc2, content_vd2)))
+        Dim f2 As New ref(Of fces)()
+        assertion.is_true(async_sync(fces.ctor(f2, +index_fc2, +content_fc2)))
+        assertion.is_true(async_sync((+f2).write_new(New Byte() {5, 6}, New Byte() {50, 60}, ok)))
+        assertion.is_true(+ok)
+        assertion.is_true(async_sync((+f2).seek(New Byte() {5, 6}, it, exists)))
+        assertion.is_true(+exists)
+        content_vd2.close()
+        assertion.is_false(async_sync((+f2).delete_existing(+it, del_ok)))
+        assertion.is_true(async_sync((+f2).seek(New Byte() {5, 6}, it_after, exists)))
+        assertion.is_false(+exists)
+        assertion.is_true(async_sync((+f2).stop()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

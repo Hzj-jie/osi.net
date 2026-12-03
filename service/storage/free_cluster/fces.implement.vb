@@ -71,14 +71,13 @@ Partial Public NotInheritable Class fces
                                   Return False
                               End Function,
                               Function() As Boolean
+                                  If ec1.end_result() AndAlso (+r1) Then
+                                      assert(it <> m.end())
+                                      m.erase(it)
+                                  End If
                                   Return ec1.end_result() AndAlso
                                          ec2.end_result() AndAlso
-                                         eva(result, (+r1) AndAlso
-                                                     (+r2) AndAlso
-                                                     true_(Sub()
-                                                               assert(it <> m.end())
-                                                               m.erase(it)
-                                                           End Sub)()) AndAlso
+                                         eva(result, (+r1) AndAlso (+r2)) AndAlso
                                          goto_end()
                               End Function)
     End Function
