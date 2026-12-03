@@ -414,13 +414,25 @@ Namespace primitive
             End Sub
         End Class
 
+        Friend Module _big_udec_helper
+            Public Function parse_big_udec(ByVal b() As Byte) As big_udec
+                Dim r As New big_udec()
+                If Not r.replace_by(b) Then
+                    executor_stop_error.throw(executor.error_type.invalid_buffer_size)
+                    assert(False)
+                    Return Nothing
+                End If
+                Return r
+            End Function
+        End Module
+
         Partial Public NotInheritable Class [fadd]
             Implements instruction
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 assert(Not imi Is Nothing)
-                Dim b1 As New big_udec(+p1(imi))
-                Dim b2 As New big_udec(+p2(imi))
+                Dim b1 As big_udec = parse_big_udec(+p1(imi))
+                Dim b2 As big_udec = parse_big_udec(+p2(imi))
                 p0(imi).set(b1.add(b2).as_bytes())
             End Sub
         End Class
@@ -430,8 +442,8 @@ Namespace primitive
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 assert(Not imi Is Nothing)
-                Dim b1 As New big_udec(+p1(imi))
-                Dim b2 As New big_udec(+p2(imi))
+                Dim b1 As big_udec = parse_big_udec(+p1(imi))
+                Dim b2 As big_udec = parse_big_udec(+p2(imi))
                 Dim c As Boolean = False
                 p0(imi).set(b1.sub(b2, c).as_bytes())
                 imi.carry_over(c)
@@ -443,8 +455,8 @@ Namespace primitive
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 assert(Not imi Is Nothing)
-                Dim b1 As New big_udec(+p1(imi))
-                Dim b2 As New big_udec(+p2(imi))
+                Dim b1 As big_udec = parse_big_udec(+p1(imi))
+                Dim b2 As big_udec = parse_big_udec(+p2(imi))
                 p0(imi).set(b1.multiply(b2).as_bytes())
             End Sub
         End Class
@@ -454,8 +466,8 @@ Namespace primitive
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 assert(Not imi Is Nothing)
-                Dim b1 As New big_udec(+p1(imi))
-                Dim b2 As New big_udec(+p2(imi))
+                Dim b1 As big_udec = parse_big_udec(+p1(imi))
+                Dim b2 As big_udec = parse_big_udec(+p2(imi))
                 Dim c As Boolean = False
                 p0(imi).set(b1.divide(b2, c).as_bytes())
                 imi.divided_by_zero(c)
@@ -467,8 +479,8 @@ Namespace primitive
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 assert(Not imi Is Nothing)
-                Dim b1 As New big_udec(+p1(imi))
-                Dim b2 As New big_udec(+p2(imi))
+                Dim b1 As big_udec = parse_big_udec(+p1(imi))
+                Dim b2 As big_udec = parse_big_udec(+p2(imi))
                 Dim c As Boolean = False
                 p0(imi).set(b1.extract(b2, c).as_bytes())
                 imi.divided_by_zero(c)
@@ -480,8 +492,8 @@ Namespace primitive
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 assert(Not imi Is Nothing)
-                Dim b1 As New big_udec(+p1(imi))
-                Dim b2 As New big_udec(+p2(imi))
+                Dim b1 As big_udec = parse_big_udec(+p1(imi))
+                Dim b2 As big_udec = parse_big_udec(+p2(imi))
                 p0(imi).set(b1.power(b2).as_bytes())
             End Sub
         End Class
@@ -491,8 +503,8 @@ Namespace primitive
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 assert(Not imi Is Nothing)
-                Dim b1 As New big_udec(+p1(imi))
-                Dim b2 As New big_udec(+p2(imi))
+                Dim b1 As big_udec = parse_big_udec(+p1(imi))
+                Dim b2 As big_udec = parse_big_udec(+p2(imi))
                 p0(imi).set(bool_bytes(b1.equal(b2)))
             End Sub
         End Class
@@ -502,8 +514,8 @@ Namespace primitive
 
             Public Sub execute(ByVal imi As imitation) Implements instruction.execute
                 assert(Not imi Is Nothing)
-                Dim b1 As New big_udec(+p1(imi))
-                Dim b2 As New big_udec(+p2(imi))
+                Dim b1 As big_udec = parse_big_udec(+p1(imi))
+                Dim b2 As big_udec = parse_big_udec(+p2(imi))
                 p0(imi).set(bool_bytes(b1.less(b2)))
             End Sub
         End Class

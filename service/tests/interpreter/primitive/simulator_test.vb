@@ -492,6 +492,45 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function malformed_big_udec_halts_with_invalid_buffer_size_case() As Boolean
+            Const valid As String = "a010000000101"
+            Dim ok_sim As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 ", valid, Environment.NewLine,
+                                             "cpc abs2 ", valid, Environment.NewLine,
+                                             "fadd abs0 abs1 abs2"),
+                                      ok_sim))
+
+            Dim ops() As String = {"fadd", "fsub", "fmul", "fdiv", "fext", "fpow", "fequal", "fless"}
+            Dim malformed() As String = {"a01", "a010000000100"}
+            For Each op As String In ops
+                For Each bad As String In malformed
+                    For Each pair_args As String() In {New String() {bad, valid}, New String() {valid, bad}}
+                        Dim sim As New simulator()
+                        assertion.is_true(sim.import(strcat("push", Environment.NewLine,
+                                                            "push", Environment.NewLine,
+                                                            "push", Environment.NewLine,
+                                                            "cpc abs1 ", pair_args(0), Environment.NewLine,
+                                                            "cpc abs2 ", pair_args(1), Environment.NewLine,
+                                                            op, " abs0 abs1 abs2")),
+                                          op)
+                        sim.execute()
+                        assertion.is_true(sim.halt(), op, " ", pair_args(0), " ", pair_args(1))
+                        assertion.equal(sim.halt_error(),
+                                        executor.error_type.invalid_buffer_size,
+                                        op,
+                                        " ",
+                                        pair_args(0),
+                                        " ",
+                                        pair_args(1))
+                    Next
+                Next
+            Next
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
@@ -507,7 +546,8 @@ Namespace primitive
                    fsub_carry_over_case() AndAlso
                    shift_carry_over_case() AndAlso
                    reimport_and_partial_import_failure_case() AndAlso
-                   heap_access_preserves_carry_over_case()
+                   heap_access_preserves_carry_over_case() AndAlso
+                   malformed_big_udec_halts_with_invalid_buffer_size_case()
         End Function
     End Class
 End Namespace
