@@ -26,6 +26,8 @@ Public NotInheritable Class domain_unhandled_exception_test
         End Class
 
         Public Overrides Function run() As Boolean
+            Dim prev_suspend As Boolean = suspend_unhandled_exception
+            Dim before_count As Int64 = suspended_threads_count()
             enable_domain_unhandled_exception_handler(True)
             Dim thrown As New atomic_bool()
             Dim called As New atomic_bool()
@@ -47,8 +49,11 @@ Public NotInheritable Class domain_unhandled_exception_test
                 th.Start()
                 assertion.is_true(timeslice_sleep_wait_until(Function() +thrown, seconds_to_milliseconds(1)))
                 assertion.is_true(timeslice_sleep_wait_until(Function() +called, seconds_to_milliseconds(1)))
+                assertion.is_true(timeslice_sleep_wait_until(Function() is_suspended_thread(th), seconds_to_milliseconds(1)))
+                assertion.more(suspended_threads_count(), before_count)
             Finally
                 RemoveHandler domain_unhandled_exception, h
+                enable_domain_unhandled_exception_handler(prev_suspend)
             End Try
             Return True
         End Function

@@ -19,13 +19,6 @@ Public Module _domain_unhandled_exception
     Private ReadOnly suspended_threads As vector(Of Thread) = New vector(Of Thread)()
 
     Private Sub init()
-        application_lifetime.stopping_handle(Sub()
-                                                 Dim i As UInt32 = 0
-                                                 While i < suspended_threads.size()
-                                                     suspended_threads(i).Interrupt()
-                                                     i += uint32_1
-                                                 End While
-                                             End Sub)
         AddHandler AppDomain.CurrentDomain.UnhandledException, handler
     End Sub
 
@@ -35,18 +28,22 @@ Public Module _domain_unhandled_exception
     End Sub
 
     Public Function suspended_threads_count() As Int64
-        Return suspended_threads.size()
+        SyncLock suspended_threads
+            Return suspended_threads.size()
+        End SyncLock
     End Function
 
     Public Function is_suspended_thread(ByVal t As Thread) As Boolean
-        Dim i As UInt32 = 0
-        While i < suspended_threads.size()
-            If object_compare(suspended_threads(i), t) = 0 Then
-                Return True
-            End If
-            i += uint32_1
-        End While
-        Return False
+        SyncLock suspended_threads
+            Dim i As UInt32 = 0
+            While i < suspended_threads.size()
+                If object_compare(suspended_threads(i), t) = 0 Then
+                    Return True
+                End If
+                i += uint32_1
+            End While
+            Return False
+        End SyncLock
     End Function
 
     Private Sub raise_exception(ByVal arg As UnhandledExceptionEventArgs)
@@ -58,8 +55,10 @@ Public Module _domain_unhandled_exception
     Private Sub handle(ByVal sender As Object, ByVal arg As UnhandledExceptionEventArgs)
         If suspend_unhandled_exception Then
             raise_exception(arg)
-            suspended_threads.emplace_back(current_thread())
             current_thread().IsBackground() = True
+            SyncLock suspended_threads
+                suspended_threads.emplace_back(current_thread())
+            End SyncLock
             suspend()
         Else
             raise_exception(arg)
