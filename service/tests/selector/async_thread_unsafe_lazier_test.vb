@@ -133,6 +133,48 @@ Public NotInheritable Class async_thread_unsafe_lazier_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub failed_and_unwaitable_initialization_preserves_caller_ref()
+        Dim r As New ref(Of String)("keep")
+        Dim l_fail As async_thread_unsafe_lazier(Of String) =
+            async_thread_unsafe_lazier.[New](Function(ByVal p As ref(Of String)) As event_comb
+                                                 Return event_comb.failed()
+                                             End Function)
+        assertion.is_false(async_sync(l_fail.get(r)))
+        assertion.equal(+r, "keep")
+
+        r.set("keep")
+        Dim l_partial As async_thread_unsafe_lazier(Of String) =
+            async_thread_unsafe_lazier.[New](Function(ByVal p As ref(Of String)) As event_comb
+                                                 Return sync_async(Function() As Boolean
+                                                                       p.set("partial")
+                                                                       Return False
+                                                                   End Function)
+                                             End Function)
+        assertion.is_false(async_sync(l_partial.get(r)))
+        assertion.equal(+r, "keep")
+
+        r.set("keep")
+        Dim l_null As async_thread_unsafe_lazier(Of String) =
+            async_thread_unsafe_lazier.[New](Function(ByVal p As ref(Of String)) As event_comb
+                                                 Return Nothing
+                                             End Function)
+        assertion.is_false(async_sync(l_null.get(r)))
+        assertion.equal(+r, "keep")
+
+        Dim ended As New event_comb(Function() As Boolean
+                                        Return goto_end()
+                                    End Function)
+        assertion.is_true(async_sync(ended))
+        r.set("keep")
+        Dim l_ended As async_thread_unsafe_lazier(Of String) =
+            async_thread_unsafe_lazier.[New](Function(ByVal p As ref(Of String)) As event_comb
+                                                 Return ended
+                                             End Function)
+        assertion.is_false(async_sync(l_ended.get(r)))
+        assertion.equal(+r, "keep")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

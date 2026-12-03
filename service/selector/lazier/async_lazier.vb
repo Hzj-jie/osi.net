@@ -118,9 +118,10 @@ Public Class async_thread_unsafe_lazier(Of T)
         assert(not_initialized())
         assert(v Is Nothing OrElse type_info(Of T).is_valuetype)
         Dim ec As event_comb = Nothing
+        Dim local_r As ref(Of T) = Nothing
         Return New event_comb(Function() As Boolean
-                                  r.renew()
-                                  ec = initialize(r)
+                                  local_r = New ref(Of T)()
+                                  ec = initialize(local_r)
                                   If Not waitfor(ec) Then
                                       state = False
                                       finish_get.mark()
@@ -131,7 +132,8 @@ Public Class async_thread_unsafe_lazier(Of T)
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      v = (+r)
+                                      v = (+local_r)
+                                      eva(r, v)
                                   End If
                                   state = ec.end_result()
                                   finish_get.mark()
@@ -253,9 +255,10 @@ Public Class async_thread_safe_lazier(Of T)
         assert(not_initialized())
         assert(v Is Nothing OrElse type_info(Of T).is_valuetype)
         Dim ec As event_comb = Nothing
+        Dim local_r As ref(Of T) = Nothing
         Return New event_comb(Function() As Boolean
-                                  r.renew()
-                                  ec = prepare(r)
+                                  local_r = New ref(Of T)()
+                                  ec = prepare(local_r)
                                   If Not waitfor(ec) Then
                                       Thread.MemoryBarrier()
                                       state = False
@@ -267,7 +270,8 @@ Public Class async_thread_safe_lazier(Of T)
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      v = (+r)
+                                      v = (+local_r)
+                                      eva(r, v)
                                   End If
                                   Thread.MemoryBarrier()
                                   state = ec.end_result()
