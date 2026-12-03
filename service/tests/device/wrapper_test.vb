@@ -503,6 +503,75 @@ Public Class wrapper_test
         Return True
     End Function
 
+    Private Shared Function wrap_preserves_output_sentinel_on_failure() As Boolean
+        osi.service.device.wrapper(Of slot_int).clear()
+        Try
+            Dim ok_name As String = guid_str()
+            Dim fail_name As String = guid_str()
+            Dim unknown_name As String = guid_str()
+            Dim fail_global As Boolean = False
+
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              ok_name,
+                              Function(v As var, i As slot_int, ByRef r As slot_int) As Boolean
+                                  r = New slot_wrap("ok", i)
+                                  Return True
+                              End Function))
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              fail_name,
+                              Function(v As var, i As slot_int, ByRef r As slot_int) As Boolean
+                                  r = New slot_wrap("partial", i)
+                                  Return False
+                              End Function))
+
+            Dim input_obj As slot_int = New slot_impl()
+            Dim sentinel As slot_int = New slot_impl()
+            Dim o As slot_int = sentinel
+
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).wrap(
+                               New var(strcat("--wrapper=", fail_name)), input_obj, o))
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).wrap(
+                               New var({strcat("--wrapper=", ok_name, " ", fail_name)}), input_obj, o))
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).wrap(
+                               New var({strcat("--wrapper=", ok_name, " ", unknown_name)}), input_obj, o))
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              Function(v As var, i As slot_int, ByRef r As slot_int) As Boolean
+                                  If fail_global Then
+                                      r = New slot_wrap("bad_global", i)
+                                      Return False
+                                  End If
+                                  r = New slot_wrap("good_global", i)
+                                  Return True
+                              End Function))
+
+            fail_global = True
+            assertion.is_false(osi.service.device.wrapper(Of slot_int).wrap(
+                               New var(strcat("--wrapper=", ok_name)), input_obj, o))
+            assertion.reference_equal(o, sentinel)
+
+            fail_global = False
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).wrap(
+                              New var(strcat("--wrapper=", ok_name)), input_obj, o))
+            Dim outer_w As slot_wrap = Nothing
+            Dim inner_w As slot_wrap = Nothing
+            If assertion.is_true(cast(o, outer_w)) AndAlso
+               assertion.is_true(cast(outer_w.inner, inner_w)) Then
+                assertion.equal(outer_w.tag, "good_global")
+                assertion.equal(inner_w.tag, "ok")
+                assertion.reference_equal(inner_w.inner, input_obj)
+            End If
+        Finally
+            osi.service.device.wrapper(Of slot_int).clear()
+        End Try
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return global_wrap_case() AndAlso
                typed_wrap_case() AndAlso
@@ -512,7 +581,8 @@ Public Class wrapper_test
                concurrent_register_erase_wrap_case() AndAlso
                device_adapter_wrap_case() AndAlso
                block_wrapper_null_case() AndAlso
-               wrappered_device_creator_closes_inner_on_wrap_failure()
+               wrappered_device_creator_closes_inner_on_wrap_failure() AndAlso
+               wrap_preserves_output_sentinel_on_failure()
     End Function
 
     Public Overrides Function finish() As Boolean

@@ -171,15 +171,17 @@ Public Class wrapper(Of T)
                                  ByVal i As T,
                                  ByRef o As T) As Boolean
         assert(Not vs Is Nothing)
-        o = i
+        Dim cur As T = i
         Dim j As UInt32 = uint32_0
         While j < vs.size()
-            If Not vs(j)(v, i, o) Then
+            Dim nxt As T = Nothing
+            If Not vs(j)(v, cur, nxt) Then
                 Return False
             End If
-            i = o
+            cur = nxt
             j += uint32_1
         End While
+        o = cur
         Return True
     End Function
 
@@ -187,6 +189,7 @@ Public Class wrapper(Of T)
         If v Is Nothing Then
             Return False
         Else
+            Dim cur As T = i
             If Not registry(Of T).bypass Then
                 If Not type_key Is Nothing Then
                     type_key = strcat(type_key, "_")
@@ -204,8 +207,9 @@ Public Class wrapper(Of T)
                                 snapped = snapshot(vs)
                             End If
                         End SyncLock
-                        If Not snapped Is Nothing AndAlso wrap(snapped, v, i, o) Then
-                            i = o
+                        Dim nxt As T = Nothing
+                        If Not snapped Is Nothing AndAlso wrap(snapped, v, cur, nxt) Then
+                            cur = nxt
                         Else
                             Return False
                         End If
@@ -220,10 +224,10 @@ Public Class wrapper(Of T)
                 End If
             End SyncLock
             If global_snapped Is Nothing Then
-                o = i
+                o = cur
                 Return True
             End If
-            Return wrap(global_snapped, v, i, o)
+            Return wrap(global_snapped, v, cur, o)
         End If
     End Function
 
