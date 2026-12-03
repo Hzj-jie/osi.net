@@ -11,6 +11,7 @@ Public Class one_off_device_pool_test
     Inherits [case]
 
     Public Overrides Function run() As Boolean
+        mock_dev(Of one_off_device_pool_test).reset()
         Const max_count As UInt32 = 128
         Const max_round As Int32 = 2
         Dim p As one_off_device_pool(Of mock_dev(Of one_off_device_pool_test)) = one_off_device_pool.[New](New mock_device_creator(Of one_off_device_pool_test)(), max_count)
