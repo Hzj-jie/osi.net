@@ -176,7 +176,7 @@ Public Class const_array(Of T)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of const_array(Of T))().from(obj, False))
+        Return CompareTo(TryCast(obj, const_array(Of T)))
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -202,7 +202,7 @@ Public Class const_array(Of T)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public NotOverridable Overrides Function Equals(ByVal other As Object) As Boolean
-        Return Equals(cast(Of const_array(Of T))().from(other, False))
+        Return Equals(TryCast(other, const_array(Of T)))
     End Function
 
     Public NotOverridable Overrides Function GetHashCode() As Int32

@@ -97,6 +97,22 @@ Public NotInheritable Class const_array_test
                         0)
         assertion.less(const_array.compare(Nothing, a), 0)
         assertion.more(const_array.compare(a, Nothing), 0)
+
+        Dim raw() As Int32 = {1, 2, 3}
+        assertion.is_false(a.Equals(CObj(raw)))
+        assertion.is_false(raw.Equals(CObj(a)))
+        assertion.more(a.CompareTo(CObj(raw)), 0)
+        Dim empty_raw() As Int32 = {}
+        assertion.is_false(empty1.Equals(CObj(empty_raw)))
+        assertion.is_false(empty_raw.Equals(CObj(empty1)))
+        assertion.more(empty1.CompareTo(CObj(empty_raw)), 0)
+
+        Dim mut As array(Of Int32) = array.elements(1, 2, 3)
+        assertion.is_true(a.Equals(CObj(mut)))
+        assertion.is_true(mut.Equals(CObj(a)))
+        assertion.equal(a.GetHashCode(), mut.GetHashCode())
+        assertion.equal(a.CompareTo(CObj(mut)), 0)
+        assertion.equal(mut.CompareTo(CObj(a)), 0)
     End Sub
 
     <test>
