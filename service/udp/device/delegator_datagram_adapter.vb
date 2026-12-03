@@ -78,6 +78,7 @@ Partial Public Class delegator_datagram_adapter
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
         Dim ec As event_comb = Nothing
         Dim l As UInt32 = uint32_0
+        Dim local_sent As ref(Of UInt32) = Nothing
         Return New event_comb(Function() As Boolean
                                   If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
                                       Return False
@@ -87,10 +88,10 @@ Partial Public Class delegator_datagram_adapter
                                   End If
                                   Dim p As piece = Nothing
                                   If piece.create(buff, offset, min(count, max_packet_size), p) Then
-                                      sent.renew()
+                                      local_sent = New ref(Of UInt32)()
                                       Dim b() As Byte = Nothing
                                       b = p.export(l)
-                                      ec = c.send(b, l, last_target, sent)
+                                      ec = c.send(b, l, last_target, local_sent)
                                       Return waitfor(ec, timeout.send_timeout_ms_or_npos(l)) AndAlso
                                              goto_next()
                                   Else
@@ -99,7 +100,8 @@ Partial Public Class delegator_datagram_adapter
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
-                                         (+sent) = l AndAlso
+                                         (+local_sent) = l AndAlso
+                                         eva(sent, +local_sent) AndAlso
                                          goto_end()
                               End Function)
     End Function

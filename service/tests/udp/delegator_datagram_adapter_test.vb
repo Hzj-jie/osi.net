@@ -200,6 +200,31 @@ Public NotInheritable Class delegator_bidirectional_send_test
             c1.Close()
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub send_preserves_sentinel_on_failure_and_allows_null_sent()
+        Dim l As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim r As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim c1 As New UdpClient(l.Port())
+        Dim c2 As New UdpClient(r.Port())
+        Try
+            Dim buff() As Byte = {1, 2, 3, 4}
+            Dim sent As New ref(Of UInt32)(99UI)
+            Dim missing As New delegator_datagram_adapter(c1, Nothing, Nothing, New transceive_timeout(1024, 1024, 10240))
+            assertion.is_false(async_sync(missing.send(buff, 0UI, array_size(buff), sent)))
+            assertion.equal(+sent, 99UI)
+
+            Dim ok As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024, 10240))
+            assertion.is_true(async_sync(ok.send(buff, 0UI, array_size(buff), Nothing)))
+
+            c1.Close()
+            assertion.is_false(async_sync(ok.send(buff, 0UI, array_size(buff), sent)))
+            assertion.equal(+sent, 99UI)
+        Finally
+            c1.Close()
+            c2.Close()
+        End Try
+    End Sub
 End Class
 
 Public Class delegator_datagram_adapter_fix_source_test
