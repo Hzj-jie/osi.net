@@ -206,6 +206,50 @@ Public NotInheritable Class device_manager_erase_test
         End Try
     End Sub
 
+    <attributes.test>
+    Private Shared Sub device_pool_manager_release_preserves_output_on_failure()
+        Dim key As String = guid_str()
+        Dim d As idevice(Of base_item) = (New base_item()).make_device()
+        Dim p As singleton_device_pool(Of base_item) = singleton_device_pool.[New](d)
+        Dim sentinel_dev As idevice(Of base_item) = (New base_item()).make_device()
+        Dim sentinel As singleton_device_pool(Of base_item) = singleton_device_pool.[New](sentinel_dev)
+        assertion.is_true(device_pool_manager(Of base_item).register(key, p))
+        Try
+            Dim closed_dev1 As idevice(Of base_item) = (New base_item()).make_device()
+            closed_dev1.close()
+            Dim closed_dev2 As idevice(Of base_item) = (New base_item()).make_device()
+            closed_dev2.close()
+
+            Dim p_iface As idevice_pool(Of base_item) = sentinel
+            assertion.is_false(device_pool_manager(Of base_item).release(key, Nothing, p_iface))
+            assertion.reference_equal(p_iface, sentinel)
+            assertion.is_false(device_pool_manager(Of base_item).release(key, closed_dev1, p_iface))
+            assertion.reference_equal(p_iface, sentinel)
+
+            Dim p_typed As singleton_device_pool(Of base_item) = sentinel
+            assertion.is_false(
+                device_pool_manager(Of base_item).release(Of singleton_device_pool(Of base_item))(key, Nothing, p_typed))
+            assertion.reference_equal(p_typed, sentinel)
+            assertion.is_false(
+                device_pool_manager(Of base_item).release(Of singleton_device_pool(Of base_item))(key, closed_dev2, p_typed))
+            assertion.reference_equal(p_typed, sentinel)
+
+            Dim leased1 As idevice(Of base_item) = Nothing
+            assertion.is_true(device_pool_manager(Of base_item).get(key, leased1))
+            assertion.is_true(device_pool_manager(Of base_item).release(key, leased1, p_iface))
+            assertion.reference_equal(p_iface, p)
+
+            Dim leased2 As idevice(Of base_item) = Nothing
+            assertion.is_true(device_pool_manager(Of base_item).get(key, leased2))
+            assertion.is_true(
+                device_pool_manager(Of base_item).release(Of singleton_device_pool(Of base_item))(key, leased2, p_typed))
+            assertion.reference_equal(p_typed, p)
+        Finally
+            device_pool_manager(Of base_item).retire(key)
+            sentinel.close()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
