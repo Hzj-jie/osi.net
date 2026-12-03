@@ -31,6 +31,12 @@ Public Class exec_case_test
         err_rec = True
     End Sub
 
+    Public Overrides Function prepare() As Boolean
+        out_rec = False
+        err_rec = False
+        Return MyBase.prepare()
+    End Function
+
     Public NotOverridable Overrides Function finish() As Boolean
         assertion.is_true(out_rec)
         assertion.is_false(err_rec)
@@ -61,6 +67,12 @@ Public NotInheritable Class exec_case_test2
         assertion.equal(s, "error")
         err_rec = True
     End Sub
+
+    Public Overrides Function prepare() As Boolean
+        out_rec = False
+        err_rec = False
+        Return MyBase.prepare()
+    End Function
 
     Public Overrides Function finish() As Boolean
         assertion.is_false(out_rec)
