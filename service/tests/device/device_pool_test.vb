@@ -123,6 +123,72 @@ Public NotInheritable Class get_all_null_callback_test
         End Try
     End Sub
 
+    <attributes.test>
+    Private Shared Sub stop_inside_callback_halts_drain_and_unsubscribes()
+        Dim unbounded As delay_generate_device_pool(Of Int32) =
+            delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As Int32
+                                                                               Return 1
+                                                                           End Function),
+                                             uint32_0,
+                                             guid_str())
+        Try
+            Dim stop_unbounded As Boolean = False
+            Dim unbounded_calls As Int32 = 0
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(unbounded.get_all(
+                    Sub(c As idevice(Of Int32))
+                        unbounded_calls += 1
+                        stop_unbounded = True
+                        assertion.is_true(unbounded.release(c))
+                    End Sub,
+                    Function() As Boolean
+                        Return stop_unbounded
+                    End Function))
+            End Using
+            assertion.equal(unbounded_calls, 1)
+            assertion.equal(unbounded.free_count(), uint32_1)
+            assertion.equal(unbounded.total_count(), uint32_1)
+        Finally
+            unbounded.close()
+        End Try
+
+        Dim exporter As New manual_device_exporter(Of Int32)()
+        Dim manual_pool As manual_pre_generated_device_pool(Of Int32) =
+            manual_pre_generated_device_pool.[New](exporter, CUInt(8), guid_str())
+        Dim acquired As idevice(Of Int32) = Nothing
+        Try
+            assertion.is_true(exporter.inject((1).make_device()))
+            assertion.is_true(exporter.inject((2).make_device()))
+            assertion.is_true(exporter.inject((3).make_device()))
+
+            Dim stop_manual As Boolean = False
+            Dim manual_calls As Int32 = 0
+            assertion.is_true(manual_pool.get_all(
+                Sub(c As idevice(Of Int32))
+                    manual_calls += 1
+                    stop_manual = True
+                    acquired = c
+                End Sub,
+                Function() As Boolean
+                    Return stop_manual
+                End Function))
+            assertion.equal(manual_calls, 1)
+            assertion.is_not_null(acquired)
+            assertion.equal(manual_pool.free_count(), CUInt(2))
+
+            ' Flipping stop_manual back to False verifies the handler was unsubscribed immediately.
+            stop_manual = False
+            assertion.is_true(exporter.inject((4).make_device()))
+            assertion.equal(manual_calls, 1)
+            assertion.equal(manual_pool.free_count(), CUInt(3))
+        Finally
+            If Not acquired Is Nothing Then
+                manual_pool.release(acquired)
+            End If
+            manual_pool.close()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

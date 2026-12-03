@@ -41,11 +41,10 @@ Public Module _get_all
         Else
             Dim h As idevice_pool(Of T).new_device_insertedEventHandler =
                 Sub(c As idevice(Of T))
-                    If stopping.null_or_false() Then
-                        While this.[get](c)
-                            v(c)
-                        End While
-                    Else
+                    While stopping.null_or_false() AndAlso this.[get](c)
+                        v(c)
+                    End While
+                    If Not stopping.null_or_false() Then
                         RemoveHandler this.new_device_inserted, h
                     End If
                 End Sub
