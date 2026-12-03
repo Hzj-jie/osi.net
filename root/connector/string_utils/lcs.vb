@@ -7,8 +7,8 @@ Public Module _lcs
                                ByVal that() As T,
                                ByRef start As UInt32,
                                ByRef len As UInt32,
-                               ByVal compare As Func(Of T, T, Int32)) As Boolean
-        assert(Not compare Is Nothing)
+                               ByVal eq As Func(Of T, T, Boolean)) As Boolean
+        assert(Not eq Is Nothing)
         If isemptyarray(this) OrElse isemptyarray(that) Then
             Return False
         Else
@@ -20,7 +20,7 @@ Public Module _lcs
             For i As UInt32 = 0 To array_size(this) - 1
                 cl = (i And uint32_1)
                 For j As UInt32 = 0 To array_size(that) - 1
-                    If compare(this(i), that(j)) = 0 Then
+                    If eq(this(i), that(j)) Then
                         l(cl, j) = 1
                         If i > 0 AndAlso j > 0 Then
                             l(cl, j) += l(1 - cl, j - 1)
@@ -48,7 +48,13 @@ Public Module _lcs
                                             ByVal that() As T,
                                             ByRef start As UInt32,
                                             ByRef len As UInt32) As Boolean
-        Return lcs(this, that, start, len, AddressOf compare)
+        Return lcs(this,
+                   that,
+                   start,
+                   len,
+                   Function(ByVal a As T, ByVal b As T) As Boolean
+                       Return equal(a, b)
+                   End Function)
     End Function
 
     <Extension()> Public Function have_common_subsequence(Of T)(ByVal this() As T,
@@ -60,7 +66,7 @@ Public Module _lcs
                                       ByVal that As String,
                                       ByRef start As UInt32,
                                       ByRef len As UInt32) As Boolean
-        Return lcs(c_str(this), c_str(that), start, len, Function(a, b) Convert.ToInt32(a) - Convert.ToInt32(b))
+        Return lcs(c_str(this), c_str(that), start, len, Function(a, b) a = b)
     End Function
 
     <Extension()> Public Function have_common_subsequence(ByVal this As String,
