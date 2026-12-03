@@ -89,15 +89,13 @@ Public Module _proxy
                                     i.Abort()
                                 End If
                                 r.close()
-                                o.Response().OutputStream().Close()
-                                o.Response().Close()
+                                o.shutdown(abort:=True)
                                 Return False
                             End If
                         End Function,
                         Function() As Boolean
                             r.close()
-                            o.Response().OutputStream().Close()
-                            o.Response().Close()
+                            o.shutdown(Not ec.end_result())
                             Return ec.end_result() AndAlso
                                    goto_end()
                         End Function)

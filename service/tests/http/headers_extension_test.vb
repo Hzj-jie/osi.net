@@ -629,6 +629,92 @@ Public NotInheritable Class headers_extension_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub proxy_aborts_downstream_on_backend_failure()
+        Dim proxy_port As UInt16 = rnd_port()
+        Dim closed_port As UInt16 = rnd_port()
+        Dim truncated_port As UInt16 = rnd_port()
+        Dim proxy_url As String = strcat("http://127.0.0.1:", proxy_port, "/")
+        Using front As New HttpListener()
+            front.Prefixes.Add(proxy_url)
+            front.Start()
+
+            Dim ls As New link_status(seconds_to_milliseconds(2))
+            Dim unreachable_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                Sub()
+                    Dim fctx As HttpListenerContext = front.GetContext()
+                    assertion.is_false(async_sync(proxy(fctx,
+                                                        strcat("http://127.0.0.1:", closed_port, "/"),
+                                                        ls,
+                                                        ls)))
+                End Sub)
+            Using assertion.timelimited_operation(0, 5000)
+                Using tcp As New TcpClient("127.0.0.1", proxy_port)
+                    tcp.ReceiveTimeout = 2000
+                    Dim ns As NetworkStream = tcp.GetStream()
+                    Dim req() As Byte = Encoding.ASCII.GetBytes(
+                        strcat("GET / HTTP/1.1", vbCrLf,
+                               "Host: 127.0.0.1:", proxy_port, vbCrLf,
+                               vbCrLf))
+                    ns.Write(req, 0, req.Length)
+                    Dim buf(4095) As Byte
+                    Dim closed As Boolean = False
+                    Try
+                        While ns.Read(buf, 0, buf.Length) > 0
+                        End While
+                        closed = True
+                    Catch ex As IO.IOException
+                        Dim se As SocketException = TryCast(ex.InnerException, SocketException)
+                        closed = Not se Is Nothing AndAlso se.SocketErrorCode <> SocketError.TimedOut
+                    End Try
+                    assertion.is_true(closed)
+                End Using
+            End Using
+            unreachable_task.GetAwaiter().GetResult()
+
+            Dim raw_backend As New TcpListener(IPAddress.Loopback, truncated_port)
+            raw_backend.Start()
+            Try
+                Dim backend_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                    Sub()
+                        Using accepted As TcpClient = raw_backend.AcceptTcpClient()
+                            Dim ns As NetworkStream = accepted.GetStream()
+                            Dim buf(1023) As Byte
+                            ns.Read(buf, 0, buf.Length)
+                            Dim payload() As Byte = Encoding.ASCII.GetBytes(
+                                "HTTP/1.1 200 OK" & vbCrLf &
+                                "Content-Length: 100" & vbCrLf &
+                                "Connection: close" & vbCrLf &
+                                vbCrLf &
+                                "hello")
+                            ns.Write(payload, 0, payload.Length)
+                            ns.Flush()
+                        End Using
+                    End Sub)
+                Dim trunc_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                    Sub()
+                        Dim fctx As HttpListenerContext = front.GetContext()
+                        assertion.is_false(async_sync(proxy(fctx,
+                                                            strcat("http://127.0.0.1:", truncated_port, "/"),
+                                                            ls,
+                                                            ls)))
+                    End Sub)
+                Dim resp2 As New client.string_response()
+                Using assertion.timelimited_operation(0, 5000)
+                    assertion.is_false(async_sync(request_builder.[New]().
+                                                      with_url(proxy_url).
+                                                      request(resp2)))
+                End Using
+                trunc_task.GetAwaiter().GetResult()
+                backend_task.GetAwaiter().GetResult()
+            Finally
+                raw_backend.Stop()
+            End Try
+
+            front.Stop()
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
