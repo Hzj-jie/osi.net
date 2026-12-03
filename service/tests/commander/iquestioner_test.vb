@@ -25,6 +25,7 @@ Public NotInheritable Class iquestioner_test
         Public ReadOnly ping_calls As New atomic_int()
         Public ReadOnly allow_ping As New atomic_int(1)
         Public succeed_normal As Boolean = True
+        Public return_null_normal As Boolean = False
 
         Protected Overrides Function communicate(ByVal request As command,
                                                  ByVal response As ref(Of command)) As event_comb
@@ -39,6 +40,10 @@ Public NotInheritable Class iquestioner_test
                                           response.set(command.[New](constants.response.success))
                                           Return goto_end()
                                       End Function)
+            End If
+            If return_null_normal Then
+                normal_calls.increment()
+                Return Nothing
             End If
             Return New event_comb(Function() As Boolean
                                       normal_calls.increment()
@@ -101,6 +106,37 @@ Public NotInheritable Class iquestioner_test
         Dim recovered_resp As New ref(Of command)()
         assertion.is_true(timeslice_sleep_wait_until(Function() async_sync(q(New command(), recovered_resp)),
                                                      seconds_to_milliseconds(5)))
+        assertion.is_not_null(+recovered_resp)
+        assertion.is_true((+recovered_resp).action_is(constants.response.success))
+        assertion.equal(+q.ping_calls, 1)
+    End Sub
+
+    <test>
+    Private Shared Sub consecutive_null_communicate_trips_auto_ping_and_recovers()
+        Dim q As New stub_questioner()
+        q.allow_ping.set(0)
+        q.return_null_normal = True
+
+        For i As Int32 = 0 To constants.last_error_count - 1
+            Dim resp As New ref(Of command)()
+            assertion.is_false(async_sync(q(New command(), resp)))
+        Next
+
+        assertion.is_true(sleep_wait_until(Function() (+q.ping_calls) = 1,
+                                           1,
+                                           seconds_to_milliseconds(5)))
+
+        q.return_null_normal = False
+        q.succeed_normal = True
+        Dim rejected_resp As New ref(Of command)()
+        assertion.is_false(async_sync(q(New command(), rejected_resp)))
+        assertion.equal(+q.normal_calls, constants.last_error_count)
+
+        q.allow_ping.set(1)
+        Dim recovered_resp As New ref(Of command)()
+        assertion.is_true(sleep_wait_until(Function() async_sync(q(New command(), recovered_resp)),
+                                           1,
+                                           seconds_to_milliseconds(5)))
         assertion.is_not_null(+recovered_resp)
         assertion.is_true((+recovered_resp).action_is(constants.response.success))
         assertion.equal(+q.ping_calls, 1)

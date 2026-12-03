@@ -29,6 +29,12 @@ Public MustInherit Class iquestioner(Of _ENABLE_AUTO_PING As _boolean)
     Protected MustOverride Function communicate(ByVal request As command,
                                                 ByVal response As ref(Of command)) As event_comb
 
+    Private Sub record_error()
+        If enable_auto_ping AndAlso last_error.increment() = last_error_count Then
+            start_ping(weak_ref.of(Me))
+        End If
+    End Sub
+
     Default ReadOnly Property question(ByVal request As command,
                                        ByVal response As ref(Of command)) As event_comb _
                                       Implements iquestioner.question
@@ -39,8 +45,11 @@ Public MustInherit Class iquestioner(Of _ENABLE_AUTO_PING As _boolean)
                                           Return False
                                       End If
                                       ec = communicate(request, response)
-                                      Return waitfor(ec) AndAlso
-                                                 goto_next()
+                                      If Not waitfor(ec) Then
+                                          record_error()
+                                          Return False
+                                      End If
+                                      Return goto_next()
                                   End Function,
                                   Function() As Boolean
                                       If ec.end_result() Then
@@ -57,9 +66,7 @@ Public MustInherit Class iquestioner(Of _ENABLE_AUTO_PING As _boolean)
                                           End If
                                           Return goto_end()
                                       Else
-                                          If enable_auto_ping AndAlso last_error.increment() = last_error_count Then
-                                              start_ping(weak_ref.of(Me))
-                                          End If
+                                          record_error()
                                           Return False
                                       End If
                                   End Function)
