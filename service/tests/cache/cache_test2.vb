@@ -135,3 +135,87 @@ Public NotInheritable Class hash_cache2_size_test
         assertion.equal(+s, expected)
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class icache_adapter_test
+    <test>
+    Private Shared Sub icache_icache2_adapter_contract_and_round_trip()
+        Dim c As icache2(Of Int32, String) =
+            New icache_icache2_adapter(Of Int32, String)(unordered_map_cache(Of Int32, String)())
+        assertion.is_true(async_sync(c.empty()))
+        assertion.is_false(async_sync(c.size(Nothing)))
+        Dim sz As New ref(Of Int64)(-1)
+        assertion.is_true(async_sync(c.size(sz)))
+        assertion.equal(+sz, 0L)
+
+        assertion.is_true(async_sync(c.set(1, "one")))
+        assertion.is_false(async_sync(c.empty()))
+        assertion.is_true(async_sync(c.have(1)))
+        assertion.is_false(async_sync(c.have(2)))
+        assertion.is_true(async_sync(c.size(sz)))
+        assertion.equal(+sz, 1L)
+
+        assertion.is_false(async_sync(c.get(1, Nothing)))
+        Dim v As New ref(Of String)()
+        assertion.is_true(async_sync(c.get(1, v)))
+        assertion.equal(+v, "one")
+
+        v.set("stale")
+        assertion.is_false(async_sync(c.get(2, v)))
+        assertion.is_true(v.empty())
+        assertion.is_null(+v)
+
+        assertion.is_true(async_sync(c.erase(1)))
+        assertion.is_false(async_sync(c.erase(1)))
+        assertion.is_true(async_sync(c.empty()))
+
+        assertion.is_true(async_sync(c.set(3, "three")))
+        assertion.is_true(async_sync(c.clear()))
+        assertion.is_true(async_sync(c.empty()))
+        assertion.is_true(async_sync(c.size(sz)))
+        assertion.equal(+sz, 0L)
+
+        Dim ci As icache2(Of Int32, Int32) =
+            New icache_icache2_adapter(Of Int32, Int32)(unordered_map_cache(Of Int32, Int32)())
+        assertion.is_true(async_sync(ci.set(1, 42)))
+        assertion.is_false(async_sync(ci.get(1, Nothing)))
+        Dim vi As New ref(Of Int32)(99)
+        assertion.is_false(async_sync(ci.get(2, vi)))
+        assertion.equal(+vi, 0)
+        assertion.is_true(async_sync(ci.get(1, vi)))
+        assertion.equal(+vi, 42)
+    End Sub
+
+    <test>
+    Private Shared Sub icache2_icache_adapter_round_trip()
+        Dim c As icache(Of Int32, String) =
+            New icache2_icache_adapter(Of Int32, String)(unordered_map_cache2(Of Int32, String)())
+        assertion.is_true(c.empty())
+        assertion.equal(c.size(), 0L)
+        assertion.is_null(c.get(1))
+
+        c.set(1, "one")
+        assertion.is_false(c.empty())
+        assertion.equal(c.size(), 1L)
+        assertion.is_true(c.have(1))
+        assertion.is_false(c.have(2))
+        assertion.equal(c.get(1), "one")
+
+        Dim v As String = Nothing
+        assertion.is_true(c.get(1, v))
+        assertion.equal(v, "one")
+        assertion.is_false(c.get(2, v))
+
+        assertion.is_true(c.erase(1))
+        assertion.is_false(c.erase(1))
+        assertion.is_true(c.empty())
+
+        c.set(2, "two")
+        c.clear()
+        assertion.is_true(c.empty())
+        assertion.equal(c.size(), 0L)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

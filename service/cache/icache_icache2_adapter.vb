@@ -39,9 +39,11 @@ Public NotInheritable Class icache_icache2_adapter(Of KEY_T As IComparable(Of KE
 
     Public Function [get](ByVal key As KEY_T, ByVal value As ref(Of VALUE_T)) As event_comb _
                          Implements icache2(Of KEY_T, VALUE_T).get
-        Dim r As VALUE_T = Nothing
         Return sync_async(Function() As Boolean
-                              Return i.get(key, r) AndAlso
+                              Dim r As VALUE_T = Nothing
+                              Return Not value Is Nothing AndAlso
+                                     eva(value, DirectCast(Nothing, VALUE_T)) AndAlso
+                                     i.get(key, r) AndAlso
                                      eva(value, r)
                           End Function)
     End Function
@@ -60,8 +62,9 @@ Public NotInheritable Class icache_icache2_adapter(Of KEY_T As IComparable(Of KE
     End Function
 
     Public Function size(ByVal value As ref(Of Int64)) As event_comb Implements icache2(Of KEY_T, VALUE_T).size
-        Return sync_async(Sub()
-                              eva(value, i.size())
-                          End Sub)
+        Return sync_async(Function() As Boolean
+                              Return Not value Is Nothing AndAlso
+                                     eva(value, i.size())
+                          End Function)
     End Function
 End Class
