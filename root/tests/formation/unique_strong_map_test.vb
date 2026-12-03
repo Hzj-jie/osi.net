@@ -156,6 +156,34 @@ Public NotInheritable Class unique_strong_map_erase_if_test
         assertion.is_false(m.exist("k"))
     End Sub
 
+    <attributes.test>
+    Private Shared Sub get_keys_preserves_output_on_missing_key_and_replaces_on_success()
+        Dim m As New unique_strong_map(Of String, Int32)()
+        assertion.is_true(m.set("a", 1))
+        assertion.is_true(m.set("b", 2))
+
+        Dim sentinel As vector(Of Int32) = vector.of(99, 100)
+        Dim o As vector(Of Int32) = sentinel
+        assertion.is_false(m.get({"a", "missing"}, o))
+        assertion.reference_equal(o, sentinel)
+        assertion.equal(o, vector.of(99, 100))
+
+        assertion.is_false(m.get({"missing"}, o))
+        assertion.reference_equal(o, sentinel)
+        assertion.equal(o, vector.of(99, 100))
+
+        assertion.is_true(m.get({"b", "a"}, o))
+        assertion.equal(o, vector.of(2, 1))
+        assertion.equal(sentinel, vector.of(99, 100))
+
+        assertion.is_true(m.get(New String() {}, o))
+        assertion.is_true(o.empty())
+
+        o = vector.of(7)
+        assertion.is_true(m.get(DirectCast(Nothing, String()), o))
+        assertion.is_true(o.empty())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

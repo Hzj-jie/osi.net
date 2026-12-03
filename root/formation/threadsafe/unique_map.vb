@@ -180,17 +180,16 @@ Public MustInherit Class unique_map(Of KEY_T As IComparable(Of KEY_T), STORE_T, 
     End Function
 
     Public Function [get](ByVal keys() As KEY_T, ByRef o As vector(Of VALUE_T)) As Boolean
-        Dim r As Boolean = True
-        o.renew()
+        Dim res As New vector(Of VALUE_T)()
         For i As Int32 = 0 To array_size_i(keys) - 1
             Dim t As VALUE_T = Nothing
-            If [get](keys(i), t) Then
-                o.emplace_back(t)
-            Else
-                r = False
+            If Not [get](keys(i), t) Then
+                Return False
             End If
+            res.emplace_back(t)
         Next
-        Return r
+        o = res
+        Return True
     End Function
 
     Public Function [get](ByVal ParamArray names() As KEY_T) As vector(Of VALUE_T)
