@@ -31,11 +31,9 @@ Public Class multi_procedure_case_wrapper
         Return New event_comb(Function() As Boolean
                                   For i As Int32 = 0 To CInt(procedure_count()) - 1
                                       ecs(i) = MyBase.create()
-                                      If Not waitfor(ecs(i)) Then
-                                          Return False
-                                      End If
                                   Next
-                                  Return goto_next()
+                                  Return waitfor(ecs) AndAlso
+                                         goto_next()
                               End Function,
                               Function() As Boolean
                                   For i As Int32 = 0 To CInt(procedure_count()) - 1

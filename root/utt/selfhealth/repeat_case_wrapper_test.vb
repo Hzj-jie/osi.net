@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.constants
+Imports osi.root.procedure
 
 <attributes.test>
 Public NotInheritable Class repeat_case_wrapper_test
@@ -128,6 +129,69 @@ Public NotInheritable Class repeat_case_wrapper_test
         assertion.equal(prepare_throw.prepares, 1)
         assertion.equal(prepare_throw.runs, 0)
         assertion.equal(prepare_throw.finishes, 0)
+    End Sub
+
+    Private NotInheritable Class sequence_event_comb_case
+        Inherits event_comb_case
+
+        Private ReadOnly ecs() As event_comb
+        Private idx As Int32
+
+        Public Sub New(ByVal ParamArray ecs() As event_comb)
+            Me.ecs = ecs
+        End Sub
+
+        Public Overrides Function create() As event_comb
+            Dim r As event_comb = ecs(idx)
+            idx += 1
+            Return r
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub multi_procedure_does_not_start_earlier_children_when_later_is_invalid()
+        Dim null_first_started As Boolean = False
+        Dim null_first As New event_comb(Function() As Boolean
+                                             null_first_started = True
+                                             Return goto_end()
+                                         End Function)
+        Dim w_null As New multi_procedure_case_wrapper(New sequence_event_comb_case(null_first, Nothing), 2)
+        assertion.is_false(async_sync(w_null.create()))
+        assertion.is_false(null_first_started)
+        assertion.is_true(async_sync(null_first))
+        assertion.is_true(null_first_started)
+
+        Dim ended As New event_comb(Function() As Boolean
+                                        Return goto_end()
+                                    End Function)
+        assertion.is_true(async_sync(ended))
+        Dim ended_first_started As Boolean = False
+        Dim ended_first As New event_comb(Function() As Boolean
+                                              ended_first_started = True
+                                              Return goto_end()
+                                          End Function)
+        Dim w_ended As New multi_procedure_case_wrapper(New sequence_event_comb_case(ended_first, ended), 2)
+        assertion.is_false(async_sync(w_ended.create()))
+        assertion.is_false(ended_first_started)
+        assertion.is_true(async_sync(ended_first))
+        assertion.is_true(ended_first_started)
+
+        Dim ok1_started As Boolean = False
+        Dim ok2_started As Boolean = False
+        Dim w_ok As New multi_procedure_case_wrapper(
+            New sequence_event_comb_case(
+                New event_comb(Function() As Boolean
+                                   ok1_started = True
+                                   Return goto_end()
+                               End Function),
+                New event_comb(Function() As Boolean
+                                   ok2_started = True
+                                   Return goto_end()
+                               End Function)),
+            2)
+        assertion.is_true(async_sync(w_ok.create()))
+        assertion.is_true(ok1_started)
+        assertion.is_true(ok2_started)
     End Sub
 
     Private Sub New()
