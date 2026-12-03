@@ -383,16 +383,14 @@ Namespace logic
         End Sub
 
         <test>
-        Private Shared Sub type_define_rejects_zero_and_variable_size_or_larger()
+        Private Shared Sub type_define_reserves_zero_and_max_int32_and_allows_custom_variable_sizes()
             Using s As New scope()
                 Dim t As scope.type_t = s.types()
                 Dim sz As UInt32 = uint32_0
 
                 For Each bad As pair(Of String, UInt32) In {
                     pair.emplace_of("empty", uint32_0),
-                    pair.emplace_of("var_exact", CUInt(max_int32)),
-                    pair.emplace_of("var_plus_one", CUInt(max_int32) + uint32_1),
-                    pair.emplace_of("var_max", max_uint32)
+                    pair.emplace_of("var_exact", CUInt(max_int32))
                 }
                     assertion.is_false(t.define(bad.first, bad.second), bad.first)
                     assertion.is_false(t.retrieve(bad.first, sz), bad.first)
@@ -402,23 +400,45 @@ Namespace logic
                 assertion.is_false(t.define("t_one", uint32_1))
                 assertion.is_true(t.retrieve("t_one", sz))
                 assertion.equal(sz, uint32_1)
+                assertion.is_false(scope.type_t.is_variable_size(sz))
 
                 Dim max_fixed As UInt32 = CUInt(max_int32) - uint32_1
                 assertion.is_true(t.define("t_max", max_fixed))
                 assertion.is_false(t.define("t_max", max_fixed))
                 assertion.is_true(t.retrieve("t_max", sz))
                 assertion.equal(sz, max_fixed)
+                assertion.is_false(scope.type_t.is_variable_size(sz))
+
+                For Each custom_var As pair(Of String, UInt32) In {
+                    pair.emplace_of("var_plus_one", CUInt(max_int32) + uint32_1),
+                    pair.emplace_of("var_biguint", max_uint32 - uint32_1),
+                    pair.emplace_of("var_max", max_uint32)
+                }
+                    assertion.is_true(t.define(custom_var.first, custom_var.second), custom_var.first)
+                    assertion.is_false(t.define(custom_var.first, custom_var.second), custom_var.first)
+                    assertion.is_true(t.retrieve(custom_var.first, sz), custom_var.first)
+                    assertion.equal(sz, custom_var.second)
+                    assertion.is_true(scope.type_t.is_variable_size(sz), custom_var.first)
+                Next
             End Using
 
-            For Each src As String In {
+            For Each bad_src As String In {
                 "type empty 0",
-                "type huge 2147483647",
-                "type huge 2147483648",
-                "type huge 4294967295"
+                "type huge 2147483647"
             }
                 Dim e As executor = Nothing
-                assertion.is_false(New importer().import(src, e), src)
-                assertion.is_null(e, src)
+                assertion.is_false(New importer().import(bad_src, e), bad_src)
+                assertion.is_null(e, bad_src)
+            Next
+
+            For Each ok_src As String In {
+                make_case("type custom_var 2147483648", "define v custom_var"),
+                make_case("type biguint 4294967294", "define v biguint"),
+                make_case("type max_var 4294967295", "define v max_var")
+            }
+                Dim e As executor = Nothing
+                assertion.is_true(New importer().import(ok_src, e), ok_src)
+                assertion.is_not_null(e, ok_src)
             Next
         End Sub
 
