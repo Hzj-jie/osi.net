@@ -24,18 +24,18 @@ Partial Friend Class cached_ikeyvalue
                            ByVal value() As Byte,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
-                                  If result Is Nothing Then
-                                      result = New ref(Of Boolean)()
-                                  End If
-                                  ec = impl.append(key, value, result)
+                                  r = New ref(Of Boolean)()
+                                  ec = impl.append(key, value, r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      cache.append_set(key, value, +result)
-                                      Return goto_end()
+                                      cache.append_set(key, value, +r)
+                                      Return eva(result, +r) AndAlso
+                                             goto_end()
                                   Else
                                       Return False
                                   End If
@@ -49,23 +49,23 @@ Partial Friend Class cached_ikeyvalue
     Public Function delete(ByVal key() As Byte,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.delete
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
                                   If cache.havenot(key) Then
                                       Return eva(result, False) AndAlso
                                              goto_end()
                                   Else
-                                      If result Is Nothing Then
-                                          result = New ref(Of Boolean)()
-                                      End If
-                                      ec = impl.delete(key, result)
+                                      r = New ref(Of Boolean)()
+                                      ec = impl.delete(key, r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End If
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      cache.delete_set(key, +result)
-                                      Return goto_end()
+                                      cache.delete_set(key, +r)
+                                      Return eva(result, +r) AndAlso
+                                             goto_end()
                                   Else
                                       Return False
                                   End If
@@ -109,18 +109,18 @@ Partial Friend Class cached_ikeyvalue
                            ByVal value() As Byte,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.modify
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
-                                  If result Is Nothing Then
-                                      result = New ref(Of Boolean)()
-                                  End If
-                                  ec = impl.modify(key, value, result)
+                                  r = New ref(Of Boolean)()
+                                  ec = impl.modify(key, value, r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      cache.modify_set(key, value, +result)
-                                      Return goto_end()
+                                      cache.modify_set(key, value, +r)
+                                      Return eva(result, +r) AndAlso
+                                             goto_end()
                                   Else
                                       Return False
                                   End If
@@ -130,24 +130,24 @@ Partial Friend Class cached_ikeyvalue
     Public Function read(ByVal key() As Byte,
                          ByVal value As ref(Of Byte())) As event_comb Implements ikeyvalue.read
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Byte()) = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim t() As Byte = Nothing
                                   If cache.read_get(key, t) Then
                                       Return eva(value, t) AndAlso
                                              goto_end()
                                   Else
-                                      If value Is Nothing Then
-                                          value = New ref(Of Byte())()
-                                      End If
-                                      ec = impl.read(key, value)
+                                      r = New ref(Of Byte())()
+                                      ec = impl.read(key, r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End If
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      cache.read_set(key, +value)
-                                      Return goto_end()
+                                      cache.read_set(key, +r)
+                                      Return eva(value, +r) AndAlso
+                                             goto_end()
                                   Else
                                       Return False
                                   End If
@@ -174,24 +174,24 @@ Partial Friend Class cached_ikeyvalue
     Public Function seek(ByVal key() As Byte,
                          ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.seek
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim t As Boolean = False
                                   If cache.seek_get(key, t) Then
                                       Return eva(result, t) AndAlso
                                              goto_end()
                                   Else
-                                      If result Is Nothing Then
-                                          result = New ref(Of Boolean)()
-                                      End If
-                                      ec = impl.seek(key, result)
+                                      r = New ref(Of Boolean)()
+                                      ec = impl.seek(key, r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End If
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      cache.seek_set(key, +result)
-                                      Return goto_end()
+                                      cache.seek_set(key, +r)
+                                      Return eva(result, +r) AndAlso
+                                             goto_end()
                                   Else
                                       Return False
                                   End If
@@ -201,24 +201,24 @@ Partial Friend Class cached_ikeyvalue
     Public Function sizeof(ByVal key() As Byte,
                            ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.sizeof
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Int64) = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim t As Int64 = 0
                                   If cache.sizeof_get(key, t) Then
                                       Return eva(result, t) AndAlso
                                              goto_end()
                                   Else
-                                      If result Is Nothing Then
-                                          result = New ref(Of Int64)()
-                                      End If
-                                      ec = impl.sizeof(key, result)
+                                      r = New ref(Of Int64)()
+                                      ec = impl.sizeof(key, r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End If
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      cache.sizeof_set(key, +result)
-                                      Return goto_end()
+                                      cache.sizeof_set(key, +r)
+                                      Return eva(result, +r) AndAlso
+                                             goto_end()
                                   Else
                                       Return False
                                   End If

@@ -164,6 +164,241 @@ Public NotInheritable Class cached_ikeyvalue_large_value_test
         assertion.is_null(+got)
     End Sub
 
+    Private NotInheritable Class mutating_failing_ikeyvalue
+        Implements ikeyvalue
+
+        Private ReadOnly inner As isynckeyvalue
+        Public fail_ops As Boolean
+        Public fail_bool As Boolean = True
+
+        Public Sub New(ByVal inner As isynckeyvalue)
+            Me.inner = inner
+        End Sub
+
+        Public Function append(ByVal key() As Byte,
+                               ByVal value() As Byte,
+                               ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
+            Return sync_async(Function() As Boolean
+                                  If fail_ops Then
+                                      result.set(fail_bool)
+                                      Return False
+                                  End If
+                                  Dim r As Boolean = False
+                                  Dim ok As Boolean = inner.append(key, value, r)
+                                  result.set(r)
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.capacity
+            Return sync_async(Function() As Boolean
+                                  Dim r As Int64 = 0
+                                  Dim ok As Boolean = inner.capacity(r)
+                                  If Not result Is Nothing Then
+                                      result.set(r)
+                                  End If
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function delete(ByVal key() As Byte,
+                               ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.delete
+            Return sync_async(Function() As Boolean
+                                  If fail_ops Then
+                                      result.set(fail_bool)
+                                      Return False
+                                  End If
+                                  Dim r As Boolean = False
+                                  Dim ok As Boolean = inner.delete(key, r)
+                                  result.set(r)
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.empty
+            Return sync_async(Function() As Boolean
+                                  Dim r As Boolean = False
+                                  Dim ok As Boolean = inner.empty(r)
+                                  If Not result Is Nothing Then
+                                      result.set(r)
+                                  End If
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.full
+            Return sync_async(Function() As Boolean
+                                  Dim r As Boolean = False
+                                  Dim ok As Boolean = inner.full(r)
+                                  If Not result Is Nothing Then
+                                      result.set(r)
+                                  End If
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function heartbeat() As event_comb Implements ikeyvalue.heartbeat
+            Return sync_async(Function() inner.heartbeat())
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.keycount
+            Return sync_async(Function() As Boolean
+                                  Dim r As Int64 = 0
+                                  Dim ok As Boolean = inner.keycount(r)
+                                  If Not result Is Nothing Then
+                                      result.set(r)
+                                  End If
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvalue.list
+            Return sync_async(Function() As Boolean
+                                  Dim r As vector(Of Byte()) = Nothing
+                                  Dim ok As Boolean = inner.list(r)
+                                  If Not result Is Nothing Then
+                                      result.set(r)
+                                  End If
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function modify(ByVal key() As Byte,
+                               ByVal value() As Byte,
+                               ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.modify
+            Return sync_async(Function() As Boolean
+                                  If fail_ops Then
+                                      result.set(fail_bool)
+                                      Return False
+                                  End If
+                                  Dim r As Boolean = False
+                                  Dim ok As Boolean = inner.modify(key, value, r)
+                                  result.set(r)
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function read(ByVal key() As Byte,
+                             ByVal value As ref(Of Byte())) As event_comb Implements ikeyvalue.read
+            Return sync_async(Function() As Boolean
+                                  If fail_ops Then
+                                      value.set(New Byte() {9, 9})
+                                      Return False
+                                  End If
+                                  Dim r() As Byte = Nothing
+                                  Dim ok As Boolean = inner.read(key, r)
+                                  value.set(r)
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function retire() As event_comb Implements ikeyvalue.retire
+            Return sync_async(Function() inner.retire())
+        End Function
+
+        Public Function seek(ByVal key() As Byte,
+                             ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.seek
+            Return sync_async(Function() As Boolean
+                                  If fail_ops Then
+                                      result.set(fail_bool)
+                                      Return False
+                                  End If
+                                  Dim r As Boolean = False
+                                  Dim ok As Boolean = inner.seek(key, r)
+                                  result.set(r)
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function sizeof(ByVal key() As Byte,
+                               ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.sizeof
+            Return sync_async(Function() As Boolean
+                                  If fail_ops Then
+                                      result.set(42L)
+                                      Return False
+                                  End If
+                                  Dim r As Int64 = 0
+                                  Dim ok As Boolean = inner.sizeof(key, r)
+                                  result.set(r)
+                                  Return ok
+                              End Function)
+        End Function
+
+        Public Function [stop]() As event_comb Implements ikeyvalue.stop
+            Return sync_async(Function() inner.stop())
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.valuesize
+            Return sync_async(Function() As Boolean
+                                  Dim r As Int64 = 0
+                                  Dim ok As Boolean = inner.valuesize(r)
+                                  If Not result Is Nothing Then
+                                      result.set(r)
+                                  End If
+                                  Return ok
+                              End Function)
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub failing_impl_preserves_caller_refs_and_does_not_poison_cache()
+        Dim backing As New memory()
+        Dim mock As New mutating_failing_ikeyvalue(backing)
+        Dim kv As ikeyvalue = adapter.cached(mock, CULng(32), CULng(64))
+        Dim k() As Byte = str_bytes("k_fail")
+        Dim payload() As Byte = {1, 2, 3}
+        Dim sync_ok As Boolean = False
+        assertion.is_true(backing.modify(k, payload, sync_ok))
+        assertion.is_true(sync_ok)
+
+        mock.fail_ops = True
+        Dim bool_ref As New ref(Of Boolean)(False)
+        Dim val_sentinel() As Byte = {7, 7}
+        Dim val_ref As New ref(Of Byte())(val_sentinel)
+        Dim sz_ref As New ref(Of Int64)(-77L)
+
+        mock.fail_bool = True
+        assertion.is_false(async_sync(kv.append(k, {4}, bool_ref)))
+        assertion.is_false(+bool_ref)
+        assertion.is_false(async_sync(kv.delete(k, bool_ref)))
+        assertion.is_false(+bool_ref)
+        assertion.is_false(async_sync(kv.modify(k, {5}, bool_ref)))
+        assertion.is_false(+bool_ref)
+        assertion.is_false(async_sync(kv.seek(k, bool_ref)))
+        assertion.is_false(+bool_ref)
+        assertion.is_false(async_sync(kv.read(k, val_ref)))
+        assertion.reference_equal(+val_ref, val_sentinel)
+        assertion.is_false(async_sync(kv.sizeof(k, sz_ref)))
+        assertion.equal(+sz_ref, -77L)
+
+        ' Null output refs also fail cleanly without throwing.
+        assertion.is_false(async_sync(kv.append(k, {4}, Nothing)))
+        assertion.is_false(async_sync(kv.delete(k, Nothing)))
+        assertion.is_false(async_sync(kv.modify(k, {5}, Nothing)))
+        assertion.is_false(async_sync(kv.seek(k, Nothing)))
+        assertion.is_false(async_sync(kv.read(k, Nothing)))
+        assertion.is_false(async_sync(kv.sizeof(k, Nothing)))
+
+        ' Cache was not poisoned by any of the failed operations.
+        mock.fail_ops = False
+        assertion.is_true(async_sync(kv.seek(k, bool_ref)))
+        assertion.is_true(+bool_ref)
+        assertion.is_true(async_sync(kv.sizeof(k, sz_ref)))
+        assertion.equal(+sz_ref, 3L)
+        assertion.is_true(async_sync(kv.read(k, val_ref)))
+        assertion.array_equal(+val_ref, payload)
+
+        ' Null output refs succeed cleanly when impl succeeds.
+        Dim k2() As Byte = str_bytes("k_null_ref")
+        assertion.is_true(async_sync(kv.modify(k2, {8}, Nothing)))
+        assertion.is_true(async_sync(kv.append(k2, {9}, Nothing)))
+        assertion.is_true(async_sync(kv.seek(k2, Nothing)))
+        assertion.is_true(async_sync(kv.sizeof(k2, Nothing)))
+        assertion.is_true(async_sync(kv.read(k2, Nothing)))
+        assertion.is_true(async_sync(kv.delete(k2, Nothing)))
+        assertion.is_true(async_sync(kv.stop()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
