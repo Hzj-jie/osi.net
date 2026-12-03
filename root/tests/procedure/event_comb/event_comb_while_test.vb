@@ -309,10 +309,50 @@ Public NotInheritable Class event_comb_while_test
                case4_false_return_false()
     End Function
 
+    Private Shared Function null_execution_case() As Boolean
+        For Each fail_at As Int32 In {1, 2}
+            Dim cond_first_calls As Int32 = 0
+            assertion.is_false(async_sync(event_comb.while(
+                Function(ByVal last_ec As event_comb, ByVal error_break As ref(Of Boolean)) As event_comb
+                    Return event_comb.succeeded()
+                End Function,
+                Function() As event_comb
+                    cond_first_calls += 1
+                    Return If(cond_first_calls = fail_at, Nothing, event_comb.succeeded())
+                End Function)),
+                fail_at)
+            assertion.equal(cond_first_calls, fail_at)
+
+            Dim exec_first_calls As Int32 = 0
+            assertion.is_false(async_sync(event_comb.while(
+                Function() As event_comb
+                    exec_first_calls += 1
+                    Return If(exec_first_calls = fail_at, Nothing, event_comb.succeeded())
+                End Function,
+                Function(ByVal last_ec As event_comb, ByVal error_break As ref(Of Boolean)) As event_comb
+                    Return event_comb.succeeded()
+                End Function)),
+                fail_at)
+            assertion.equal(exec_first_calls, fail_at)
+
+            Dim default_cond_calls As Int32 = 0
+            assertion.is_false(async_sync(event_comb.while(
+                Function() As event_comb
+                    default_cond_calls += 1
+                    Return If(default_cond_calls = fail_at, Nothing, event_comb.succeeded())
+                End Function,
+                DirectCast(Nothing, Func(Of event_comb, ref(Of Boolean), event_comb)))),
+                fail_at)
+            assertion.equal(default_cond_calls, fail_at)
+        Next
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return case1() AndAlso
                case2() AndAlso
                case3() AndAlso
-               case4()
+               case4() AndAlso
+               null_execution_case()
     End Function
 End Class
