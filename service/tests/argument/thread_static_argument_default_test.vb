@@ -30,18 +30,20 @@ Public NotInheritable Class thread_static_argument_default_test
         If Not expectation.is_false(-arg2) Then
             Return
         End If
-        Dim m As New AutoResetEvent(False)
-        Using thread_static_argument_default(Of Int32, thread_static_argument_default_test).scoped_register(1)
-            assertion.equal(arg2 Or thread_static_argument_default(Of thread_static_argument_default_test).of(2), 1)
-            Dim t As New Thread(
-                Sub()
-                    assertion.equal(arg2 Or
-                                    thread_static_argument_default(Of thread_static_argument_default_test).of(2),
-                                    2)
-                    assertion.is_true(m.force_set())
-                End Sub)
-            t.Start()
-            assertion.is_true(m.wait())
+        Using m As New AutoResetEvent(False)
+            Using thread_static_argument_default(Of Int32, thread_static_argument_default_test).scoped_register(1)
+                assertion.equal(arg2 Or thread_static_argument_default(Of thread_static_argument_default_test).of(2), 1)
+                Dim t As New Thread(
+                    Sub()
+                        assertion.equal(arg2 Or
+                                        thread_static_argument_default(Of thread_static_argument_default_test).of(2),
+                                        2)
+                        assertion.is_true(m.force_set())
+                    End Sub)
+                t.Start()
+                assertion.is_true(m.wait())
+                t.Join()
+            End Using
         End Using
     End Sub
 
