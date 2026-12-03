@@ -28,6 +28,7 @@ Public Class udp_dev
     Private ReadOnly receiver As event_sync_T_pump_T_receiver_adapter(Of Byte())
     Private ReadOnly accepter As listener.multiple_accepter
     Private ReadOnly buff_size As atomic_int32
+    Private closed As singleentry
 
     Shared Sub New()
         assert(constants.ipv6_packet_size <= constants.ipv4_packet_size)
@@ -81,12 +82,13 @@ Public Class udp_dev
     End Function
 
     Public Function valid() As Boolean
-        Return local_port <> socket_invalid_port
+        Return local_port <> socket_invalid_port AndAlso Not closed.in_use()
     End Function
 
     Private Sub close()
-        If valid() Then
+        If local_port <> socket_invalid_port AndAlso closed.mark_in_use() Then
             assert(listeners.[New](p, local_port).detach(accepter))
+            RemoveHandler accepter.received, AddressOf push_queue
         End If
     End Sub
 

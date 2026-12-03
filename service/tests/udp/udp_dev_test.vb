@@ -152,6 +152,35 @@ Public NotInheritable Class udp_dev_receive_buffer_accounting_test
             sleep(osi.service.selector.constants.default_sense_timeout_ms)
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub close_marks_invalid_fails_operations_and_is_idempotent()
+        Dim p As powerpoint = powerpoint.creator.[New]().
+            with_host_or_ip(Convert.ToString(IPAddress.Loopback)).
+            with_local_port(rnd_port()).
+            with_remote_port(rnd_port()).
+            with_accept_new_connection(False).create()
+        Try
+            Dim u As New ref(Of udp_dev)()
+            assertion.is_true(async_sync(p.udp_dev_device().get().get(u)))
+            assertion.is_false(u.empty())
+            assertion.is_true((+u).valid())
+
+            p.udp_dev_device().close()
+            assertion.is_false((+u).valid())
+            p.udp_dev_device().close()
+            Call (+(+u)).close()
+            assertion.is_false((+u).valid())
+
+            assertion.is_false(async_sync((+u).send(New Byte() {1, 2, 3})))
+            assertion.is_false(async_sync((+u).receive(New ref(Of Byte())())))
+            assertion.is_false(async_sync((+u).sense(New ref(Of Boolean)(), 10)))
+        Finally
+            p.udp_dev_device().close()
+            assertion.is_true(listeners.[New](p).wait_for_stop(seconds_to_milliseconds(1)))
+            sleep(osi.service.selector.constants.default_sense_timeout_ms)
+        End Try
+    End Sub
 End Class
 
 Public Class udp_dev_test
