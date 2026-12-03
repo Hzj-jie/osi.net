@@ -251,6 +251,70 @@ Public NotInheritable Class config_streamreader_dataloader_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub int_filters_and_memory_static_variants_support_int64_values()
+        Dim cfg As config = load_config("eq=int",
+                                        "cmp=int-com",
+                                        "iv=int-int",
+                                        "ser=int-ser",
+                                        "[sec]",
+                                        "v_eq@eq:4294967296=ok",
+                                        "v_cmp@cmp:>4294967296=ok",
+                                        "v_iv@iv:[4294967296,8589934592]=ok",
+                                        "v_ser@ser:4294967296,12884901888=ok")
+        Dim m As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(m, "eq", "4294967296"))
+        assertion.is_true(append_variant(m, "cmp", "8589934592"))
+        assertion.is_true(append_variant(m, "iv", "6442450944"))
+        assertion.is_true(append_variant(m, "ser", "12884901888"))
+        assertion.equal(cfg("sec", m)("v_eq", m), "ok")
+        assertion.equal(cfg("sec", m)("v_cmp", m), "ok")
+        assertion.equal(cfg("sec", m)("v_iv", m), "ok")
+        assertion.equal(cfg("sec", m)("v_ser", m), "ok")
+
+        Dim miss As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(miss, "eq", "4294967297"))
+        assertion.is_true(append_variant(miss, "cmp", "4294967296"))
+        assertion.is_true(append_variant(miss, "iv", "8589934593"))
+        assertion.is_true(append_variant(miss, "ser", "8589934592"))
+        assertion.equal(cfg("sec", miss)("v_eq", miss), default_str)
+        assertion.equal(cfg("sec", miss)("v_cmp", miss), default_str)
+        assertion.equal(cfg("sec", miss)("v_iv", miss), default_str)
+        assertion.equal(cfg("sec", miss)("v_ser", miss), default_str)
+
+        If osi.root.envs.total_physical_memory() > uint64_0 Then
+            Dim host_cfg As config = load_config("[sec]", "tpm:>0$mem=ok")
+            assertion.equal(host_cfg("sec")("mem"), "ok")
+        End If
+
+        Dim sv As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(sv, "tpm", "8589934592"))
+        assertion.is_true(append_variant(sv, "apm", "8589934592"))
+        assertion.is_true(append_variant(sv, "tvm", "17179869184"))
+        assertion.is_true(append_variant(sv, "avm", "12884901888"))
+        Dim store As New osi.service.configuration.configuration(static_variants:=sv)
+        Dim f As String = Path.Combine(deploys.temp_folder, guid_str().with_file_extension("ini"))
+        File.WriteAllLines(f, {"[sec]",
+                               "tpm:>4294967296$k1=big",
+                               "tpm:>17179869184$k2=too_big",
+                               "apm:8589934592$k3=exact",
+                               "tvm:>8589934592$k4=vbig",
+                               "avm:>8589934592$k5=vavail"})
+        Using defer.to(Sub()
+                           store.unload(f)
+                           sleep()
+                           File.Delete(f)
+                       End Sub)
+            If assertion.is_true(store.load(seconds_to_milliseconds(10), f)) Then
+                assertion.equal(store(f)("sec")("k1"), "big")
+                assertion.is_false(store(f)("sec").exists("k2"))
+                assertion.equal(store(f)("sec")("k3"), "exact")
+                assertion.equal(store(f)("sec")("k4"), "vbig")
+                assertion.equal(store(f)("sec")("k5"), "vavail")
+            End If
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

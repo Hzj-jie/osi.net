@@ -105,6 +105,30 @@ Public NotInheritable Class compare_filter_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub compare_and_interval_filters_support_int64_bounds()
+        Dim gt As New compare_filter(Of Int64)(">4294967296")
+        assertion.is_false(gt.match("4294967296"))
+        assertion.is_true(gt.match("4294967297"))
+        assertion.is_true(gt.match("8589934592"))
+
+        Dim ge As New compare_filter(Of Int64)(">=8589934592")
+        assertion.is_false(ge.match("8589934591"))
+        assertion.is_true(ge.match("8589934592"))
+        assertion.is_true(ge.match("8589934593"))
+
+        Dim eq As New cast_filter(Of Int64)("4294967296")
+        assertion.is_true(eq.match("4294967296"))
+        assertion.is_false(eq.match("4294967295"))
+
+        Dim iv As New interval_filter(Of Int64)("[2147483648, 8589934592]")
+        assertion.is_false(iv.match("2147483647"))
+        assertion.is_true(iv.match("2147483648"))
+        assertion.is_true(iv.match("4294967296"))
+        assertion.is_true(iv.match("8589934592"))
+        assertion.is_false(iv.match("8589934593"))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -4,7 +4,7 @@ Option Infer Off
 Option Strict On
 
 Friend Class int_compare_filter
-    Inherits compare_filter(Of Int32)
+    Inherits compare_filter(Of Int64)
 
     Public Sub New(ByVal s As String)
         MyBase.New(s)
