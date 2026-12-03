@@ -6,6 +6,7 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.template
 Imports osi.root.utt
 
 Public NotInheritable Class unordered_map_case(Of KEY_T, VALUE_T)
@@ -251,6 +252,95 @@ Public NotInheritable Class unordered_map_clone_test
         Dim l2 As list(Of Byte()) = list.emplace_of(New Byte() {1, 2}, New Byte() {3})
         assertion.is_true(l1.Equals(l2))
         assertion.equal(l1.GetHashCode(), l2.GetHashCode())
+    End Sub
+
+    Private NotInheritable Class ci_hasher
+        Inherits _to_uint32(Of String)
+
+        Public Overrides Function at(ByRef k As String) As UInt32
+            If k Is Nothing Then
+                Return uint32_0
+            End If
+            Return fast_to_uint32(Of String).[on](k.ToLowerInvariant())
+        End Function
+
+        Public Overrides Function reverse(ByVal i As UInt32) As String
+            assert(False)
+            Return Nothing
+        End Function
+    End Class
+
+    Private NotInheritable Class ci_equaler
+        Inherits _equaler(Of String)
+
+        Public Overrides Function at(ByRef i As String, ByRef j As String) As Boolean
+            Return StringComparer.OrdinalIgnoreCase.Equals(i, j)
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub four_arg_unordered_map_equals_and_hash_code_compare_values()
+        Dim m1 As New unordered_map(Of Int32, Int32, fast_to_uint32(Of Int32), default_equaler(Of Int32))()
+        m1.emplace(1, 10)
+        m1.emplace(2, 20)
+
+        Dim m2 As New unordered_map(Of Int32, Int32, fast_to_uint32(Of Int32), default_equaler(Of Int32))()
+        m2.emplace(2, 20)
+        m2.emplace(1, 10)
+
+        Dim diff_val As New unordered_map(Of Int32, Int32, fast_to_uint32(Of Int32), default_equaler(Of Int32))()
+        diff_val.emplace(1, 10)
+        diff_val.emplace(2, 99)
+
+        Dim shorter As New unordered_map(Of Int32, Int32, fast_to_uint32(Of Int32), default_equaler(Of Int32))()
+        shorter.emplace(1, 10)
+
+        assertion.is_true(m1.Equals(m1))
+        assertion.is_true(m1.Equals(m2))
+        assertion.is_true(m2.Equals(m1))
+        assertion.is_true(CObj(m1).Equals(CObj(m2)))
+        assertion.equal(m1.GetHashCode(), m2.GetHashCode())
+
+        assertion.is_false(m1.Equals(diff_val))
+        assertion.is_false(diff_val.Equals(m1))
+        assertion.is_false(CObj(m1).Equals(CObj(diff_val)))
+        assertion.is_false(m1.Equals(shorter))
+        assertion.is_false(m1.Equals(DirectCast(Nothing,
+                                                unordered_map(Of Int32,
+                                                                 Int32,
+                                                                 fast_to_uint32(Of Int32),
+                                                                 default_equaler(Of Int32)))))
+        assertion.is_false(CObj(m1).Equals(Nothing))
+        assertion.is_false(CObj(m1).Equals("wrong"))
+
+        Dim two_arg1 As New unordered_map(Of Int32, Int32)()
+        two_arg1.emplace(1, 10)
+        two_arg1.emplace(2, 20)
+        Dim two_arg2 As New unordered_map(Of Int32, Int32)()
+        two_arg2.emplace(2, 20)
+        two_arg2.emplace(1, 10)
+        assertion.is_false(m1.Equals(CObj(two_arg1)))
+        assertion.is_false(two_arg1.Equals(CObj(m1)))
+        assertion.is_false(m1.Equals(DirectCast(two_arg1,
+                                                unordered_map(Of Int32,
+                                                                 Int32,
+                                                                 fast_to_uint32(Of Int32),
+                                                                 default_equaler(Of Int32)))))
+        assertion.is_true(DirectCast(two_arg1,
+                                     unordered_map(Of Int32,
+                                                      Int32,
+                                                      fast_to_uint32(Of Int32),
+                                                      default_equaler(Of Int32))).Equals(two_arg2))
+
+        Dim ci1 As New unordered_map(Of String, Int32, ci_hasher, ci_equaler)()
+        ci1.emplace("AbC", 7)
+        Dim ci2 As New unordered_map(Of String, Int32, ci_hasher, ci_equaler)()
+        ci2.emplace("abc", 7)
+        Dim ci_diff As New unordered_map(Of String, Int32, ci_hasher, ci_equaler)()
+        ci_diff.emplace("abc", 8)
+        assertion.is_true(ci1.Equals(ci2))
+        assertion.equal(ci1.GetHashCode(), ci2.GetHashCode())
+        assertion.is_false(ci1.Equals(ci_diff))
     End Sub
 
     Private Sub New()

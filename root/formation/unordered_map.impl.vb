@@ -18,7 +18,11 @@ Partial Public Class unordered_map( _
                     _true,
                     first_const_pair(Of KEY_T, VALUE_T).first_hasher(Of _HASHER),
                     first_const_pair(Of KEY_T, VALUE_T).first_equaler(Of _EQUALER))
-    Implements ICloneable, ICloneable(Of unordered_map(Of KEY_T, VALUE_T, _HASHER, _EQUALER))
+    Implements ICloneable,
+               ICloneable(Of unordered_map(Of KEY_T, VALUE_T, _HASHER, _EQUALER)),
+               IEquatable(Of unordered_map(Of KEY_T, VALUE_T, _HASHER, _EQUALER))
+
+    Private Shared ReadOnly key_hasher As _HASHER = alloc(Of _HASHER)()
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Sub New()
@@ -105,6 +109,50 @@ Partial Public Class unordered_map( _
             End If
         End Set
     End Property
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overloads Function Equals(ByVal other As unordered_map(Of KEY_T, VALUE_T, _HASHER, _EQUALER)) As Boolean _
+            Implements IEquatable(Of unordered_map(Of KEY_T, VALUE_T, _HASHER, _EQUALER)).Equals
+        If other Is Nothing Then
+            Return False
+        End If
+        If object_compare(Me, other) = 0 Then
+            Return True
+        End If
+        If Not Me.GetType() Is other.GetType() Then
+            Return False
+        End If
+        If size() <> other.size() Then
+            Return False
+        End If
+        Dim it As iterator = begin()
+        While it <> [end]()
+            Dim tit As iterator = other.find((+it).first)
+            If tit = other.end() OrElse Not equal((+it).second, (+tit).second) Then
+                Return False
+            End If
+            it += 1
+        End While
+        Return True
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overrides Function Equals(ByVal other As Object) As Boolean
+        Return Equals(TryCast(other, unordered_map(Of KEY_T, VALUE_T, _HASHER, _EQUALER)))
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overrides Function GetHashCode() As Int32
+        Dim h As UInt64 = size()
+        Dim it As iterator = begin()
+        While it <> [end]()
+            Dim kh As UInt64 = (CULng(key_hasher((+it).first)) * 2654435761UL) And max_uint32
+            Dim vh As UInt64 = CULng(fast_to_uint32(Of VALUE_T).[on]((+it).second))
+            h = (h + ((kh Xor vh) * 2654435761UL)) And max_uint32
+            it += 1
+        End While
+        Return uint32_int32(CUInt(h))
+    End Function
 End Class
 
 Partial Public NotInheritable Class unordered_map(Of KEY_T, VALUE_T)
