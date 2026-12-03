@@ -458,6 +458,51 @@ Public Class wrapper_test
         Return True
     End Function
 
+    Private NotInheritable Class tracking_slot_creator
+        Implements idevice_creator(Of slot_int)
+
+        Public last_created As idevice(Of slot_int)
+
+        Public Function create(ByRef o As idevice(Of slot_int)) As Boolean Implements idevice_creator(Of slot_int).create
+            last_created = DirectCast(New slot_impl(), slot_int).make_device()
+            o = last_created
+            Return True
+        End Function
+    End Class
+
+    Private Shared Function wrappered_device_creator_closes_inner_on_wrap_failure() As Boolean
+        osi.service.device.wrapper(Of slot_int).clear()
+        Dim sentinel As idevice(Of slot_int) = DirectCast(New slot_impl(), slot_int).make_device()
+        Try
+            Dim fail_type As String = guid_str()
+            assertion.is_true(osi.service.device.wrapper(Of slot_int).register(
+                              fail_type,
+                              Function(v As var, i As slot_int, ByRef r As slot_int) As Boolean
+                                  Return False
+                              End Function))
+
+            Dim inner1 As New tracking_slot_creator()
+            Dim c1 As New wrappered_device_creator(Of slot_int)(inner1, New var(strcat("--wrapper=", guid_str())))
+            Dim o1 As idevice(Of slot_int) = sentinel
+            assertion.is_false(c1.create(o1))
+            assertion.reference_equal(o1, sentinel)
+            assertion.is_not_null(inner1.last_created)
+            assertion.is_true(inner1.last_created.closed())
+
+            Dim inner2 As New tracking_slot_creator()
+            Dim c2 As New wrappered_device_creator(Of slot_int)(inner2, New var(strcat("--wrapper=", fail_type)))
+            Dim o2 As idevice(Of slot_int) = sentinel
+            assertion.is_false(c2.create(o2))
+            assertion.reference_equal(o2, sentinel)
+            assertion.is_not_null(inner2.last_created)
+            assertion.is_true(inner2.last_created.closed())
+        Finally
+            sentinel.close()
+            osi.service.device.wrapper(Of slot_int).clear()
+        End Try
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return global_wrap_case() AndAlso
                typed_wrap_case() AndAlso
@@ -466,7 +511,8 @@ Public Class wrapper_test
                erase_and_empty_case() AndAlso
                concurrent_register_erase_wrap_case() AndAlso
                device_adapter_wrap_case() AndAlso
-               block_wrapper_null_case()
+               block_wrapper_null_case() AndAlso
+               wrappered_device_creator_closes_inner_on_wrap_failure()
     End Function
 
     Public Overrides Function finish() As Boolean

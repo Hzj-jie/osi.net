@@ -18,6 +18,15 @@ Public Class wrappered_device_creator(Of T)
 
     Public Function create(ByRef o As idevice(Of T)) As Boolean Implements idevice_creator(Of T).create
         Dim i As idevice(Of T) = Nothing
-        Return c.create(i) AndAlso device_adapter.wrap(v, i, o)
+        If Not c.create(i) Then
+            Return False
+        End If
+        If Not device_adapter.wrap(v, i, o) Then
+            If Not i Is Nothing Then
+                i.close()
+            End If
+            Return False
+        End If
+        Return True
     End Function
 End Class
