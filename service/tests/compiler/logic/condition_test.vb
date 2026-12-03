@@ -3,7 +3,6 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
-Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
@@ -17,9 +16,7 @@ Namespace logic
 
         Private Shared ReadOnly value1 As String
         Private Shared ReadOnly value2 As String
-        Private ReadOnly io As console_io
-        Private ReadOnly ext As interrupts
-        Private ReadOnly out As disposer(Of StringWriter)
+        Private io As console_io.test_wrapper
 
         Shared Sub New()
             value1 = random_value()
@@ -40,10 +37,6 @@ Namespace logic
                 create_condition(),
                 New _stop()
             )
-            out = make_disposer(New StringWriter())
-            io = New console_io()
-            io.redirect_output(+out)
-            ext = New interrupts(io)
         End Sub
 
         Private Shared Function random_value() As String
@@ -62,11 +55,12 @@ Namespace logic
         End Function
 
         Protected Overrides Function interrupts() As interrupts
-            Return ext
+            io = New console_io.test_wrapper()
+            Return New interrupts(+io)
         End Function
 
         Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
-            assertion.equal(Convert.ToString(io.output()), strcat(value1, value2))
+            assertion.equal(io.output(), strcat(value1, value2))
         End Sub
     End Class
 End Namespace
