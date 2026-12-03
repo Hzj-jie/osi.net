@@ -19,21 +19,15 @@ Partial Public Class event_comb
             Return Nothing
         End If
         Dim succeeded As Boolean = False
+        Dim v As T = Nothing
         Dim restore As Action = Nothing
         Return New event_comb(Function() As Boolean
                                   restore = event_comb.wait()
                                   If this.then(Sub(ByVal r As Object)
-                                                   Dim v As T = Nothing
                                                    succeeded = direct_cast(r, v)
-                                                   If Not result Is Nothing Then
-                                                       result.set(If(succeeded, v, [default](Of T).null))
-                                                   End If
                                                    restore()
                                                End Sub,
                                                Sub()
-                                                   If Not result Is Nothing Then
-                                                       result.set([default](Of T).null)
-                                                   End If
                                                    succeeded = False
                                                    restore()
                                                End Sub) Is Nothing Then
@@ -41,9 +35,12 @@ Partial Public Class event_comb
                                   End If
                                   Return goto_next()
                               End Function,
-                                  Function() As Boolean
-                                      Return succeeded AndAlso
-                                             goto_end()
-                                  End Function)
+                              Function() As Boolean
+                                  If Not result Is Nothing Then
+                                      result.set(If(succeeded, v, [default](Of T).null))
+                                  End If
+                                  Return succeeded AndAlso
+                                         goto_end()
+                              End Function)
     End Function
 End Class
