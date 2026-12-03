@@ -5,6 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.template
 Imports osi.root.utils
@@ -180,6 +181,65 @@ Public NotInheritable Class balance_distributor_behavior_test
             assertion.is_true(async_sync(bd.stop()))
             assertion.is_true(manager.erase(n0, [default](Of istrkeyvt).null))
             assertion.is_true(manager.erase(n1, [default](Of istrkeyvt).null))
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub single_backend_supports_crud_and_metadata()
+        Dim bd As New balance_distributor(
+            New istrkeyvt_container(vector.emplace_of(pair.emplace_of(memory.ctor(100), "s0"))),
+            20)
+        Try
+            Dim cap As New ref(Of Int64)()
+            assertion.is_true(async_sync(bd.capacity(cap)))
+            assertion.equal(+cap, 100L)
+
+            Dim flag As New ref(Of Boolean)()
+            assertion.is_true(async_sync(bd.empty(flag)))
+            assertion.is_true(+flag)
+            assertion.is_true(async_sync(bd.full(flag)))
+            assertion.is_false(+flag)
+            assertion.is_true(async_sync(bd.heartbeat()))
+
+            Dim n As New ref(Of Int64)()
+            assertion.is_true(async_sync(bd.keycount(n)))
+            assertion.equal(+n, 0L)
+            assertion.is_true(async_sync(bd.valuesize(n)))
+            assertion.equal(+n, 0L)
+
+            assertion.is_true(async_sync(bd.modify("k1", {1, 2, 3}, 100L, flag)))
+            assertion.is_true(+flag)
+            assertion.is_true(async_sync(bd.empty(flag)))
+            assertion.is_false(+flag)
+            assertion.is_true(async_sync(bd.seek("k1", flag)))
+            assertion.is_true(+flag)
+            assertion.is_true(async_sync(bd.keycount(n)))
+            assertion.equal(+n, 1L)
+            assertion.is_true(async_sync(bd.valuesize(n)))
+            assertion.more(+n, 0L)
+            assertion.is_true(async_sync(bd.sizeof("k1", n)))
+            assertion.equal(+n, 3L)
+
+            Dim keys As New ref(Of vector(Of String))()
+            assertion.is_true(async_sync(bd.list(keys)))
+            assertion.equal((+keys).size(), uint32_1)
+            assertion.equal((+keys)(0), "k1")
+
+            Dim val As New ref(Of Byte())()
+            Dim ts As New ref(Of Int64)()
+            assertion.is_true(async_sync(bd.read("k1", val, ts)))
+            assertion.array_equal(+val, New Byte() {1, 2, 3})
+            assertion.equal(+ts, 100L)
+
+            assertion.is_true(async_sync(bd.delete("k1", flag)))
+            assertion.is_true(+flag)
+            assertion.is_true(async_sync(bd.seek("k1", flag)))
+            assertion.is_false(+flag)
+            assertion.is_true(async_sync(bd.empty(flag)))
+            assertion.is_true(+flag)
+            assertion.is_true(async_sync(bd.retire()))
+        Finally
+            assertion.is_true(async_sync(bd.stop()))
         End Try
     End Sub
 
