@@ -26,6 +26,9 @@ Partial Public Class command
                                             Dim ps As map(Of array_ref(Of Byte), Byte()) = Nothing
                                             If bytes_serializer.consume_from(i, a) AndAlso
                                                bytes_serializer.consume_from(i, ps) Then
+                                                If a Is Nothing Then
+                                                    a = New array_ref(Of Byte)()
+                                                End If
                                                 o = New command(a, ps)
                                                 Return True
                                             End If

@@ -24,6 +24,8 @@ Partial Public NotInheritable Class command
 
     <copy_constructor>
     Protected Sub New(ByVal a As array_ref(Of Byte), ByVal ps As map(Of array_ref(Of Byte), Byte()))
+        assert(Not a Is Nothing)
+        assert(Not ps Is Nothing)
         Me.a = a
         Me.ps = ps
     End Sub

@@ -106,7 +106,64 @@ Public NotInheritable Class command_test
         Return True
     End Function
 
+    Private Shared Sub verify_empty_command(ByVal r As command)
+        assertion.is_not_null(r)
+        assertion.is_true(r.empty())
+        assertion.is_false(r.has_action())
+        assertion.is_false(r.has_parameters())
+        assertion.is_null(r.action())
+        assertion.is_null(r.parameter("missing"))
+        r.set_action("act")
+        assertion.is_true(r.has_action())
+        assertion.equal(r.action(Of String)(), "act")
+        r.clear()
+        assertion.is_true(r.empty())
+    End Sub
+
+    Private Shared Sub verify_parameter_only_command(ByVal r As command, ByVal k1 As String, ByVal v1 As Int64, ByVal k2 As Int32, ByVal v2 As String)
+        assertion.is_not_null(r)
+        assertion.is_false(r.empty())
+        assertion.is_false(r.has_action())
+        assertion.is_true(r.has_parameters())
+        assertion.is_null(r.action())
+        assertion.equal(r.parameter(Of String, Int64)(k1), v1)
+        assertion.equal(r.parameter(Of Int32, String)(k2), v2)
+        r.set_action("act")
+        assertion.is_true(r.has_action())
+        assertion.equal(r.action(Of String)(), "act")
+        r.clear()
+        assertion.is_true(r.empty())
+        assertion.is_false(r.has_parameters())
+    End Sub
+
+    Private Shared Sub run_actionless_cases()
+        Dim empty_cmd As New command()
+        Dim r As command = Nothing
+        assertion.is_true(bytes_serializer.from_bytes(bytes_serializer.to_bytes(empty_cmd), r))
+        verify_empty_command(r)
+        assertion.is_true(uri_serializer.from_str(uri_serializer.to_str(empty_cmd), r))
+        verify_empty_command(r)
+        assertion.is_true(string_serializer.from_str(string_serializer.to_str(empty_cmd), r))
+        verify_empty_command(r)
+        verify_empty_command(copy(empty_cmd))
+
+        Dim k1 As String = guid_str()
+        Dim v1 As Int64 = rnd_int(min_int32, max_int32)
+        Dim k2 As Int32 = rnd_int(min_int32, max_int32)
+        Dim v2 As String = guid_str()
+        Dim param_cmd As New command()
+        param_cmd.attach(k1, v1).attach(k2, v2)
+        assertion.is_true(bytes_serializer.from_bytes(bytes_serializer.to_bytes(param_cmd), r))
+        verify_parameter_only_command(r, k1, v1, k2, v2)
+        assertion.is_true(uri_serializer.from_str(uri_serializer.to_str(param_cmd), r))
+        verify_parameter_only_command(r, k1, v1, k2, v2)
+        assertion.is_true(string_serializer.from_str(string_serializer.to_str(param_cmd), r))
+        verify_parameter_only_command(r, k1, v1, k2, v2)
+        verify_parameter_only_command(copy(param_cmd), k1, v1, k2, v2)
+    End Sub
+
     Public Overrides Function run() As Boolean
+        run_actionless_cases()
         For i As Int32 = 0 To 128 - 1
             If Not run_case() Then
                 Return False
