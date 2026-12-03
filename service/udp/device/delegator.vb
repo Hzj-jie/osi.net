@@ -122,11 +122,16 @@ Public NotInheritable Class delegator
     Private Function unlock_receive(ByVal result As ref(Of Byte()),
                                     ByVal source As ref(Of IPEndPoint)) As event_comb
         Dim ec As event_comb = Nothing
+        Dim local_result As ref(Of Byte()) = Nothing
+        Dim local_source As ref(Of IPEndPoint) = Nothing
         Return New event_comb(Function() As Boolean
                                   If fixed_sources() Then
-                                      source.renew()
+                                      local_result = New ref(Of Byte())()
+                                      local_source = New ref(Of IPEndPoint)()
+                                      ec = c.receive(local_result, local_source)
+                                  Else
+                                      ec = c.receive(result, source)
                                   End If
-                                  ec = c.receive(result, source)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
@@ -137,10 +142,12 @@ Public NotInheritable Class delegator
                                   If Not fixed_sources() Then
                                       Return goto_end()
                                   End If
-                                  assert(Not +source Is Nothing)
+                                  assert(Not +local_source Is Nothing)
                                   For i As UInt32 = uint32_0 To sources.size() - uint32_1
-                                      If (+source).match_endpoint(sources(i)) Then
-                                          Return goto_end()
+                                      If (+local_source).match_endpoint(sources(i)) Then
+                                          Return eva(result, +local_result) AndAlso
+                                                 eva(source, +local_source) AndAlso
+                                                 goto_end()
                                       End If
                                   Next
                                   ' Drop datagrams from unknown sources.

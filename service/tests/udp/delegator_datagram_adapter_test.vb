@@ -25,6 +25,64 @@ Public NotInheritable Class delegator_dispose_test
             assertion.equal(c2.buffered_bytes(), 0)
         End Using
     End Sub
+
+    <test>
+    Private Shared Sub fixed_source_receive_drops_unknown_without_clobbering_outputs()
+        Dim recv_port As UInt16 = rnd_port()
+        Dim recv_port2 As UInt16 = rnd_port()
+        Dim allowed_port As UInt16 = rnd_port()
+        Dim untrusted_port As UInt16 = rnd_port()
+        Dim allowed_ep As New IPEndPoint(IPAddress.Loopback, allowed_port)
+        Dim sentinel_bytes() As Byte = {9, 8, 7}
+        Dim sentinel_ep As New IPEndPoint(IPAddress.Loopback, 12345)
+
+        Using allowed_c As New UdpClient(allowed_port),
+              untrusted_c As New UdpClient(untrusted_port)
+            Dim recv_c As New UdpClient(recv_port)
+            Dim d As New delegator({allowed_ep}, recv_c)
+            Try
+                Dim res As New ref(Of Byte())(sentinel_bytes)
+                Dim src As New ref(Of IPEndPoint)(sentinel_ep)
+                Dim rec_ec As event_comb = d.receive(res, src)
+                assert_begin(rec_ec)
+                Dim dropped() As Byte = {1, 2, 3, 4}
+                untrusted_c.Send(dropped, dropped.Length, New IPEndPoint(IPAddress.Loopback, recv_port))
+                sleep(50)
+                assertion.is_false(rec_ec.end())
+                d.dispose()
+                assertion.is_true(sleep_wait_until(Function() rec_ec.end(), 1, 5000))
+                assertion.is_false(rec_ec.end_result())
+                assertion.reference_equal(+res, sentinel_bytes)
+                assertion.reference_equal(+src, sentinel_ep)
+            Finally
+                d.dispose()
+            End Try
+
+            Dim recv_c2 As New UdpClient(recv_port2)
+            Dim d2 As New delegator({allowed_ep}, recv_c2)
+            Try
+                Dim res2 As New ref(Of Byte())(sentinel_bytes)
+                Dim src2 As New ref(Of IPEndPoint)(sentinel_ep)
+                Dim rec_ec2 As event_comb = d2.receive(res2, src2)
+                assert_begin(rec_ec2)
+                Dim dropped2() As Byte = {5, 5, 5}
+                untrusted_c.Send(dropped2, dropped2.Length, New IPEndPoint(IPAddress.Loopback, recv_port2))
+                sleep(30)
+                assertion.is_false(rec_ec2.end())
+                assertion.reference_equal(+res2, sentinel_bytes)
+                assertion.reference_equal(+src2, sentinel_ep)
+
+                Dim trusted() As Byte = {42, 43, 44}
+                allowed_c.Send(trusted, trusted.Length, New IPEndPoint(IPAddress.Loopback, recv_port2))
+                assertion.is_true(sleep_wait_until(Function() rec_ec2.end(), 1, 5000))
+                assertion.is_true(rec_ec2.end_result())
+                assertion.array_equal(+res2, trusted)
+                assertion.equal((+src2).Port(), CInt(allowed_port))
+            Finally
+                d2.dispose()
+            End Try
+        End Using
+    End Sub
 End Class
 
 <test>
