@@ -78,6 +78,44 @@ Namespace percentile
                             v)
         End Sub
 
+        <test>
+        Private Shared Sub edge_percentiles_and_invalid_inputs()
+            Dim two As vector(Of tuple(Of String, UInt32)) = vector.of(tuple.of("1", uint32_1), tuple.of("2", 2UI))
+            Dim one As vector(Of tuple(Of String, UInt32)) = vector.of(tuple.of("1", uint32_1))
+            Dim empty As New vector(Of tuple(Of String, UInt32))()
+
+            assertion.is_true(two.stream().
+                                filter(p.ascent.filter(two, 0)).
+                                collect_to(Of vector(Of tuple(Of String, UInt32))).
+                                empty())
+            assertion.equal(two.stream().
+                              filter(p.ascent.filter(two, 1)).
+                              collect_to(Of vector(Of tuple(Of String, UInt32))),
+                            two)
+            For Each valid_p As Double In {0.0R, 0.5R, 1.0R}
+                assertion.is_true(empty.stream().
+                                    filter(p.ascent.filter(empty, valid_p)).
+                                    collect_to(Of vector(Of tuple(Of String, UInt32))).
+                                    empty())
+            Next
+
+            assertion.death(Sub()
+                                p.ascent.filter(DirectCast(Nothing, vector(Of tuple(Of String, UInt32))), 0)
+                            End Sub)
+            assertion.death(Sub()
+                                p.ascent.filter(DirectCast(Nothing, vector(Of tuple(Of String, UInt32))), 0.5)
+                            End Sub)
+            For Each bad_p As Double In {-0.1R, 1.1R, Double.NaN, Double.NegativeInfinity, Double.PositiveInfinity}
+                Dim bp As Double = bad_p
+                assertion.death(Sub()
+                                    p.ascent.filter(one, bp)
+                                End Sub)
+                assertion.death(Sub()
+                                    p.ascent.filter(two, bp)
+                                End Sub)
+            Next
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
