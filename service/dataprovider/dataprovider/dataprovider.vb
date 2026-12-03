@@ -105,6 +105,10 @@ Public Class dataprovider(Of T)
                                     End Function,
                                     Function() As Boolean
                                         File.Delete(localfile)
+                                        Dim d As IDisposable = TryCast(watcher, IDisposable)
+                                        If Not d Is Nothing Then
+                                            d.Dispose()
+                                        End If
                                         running.release()
                                         Return goto_end()
                                     End Function))

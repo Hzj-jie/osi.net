@@ -257,13 +257,15 @@ Public NotInheritable Class dataprovider_datawatcher_test
         Dim created_file As String = Path.Combine(deploys.temp_folder, guid_str())
         Try
             File.WriteAllText(existing_file, "initial")
-            Dim w_existing As localfile_datawatcher = localfile_datawatcher.generate(existing_file)
-            assertion.is_true(wait_watch_trigger(w_existing, 2000))
+            Using w_existing As localfile_datawatcher = localfile_datawatcher.generate(existing_file)
+                assertion.is_true(wait_watch_trigger(w_existing, 2000))
+            End Using
 
             File.Delete(created_file)
-            Dim w_created As localfile_datawatcher = localfile_datawatcher.generate(created_file)
-            File.WriteAllText(created_file, "created")
-            assertion.is_true(wait_watch_trigger(w_created, 2000))
+            Using w_created As localfile_datawatcher = localfile_datawatcher.generate(created_file)
+                File.WriteAllText(created_file, "created")
+                assertion.is_true(wait_watch_trigger(w_created, 2000))
+            End Using
         Finally
             File.Delete(existing_file)
             File.Delete(created_file)
@@ -316,6 +318,41 @@ Public NotInheritable Class dataprovider_datawatcher_test
             File.WriteAllText(f, "updated-content")
             assertion.is_true(wait_watch_trigger(w1, 5000))
             assertion.is_true(wait_watch_trigger(w2, 5000))
+        Finally
+            File.Delete(f)
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub localfile_datawatcher_generate_returns_independent_disposable_watchers()
+        Dim f As String = Path.Combine(deploys.temp_folder, guid_str())
+        Try
+            File.WriteAllText(f, "initial")
+            Using w1 As localfile_datawatcher = localfile_datawatcher.generate(f),
+                  w2 As localfile_datawatcher = localfile_datawatcher.generate(f)
+                assertion.not_reference_equal(w1, w2)
+                assertion.is_true(wait_watch_trigger(w1, 5000))
+                assertion.is_true(wait_watch_trigger(w2, 5000))
+
+                File.WriteAllText(f, "updated-1")
+                assertion.is_true(wait_watch_trigger(w1, 5000))
+                assertion.is_true(wait_watch_trigger(w2, 5000))
+
+                w1.Dispose()
+                w1.Dispose()
+
+                File.WriteAllText(f, "updated-2")
+                assertion.is_true(wait_watch_trigger(w2, 5000))
+                assertion.is_false(wait_watch_trigger(w1, 100))
+            End Using
+
+            Dim dp As dataprovider(Of String) =
+                direct_cast(Of dataprovider(Of String))(localfile_content_dataprovider.generate(f))
+            assertion.is_true(timeslice_sleep_wait_until(Function() dp.valid(), 5000))
+            assertion.equal(dp.get(), "updated-2")
+            dp.expire()
+            dp.waitfor_stop()
+            assertion.is_true(dp.expired())
         Finally
             File.Delete(f)
         End Try
