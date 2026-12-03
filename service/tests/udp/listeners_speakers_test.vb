@@ -163,6 +163,16 @@ Public NotInheritable Class speaker_send_zero_count_test
         End Try
     End Sub
 
+    <attributes.test>
+    Private Shared Sub send_by_host_returns_false_and_preserves_sent_when_closed()
+        Dim c As New System.Net.Sockets.UdpClient(rnd_port())
+        Dim sp As New speaker(c)
+        c.Close()
+        Dim sent As New ref(Of UInt32)(99UI)
+        assertion.is_false(async_sync(sp.send("127.0.0.1", rnd_port(), New Byte() {1, 2, 3, 4}, sent)))
+        assertion.equal(+sent, 99UI)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

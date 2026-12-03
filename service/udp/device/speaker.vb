@@ -141,9 +141,10 @@ Public Class speaker
                                   p = New ref(Of IPAddress)()
                                   If c.Client().ipv4() Then
                                       ec = dns_cache.resolve_ipv4(remote_host_or_ip, p)
-                                  Else
-                                      assert(c.Client().ipv6())
+                                  ElseIf c.Client().ipv6() Then
                                       ec = dns_cache.resolve_ipv6(remote_host_or_ip, p)
+                                  Else
+                                      Return False
                                   End If
                                   Return waitfor(ec) AndAlso
                                          goto_next()
