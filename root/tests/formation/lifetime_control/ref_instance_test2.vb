@@ -225,6 +225,76 @@ Public NotInheritable Class ref_instance_test2
         assertion.is_null(r.get())
     End Sub
 
+    <test>
+    Private Shared Sub try_get_and_getters_are_atomic_and_preserve_output()
+        Dim sentinel As New cycle_item(999)
+        Dim next_cycle As Int32 = 0
+        Dim disposed As Int32 = 0
+        Dim r As ref_instance(Of cycle_item) = ref_instance.[New](
+            Function() As cycle_item
+                Return New cycle_item(Interlocked.Increment(next_cycle))
+            End Function,
+            ref:=uint32_0,
+            disposer:=Sub(ByVal x As cycle_item)
+                          assertion.is_not_null(x)
+                          Interlocked.Increment(disposed)
+                      End Sub)
+        Dim g As getter(Of cycle_item) = r.getter()
+        Dim ag As getter(Of cycle_item) = r.assert_getter()
+
+        Dim out_item As cycle_item = sentinel
+        assertion.is_false(r.get(out_item))
+        assertion.reference_equal(out_item, sentinel)
+        assertion.is_false(g.get(out_item))
+        assertion.reference_equal(out_item, sentinel)
+
+        assertion.equal(r.ref(), uint32_1)
+        assertion.is_true(r.get(out_item))
+        assertion.equal(out_item.cycle, 1)
+        out_item = sentinel
+        assertion.is_true(g.get(out_item))
+        assertion.equal(out_item.cycle, 1)
+        out_item = sentinel
+        assertion.is_true(ag.get(out_item))
+        assertion.equal(out_item.cycle, 1)
+
+        assertion.equal(r.unref(), uint32_0)
+        out_item = sentinel
+        assertion.is_false(r.get(out_item))
+        assertion.reference_equal(out_item, sentinel)
+        assertion.is_false(g.get(out_item))
+        assertion.reference_equal(out_item, sentinel)
+
+        Dim done As New atomic_bool()
+        Dim readers(1) As Thread
+        For i As Int32 = 0 To readers.Length - 1
+            Dim use_getter As Boolean = (i = 0)
+            readers(i) = New Thread(Sub()
+                                        While Not (+done)
+                                            Dim k As cycle_item = sentinel
+                                            Dim ok As Boolean = If(use_getter, g.get(k), r.get(k))
+                                            If ok Then
+                                                assertion.is_not_null(k)
+                                                assertion.not_reference_equal(k, sentinel)
+                                            Else
+                                                assertion.reference_equal(k, sentinel)
+                                            End If
+                                        End While
+                                    End Sub)
+            readers(i).Start()
+        Next
+        For iter As Int32 = 0 To 49999
+            r.ref()
+            r.unref()
+        Next
+        done.set(True)
+        For i As Int32 = 0 To readers.Length - 1
+            assertion.is_true(readers(i).Join(10000))
+        Next
+        assertion.equal(r.ref_count(), uint32_0)
+        assertion.equal(disposed, 50001)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

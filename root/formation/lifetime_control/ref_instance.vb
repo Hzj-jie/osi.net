@@ -108,16 +108,22 @@ Public NotInheritable Class ref_instance(Of T)
         Return v
     End Function
 
-    Public Function [get]() As T
-        Dim r As T = Nothing
+    Public Function [get](ByRef k As T) As Boolean
         l.wait()
         Try
-            If Not p Is Nothing Then
-                r = p.get()
+            If p Is Nothing Then
+                Return False
             End If
+            k = p.get()
+            Return True
         Finally
             l.release()
         End Try
+    End Function
+
+    Public Function [get]() As T
+        Dim r As T = Nothing
+        [get](r)
         Return r
     End Function
 
@@ -157,8 +163,7 @@ Public NotInheritable Class ref_instance(Of T)
         End Sub
 
         Public Function [get](ByRef k As T) As Boolean Implements getter(Of T).get
-            assert(r.referred())
-            k = r.get()
+            assert(r.get(k))
             Return True
         End Function
     End Class
@@ -174,11 +179,7 @@ Public NotInheritable Class ref_instance(Of T)
         End Sub
 
         Public Function [get](ByRef k As T) As Boolean Implements getter(Of T).get
-            If r.referred() Then
-                k = r.get()
-                Return True
-            End If
-            Return False
+            Return r.get(k)
         End Function
     End Class
 End Class
