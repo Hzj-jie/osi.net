@@ -16,8 +16,11 @@ Public NotInheritable Class procedure_handle
             ctx.finish()
         Else
             assert_begin(New event_comb(Function() As Boolean
-                                            Return waitfor(ec, ctx.ls.timeout_ms) AndAlso
-                                                   goto_next()
+                                            If Not waitfor(ec, ctx.ls.timeout_ms) Then
+                                                ctx.finish(True)
+                                                Return False
+                                            End If
+                                            Return goto_next()
                                         End Function,
                                         Function() As Boolean
                                             assert(Not ec Is Nothing)

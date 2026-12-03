@@ -279,8 +279,17 @@ End Class
 
 <test>
 Public NotInheritable Class module_handle_factory_test
+    Private Shared pre_ended_ec As event_comb
+    Private Shared handled_ctx As server.context
+
     Private Shared Function handle_ping(ByVal ctx As server.context, ByRef ec As event_comb) As Boolean
         ec = ctx.respond("pong")
+        Return True
+    End Function
+
+    Private Shared Function handle_ended(ByVal ctx As server.context, ByRef ec As event_comb) As Boolean
+        handled_ctx = ctx
+        ec = pre_ended_ec
         Return True
     End Function
 
@@ -306,6 +315,44 @@ Public NotInheritable Class module_handle_factory_test
                 assertion.equal(resp.result(), "pong")
             Finally
                 s.stop(CUInt(seconds_to_milliseconds(30)))
+            End Try
+            assertion.equal(s.connection_count(), 0)
+        End If
+    End Sub
+
+    <test>
+    Private Shared Sub unwaitable_event_comb_finishes_context_and_releases_connection()
+        Dim ended As New event_comb(Function() As Boolean
+                                        Return goto_end()
+                                    End Function)
+        assertion.is_true(async_sync(ended))
+        pre_ended_ec = ended
+        handled_ctx = Nothing
+
+        Dim port As UInt16 = rnd_port()
+        Dim s As New server(New server.configuration() With {.ls = link_status.unlimited})
+        Dim h As module_handle = module_handle.[New](s)
+        assertion.is_true(h.add("osi.tests.service.http.module_handle_factory_test",
+                                default_str,
+                                binding_flags.static_private_method,
+                                "handle_ended"))
+        If assertion.is_true(s.add_port(port)) AndAlso
+           assertion.is_true(s.start()) Then
+            Try
+                Dim resp As New client.string_response()
+                Dim req_ec As event_comb = request_builder.[New]().
+                                               with_url(generate_url("localhost", port, "/ended")).
+                                               request(resp)
+                Using assertion.timelimited_operation(0, 5000)
+                    assert_begin(req_ec)
+                    assertion.is_true(sleep_wait_until(Function() req_ec.end(), 1, 5000))
+                End Using
+                assertion.is_not_null(handled_ctx)
+                assertion.is_true(handled_ctx.abort)
+            Finally
+                Using assertion.timelimited_operation(0, 5000)
+                    s.stop(CUInt(seconds_to_milliseconds(5)))
+                End Using
             End Try
             assertion.equal(s.connection_count(), 0)
         End If
