@@ -408,6 +408,55 @@ Public NotInheritable Class vector_equals_test
         assertion.is_false(ve1.Equals(moved))
     End Sub
 
+    <test>
+    Private Shared Sub find_and_erase_support_non_comparable_elements()
+        assertion.equal(DirectCast(Nothing, vector(Of equatable_only)).find(New equatable_only(7)), npos)
+        assertion.equal((New vector(Of equatable_only)()).find(New equatable_only(7)), npos)
+
+        Dim ve As vector(Of equatable_only) =
+            vector.emplace_of(New equatable_only(7), DirectCast(Nothing, equatable_only), New equatable_only(8))
+        assertion.equal(ve.find(New equatable_only(8)), 2)
+        assertion.equal(ve.find(DirectCast(Nothing, equatable_only)), 1)
+        assertion.equal(ve.find(New equatable_only(9)), npos)
+        assertion.is_false(ve.erase(New equatable_only(9)))
+        assertion.is_true(ve.erase(DirectCast(Nothing, equatable_only)))
+        assertion.equal(ve.size(), uint32_2)
+        assertion.is_true(ve.erase(New equatable_only(8)))
+        assertion.equal(ve.size(), uint32_1)
+        assertion.equal(ve(0).v, 7)
+
+        Dim p1 As New plain_ref()
+        Dim p2 As New plain_ref()
+        Dim p3 As New plain_ref()
+        Dim vp As vector(Of plain_ref) = vector.emplace_of(p1, DirectCast(Nothing, plain_ref), p2)
+        assertion.equal(vp.find(p2), 2)
+        assertion.equal(vp.find(DirectCast(Nothing, plain_ref)), 1)
+        assertion.equal(vp.find(p3), npos)
+        assertion.is_false(vp.erase(p3))
+        assertion.is_true(vp.erase(p1))
+        assertion.is_true(vp.erase(DirectCast(Nothing, plain_ref)))
+        assertion.equal(vp.size(), uint32_1)
+        assertion.is_true(Object.ReferenceEquals(vp(0), p2))
+
+        Dim m1 As New unordered_map(Of String, Int32)()
+        m1.emplace("k", 1)
+        Dim m2 As New unordered_map(Of String, Int32)()
+        m2.emplace("k", 1)
+        Dim m3 As New unordered_map(Of String, Int32)()
+        m3.emplace("k", 2)
+        Dim vm As vector(Of unordered_map(Of String, Int32)) =
+            vector.emplace_of(m1, DirectCast(Nothing, unordered_map(Of String, Int32)))
+        assertion.equal(vm.find(m2), 0)
+        assertion.equal(vm.find(DirectCast(Nothing, unordered_map(Of String, Int32))), 1)
+        assertion.equal(vm.find(m3), npos)
+        assertion.is_false(vm.erase(m3))
+        assertion.is_true(vm.erase(m2))
+        assertion.equal(vm.size(), uint32_1)
+        assertion.is_null(vm(0))
+        assertion.is_true(vm.erase(DirectCast(Nothing, unordered_map(Of String, Int32))))
+        assertion.is_true(vm.empty())
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

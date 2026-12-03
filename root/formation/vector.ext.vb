@@ -175,7 +175,7 @@ Public Module vector_extension
             Return npos
         End If
         For i As UInt32 = 0 To v.size() - uint32_1
-            If compare(k, v(i)) = 0 Then
+            If equal(k, v(i)) Then
                 Return CInt(i)
             End If
         Next
