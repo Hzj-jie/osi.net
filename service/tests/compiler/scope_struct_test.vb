@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.Text
+Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
@@ -98,6 +99,11 @@ Public NotInheritable Class scope_struct_test
         assertion.equal(def_a.CompareTo(DirectCast(def_b, Object)), 0)
         assertion.is_true(def_a.Equals(DirectCast(def_b, Object)))
         assertion.is_true(def_a.EqualsT(def_b))
+        assertion.equal(def_a.GetHashCode(), def_b.GetHashCode())
+        assertion.equal(def_a.ToString(), "{, }")
+        assertion.equal(def_a.ToString(), def_b.ToString())
+        assertion.is_true(def_a.Equals(def_a.Clone()))
+        assertion.is_true(def_a.EqualsT(copy(def_a)))
 
         Dim a As bstyle.scope.name_with_namespace = bstyle.scope.name_with_namespace.of_global_namespace("alpha")
         Dim a2 As bstyle.scope.name_with_namespace = bstyle.scope.name_with_namespace.of_global_namespace("alpha")
@@ -109,6 +115,11 @@ Public NotInheritable Class scope_struct_test
         assertion.equal(a.CompareTo(a2), 0)
         assertion.equal(a.CompareTo(DirectCast(a2, Object)), 0)
         assertion.is_true(a.Equals(DirectCast(a2, Object)))
+        assertion.equal(a.GetHashCode(), a2.GetHashCode())
+        assertion.equal(a.ToString(), a2.ToString())
+        assertion.is_false(a.ToString().null_or_empty())
+        assertion.is_true(a.Equals(a.Clone()))
+        assertion.is_true(a.EqualsT(copy(a)))
         assertion.less(a.CompareTo(b), 0)
         assertion.more(b.CompareTo(a), 0)
         assertion.less(def_a.CompareTo(a), 0)

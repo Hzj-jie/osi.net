@@ -29,11 +29,11 @@ Partial Public Structure ##TYPE_NAME##
     End Function
 
     Public Overrides Function GetHashCode() As Int32
-        Return t.GetHashCode()
+        Return uint32_int32(fast_to_uint32(Of ##INNER_TYPE##).on(t))
     End Function
 
     Public Overrides Function ToString() As String
-        Return t.ToString()
+        Return Convert.ToString(t)
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
@@ -62,7 +62,7 @@ Partial Public Structure ##TYPE_NAME##
     End Function
 
     Private Function CloneT() As ##TYPE_NAME## Implements ICloneable(Of ##TYPE_NAME##).Clone
-        Return New ##TYPE_NAME##(t.CloneT())
+        Return New ##TYPE_NAME##(copy_no_error(t))
     End Function
 #If ##IS_CLASS## Then
 End Class
