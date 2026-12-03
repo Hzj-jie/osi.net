@@ -336,6 +336,52 @@ Public NotInheritable Class dataprovider_datawatcher_test
         End Try
     End Sub
 
+    Private NotInheritable Class failing_trigger_datawatcher
+        Inherits trigger_datawatcher
+
+        Public ReadOnly calls As New atomic_int()
+
+        Public Sub New(ByVal interval_ms As Int64)
+            MyBase.New(interval_ms)
+        End Sub
+
+        Protected Overrides Function run_watch() As event_comb
+            calls.increment()
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub trigger_datawatcher_waits_on_failed_run_watch_and_wakes_on_stop()
+        Dim w As New failing_trigger_datawatcher(seconds_to_milliseconds(60))
+        Dim exp As expiration_controller.settable = expiration_controller.settable.[New]()
+        Dim ec As event_comb = w.watch(exp)
+        assert_begin(ec)
+        Try
+            assertion.is_true(sleep_wait_until(Function() (+w.calls) = 1, 1, seconds_to_milliseconds(5)))
+            sleep(50)
+            assertion.equal(+w.calls, 1)
+            assertion.is_false(ec.end())
+
+            exp.stop()
+            queue_runner.trigger()
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5)))
+            End Using
+            assertion.is_false(ec.end_result())
+            assertion.equal(+w.calls, 1)
+        Finally
+            exp.stop()
+            queue_runner.trigger()
+            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5)))
+        End Try
+
+        Dim w_short As New failing_trigger_datawatcher(20)
+        Dim exp2 As expiration_controller.settable = expiration_controller.settable.[New]()
+        assertion.is_false(async_sync(w_short.watch(exp2), seconds_to_milliseconds(5)))
+        assertion.equal(+w_short.calls, 1)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

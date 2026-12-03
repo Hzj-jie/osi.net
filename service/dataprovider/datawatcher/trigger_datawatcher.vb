@@ -43,10 +43,15 @@ Public Class trigger_datawatcher
                                                   goto_next()
                                        Else
                                            inuse.mark_not_in_use()
-                                           Return False
+                                           Return waitfor(Function() exp.expired(),
+                                                          interval_ms) AndAlso
+                                                  goto_next()
                                        End If
                                    End Function,
                                    Function() As Boolean
+                                       If Not ec.end_result() Then
+                                           Return False
+                                       End If
                                        If inuse.mark_not_in_use() Then
                                            Return goto_end()
                                        Else
