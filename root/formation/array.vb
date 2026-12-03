@@ -22,7 +22,7 @@ Public NotInheritable Class array
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Shared Function alloc_of(Of T)(ByVal f As Func(Of T), ByVal size As UInt32) As const_array(Of T)
+    Public Shared Function alloc_of(Of T)(ByVal f As Func(Of T), ByVal size As UInt32) As array(Of T)
 #If Not Performance Then
         assert(Not f Is Nothing)
         assert(size > 0)
@@ -37,7 +37,7 @@ Public NotInheritable Class array
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
-    Public Shared Function repeat_of(Of T)(ByVal v As T, ByVal size As UInt32) As const_array(Of T)
+    Public Shared Function repeat_of(Of T)(ByVal v As T, ByVal size As UInt32) As array(Of T)
         Return alloc_of(Function() As T
                             Return v
                         End Function,

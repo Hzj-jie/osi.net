@@ -199,6 +199,47 @@ Public NotInheritable Class const_array_test
         assertion.is_false(empty1.Equals(ce1))
     End Sub
 
+    <test>
+    Private Shared Sub array_factory_mutation_and_zero_copy_case()
+        Dim idx As Int32 = 0
+        Dim allocated As array(Of Int32) = array.alloc_of(Function() As Int32
+                                                              idx += 1
+                                                              Return idx * 10
+                                                          End Function,
+                                                          CUInt(3))
+        assertion.array_equal(allocated.as_array(), New Int32() {10, 20, 30})
+        allocated(1) = 25
+        assertion.equal(allocated(1), 25)
+        Dim backing() As Int32 = allocated.as_array()
+        backing(2) = 35
+        assertion.equal(allocated(2), 35)
+        Dim via_cast() As Int32 = allocated
+        assertion.reference_equal(via_cast, backing)
+        assertion.equal(allocated.stream().aggregate(stream(Of Int32).aggregators.sum), 70)
+
+        Dim repeated As array(Of Int32) = array.repeat_of(7, CUInt(4))
+        assertion.array_equal(repeated.as_array(), New Int32() {7, 7, 7, 7})
+        repeated(0) = 9
+        assertion.equal(repeated(0), 9)
+
+        Dim elems As array(Of String) = array.elements("a", "b")
+        assertion.array_equal(elems.as_array(), New String() {"a", "b"})
+
+        Dim raw_s() As String = {"x", "y"}
+        Dim wrapped As array(Of String) = array.of(raw_s)
+        assertion.reference_equal(wrapped.as_array(), raw_s)
+
+        Dim cloned As array(Of String) = wrapped.CloneT()
+        cloned(0) = "z"
+        assertion.equal(wrapped(0), "x")
+        assertion.equal(cloned(0), "z")
+
+        Dim moved As array(Of String) = array(Of String).move(wrapped)
+        assertion.array_equal(moved.as_array(), New String() {"x", "y"})
+        assertion.array_equal(wrapped.as_array(), New String() {Nothing, Nothing})
+        assertion.is_null(array(Of String).move(Nothing))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
