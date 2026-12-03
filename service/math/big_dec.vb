@@ -480,7 +480,11 @@ Partial Public NotInheritable Class big_dec
     End Function
 
     Public Shared Function rnd_unsupport_str_char(Optional ByVal base As Byte = default_str_base) As Char
-        Return big_udec.rnd_unsupport_str_char(base)
+        Dim c As Char
+        Do
+            c = big_udec.rnd_unsupport_str_char(base)
+        Loop While c = positive_signal_mask OrElse c = negative_signal_mask
+        Return c
     End Function
 
     Public Shared Function random(Optional ByVal length As UInt32 = 0) As big_dec

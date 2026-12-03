@@ -130,6 +130,22 @@ Public NotInheritable Class big_dec_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub rnd_unsupport_str_char_excludes_signs_and_dot()
+        For Each b As Byte In {CByte(2), CByte(10), CByte(16), CByte(36)}
+            For i As Int32 = 0 To 2047
+                Dim ic As Char = big_int.rnd_unsupport_str_char(b)
+                assertion.not_equal(ic, "+"c)
+                assertion.not_equal(ic, "-"c)
+
+                Dim dc As Char = big_dec.rnd_unsupport_str_char(b)
+                assertion.not_equal(dc, "+"c)
+                assertion.not_equal(dc, "-"c)
+                assertion.not_equal(dc, "."c)
+            Next
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
