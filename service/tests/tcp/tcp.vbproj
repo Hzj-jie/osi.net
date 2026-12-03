@@ -56,6 +56,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="accepter_adapter_test.vb" />
+    <Compile Include="client_flow_adapter_test.vb" />
     <Compile Include="client_sensor_test.vb" />
     <Compile Include="connection_state_test.vb" />
     <Compile Include="poll_alive_test.vb" />

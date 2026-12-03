@@ -52,15 +52,20 @@ Partial Public Class client_flow_adapter
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow.send
         c.update_refer_ms()
         Dim ec As event_comb = Nothing
+        Dim local_sent As ref(Of UInt32) = Nothing
         Return New event_comb(Function() As Boolean
-                                  ec = f.send(buff, offset, count, sent)
+                                  local_sent = New ref(Of UInt32)()
+                                  ec = f.send(buff, offset, count, local_sent)
                                   assert(Not ec Is Nothing)
                                   Return waitfor(ec, p.send_timeout_ms(count)) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If envs.tcp_detail_trace Then
-                                      raise_error(c.id, " sent ", bytes_str(buff, offset, +sent))
+                                  If ec.end_result() Then
+                                      If envs.tcp_detail_trace Then
+                                          raise_error(c.id, " sent ", bytes_str(buff, offset, +local_sent))
+                                      End If
+                                      eva(sent, +local_sent)
                                   End If
                                   Return finish(ec, "send")
                               End Function)
@@ -73,14 +78,19 @@ Partial Public Class client_flow_adapter
                            Implements flow.receive
         c.update_refer_ms()
         Dim ec As event_comb = Nothing
+        Dim local_result As ref(Of UInt32) = Nothing
         Return New event_comb(Function() As Boolean
-                                  ec = f.receive(buff, offset, count, result)
+                                  local_result = New ref(Of UInt32)()
+                                  ec = f.receive(buff, offset, count, local_result)
                                   Return waitfor(ec, p.receive_timeout_ms(count)) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If envs.tcp_detail_trace Then
-                                      raise_error(c.id, " received ", bytes_str(buff, offset, +result))
+                                  If ec.end_result() Then
+                                      If envs.tcp_detail_trace Then
+                                          raise_error(c.id, " received ", bytes_str(buff, offset, +local_result))
+                                      End If
+                                      eva(result, +local_result)
                                   End If
                                   Return finish(ec, "receive")
                               End Function)
