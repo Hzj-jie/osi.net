@@ -140,6 +140,9 @@ Partial Public Class hasharray(Of T,
         If object_compare(Me, other) = 0 Then
             Return True
         End If
+        If Not Me.GetType() Is other.GetType() Then
+            Return False
+        End If
         If size() <> other.size() Then
             Return False
         End If

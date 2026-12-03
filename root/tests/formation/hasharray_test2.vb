@@ -6,6 +6,7 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.template
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 
@@ -331,6 +332,50 @@ Public NotInheritable Class hasharray_test2
         End While
         For i As Int32 = 0 To n - 1
             assertion.equal(counts(i), 2)
+        Next
+    End Sub
+
+    <test>
+    Private Shared Sub equals_is_symmetric_across_hasharray_and_subclasses()
+        Dim ha_base As New hasharray(Of Int32, _true, fast_to_uint32(Of Int32), default_equaler(Of Int32))()
+        Dim ha As New hasharray(Of Int32)()
+        Dim us_base As New unordered_set(Of Int32, fast_to_uint32(Of Int32), default_equaler(Of Int32))()
+        Dim us As New unordered_set(Of Int32)()
+        Dim set_objs() As Object = {ha_base, ha, us_base, us}
+
+        For i As Int32 = 0 To set_objs.Length - 1
+            For j As Int32 = 0 To set_objs.Length - 1
+                assertion.equal(set_objs(i).Equals(set_objs(j)), i = j)
+            Next
+        Next
+
+        For Each x As Int32 In {1, 2}
+            ha_base.emplace(x)
+            ha.emplace(x)
+            us_base.emplace(x)
+            us.emplace(x)
+        Next
+        For i As Int32 = 0 To set_objs.Length - 1
+            For j As Int32 = 0 To set_objs.Length - 1
+                assertion.equal(set_objs(i).Equals(set_objs(j)), i = j)
+            Next
+        Next
+
+        Dim map_ha As New hasharray(
+            Of first_const_pair(Of Int32, Int32),
+               _true,
+               first_const_pair(Of Int32, Int32).first_hasher(Of fast_to_uint32(Of Int32)),
+               first_const_pair(Of Int32, Int32).first_equaler(Of default_equaler(Of Int32)))()
+        Dim um_base As New unordered_map(Of Int32, Int32, fast_to_uint32(Of Int32), default_equaler(Of Int32))()
+        Dim um As New unordered_map(Of Int32, Int32)()
+        map_ha.emplace(first_const_pair.emplace_of(1, 10))
+        um_base.emplace(1, 10)
+        um.emplace(1, 10)
+        Dim map_objs() As Object = {map_ha, um_base, um}
+        For i As Int32 = 0 To map_objs.Length - 1
+            For j As Int32 = 0 To map_objs.Length - 1
+                assertion.equal(map_objs(i).Equals(map_objs(j)), i = j)
+            Next
         Next
     End Sub
 
