@@ -27,7 +27,8 @@ Partial Public NotInheritable Class fces
     Private Shared Function ctor(ByVal r As ref(Of fces),
                                  ByVal d1 As Func(Of ref(Of free_cluster), event_comb),
                                  ByVal d2 As Func(Of ref(Of free_cluster), event_comb),
-                                 Optional ByVal max_key_count As Int64 = npos) As event_comb
+                                 ByVal max_key_count As Int64,
+                                 ByVal close_on_failure As Boolean) As event_comb
         assert(Not d1 Is Nothing)
         assert(Not d2 Is Nothing)
         Dim ec1 As event_comb = Nothing
@@ -49,12 +50,26 @@ Partial Public NotInheritable Class fces
                                       Return waitfor(ec1) AndAlso
                                              goto_next()
                                   Else
+                                      If close_on_failure Then
+                                          If ec1.end_result() Then
+                                              f1.get().close()
+                                          End If
+                                          If ec2.end_result() Then
+                                              f2.get().close()
+                                          End If
+                                      End If
                                       Return False
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return ec1.end_result() AndAlso
-                                         goto_end()
+                                  If ec1.end_result() Then
+                                      Return goto_end()
+                                  End If
+                                  If close_on_failure Then
+                                      f1.get().close()
+                                      f2.get().close()
+                                  End If
+                                  Return False
                               End Function)
     End Function
 
@@ -113,7 +128,8 @@ Partial Public NotInheritable Class fces
         Return ctor(r,
                     Function(x) free_cluster.ctor(x, index_vd),
                     Function(x) free_cluster.ctor(x, content_vd),
-                    max_key_count)
+                    max_key_count,
+                    False)
     End Function
 
     Public Shared Function ctor(ByVal r As ref(Of istrkeyvt),
@@ -131,7 +147,8 @@ Partial Public NotInheritable Class fces
         Return ctor(r,
                     Function(x) free_cluster.ctor(x, index_file, buff_size),
                     Function(x) free_cluster.ctor(x, content_file, buff_size),
-                    max_key_count)
+                    max_key_count,
+                    True)
     End Function
 
     Public Shared Function ctor(ByVal r As ref(Of istrkeyvt),
@@ -163,17 +180,15 @@ Partial Public NotInheritable Class fces
     Public Shared Function memory_fces(ByVal r As ref(Of fces),
                                        Optional ByVal max_key_count As Int64 = npos) As event_comb
         Return ctor(r,
-                    virtdisk.memory_virtdisk(),
-                    virtdisk.memory_virtdisk(),
-                    max_key_count)
+                    Function(x) free_cluster.ctor(x, virtdisk.memory_virtdisk()),
+                    Function(x) free_cluster.ctor(x, virtdisk.memory_virtdisk()),
+                    max_key_count,
+                    True)
     End Function
 
     Public Shared Function memory_fces(ByVal r As ref(Of istrkeyvt),
                                        Optional ByVal max_key_count As Int64 = npos) As event_comb
-        Return ctor(r,
-                    virtdisk.memory_virtdisk(),
-                    virtdisk.memory_virtdisk(),
-                    max_key_count)
+        Return ctor(r, Function(x) memory_fces(x, max_key_count))
     End Function
 
     Public Shared Function create(ByVal p As var, ByVal o As ref(Of fces)) As event_comb

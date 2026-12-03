@@ -3,10 +3,12 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.storage
@@ -241,6 +243,52 @@ Public NotInheritable Class fces_key_isolation_test
         assertion.is_true(async_sync((+f2).seek(New Byte() {5, 6}, it_after, exists)))
         assertion.is_false(+exists)
         assertion.is_true(async_sync((+f2).stop()))
+    End Sub
+
+    <test>
+    Private Shared Sub ctor_partial_failure_closes_internal_files_and_keeps_caller_virtdisk()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("fces_ctor_partial_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Try
+            Dim idx_file As String = Path.Combine(dir, "index.dat")
+            Dim cnt_file As String = Path.Combine(dir, "content.dat")
+            Dim other_file As String = Path.Combine(dir, "other.dat")
+
+            Dim f As New ref(Of fces)()
+            assertion.is_false(async_sync(fces.ctor(f, idx_file, dir)))
+            assertion.is_null(+f)
+            assertion.is_true(async_sync(fces.ctor(f, idx_file, other_file)))
+            If assertion.is_not_null(+f) Then
+                assertion.is_true(async_sync((+f).stop()))
+            End If
+
+            f.clear()
+            assertion.is_false(async_sync(fces.ctor(f, dir, cnt_file)))
+            assertion.is_null(+f)
+            assertion.is_true(async_sync(fces.ctor(f, other_file, cnt_file)))
+            If assertion.is_not_null(+f) Then
+                assertion.is_true(async_sync((+f).stop()))
+            End If
+
+            Dim valid_vd1 As virtdisk = virtdisk.memory_virtdisk()
+            Dim closed_vd1 As virtdisk = virtdisk.memory_virtdisk()
+            closed_vd1.close()
+            f.clear()
+            assertion.is_false(async_sync(fces.ctor(f, valid_vd1, closed_vd1)))
+            assertion.is_null(+f)
+            assertion.is_true(valid_vd1.valid())
+
+            Dim valid_vd2 As virtdisk = virtdisk.memory_virtdisk()
+            Dim closed_vd2 As virtdisk = virtdisk.memory_virtdisk()
+            closed_vd2.close()
+            assertion.is_false(async_sync(fces.ctor(f, closed_vd2, valid_vd2)))
+            assertion.is_null(+f)
+            assertion.is_true(valid_vd2.valid())
+        Finally
+            If Directory.Exists(dir) Then
+                Directory.Delete(dir, True)
+            End If
+        End Try
     End Sub
 
     Private Sub New()
