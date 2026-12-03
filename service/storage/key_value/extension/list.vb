@@ -174,9 +174,10 @@ Public Module _list
                                                    ByVal value() As Byte,
                                                    ByVal r As ref(Of Boolean)) As event_comb
         Dim ec As event_comb = Nothing
+        Dim local_r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
-                                  r.renew()
-                                  ec = contains(i, key, value, r)
+                                  local_r = New ref(Of Boolean)()
+                                  ec = contains(i, key, value, local_r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
@@ -184,16 +185,17 @@ Public Module _list
                                   If Not ec.end_result() Then
                                       Return False
                                   End If
-                                  If (+r) Then
+                                  If (+local_r) Then
                                       Return eva(r, False) AndAlso
                                              goto_end()
                                   End If
-                                  ec = push_back(i, key, value, r)
+                                  ec = push_back(i, key, value, local_r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(r, +local_r) AndAlso
                                          goto_end()
                               End Function)
     End Function
