@@ -364,9 +364,13 @@ Partial Public NotInheritable Class syntaxer
                                       ByVal collection As syntax_collection,
                                       ByRef pos As UInt32,
                                       ByRef o As matching) As Boolean
-            consume_space_chars(i, pos)
-            If create_without_space_chars(i, collection, pos, o) Then
-                consume_space_chars(i, pos)
+            Dim p As UInt32 = pos
+            Dim r As matching = Nothing
+            consume_space_chars(i, p)
+            If create_without_space_chars(i, collection, p, r) Then
+                consume_space_chars(i, p)
+                pos = p
+                o = r
                 Return True
             End If
             Return False

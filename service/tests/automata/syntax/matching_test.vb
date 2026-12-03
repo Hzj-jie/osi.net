@@ -128,6 +128,32 @@ Namespace syntaxer
             Next
         End Sub
 
+        <test>
+        Private Shared Sub matching_creator_preserves_pos_and_output_on_failure()
+            Dim c As New syntax_collection({"a", "b"}, {"s"})
+            Dim sentinel As matching = New empty_matching(c)
+            Dim o As matching = sentinel
+            Dim pos As UInt32 = uint32_0
+
+            For Each bad As String In {"   ", "   [unclosed", "   []"}
+                pos = uint32_0
+                assertion.is_false(matching_creator.create(bad, c, pos, o), bad)
+                assertion.equal(pos, uint32_0, bad)
+                assertion.reference_equal(o, sentinel, bad)
+            Next
+
+            pos = uint32_1
+            assertion.is_false(matching_creator.create("x   [unclosed", c, pos, o))
+            assertion.equal(pos, uint32_1)
+            assertion.reference_equal(o, sentinel)
+
+            pos = uint32_0
+            assertion.is_true(matching_creator.create("   a   ", c, pos, o))
+            assertion.equal(pos, strlen("   a   "))
+            assertion.is_not_null(o)
+            assertion.not_reference_equal(o, sentinel)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
