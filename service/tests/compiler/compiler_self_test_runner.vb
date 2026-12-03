@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports System.IO
+Imports System.Reflection
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.delegates
@@ -23,6 +24,11 @@ Public MustInherit Class compiler_self_test_runner
         Me.data = data
     End Sub
 
+    Friend Shared Function matches_filter(ByVal name As String, ByVal filter_arg As argument(Of String)) As Boolean
+        Dim pattern As String = (filter_arg Or "*")
+        Return name.match_pattern(pattern) OrElse name.match_pattern(pattern + ".txt")
+    End Function
+
     <test>
     Private Sub run()
         Dim a As New vector(Of Action)()
@@ -33,8 +39,7 @@ Public MustInherit Class compiler_self_test_runner
                 Dim text As String = content.ReadToEnd()
                 a.emplace_back(current_case.forward(
                     Sub()
-                        If Not name.match_pattern(filter Or "*") AndAlso
-                           Not name.match_pattern(filter Or "*" + ".txt") Then
+                        If Not matches_filter(name, filter) Then
                             If envs.deploys.dev_env Then
                                 raise_error(error_type.user, "Ignore test case ", name, " through the filter.")
                             End If
@@ -75,4 +80,37 @@ Public MustInherit Class compiler_self_test_runner
     Protected Overridable Function ignore_case(ByVal name As String) As Boolean
         Return False
     End Function
+End Class
+
+<test>
+Public NotInheritable Class compiler_self_test_runner_filter_test
+    Private Shared Function make_arg(ByVal v As Object) As argument(Of String)
+        Return DirectCast(Activator.CreateInstance(GetType(argument(Of String)),
+                                                   BindingFlags.Instance Or BindingFlags.NonPublic,
+                                                   Nothing,
+                                                   New Object() {v},
+                                                   Nothing),
+                          argument(Of String))
+    End Function
+
+    <test>
+    Private Shared Sub matches_filter_appends_txt_after_or_default()
+        Dim unset As argument(Of String) = make_arg(Nothing)
+        assertion.is_true(compiler_self_test_runner.matches_filter("anything.txt", unset))
+        assertion.is_true(compiler_self_test_runner.matches_filter("anything", unset))
+
+        Dim foo As argument(Of String) = make_arg("foo")
+        assertion.is_true(compiler_self_test_runner.matches_filter("foo.txt", foo))
+        assertion.is_true(compiler_self_test_runner.matches_filter("foo", foo))
+        assertion.is_false(compiler_self_test_runner.matches_filter("bar.txt", foo))
+        assertion.is_false(compiler_self_test_runner.matches_filter("foo.txt.bak", foo))
+
+        Dim wild As argument(Of String) = make_arg("bar_*")
+        assertion.is_true(compiler_self_test_runner.matches_filter("bar_baz.txt", wild))
+        assertion.is_true(compiler_self_test_runner.matches_filter("bar_baz", wild))
+        assertion.is_false(compiler_self_test_runner.matches_filter("qux.txt", wild))
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
