@@ -29,7 +29,7 @@ Partial Public Class dispenser(Of DATA_T, ID_T)
         End Sub
 
         Protected Overridable Function match(ByVal remote As ID_T, ByVal source As ID_T) As Boolean
-            Return compare(remote, source) = 0
+            Return equal(remote, source)
         End Function
 
         Public NotOverridable Overrides Function accept(ByVal remote As ID_T) As Boolean

@@ -116,3 +116,52 @@ Partial Public NotInheritable Class dispenser_test
         Return MyBase.finish()
     End Function
 End Class
+
+<attributes.test>
+Public NotInheritable Class dispenser_multiple_accepter_test
+    Private NotInheritable Class non_comparable_id
+        Implements IEquatable(Of non_comparable_id)
+
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Overloads Function Equals(ByVal other As non_comparable_id) As Boolean Implements IEquatable(Of non_comparable_id).Equals
+            Return Not other Is Nothing AndAlso v = other.v
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, non_comparable_id))
+        End Function
+
+        Public Overrides Function GetHashCode() As Int32
+            Return v
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub matches_non_comparable_id_type()
+        Dim acc As New dispenser(Of Int32, non_comparable_id).multiple_accepter(
+            const_array.elements(New non_comparable_id(1), New non_comparable_id(2)))
+        assertion.is_true(acc.accept(New non_comparable_id(1)))
+        assertion.is_true(acc.accept(New non_comparable_id(2)))
+        assertion.is_false(acc.accept(New non_comparable_id(3)))
+        assertion.is_false(acc.accept(Nothing))
+
+        Dim first As non_comparable_id = Nothing
+        assertion.is_true(acc.first_source(first))
+        assertion.is_true(first.Equals(New non_comparable_id(1)))
+
+        For Each wildcard As const_array(Of non_comparable_id) In {Nothing, const_array.elements(Of non_comparable_id)()}
+            Dim w As New dispenser(Of Int32, non_comparable_id).multiple_accepter(wildcard)
+            assertion.is_true(w.accept(New non_comparable_id(99)))
+            assertion.is_true(w.accept(Nothing))
+            assertion.is_false(w.first_source(first))
+        Next
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
