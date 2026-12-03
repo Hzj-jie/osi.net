@@ -105,6 +105,37 @@ Public NotInheritable Class type_resolver_test
         assertion.equal(o, 99)
     End Sub
 
+    <test>
+    Private Shared Sub miss_preserves_output_argument()
+        Dim ri As New type_resolver(Of Int32)()
+        ri.assert_first_register(GetType(Boolean), 1)
+        Dim oi As Int32 = 77
+        assertion.is_false(ri.from_type(GetType(derived), oi))
+        assertion.equal(oi, 77)
+        assertion.is_false(ri.from_types({GetType(derived), GetType(base)}, oi))
+        assertion.equal(oi, 77)
+        assertion.is_false(ri.from_type_or_base(GetType(derived), oi))
+        assertion.equal(oi, 77)
+        assertion.is_false(ri.from_type_or_interfaces(GetType(derived), oi))
+        assertion.equal(oi, 77)
+        assertion.is_false(ri.from_interfaces(GetType(derived), oi))
+        assertion.equal(oi, 77)
+
+        Dim rs As New type_resolver(Of String)()
+        rs.assert_first_register(GetType(Boolean), "yes")
+        Dim os As String = "keep"
+        assertion.is_false(rs.from_type(GetType(derived), os))
+        assertion.equal(os, "keep")
+        assertion.is_false(rs.from_types({GetType(derived), GetType(base)}, os))
+        assertion.equal(os, "keep")
+        assertion.is_false(rs.from_type_or_base(GetType(derived), os))
+        assertion.equal(os, "keep")
+        assertion.is_false(rs.from_type_or_interfaces(GetType(derived), os))
+        assertion.equal(os, "keep")
+        assertion.is_false(rs.from_interfaces(GetType(derived), os))
+        assertion.equal(os, "keep")
+    End Sub
+
     Private Sub New()
     End Sub
 

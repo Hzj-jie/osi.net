@@ -41,7 +41,12 @@ Public NotInheritable Class type_resolver(Of T)
         If type Is Nothing Then
             Return False
         End If
-        Return d.TryGetValue(type, o)
+        Dim v As T = Nothing
+        If Not d.TryGetValue(type, v) Then
+            Return False
+        End If
+        o = v
+        Return True
     End Function
 
     Public Function from_type(ByVal type As Type) As T
