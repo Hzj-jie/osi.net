@@ -84,6 +84,37 @@ Public NotInheritable Class ternary_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub equals_and_get_hash_code()
+        Dim vals() As ternary = {ternary.unknown, ternary.true, ternary.false}
+        For i As Int32 = 0 To vals.Length - 1
+            For j As Int32 = 0 To vals.Length - 1
+                Dim eq As Boolean = (i = j)
+                assertion.equal(vals(i).Equals(vals(j)), eq)
+                assertion.equal(DirectCast(vals(i), IEquatable(Of ternary)).Equals(vals(j)), eq)
+                assertion.equal(vals(i).Equals(DirectCast(vals(j), Object)), eq)
+                If eq Then
+                    assertion.equal(vals(i).GetHashCode(), vals(j).GetHashCode())
+                Else
+                    assertion.not_equal(vals(i).GetHashCode(), vals(j).GetHashCode())
+                End If
+            Next
+
+            Dim cloned As ternary = vals(i).CloneT()
+            assertion.is_true(vals(i).Equals(cloned))
+            assertion.equal(vals(i).GetHashCode(), cloned.GetHashCode())
+
+            assertion.is_false(vals(i).Equals(DirectCast(Nothing, Object)))
+            assertion.is_false(vals(i).Equals(DirectCast(True, Object)))
+            assertion.is_false(vals(i).Equals(DirectCast(False, Object)))
+            assertion.is_false(vals(i).Equals(DirectCast(0, Object)))
+            assertion.is_false(vals(i).Equals(DirectCast(1, Object)))
+            assertion.is_false(vals(i).Equals(DirectCast(2, Object)))
+            assertion.is_false(vals(i).Equals(DirectCast("abc", Object)))
+            assertion.is_false(vals(i).Equals(New Object()))
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

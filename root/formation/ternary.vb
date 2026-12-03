@@ -6,7 +6,7 @@ Option Strict On
 Imports osi.root.connector
 
 Public Structure ternary
-    Implements IComparable(Of ternary), IComparable, ICloneable(Of ternary), ICloneable
+    Implements IComparable(Of ternary), IComparable, IEquatable(Of ternary), ICloneable(Of ternary), ICloneable
 
     Private Const _unknown As Byte = DirectCast(Nothing, Byte)
     Private Const _true As Byte = _unknown + 1
@@ -94,13 +94,21 @@ Public Structure ternary
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        If obj Is Nothing Then
-            Return 1
-        End If
-        Dim other As ternary = Nothing
-        If direct_cast(obj, other) Then
-            Return CompareTo(other)
+        If TypeOf obj Is ternary Then
+            Return CompareTo(DirectCast(obj, ternary))
         End If
         Return 1
+    End Function
+
+    Public Overloads Function Equals(ByVal other As ternary) As Boolean Implements IEquatable(Of ternary).Equals
+        Return d = other.d
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return TypeOf obj Is ternary AndAlso Equals(DirectCast(obj, ternary))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return d.GetHashCode()
     End Function
 End Structure
