@@ -59,14 +59,6 @@ Partial Public Class lp_test
             Return assert_equal(from, [to]) AndAlso
                    assertion.equal(varaible, Me.variable)
         End Function
-
-        Public Function assert_equal(ByVal from As Int32,
-                                     ByVal variable As Int32,
-                                     ByVal [to] As Int32,
-                                     ByVal key_word As String) As Boolean
-            Return assert_equal(from, [to], key_word) AndAlso
-                   assertion.equal(key_word, Me.key_word)
-        End Function
     End Class
 
     Private Shared Function case1(ByVal p As lp(Of vector(Of transition))) As Boolean
