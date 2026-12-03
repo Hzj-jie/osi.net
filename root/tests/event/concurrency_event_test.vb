@@ -226,6 +226,48 @@ Public NotInheritable Class manual_reset_concurrency_event_test
         End Using
     End Sub
 
+    <attributes.test>
+    Private Shared Sub auto_reset_throwing_action_releases_slot()
+        Dim e As New auto_reset_concurrency_event(1)
+        Dim ran_after_inline As Boolean = False
+        assertion.thrown(Of InvalidOperationException)(
+            Sub()
+                e.attach(Sub()
+                             Throw New InvalidOperationException("first failed")
+                         End Sub)
+            End Sub)
+        assertion.is_true(e.attach(Sub()
+                                       ran_after_inline = True
+                                   End Sub))
+        assertion.is_true(ran_after_inline)
+        assertion.is_false(e.attached())
+
+        Using entered As New ManualResetEvent(False),
+              release_first As New ManualResetEvent(False),
+              second_ran As New ManualResetEvent(False)
+            Dim t As New Thread(Sub()
+                                    assertion.thrown(Of InvalidOperationException)(
+                                        Sub()
+                                            e.attach(Sub()
+                                                         assert(entered.Set())
+                                                         assert(release_first.WaitOne(5000))
+                                                         Throw New InvalidOperationException("blocking failed")
+                                                     End Sub)
+                                        End Sub)
+                                End Sub)
+            t.Start()
+            assertion.is_true(entered.WaitOne(5000))
+            assertion.is_true(e.attach(Sub()
+                                           assert(second_ran.Set())
+                                       End Sub))
+            assertion.is_false(second_ran.WaitOne(20))
+            assert(release_first.Set())
+            assertion.is_true(second_ran.WaitOne(5000))
+            assertion.is_true(t.Join(5000))
+            assertion.is_false(e.attached())
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

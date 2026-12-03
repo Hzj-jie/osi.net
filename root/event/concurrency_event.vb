@@ -70,10 +70,13 @@ Public Class concurrency_event(Of AutoReset As _boolean)
         Return Sub()
                    assert(Not i Is Nothing)
                    If i.valid() Then
-                       i.run()
-                       If ar Then
-                           after_run()
-                       End If
+                       Try
+                           i.run()
+                       Finally
+                           If ar Then
+                               after_run()
+                           End If
+                       End Try
                    Else
                        after_run()
                    End If
