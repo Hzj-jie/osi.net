@@ -86,6 +86,26 @@ Public NotInheritable Class filtered_var_test
         assertion.equal(f_exact, New var())
     End Sub
 
+    <test>
+    Private Shared Sub filtered_var_bind_does_not_mutate_source_var()
+        Dim v As New var("--sub.p=1 --sub.po=2 ~sub.flag")
+        assertion.is_true(v.bind("sub.port"))
+        assertion.equal(v("sub.port"), "1")
+        assertion.is_true(v.switch("sub.flag"))
+
+        Dim f As var = filtered_var.[New](v, "sub.")
+        assertion.equal(f("port"), "1")
+        assertion.is_true(f.switch("flag"))
+
+        assertion.is_true(f.bind("port"))
+        assertion.equal(f("port"), "1 2")
+        assertion.equal(v("sub.port"), "1")
+        assertion.is_true(v.bind("sub.port"))
+        assertion.equal(v("sub.port"), "1 2")
+        assertion.is_true(v.switch("sub.flag"))
+        assertion.is_true(f.switch("flag"))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
