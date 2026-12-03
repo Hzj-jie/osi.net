@@ -54,6 +54,56 @@ Public Class constructor_test
     Private Class default_item
     End Class
 
+    Private Class var_ref_item
+    End Class
+
+    Private Shared Sub distinct_value_equal_vars_preserve_reference_case()
+        constructor(Of var_ref_item).clear()
+        Try
+            Dim last_default_var As var = Nothing
+            assertion.is_true(constructor(Of var_ref_item).register(
+                osi.service.selector.make_allocator(Function(s As var) As var_ref_item
+                                                        last_default_var = s
+                                                        s.bind("bound-key")
+                                                        Return New var_ref_item()
+                                                    End Function)))
+            Dim v1 As New var()
+            Dim v2 As New var()
+            Dim r As var_ref_item = Nothing
+            assertion.is_true(constructor(Of var_ref_item).resolve(v1, r))
+            assertion.reference_equal(last_default_var, v1)
+            assertion.is_true(constructor(Of var_ref_item).resolve(v2, r))
+            assertion.reference_equal(last_default_var, v2)
+            assertion.not_reference_equal(v1, v2)
+
+            Dim v3 As New var({"positional-val"})
+            Dim v4 As New var({"positional-val"})
+            assertion.is_true(constructor(Of var_ref_item).resolve(v3, r))
+            assertion.reference_equal(last_default_var, v3)
+            assertion.is_true(constructor(Of var_ref_item).resolve(v4, r))
+            assertion.reference_equal(last_default_var, v4)
+
+            Dim typed_name As String = guid_str()
+            Dim last_typed_var As var = Nothing
+            assertion.is_true(constructor(Of var_ref_item).register(
+                typed_name,
+                osi.service.selector.make_allocator(Function(s As var) As var_ref_item
+                                                        last_typed_var = s
+                                                        s.bind("typed-bound-key")
+                                                        Return New var_ref_item()
+                                                    End Function)))
+            Dim tv1 As New var({strcat("--type=", typed_name), "positional-val"})
+            Dim tv2 As New var({strcat("--type=", typed_name), "positional-val"})
+            assertion.is_true(constructor(Of var_ref_item).resolve(tv1, r))
+            assertion.reference_equal(last_typed_var, tv1)
+            assertion.is_true(constructor(Of var_ref_item).resolve(tv2, r))
+            assertion.reference_equal(last_typed_var, tv2)
+            assertion.not_reference_equal(tv1, tv2)
+        Finally
+            constructor(Of var_ref_item).clear()
+        End Try
+    End Sub
+
     Private Shared Sub null_var_case()
         Dim r As mock_dev_interface = Nothing
         assertion.is_false(constructor(Of mock_dev_interface).resolve(DirectCast(Nothing, var), r))
@@ -108,6 +158,7 @@ Public Class constructor_test
 
     Public Overrides Function run() As Boolean
         null_var_case()
+        distinct_value_equal_vars_preserve_reference_case()
         concurrent_default_register_erase_resolve_case()
         Dim r As mock_dev_interface = Nothing
         assertion.is_true(constructor(Of mock_dev_interface).resolve(New var({strcat("--type=", t1)}), r))

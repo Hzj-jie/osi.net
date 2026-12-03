@@ -2,6 +2,7 @@
 Imports osi.root.constants
 Imports osi.root.delegates
 Imports osi.root.connector
+Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.utils
 Imports osi.service.argument
@@ -9,11 +10,11 @@ Imports osi.service.configuration
 Imports osi.service.selector
 
 Partial Public Class constructor(Of T)
-    Private Shared ReadOnly lt As lazier(Of T, String, var)
-    Private Shared l As lazier(Of T, var)
+    Private Shared ReadOnly lt As unique_strong_map(Of String, allocator(Of T, var))
+    Private Shared l As allocator(Of T, var)
 
     Shared Sub New()
-        lt = New lazier(Of T, String, var)()
+        lt = New unique_strong_map(Of String, allocator(Of T, var))()
         static_constructor(Of registry(Of T)).execute()
     End Sub
 
@@ -28,7 +29,7 @@ Partial Public Class constructor(Of T)
         If allocator Is Nothing Then
             Return False
         End If
-        Return atomic.set_if_nothing(l, New lazier(Of T, var)(allocator))
+        Return atomic.set_if_nothing(l, allocator)
     End Function
 
     Public Shared Function [erase]() As Boolean
@@ -37,7 +38,10 @@ Partial Public Class constructor(Of T)
 
     Public Shared Function register(ByVal type As String,
                                     ByVal allocator As allocator(Of T, var)) As Boolean
-        Return lt.register(type, allocator)
+        If allocator Is Nothing Then
+            Return False
+        End If
+        Return lt.set(type, allocator)
     End Function
 
     Public Shared Function [erase](ByVal type As String) As Boolean
@@ -53,17 +57,15 @@ Partial Public Class constructor(Of T)
                                     ByVal type As String,
                                     ByVal v As var,
                                     ByRef o As T) As Boolean
-        If lt.registered(type) Then
-            If Not lt.select(type, v, o) Then
+        Dim a As allocator(Of T, var) = Nothing
+        If lt.get(type, a) Then
+            assert(Not a Is Nothing)
+            If Not a.allocate(v, o) Then
                 Return False
             End If
         Else
-            Dim default_l As lazier(Of T, var) = atomic.read(l)
-            If Not default_l Is Nothing Then
-                If Not default_l.select(v, o) Then
-                    Return False
-                End If
-            Else
+            Dim default_a As allocator(Of T, var) = atomic.read(l)
+            If default_a Is Nothing OrElse Not default_a.allocate(v, o) Then
                 Return False
             End If
         End If
