@@ -68,6 +68,21 @@ Partial Public NotInheritable Class free_cluster
         Return vd.capacity()
     End Function
 
+    Private Sub rebuild_indexes()
+        assert(hcs.empty())
+        assert(fcs.empty())
+        Dim it As clusters_t.iterator = cs.begin()
+        While it <> cs.end()
+            Dim c As cluster = (+it).second
+            If head_cluster(c) Then
+                hcs(c.id()) = c
+            ElseIf c.free() Then
+                assert(fcs.push(c))
+            End If
+            it += 1
+        End While
+    End Sub
+
     'only return false if cluster.ctor failed and drop data failed, which means harddisk error may happen
     Private Function open() As event_comb
         Dim offset As UInt64 = 0
@@ -84,6 +99,7 @@ Partial Public NotInheritable Class free_cluster
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
+                                      rebuild_indexes()
                                       Return goto_end()
                                   End If
                               End Function,
@@ -100,11 +116,6 @@ Partial Public NotInheritable Class free_cluster
                                                                  ", over-written")
                                                  End If
                                                  cs((+r).id()) = (+r)
-                                                 If head_cluster(+r) Then
-                                                     hcs((+r).id()) = (+r)
-                                                 ElseIf (+r).free() Then
-                                                     assert(fcs.push(+r))
-                                                 End If
                                                  If (+r).id() > max_cluster_id Then
                                                      max_cluster_id = (+r).id()
                                                  End If
@@ -125,8 +136,11 @@ Partial Public NotInheritable Class free_cluster
                                              End If
                                          End Function,
                                          Function() As Boolean
-                                             Return ec.end_result() AndAlso
-                                                    goto_end()
+                                             If Not ec.end_result() Then
+                                                 Return False
+                                             End If
+                                             rebuild_indexes()
+                                             Return goto_end()
                                          End Function)
     End Function
 
