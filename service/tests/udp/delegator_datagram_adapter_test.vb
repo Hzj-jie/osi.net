@@ -167,6 +167,8 @@ Public Class delegator_datagram_adapter_test
     Private ReadOnly missing_target As Boolean
     Private ReadOnly l As IPEndPoint
     Private ReadOnly r As IPEndPoint
+    Private receive_client As UdpClient
+    Private send_client As UdpClient
 
     Public Sub New()
         Me.New(False, False)
@@ -189,25 +191,33 @@ Public Class delegator_datagram_adapter_test
     End Function
 
     Public Overrides Function finish() As Boolean
+        If Not receive_client Is Nothing Then
+            receive_client.Close()
+            receive_client = Nothing
+        End If
+        If Not send_client Is Nothing Then
+            send_client.Close()
+            send_client = Nothing
+        End If
         suppress.pending_io_punishment.dec()
         Return MyBase.finish()
     End Function
 
     Protected Overrides Function create_receive_flow() As datagram_flow_adapter
-        Dim c As New UdpClient(r.Port())
-        c.set_receive_buffer_size(8192 * 512)
-        Return New datagram_flow_adapter(New delegator_datagram_adapter(c,
+        receive_client = New UdpClient(r.Port())
+        receive_client.set_receive_buffer_size(8192 * 512)
+        Return New datagram_flow_adapter(New delegator_datagram_adapter(receive_client,
                                                                         If(fixed_source, {l}, Nothing),
                                                                         If(missing_target, Nothing, l),
                                                                         New transceive_timeout(1024, 1024)))
     End Function
 
     Protected Overrides Function create_send_flow() As datagram_flow_adapter
-        Dim c As New UdpClient(l.Port())
-        c.set_send_buffer_size(8192 * 512)
-        Return New datagram_flow_adapter(New delegator_datagram_adapter(c,
-                                                                     If(fixed_source, {r}, Nothing),
-                                                                     r,
-                                                                     New transceive_timeout(1024, 1024)))
+        send_client = New UdpClient(l.Port())
+        send_client.set_send_buffer_size(8192 * 512)
+        Return New datagram_flow_adapter(New delegator_datagram_adapter(send_client,
+                                                                        If(fixed_source, {r}, Nothing),
+                                                                        r,
+                                                                        New transceive_timeout(1024, 1024)))
     End Function
 End Class
