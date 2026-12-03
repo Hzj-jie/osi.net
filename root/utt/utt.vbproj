@@ -144,6 +144,7 @@
     <Compile Include="selfhealth\exec_failure_case_2.vb" />
     <Compile Include="selfhealth\failure_case.vb" />
     <Compile Include="selfhealth\fake_rnd_test.vb" />
+    <Compile Include="selfhealth\host_execute_case_test.vb" />
     <Compile Include="selfhealth\isolate_case_wrapper_test.vb" />
     <Compile Include="selfhealth\measurement_case_wrapper_test.vb" />
     <Compile Include="selfhealth\memory_usage_limited_test.vb" />

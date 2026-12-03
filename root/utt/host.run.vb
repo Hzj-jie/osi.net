@@ -26,14 +26,23 @@ Partial Friend NotInheritable Class host
         assert(Not c Is Nothing)
         Using current_case.with(c)
             Return do_(Function() As Boolean
+                           Dim prepared As Boolean = False
+                           Dim r As Boolean = False
                            Try
-                               Return (assertion.is_true(c.prepare(), "failed to prepare case ", c.full_name) AndAlso
-                                       assertion.is_true(c.run(), "failed to run case ", c.full_name)) And
-                                      assertion.is_true(c.finish(), "failed to finish case ", c.full_name)
+                               prepared = assertion.is_true(c.prepare(), "failed to prepare case ", c.full_name)
+                               If Not prepared Then
+                                   Return False
+                               End If
+                               r = assertion.is_true(c.run(), "failed to run case ", c.full_name)
                            Catch ex As utt_test_disabled
                                utt_raise_error("case ", c.full_name, " is disabled: ", ex.Message)
-                               Return True
+                               r = True
+                           Finally
+                               If prepared Then
+                                   r = assertion.is_true(c.finish(), "failed to finish case ", c.full_name) And r
+                               End If
                            End Try
+                           Return r
                        End Function,
                        False)
         End Using
