@@ -4,7 +4,9 @@ Option Infer Off
 Option Strict On
 
 Imports System.IO
+Imports System.Reflection
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.event
 Imports osi.root.lock
 Imports osi.root.procedure
@@ -416,6 +418,62 @@ Public NotInheritable Class dataprovider_datawatcher_test
 
         w.tm = high
         assertion.is_true(wait_watch_trigger(w, 5000))
+    End Sub
+
+    <test>
+    Private Shared Sub file_datawatcher_info_stages_outputs_and_handles_missing_and_cancel()
+        Dim info_method As MethodInfo =
+            GetType(file_datawatcher).GetMethod("info", BindingFlags.Instance Or BindingFlags.NonPublic)
+        assert(Not info_method Is Nothing)
+
+        Dim tmp_file As String = Path.Combine(deploys.temp_folder, guid_str())
+        Dim missing_file As String = Path.Combine(deploys.temp_folder, guid_str())
+        Try
+            File.WriteAllBytes(tmp_file, New Byte() {1, 2, 3, 4, 5})
+            Dim fi As New FileInfo(tmp_file)
+            Dim expected_sz As UInt64 = CULng(fi.Length())
+            Dim expected_tm As UInt64 = CULng(fi.LastWriteTime().Ticks())
+
+            Dim w As idatawatcher = file_datawatcher.generate(tmp_file)
+            Dim sz As New ref(Of UInt64)(0UL)
+            Dim tm As New ref(Of UInt64)(0UL)
+            assertion.is_true(async_sync(DirectCast(info_method.Invoke(w, New Object() {sz, tm}), event_comb)))
+            assertion.equal(+sz, expected_sz)
+            assertion.equal(+tm, expected_tm)
+            assertion.is_true(async_sync(DirectCast(info_method.Invoke(w, New Object() {Nothing, Nothing}), event_comb)))
+
+            Dim w_missing As idatawatcher = file_datawatcher.generate(missing_file)
+            sz.set(111UL)
+            tm.set(222UL)
+            assertion.is_false(async_sync(DirectCast(info_method.Invoke(w_missing, New Object() {sz, tm}), event_comb)))
+            assertion.equal(+sz, 111UL)
+            assertion.equal(+tm, 222UL)
+
+            Dim cancelled As New System.Collections.Generic.List(Of Tuple(Of ref(Of UInt64), ref(Of UInt64)))()
+            For i As Int32 = 0 To 19
+                Dim c_sz As New ref(Of UInt64)(111UL)
+                Dim c_tm As New ref(Of UInt64)(222UL)
+                Dim ec As event_comb = DirectCast(info_method.Invoke(w, New Object() {c_sz, c_tm}), event_comb)
+                assert_begin(ec)
+                ec.cancellation_control.cancel()
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5))) Then
+                    If Not ec.end_result() Then
+                        assertion.equal(+c_sz, 111UL)
+                        assertion.equal(+c_tm, 222UL)
+                        cancelled.Add(Tuple.Create(c_sz, c_tm))
+                    End If
+                End If
+            Next
+            sleep(50)
+            For Each item As Tuple(Of ref(Of UInt64), ref(Of UInt64)) In cancelled
+                assertion.equal(+item.Item1, 111UL)
+                assertion.equal(+item.Item2, 222UL)
+            Next
+        Finally
+            If File.Exists(tmp_file) Then
+                File.Delete(tmp_file)
+            End If
+        End Try
     End Sub
 
     Private Sub New()

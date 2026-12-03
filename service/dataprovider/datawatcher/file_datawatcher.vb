@@ -29,13 +29,16 @@ Public Class file_datawatcher
     End Function
 
     Protected Overrides Function info(ByVal sz As ref(Of UInt64), ByVal tm As ref(Of UInt64)) As event_comb
+        Dim s As UInt64 = 0
+        Dim t As UInt64 = 0
         Dim suc As Boolean = False
         Return New event_comb(Function() As Boolean
                                   Return waitfor(Sub()
-                                                     Dim fi As New FileInfo(filename)
                                                      Try
-                                                         suc = eva(sz, CULng(fi.Length())) AndAlso
-                                                               eva(tm, CULng(fi.LastWriteTime().Ticks()))
+                                                         Dim fi As New FileInfo(filename)
+                                                         s = CULng(fi.Length())
+                                                         t = CULng(fi.LastWriteTime().Ticks())
+                                                         suc = True
                                                      Catch
                                                          suc = False
                                                      End Try
@@ -44,6 +47,8 @@ Public Class file_datawatcher
                               End Function,
                               Function() As Boolean
                                   Return suc AndAlso
+                                         eva(sz, s) AndAlso
+                                         eva(tm, t) AndAlso
                                          goto_end()
                               End Function)
     End Function
