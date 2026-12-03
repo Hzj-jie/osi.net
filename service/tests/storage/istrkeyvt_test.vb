@@ -638,6 +638,23 @@ Public NotInheritable Class istrkeyvt_extension_test
         assertion.is_true(async_sync(kv.lock("k", r2, 0)))
         assertion.is_true(+r2)
         assertion.is_true(async_sync(kv.release("k")))
+
+        ' Short wait_ms budgets must not sleep the full 1000 ms retry interval.
+        r.set(False)
+        assertion.is_true(async_sync(kv.lock("k", r, 0)))
+        assertion.is_true(+r)
+        r2.set(True)
+        Using assertion.timelimited_operation(0, 700)
+            assertion.is_true(async_sync(kv.lock("k", r2, 100)))
+        End Using
+        assertion.is_false(+r2)
+        assertion.is_true(async_sync(kv.release("k")))
+
+        r.set(True)
+        Using assertion.timelimited_operation(0, 700)
+            assertion.is_false(async_sync(failing.lock("k", r, 100)))
+        End Using
+        assertion.is_false(+r)
         assertion.is_true(async_sync(kv.stop()))
     End Sub
 

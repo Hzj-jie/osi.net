@@ -86,15 +86,19 @@ Public Module _synchronize
                                   If ec.end_result() AndAlso (+result) Then
                                       Return goto_end()
                                   End If
-                                  If wait_ms >= 0 AndAlso
-                                     nowadays.milliseconds() - start_ms >= wait_ms Then
-                                      If Not ec.end_result() Then
-                                          Return False
+                                  Dim sleep_ms As Int64 = lock_failure_interval_ms
+                                  If wait_ms >= 0 Then
+                                      Dim remaining_ms As Int64 = wait_ms - (nowadays.milliseconds() - start_ms)
+                                      If remaining_ms <= 0 Then
+                                          If Not ec.end_result() Then
+                                              Return False
+                                          End If
+                                          result.set(False)
+                                          Return goto_end()
                                       End If
-                                      result.set(False)
-                                      Return goto_end()
+                                      sleep_ms = min(lock_failure_interval_ms, remaining_ms)
                                   End If
-                                  Return waitfor(lock_failure_interval_ms) AndAlso
+                                  Return waitfor(sleep_ms) AndAlso
                                          goto_prev()
                               End Function)
     End Function
