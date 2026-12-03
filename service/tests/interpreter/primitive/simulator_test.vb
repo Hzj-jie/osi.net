@@ -531,6 +531,95 @@ Namespace primitive
             Return True
         End Function
 
+        Private Shared Function div_and_ext_resolve_both_destinations_before_writing_case() As Boolean
+            Dim sim_div As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i1", Environment.NewLine,
+                                             "alloc abs0 abs1", Environment.NewLine,
+                                             "cp abs4 abs0", Environment.NewLine,
+                                             "cpc abs2 i17", Environment.NewLine,
+                                             "cpc abs3 i5", Environment.NewLine,
+                                             "div abs0 habs0 abs2 abs3"),
+                                      sim_div))
+            assertion.is_false(sim_div.divided_by_zero())
+            assertion.equal(sim_div.access_as_uint32(data_ref.abs(0)), CUInt(3))
+            assertion.equal(sim_div.access_as_uint32(data_ref.habs(4)), CUInt(2))
+
+            Dim sim_div0 As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i1", Environment.NewLine,
+                                             "alloc abs0 abs1", Environment.NewLine,
+                                             "cpc habs0 i99", Environment.NewLine,
+                                             "cp abs4 abs0", Environment.NewLine,
+                                             "cpc abs2 i17", Environment.NewLine,
+                                             "cpc abs3 i0", Environment.NewLine,
+                                             "div abs0 habs0 abs2 abs3"),
+                                      sim_div0))
+            assertion.is_true(sim_div0.divided_by_zero())
+            assertion.equal(sim_div0.access_as_uint32(data_ref.abs(0)), CUInt(17))
+            assertion.is_true(isemptyarray(+sim_div0.access(data_ref.habs(4))))
+
+            Dim sim_ext As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i1", Environment.NewLine,
+                                             "alloc abs0 abs1", Environment.NewLine,
+                                             "cp abs4 abs0", Environment.NewLine,
+                                             "cpc abs2 i20", Environment.NewLine,
+                                             "cpc abs3 i2", Environment.NewLine,
+                                             "ext abs0 habs0 abs2 abs3"),
+                                      sim_ext))
+            assertion.is_false(sim_ext.divided_by_zero())
+            assertion.equal(sim_ext.access_as_uint32(data_ref.abs(0)), CUInt(4))
+            assertion.equal(sim_ext.access_as_uint32(data_ref.habs(4)), CUInt(4))
+
+            Dim sim_ext0 As New simulator()
+            assertion.is_true(execute(strcat("push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "push", Environment.NewLine,
+                                             "cpc abs1 i1", Environment.NewLine,
+                                             "alloc abs0 abs1", Environment.NewLine,
+                                             "cpc habs0 i99", Environment.NewLine,
+                                             "cp abs4 abs0", Environment.NewLine,
+                                             "cpc abs2 i20", Environment.NewLine,
+                                             "cpc abs3 i0", Environment.NewLine,
+                                             "ext abs0 habs0 abs2 abs3"),
+                                      sim_ext0))
+            assertion.is_true(sim_ext0.divided_by_zero())
+            assertion.equal(sim_ext0.access_as_uint32(data_ref.abs(0)), CUInt(20))
+            assertion.is_true(isemptyarray(+sim_ext0.access(data_ref.habs(4))))
+
+            For Each op As String In {"div", "ext"}
+                Dim sim_oob As New simulator()
+                assertion.is_true(sim_oob.import(strcat("push", Environment.NewLine,
+                                                        "push", Environment.NewLine,
+                                                        "push", Environment.NewLine,
+                                                        "push", Environment.NewLine,
+                                                        "cpc abs0 i777", Environment.NewLine,
+                                                        "cpc abs2 i20", Environment.NewLine,
+                                                        "cpc abs3 i3", Environment.NewLine,
+                                                        op, " abs0 abs99 abs2 abs3")),
+                                  op)
+                sim_oob.execute()
+                assertion.is_true(sim_oob.halt(), op)
+                assertion.equal(sim_oob.access_as_uint32(data_ref.abs(0)), CUInt(777), op)
+            Next
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return case1() AndAlso
                    case2() AndAlso
@@ -547,7 +636,8 @@ Namespace primitive
                    shift_carry_over_case() AndAlso
                    reimport_and_partial_import_failure_case() AndAlso
                    heap_access_preserves_carry_over_case() AndAlso
-                   malformed_big_udec_halts_with_invalid_buffer_size_case()
+                   malformed_big_udec_halts_with_invalid_buffer_size_case() AndAlso
+                   div_and_ext_resolve_both_destinations_before_writing_case()
         End Function
     End Class
 End Namespace

@@ -117,16 +117,18 @@ Namespace primitive
                 assert(Not imi Is Nothing)
                 Dim b2 As New big_uint(+p2(imi))
                 Dim b3 As New big_uint(+p3(imi))
+                Dim dst0 As ref(Of Byte()) = p0(imi)
+                Dim dst1 As ref(Of Byte()) = p1(imi)
                 Dim rmd As big_uint = Nothing
                 Dim c As Boolean = False
                 b2.divide(b3, c, rmd)
-                p0(imi).set(b2.as_bytes())
+                dst0.set(b2.as_bytes())
                 If rmd Is Nothing Then
                     assert(c)
-                    p1(imi).clear()
+                    dst1.clear()
                 Else
                     assert(Not c)
-                    p1(imi).set(rmd.as_bytes())
+                    dst1.set(rmd.as_bytes())
                 End If
                 imi.divided_by_zero(c)
             End Sub
@@ -139,16 +141,18 @@ Namespace primitive
                 assert(Not imi Is Nothing)
                 Dim b2 As New big_uint(+p2(imi))
                 Dim b3 As New big_uint(+p3(imi))
+                Dim dst0 As ref(Of Byte()) = p0(imi)
+                Dim dst1 As ref(Of Byte()) = p1(imi)
                 Dim rmd As big_uint = Nothing
                 Dim c As Boolean = False
                 b2.extract(b3, c, rmd)
-                p0(imi).set(b2.as_bytes())
+                dst0.set(b2.as_bytes())
                 If rmd Is Nothing Then
                     assert(c)
-                    p1(imi).clear()
+                    dst1.clear()
                 Else
                     assert(Not c)
-                    p1(imi).set(rmd.as_bytes())
+                    dst1.set(rmd.as_bytes())
                 End If
                 imi.divided_by_zero(c)
             End Sub
