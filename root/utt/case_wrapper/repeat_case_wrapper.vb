@@ -84,7 +84,13 @@ Public Class rinne_case_wrapper
             If Not MyBase.prepare() Then
                 Return False
             End If
-            If Not (MyBase.run() And MyBase.finish()) Then
+            Dim r As Boolean = False
+            Try
+                r = MyBase.run()
+            Finally
+                r = MyBase.finish() And r
+            End Try
+            If Not r Then
                 Return False
             End If
         Next

@@ -48,17 +48,25 @@ Public NotInheritable Class repeat_case_wrapper_test
         Public prepare_result As Boolean = True
         Public run_result As Boolean = True
         Public finish_result As Boolean = True
+        Public throw_in_prepare As Boolean
+        Public throw_in_run As Boolean
         Public prepares As Int32
         Public runs As Int32
         Public finishes As Int32
 
         Public Overrides Function prepare() As Boolean
             prepares += 1
+            If throw_in_prepare Then
+                Throw New InvalidOperationException("prepare failed")
+            End If
             Return prepare_result
         End Function
 
         Public Overrides Function run() As Boolean
             runs += 1
+            If throw_in_run Then
+                Throw New InvalidOperationException("run failed")
+            End If
             Return run_result
         End Function
 
@@ -93,6 +101,33 @@ Public NotInheritable Class repeat_case_wrapper_test
         assertion.equal(all_ok.prepares, 3)
         assertion.equal(all_ok.runs, 3)
         assertion.equal(all_ok.finishes, 3)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub rinne_calls_finish_when_run_throws_and_skips_when_prepare_throws()
+        Dim run_throw As New tracked_case() With {.throw_in_run = True}
+        Dim run_threw As Boolean = False
+        Try
+            Call (New rinne_case_wrapper(run_throw, 3)).run()
+        Catch ex As InvalidOperationException
+            run_threw = True
+        End Try
+        assertion.is_true(run_threw)
+        assertion.equal(run_throw.prepares, 1)
+        assertion.equal(run_throw.runs, 1)
+        assertion.equal(run_throw.finishes, 1)
+
+        Dim prepare_throw As New tracked_case() With {.throw_in_prepare = True}
+        Dim prepare_threw As Boolean = False
+        Try
+            Call (New rinne_case_wrapper(prepare_throw, 3)).run()
+        Catch ex As InvalidOperationException
+            prepare_threw = True
+        End Try
+        assertion.is_true(prepare_threw)
+        assertion.equal(prepare_throw.prepares, 1)
+        assertion.equal(prepare_throw.runs, 0)
+        assertion.equal(prepare_throw.finishes, 0)
     End Sub
 
     Private Sub New()
