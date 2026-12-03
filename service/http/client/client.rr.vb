@@ -447,6 +447,13 @@ Public Module _client_rr
     Public Function generate_url(ByVal host As String,
                                  ByVal port As UInt16,
                                  Optional ByVal path_query As String = constants.uri.path_separator) As String
+        Dim addr As IPAddress = Nothing
+        If Not host.null_or_empty() AndAlso
+           Not host.StartsWith("[", StringComparison.Ordinal) AndAlso
+           IPAddress.TryParse(host, addr) AndAlso
+           addr.AddressFamily() = Sockets.AddressFamily.InterNetworkV6 Then
+            host = strcat("[", host, "]")
+        End If
         Dim extra As String = Nothing
         If Not path_query.null_or_empty() AndAlso path_query(0) <> constants.uri.path_separator Then
             extra = constants.uri.path_separator

@@ -28,6 +28,23 @@ Public Class client_rr_test
         assertion.equal(generate_url("abc", 81, Nothing), "http://abc:81")
         assertion.equal(generate_url("abc", 80, "abc"), "http://abc/abc")
         assertion.equal(generate_url("abc", 81, "abc"), "http://abc:81/abc")
+        assertion.equal(generate_url("::1", 80, ""), "http://[::1]")
+        assertion.equal(generate_url("::1", 80, "abc"), "http://[::1]/abc")
+        assertion.equal(generate_url("::1", 8080, ""), "http://[::1]:8080")
+        assertion.equal(generate_url("::1", 8080, "/abc"), "http://[::1]:8080/abc")
+        assertion.equal(generate_url("2001:db8::1", 8080, "abc"), "http://[2001:db8::1]:8080/abc")
+        assertion.equal(generate_url("[::1]", 80, ""), "http://[::1]")
+        assertion.equal(generate_url("[::1]", 8080, "/abc"), "http://[::1]:8080/abc")
+        For Each url As String In {generate_url("::1", 80, ""),
+                                   generate_url("::1", 8080, "/abc"),
+                                   generate_url("2001:db8::1", 8080, "abc"),
+                                   generate_url("[::1]", 8080, "/abc")}
+            Dim parsed As System.Uri = Nothing
+            assertion.is_true(System.Uri.TryCreate(url, UriKind.Absolute, parsed), url)
+            Dim req As HttpWebRequest = Nothing
+            assertion.is_true(try_create_http_web_request(url, req), url)
+            assertion.is_not_null(req, url)
+        Next
         Return True
     End Function
 End Class
