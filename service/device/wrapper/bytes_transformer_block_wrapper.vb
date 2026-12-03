@@ -118,21 +118,19 @@ Public Class bytes_transformer_block_wrapper
 
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block.receive
         Dim ec As event_comb = Nothing
+        Dim raw As ref(Of Byte()) = Nothing
         Return New event_comb(Function() As Boolean
-                                  ec = block_dev.receive(result)
+                                  raw = New ref(Of Byte())()
+                                  ec = block_dev.receive(raw)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      If result Is Nothing Then
-                                          Return goto_end()
-                                      Else
-                                          Dim o() As Byte = Nothing
-                                          Return rt.transform_backward(+result, o) AndAlso
-                                                 eva(result, o) AndAlso
-                                                 goto_end()
-                                      End If
+                                      Dim o() As Byte = Nothing
+                                      Return rt.transform_backward(+raw, o) AndAlso
+                                             eva(result, o) AndAlso
+                                             goto_end()
                                   Else
                                       Return False
                                   End If

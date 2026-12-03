@@ -112,6 +112,56 @@ Public NotInheritable Class bytes_transformer_block_wrapper_state_test
         assertion.is_false(w.chain(valid_pair, bad_pair))
         assertion.equal(w.size(), 2UI)
     End Sub
+
+    Private NotInheritable Class fixed_receive_block
+        Implements block
+
+        Public payload() As Byte
+
+        Public Function send(ByVal buff() As Byte,
+                             ByVal offset As UInt32,
+                             ByVal count As UInt32) As event_comb Implements block.send
+            assert(False)
+            Return Nothing
+        End Function
+
+        Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block.receive
+            Return sync_async(Sub()
+                                  If Not result Is Nothing Then
+                                      result.set(payload)
+                                  End If
+                              End Sub)
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements block.sense
+            assert(False)
+            Return Nothing
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub receive_preserves_result_and_validates_frame_when_result_is_nothing()
+        Dim src As New fixed_receive_block()
+        Dim w As bytes_transformer_block_wrapper = Nothing
+        assertion.is_true(create_zip_bytes_transformer_block_wrapper("gzip", New var(), src, w))
+
+        Dim plain() As Byte = {10, 20, 30, 40}
+        Dim compressed() As Byte = Nothing
+        assertion.is_true(w.send_transformer().transform_forward(plain, compressed))
+
+        Dim sentinel() As Byte = {99}
+        Dim res As New ref(Of Byte())(sentinel)
+        src.payload = {1, 2, 3}
+        assertion.is_false(async_sync(w.receive(res)))
+        assertion.reference_equal(+res, sentinel)
+        assertion.is_false(async_sync(w.receive(Nothing)))
+
+        src.payload = compressed
+        assertion.is_true(async_sync(w.receive(res)))
+        assertion.array_equal(+res, plain)
+        assertion.is_true(async_sync(w.receive(Nothing)))
+    End Sub
 End Class
 
 Public Class bytes_transformer_block_wrapper_test
