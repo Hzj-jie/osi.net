@@ -318,16 +318,17 @@ Public Module _localfile
     End Function
 
     Public Function file_exists(ByVal f As String, ByVal r As ref(Of Boolean)) As event_comb
+        Dim t As Boolean = False
         Dim suc As Boolean = False
         Return New event_comb(Function() As Boolean
                                   Return waitfor(Sub()
-                                                     Dim t As Boolean = False
-                                                     suc = file_exists(f, t) AndAlso eva(r, t)
+                                                     suc = file_exists(f, t)
                                                  End Sub) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   Return suc AndAlso
+                                         eva(r, t) AndAlso
                                          goto_end()
                               End Function)
     End Function

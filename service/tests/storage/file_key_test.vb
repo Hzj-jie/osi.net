@@ -7,6 +7,7 @@ Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.envs
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.template
 Imports osi.root.utils
@@ -146,6 +147,46 @@ Public NotInheritable Class localfile_test
             End If
             If Directory.Exists(tmp_dir) Then
                 Directory.Delete(tmp_dir, True)
+            End If
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub file_exists_async_stages_output_ref()
+        Dim tmp_file As String = Path.Combine(osi.root.utils.deploys.temp_folder, guid_str())
+        Dim missing_file As String = Path.Combine(osi.root.utils.deploys.temp_folder, guid_str())
+        Try
+            File.WriteAllText(tmp_file, "x")
+            Dim exists As New ref(Of Boolean)(False)
+            assertion.is_true(async_sync(_localfile.file_exists(tmp_file, exists)))
+            assertion.is_true(+exists)
+
+            assertion.is_true(async_sync(_localfile.file_exists(missing_file, exists)))
+            assertion.is_false(+exists)
+
+            assertion.is_true(async_sync(_localfile.file_exists(tmp_file, Nothing)))
+            assertion.is_true(async_sync(_localfile.file_exists(missing_file, Nothing)))
+
+            Dim cancelled_refs As New System.Collections.Generic.List(Of ref(Of Boolean))()
+            For i As Int32 = 0 To 19
+                Dim r As New ref(Of Boolean)(False)
+                Dim ec As event_comb = _localfile.file_exists(tmp_file, r)
+                assert_begin(ec)
+                ec.cancellation_control.cancel()
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5))) Then
+                    If Not ec.end_result() Then
+                        assertion.is_false(+r)
+                        cancelled_refs.Add(r)
+                    End If
+                End If
+            Next
+            sleep(50)
+            For Each r As ref(Of Boolean) In cancelled_refs
+                assertion.is_false(+r)
+            Next
+        Finally
+            If File.Exists(tmp_file) Then
+                File.Delete(tmp_file)
             End If
         End Try
     End Sub
