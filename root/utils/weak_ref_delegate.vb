@@ -14,8 +14,8 @@ Public NotInheritable Class weak_ref_delegate
         assert(Not f Is Nothing)
         Dim o As weak_ref(Of T) = weak_ref.of(i)
         Return Function() As R
-                   Dim x As T = o.get()
-                   If Not x Is Nothing Then
+                   Dim x As T = Nothing
+                   If o.get(x) Then
                        Return f(x)
                    End If
                    Return default_value
@@ -27,8 +27,8 @@ Public NotInheritable Class weak_ref_delegate
         assert(Not f Is Nothing)
         Dim o As weak_ref(Of T) = weak_ref.of(i)
         Return Sub()
-                   Dim x As T = o.get()
-                   If Not x Is Nothing Then
+                   Dim x As T = Nothing
+                   If o.get(x) Then
                        f(x)
                    End If
                End Sub
