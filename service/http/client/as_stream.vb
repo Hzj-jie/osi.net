@@ -49,15 +49,15 @@ Partial Public NotInheritable Class client
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  If ec.end_result() AndAlso
-                                     stream_response.from(response, +r) Then
+                                  If ec.end_result() AndAlso Not (+r) Is Nothing Then
                                       'though the request will fail if response is nothing,
                                       'the request has been sent to the server,
                                       'which is also valueable in some scenario.
                                       'so all the request methods are in this kind of design.
                                       If response Is Nothing OrElse response.result Is Nothing Then
+                                          Dim ok As Boolean = stream_response.from(response, +r)
                                           r.close()
-                                          Return goto_end()
+                                          Return ok AndAlso goto_end()
                                       Else
                                           ec = (+r).read_response_body(response.result,
                                                                        response_comm,
@@ -71,8 +71,10 @@ Partial Public NotInheritable Class client
                                   End If
                               End Function,
                               Function() As Boolean
+                                  Dim ok As Boolean = ec.end_result() AndAlso
+                                                      stream_response.from(response, +r)
                                   r.close()
-                                  Return ec.end_result() AndAlso
+                                  Return ok AndAlso
                                          goto_end()
                               End Function)
     End Function

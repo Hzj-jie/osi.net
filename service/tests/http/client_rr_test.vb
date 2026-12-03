@@ -951,6 +951,62 @@ Public NotInheritable Class client_rr_behavior_test
         End If
     End Sub
 
+    <test>
+    Private Shared Sub stream_response_preserves_metadata_when_read_response_body_fails()
+        Dim port As UInt16 = rnd_port()
+        Dim s As New server(New server.configuration() With {.ls = New link_status(seconds_to_milliseconds(5))})
+        AddHandler http_listener_context_handle.[New](s).handle_context,
+            Sub(ByVal ctx As HttpListenerContext, ByRef ec As event_comb)
+                If strsame(ctx.Request().Url().AbsolutePath(), "/ok", False) Then
+                    ctx.Response().StatusCode() = HttpStatusCode.OK
+                    ctx.Response().StatusDescription() = "OK"
+                    ctx.Response().Headers().Add("X-Test", "good")
+                    Dim ok_bytes() As Byte = Encoding.ASCII.GetBytes("ok")
+                    ec = ctx.Response().write_response(ok_bytes, uint32_0, array_size(ok_bytes), link_status.unlimited)
+                Else
+                    ctx.Response().StatusCode() = HttpStatusCode.Created
+                    ctx.Response().StatusDescription() = "CREATED"
+                    ctx.Response().Headers().Add("X-Test", "big")
+                    Dim big_bytes(63) As Byte
+                    ec = ctx.Response().write_response(big_bytes, uint32_0, array_size(big_bytes), link_status.unlimited)
+                End If
+            End Sub
+
+        If assertion.is_true(s.add_port(port)) AndAlso assertion.is_true(s.start()) Then
+            Try
+                Using ms As New MemoryStream()
+                    Dim resp As New client.stream_response(ms)
+                    assertion.is_true(async_sync(client.request(generate_url("localhost", port, "/ok"),
+                                                                constants.request_method.GET,
+                                                                Nothing,
+                                                                Nothing,
+                                                                uint64_0,
+                                                                resp)))
+                    Dim orig_headers As WebHeaderCollection = resp.headers()
+                    Dim orig_uri As System.Uri = resp.response_uri()
+                    assertion.equal(resp.status(), HttpStatusCode.OK)
+                    assertion.equal(resp.headers()("X-Test"), "good")
+
+                    assertion.is_false(async_sync(client.request(generate_url("localhost", port, "/too-big"),
+                                                                 constants.request_method.GET,
+                                                                 Nothing,
+                                                                 Nothing,
+                                                                 uint64_0,
+                                                                 resp,
+                                                                 Nothing,
+                                                                 New link_status(seconds_to_milliseconds(5),
+                                                                                 max_content_length:=CULng(8)))))
+                    assertion.equal(resp.status(), HttpStatusCode.OK)
+                    assertion.reference_equal(resp.headers(), orig_headers)
+                    assertion.equal(resp.headers()("X-Test"), "good")
+                    assertion.equal(resp.response_uri(), orig_uri)
+                End Using
+            Finally
+                s.stop(CUInt(seconds_to_milliseconds(15)))
+            End Try
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
