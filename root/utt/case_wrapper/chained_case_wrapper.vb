@@ -63,16 +63,27 @@ Public Class chained_case_wrapper
     End Function
 
     Public NotOverridable Overrides Function prepare() As Boolean
-        If MyBase.prepare() Then
+        If Not MyBase.prepare() Then
+            Return False
+        End If
+        Dim prepared_count As Int32 = 0
+        Dim ok As Boolean = False
+        Try
             For i As Int32 = 0 To array_size_i(cs) - 1
                 If Not cs(i).prepare() Then
                     Return False
                 End If
+                prepared_count = i + 1
             Next
+            ok = True
             Return True
-        Else
-            Return False
-        End If
+        Finally
+            If Not ok Then
+                For j As Int32 = prepared_count - 1 To 0 Step -1
+                    do_(AddressOf cs(j).finish, False)
+                Next
+            End If
+        End Try
     End Function
 
     Public NotOverridable Overrides Function finish() As Boolean
