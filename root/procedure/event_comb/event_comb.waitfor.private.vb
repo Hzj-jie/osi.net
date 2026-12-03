@@ -14,8 +14,7 @@ Imports osi.root.threadpool
 Imports osi.root.utils
 
 Partial Public Class event_comb
-    Private Function _waitfor(ByVal ec As event_comb, ByVal begin As Func(Of Boolean)) As Boolean
-        assert(Not begin Is Nothing)
+    Private Function attach(ByVal ec As event_comb) As Boolean
         assert_in_lock()
         If ec Is Nothing OrElse object_compare(Me, ec) = 0 Then
             Return False
@@ -27,8 +26,29 @@ Partial Public Class event_comb
                              inc_pends()
                              ec.cb = Me
                              Return True
-                         End Function) AndAlso
-               begin()
+                         End Function)
+    End Function
+
+    Private Sub detach(ByVal ec As event_comb)
+        assert_in_lock()
+        assert(Not ec Is Nothing)
+        ec.locked(Sub()
+                      assert(object_compare(ec.cb, Me) = 0)
+                      ec.cb = Nothing
+                      dec_pends()
+                  End Sub)
+    End Sub
+
+    Private Function _waitfor(ByVal ec As event_comb, ByVal begin As Func(Of Boolean)) As Boolean
+        assert(Not begin Is Nothing)
+        If Not attach(ec) Then
+            Return False
+        End If
+        If Not begin() Then
+            detach(ec)
+            Return False
+        End If
+        Return True
     End Function
 
     Private Function _waitfor(ByVal ec As event_comb, ByVal timeout_ms As Int64) As Boolean
@@ -51,32 +71,35 @@ Partial Public Class event_comb
         Return If(ec Is Nothing, True, _waitfor(ec))
     End Function
 
-    Private Function _waitfor(ByVal ecs() As event_comb) As Boolean
+    Private Function _waitfor(ByVal ecs() As event_comb, ByVal allow_null As Boolean) As Boolean
         assert_in_lock()
         If isemptyarray(ecs) Then
-            Return False
+            Return allow_null
         End If
         For i As Int32 = 0 To array_size_i(ecs) - 1
-            If Not _waitfor(ecs(i)) Then
+            If If(ecs(i) Is Nothing, Not allow_null, Not attach(ecs(i))) Then
+                For j As Int32 = i - 1 To 0 Step -1
+                    If Not ecs(j) Is Nothing Then
+                        detach(ecs(j))
+                    End If
+                Next
                 Return False
             End If
         Next
-
+        For i As Int32 = 0 To array_size_i(ecs) - 1
+            If Not ecs(i) Is Nothing Then
+                assert(begin(ecs(i)))
+            End If
+        Next
         Return True
     End Function
 
-    Private Function _waitfor_or_null(ByVal ecs() As event_comb) As Boolean
-        assert_in_lock()
-        If isemptyarray(ecs) Then
-            Return True
-        End If
-        For i As Int32 = 0 To array_size_i(ecs) - 1
-            If Not _waitfor_or_null(ecs(i)) Then
-                Return False
-            End If
-        Next
+    Private Function _waitfor(ByVal ecs() As event_comb) As Boolean
+        Return _waitfor(ecs, False)
+    End Function
 
-        Return True
+    Private Function _waitfor_or_null(ByVal ecs() As event_comb) As Boolean
+        Return _waitfor(ecs, True)
     End Function
 
     Private Function _waitfor(ByVal [try] As Func(Of Boolean),

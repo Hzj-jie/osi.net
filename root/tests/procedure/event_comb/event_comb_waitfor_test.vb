@@ -11,6 +11,7 @@ Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 
 Public NotInheritable Class event_comb_waitfor_test
     Inherits [case]
@@ -183,4 +184,60 @@ Public NotInheritable Class event_comb_waitfor_test
                waitfor_signal_event() AndAlso
                waitfor_signal_event_negative_timeout()
     End Function
+End Class
+
+<test>
+Public NotInheritable Class event_comb_waitfor_atomic_test
+    Private Shared Sub assert_atomic_rejection(ByVal attempt As Func(Of event_comb, event_comb, Boolean))
+        Dim ended As New event_comb(Function() As Boolean
+                                        Return goto_end()
+                                    End Function)
+        assertion.is_true(async_sync(ended))
+
+        Dim ran As New atomic_int()
+        Dim ec0 As New event_comb(Function() As Boolean
+                                      ran.increment()
+                                      Return goto_end()
+                                  End Function)
+        Dim step1_ran As Boolean = False
+        Dim parent As New event_comb(Function() As Boolean
+                                         assertion.is_false(attempt(ec0, ended))
+                                         Return goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         step1_ran = True
+                                         Return goto_end()
+                                     End Function)
+        Using assertion.timelimited_operation(0, 2000)
+            assertion.is_true(async_sync(parent))
+        End Using
+        assertion.is_true(step1_ran)
+        assertion.is_true(ec0.not_started())
+        assertion.equal(+ran, 0)
+
+        assertion.is_true(async_sync(ec0))
+        assertion.equal(+ran, 1)
+    End Sub
+
+    <test>
+    Private Shared Sub failed_multi_waitfor_does_not_start_children_or_leak_pends()
+        assert_atomic_rejection(Function(ec0 As event_comb, ended As event_comb) As Boolean
+                                    Return waitfor(New event_comb() {ec0, Nothing})
+                                End Function)
+        assert_atomic_rejection(Function(ec0 As event_comb, ended As event_comb) As Boolean
+                                    Return waitfor(New event_comb() {ec0, ec0})
+                                End Function)
+        assert_atomic_rejection(Function(ec0 As event_comb, ended As event_comb) As Boolean
+                                    Return waitfor(New event_comb() {ec0, ended})
+                                End Function)
+        assert_atomic_rejection(Function(ec0 As event_comb, ended As event_comb) As Boolean
+                                    Return waitfor_or_null(New event_comb() {Nothing, ec0, ec0})
+                                End Function)
+        assert_atomic_rejection(Function(ec0 As event_comb, ended As event_comb) As Boolean
+                                    Return waitfor_or_null(New event_comb() {ec0, ended})
+                                End Function)
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
