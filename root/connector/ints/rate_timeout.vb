@@ -19,6 +19,7 @@ Public Class rate_timeout
         Me.rate_ms = rate_sec
         Me.rate_ms /= constants.second_milli
         Me.overhead = overhead
+        update(uint32_0)
     End Sub
 
     Public Sub update(ByVal size As UInt32)
@@ -27,9 +28,12 @@ Public Class rate_timeout
     End Sub
 
     Public Function timeout() As Boolean
-        Return rate_ms > 0 AndAlso
-               nowadays.milliseconds() > ms AndAlso
-               rate_ms * (nowadays.milliseconds() - ms) > size
+        If rate_ms <= 0 Then
+            Return False
+        End If
+        Dim now As Int64 = nowadays.milliseconds()
+        Return now > ms AndAlso
+               rate_ms * (now - ms) > size
     End Function
 
     Public Function timeout_ms(ByVal size As UInt32) As Int64

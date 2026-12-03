@@ -50,6 +50,17 @@ Public Class rate_timeout_test
         Return True
     End Function
 
+    Private Shared Function case4() As Boolean
+        Dim fresh As New rate_timeout(1000, 10000)
+        assertion.is_false(fresh.timeout())
+        assertion.is_false(fresh.clone().timeout())
+
+        Dim short_t As New rate_timeout(1000, 20)
+        sleep(100)
+        assertion.is_true(short_t.timeout())
+        Return True
+    End Function
+
     Public Overrides Function reserved_processors() As Int16
         Return 0
     End Function
@@ -57,6 +68,7 @@ Public Class rate_timeout_test
     Public Overrides Function run() As Boolean
         Return case1() AndAlso
                case2() AndAlso
-               case3()
+               case3() AndAlso
+               case4()
     End Function
 End Class
