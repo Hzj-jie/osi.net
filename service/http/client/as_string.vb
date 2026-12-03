@@ -22,16 +22,18 @@ Partial Public NotInheritable Class client
 
         Friend Shared Shadows Function from(ByVal this As string_response,
                                             ByVal that As memory_stream_response) As Boolean
-            Return this Is Nothing OrElse
-                   (response.from(this, that) AndAlso
-                    (this.parse_response_body(that)))
-        End Function
-
-        Private Function parse_response_body(ByVal that As memory_stream_response) As Boolean
+            If this Is Nothing Then
+                Return True
+            End If
             assert(Not that Is Nothing)
-            Dim r As Boolean = _client_rr.parse_response_body(that.headers, that.ms, _result)
+            Dim s As String = Nothing
+            Dim r As Boolean = _client_rr.parse_response_body(that.headers, that.ms, s)
             that.close()
-            Return r
+            If Not r OrElse Not response.from(this, that) Then
+                Return False
+            End If
+            this._result = s
+            Return True
         End Function
 
         Friend Shadows Function eva(ByVal status As ref(Of HttpStatusCode),

@@ -901,6 +901,56 @@ Public NotInheritable Class client_rr_behavior_test
         assertion.is_false(fetch_called)
     End Sub
 
+    <test>
+    Private Shared Sub string_response_preserves_metadata_and_result_when_body_parse_fails()
+        Dim port As UInt16 = rnd_port()
+        Dim s As New server(New server.configuration() With {.ls = New link_status(seconds_to_milliseconds(5))})
+        AddHandler http_listener_context_handle.[New](s).handle_context,
+            Sub(ByVal ctx As HttpListenerContext, ByRef ec As event_comb)
+                If strsame(ctx.Request().Url().AbsolutePath(), "/ok", False) Then
+                    ctx.Response().StatusCode() = HttpStatusCode.OK
+                    ctx.Response().StatusDescription() = "OK"
+                    ctx.Response().Headers().Add("X-Test", "good")
+                    ctx.Response().ContentType() = "text/plain; charset=utf-8"
+                    Dim ok_bytes() As Byte = Encoding.UTF8.GetBytes("hello-ok")
+                    ec = ctx.Response().write_response(ok_bytes, uint32_0, array_size(ok_bytes), link_status.unlimited)
+                Else
+                    ctx.Response().StatusCode() = HttpStatusCode.Created
+                    ctx.Response().StatusDescription() = "CREATED"
+                    ctx.Response().Headers().Add("X-Test", "bad")
+                    ctx.Response().Headers().Add(HttpResponseHeader.ContentEncoding, "gzip")
+                    ctx.Response().ContentType() = "text/plain; charset=utf-8"
+                    Dim bad_bytes() As Byte = {1, 2, 3, 4, 5}
+                    ec = ctx.Response().write_response(bad_bytes, uint32_0, array_size(bad_bytes), link_status.unlimited)
+                End If
+            End Sub
+
+        If assertion.is_true(s.add_port(port)) AndAlso assertion.is_true(s.start()) Then
+            Try
+                Dim resp As New client.string_response()
+                assertion.is_true(async_sync(request_builder.[New]().
+                                                 with_url(generate_url("localhost", port, "/ok")).
+                                                 request(resp)))
+                Dim orig_headers As WebHeaderCollection = resp.headers()
+                Dim orig_uri As System.Uri = resp.response_uri()
+                assertion.equal(resp.status(), HttpStatusCode.OK)
+                assertion.equal(resp.headers()("X-Test"), "good")
+                assertion.equal(resp.result(), "hello-ok")
+
+                assertion.is_false(async_sync(request_builder.[New]().
+                                                  with_url(generate_url("localhost", port, "/bad-gzip")).
+                                                  request(resp)))
+                assertion.equal(resp.status(), HttpStatusCode.OK)
+                assertion.reference_equal(resp.headers(), orig_headers)
+                assertion.equal(resp.headers()("X-Test"), "good")
+                assertion.equal(resp.response_uri(), orig_uri)
+                assertion.equal(resp.result(), "hello-ok")
+            Finally
+                s.stop(CUInt(seconds_to_milliseconds(15)))
+            End Try
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
