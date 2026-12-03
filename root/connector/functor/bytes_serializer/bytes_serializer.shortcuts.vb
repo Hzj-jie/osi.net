@@ -75,9 +75,14 @@ Partial Public Class bytes_serializer(Of T)
         Dim res As T = alloc(Of T)()
         If Not it Is Nothing Then
             While Not it.end()
-                If Not container_operator.emplace(res, bytes_serializer.to_bytes(it.current())) Then
-                    Return False
-                End If
+                Using ms As New MemoryStream()
+                    If Not bytes_serializer.write_to(it.current(), ms) Then
+                        Return False
+                    End If
+                    If Not container_operator.emplace(res, ms.ToArray()) Then
+                        Return False
+                    End If
+                End Using
                 it.next()
             End While
         End If
