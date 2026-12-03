@@ -46,10 +46,9 @@ Public Class direct_flower(Of T)
         End If
         If idle_timeout_ms < 0 Then
             Me.idle_timeout_ms = max_int64
-        ElseIf idle_timeout_ms < (Me.sense_timeout_ms << 1) Then
-            Me.idle_timeout_ms = (Me.sense_timeout_ms << 1)
         Else
-            Me.idle_timeout_ms = idle_timeout_ms
+            Me.idle_timeout_ms = max(idle_timeout_ms,
+                                     If(Me.sense_timeout_ms > (max_int64 >> 1), max_int64, Me.sense_timeout_ms << 1))
         End If
         Me.result = result
         Me.treat_no_flow_as_failure = treat_no_flow_as_failure

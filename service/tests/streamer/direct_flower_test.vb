@@ -153,6 +153,29 @@ Public NotInheritable Class direct_flower_behavior_test
         assertion.equal(+res, 2L)
     End Sub
 
+    <test>
+    Private Shared Sub large_sense_timeout_does_not_overflow_idle_timeout_floor()
+        For Each sense_timeout_ms As Int64 In {max_int64, 1L << 62}
+            Dim f As New direct_flower(Of Int32)(New immediate_empty_receiver(),
+                                                 New mock_dev_int(),
+                                                 sense_timeout_ms:=sense_timeout_ms,
+                                                 broken_pipe:=Nothing,
+                                                 idle_timeout_ms:=1,
+                                                 treat_no_flow_as_failure:=False)
+            Dim ec As event_comb = +f
+            assert_begin(ec)
+            Try
+                sleep(50)
+                assertion.is_false(ec.end())
+            Finally
+                f.stop()
+            End Try
+            If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000)) Then
+                assertion.is_true(ec.end_result())
+            End If
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
