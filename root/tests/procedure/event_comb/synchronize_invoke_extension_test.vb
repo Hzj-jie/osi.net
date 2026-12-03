@@ -16,9 +16,11 @@ Imports osi.root.utt.attributes
 Public NotInheritable Class synchronize_invoke_extension_test
     Private NotInheritable Class test_synchronize_invoke
         Inherits synchronize_invoke
+        Implements IDisposable
 
         Private ReadOnly sync As Boolean
         Private ReadOnly delay_ms As Int32
+        Private ReadOnly threads As New System.Collections.Generic.List(Of Thread)()
 
         Public Sub New(ByVal sync As Boolean, Optional ByVal delay_ms As Int32 = 0)
             Me.sync = sync
@@ -33,12 +35,26 @@ Public NotInheritable Class synchronize_invoke_extension_test
                                      End If
                                      v()
                                  End Sub)
+            SyncLock threads
+                threads.Add(th)
+            End SyncLock
             th.Start()
         End Sub
 
         Protected Overrides Function synchronously() As Boolean
             Return sync
         End Function
+
+        Public Sub Dispose() Implements IDisposable.Dispose
+            Dim snapshot() As Thread = Nothing
+            SyncLock threads
+                snapshot = threads.ToArray()
+                threads.Clear()
+            End SyncLock
+            For i As Int32 = 0 To snapshot.Length - 1
+                snapshot(i).Join()
+            Next
+        End Sub
     End Class
 
     Private NotInheritable Class throwing_synchronize_invoke
@@ -48,6 +64,7 @@ Public NotInheritable Class synchronize_invoke_extension_test
             Implements IAsyncResult
 
             Private ReadOnly mre As ManualResetEvent
+            Public th As Thread
             Public ex As Exception
             Public value As Object
 
@@ -117,14 +134,20 @@ Public NotInheritable Class synchronize_invoke_extension_test
                                          ar.finish()
                                      End Try
                                  End Sub)
+            ar.th = th
             th.Start()
             Return ar
         End Function
 
         Public Function EndInvoke(ByVal result As IAsyncResult) As Object Implements ISynchronizeInvoke.EndInvoke
             Dim ar As async_ar = DirectCast(result, async_ar)
-            assert(ar.AsyncWaitHandle().wait())
-            ar.close()
+            Try
+                assert(ar.AsyncWaitHandle().wait())
+                assert(Not ar.th Is Nothing)
+                ar.th.Join()
+            Finally
+                ar.close()
+            End Try
             If Not ar.ex Is Nothing Then
                 Throw ar.ex
             End If
@@ -139,38 +162,42 @@ Public NotInheritable Class synchronize_invoke_extension_test
 
     <test>
     Private Shared Sub synchronous_invoke()
-        Dim si As ISynchronizeInvoke = New test_synchronize_invoke(sync:=True)
-        Dim fn As Func(Of Int32, Int32, Int32) = Function(ByVal a As Int32, ByVal b As Int32) As Int32
-                                                     Return a + b
-                                                 End Function
-        Dim o As New ref(Of Object)()
-        Using assertion.timelimited_operation(0, 2000)
-            assertion.is_true(async_sync(si.invoke(fn, New Object() {2, 3}, o)))
-        End Using
-        assertion.is_not_null(+o)
-        assertion.equal(CInt(+o), 5)
+        Using si_impl As New test_synchronize_invoke(sync:=True)
+            Dim si As ISynchronizeInvoke = si_impl
+            Dim fn As Func(Of Int32, Int32, Int32) = Function(ByVal a As Int32, ByVal b As Int32) As Int32
+                                                         Return a + b
+                                                     End Function
+            Dim o As New ref(Of Object)()
+            Using assertion.timelimited_operation(0, 2000)
+                assertion.is_true(async_sync(si.invoke(fn, New Object() {2, 3}, o)))
+            End Using
+            assertion.is_not_null(+o)
+            assertion.equal(CInt(+o), 5)
 
-        Using assertion.timelimited_operation(0, 2000)
-            assertion.is_true(async_sync(si.invoke(fn, New Object() {7, 8}, Nothing)))
+            Using assertion.timelimited_operation(0, 2000)
+                assertion.is_true(async_sync(si.invoke(fn, New Object() {7, 8}, Nothing)))
+            End Using
         End Using
     End Sub
 
     <test>
     Private Shared Sub asynchronous_invoke()
-        Dim si As ISynchronizeInvoke = New test_synchronize_invoke(sync:=False, delay_ms:=15)
-        Dim caller_thread_id As Int32 = Thread.CurrentThread.ManagedThreadId()
-        Dim ran_thread_id As Int32 = caller_thread_id
-        Dim fn As Func(Of Int32, Int32, Int32) = Function(ByVal a As Int32, ByVal b As Int32) As Int32
-                                                     ran_thread_id = Thread.CurrentThread.ManagedThreadId()
-                                                     Return a * b
-                                                 End Function
-        Dim o As New ref(Of Object)()
-        Using assertion.timelimited_operation(0, 2000)
-            assertion.is_true(async_sync(si.invoke(fn, New Object() {4, 6}, o)))
+        Using si_impl As New test_synchronize_invoke(sync:=False, delay_ms:=15)
+            Dim si As ISynchronizeInvoke = si_impl
+            Dim caller_thread_id As Int32 = Thread.CurrentThread.ManagedThreadId()
+            Dim ran_thread_id As Int32 = caller_thread_id
+            Dim fn As Func(Of Int32, Int32, Int32) = Function(ByVal a As Int32, ByVal b As Int32) As Int32
+                                                         ran_thread_id = Thread.CurrentThread.ManagedThreadId()
+                                                         Return a * b
+                                                     End Function
+            Dim o As New ref(Of Object)()
+            Using assertion.timelimited_operation(0, 2000)
+                assertion.is_true(async_sync(si.invoke(fn, New Object() {4, 6}, o)))
+            End Using
+            assertion.not_equal(ran_thread_id, caller_thread_id)
+            assertion.is_not_null(+o)
+            assertion.equal(CInt(+o), 24)
         End Using
-        assertion.not_equal(ran_thread_id, caller_thread_id)
-        assertion.is_not_null(+o)
-        assertion.equal(CInt(+o), 24)
     End Sub
 
     <test>
@@ -184,9 +211,11 @@ Public NotInheritable Class synchronize_invoke_extension_test
         assertion.is_false(async_sync(null_si.invoke(fn, Nothing, o)))
         assertion.reference_equal(+o, sentinel)
 
-        Dim si As ISynchronizeInvoke = New test_synchronize_invoke(sync:=True)
-        assertion.is_false(async_sync(si.invoke(Nothing, Nothing, o)))
-        assertion.reference_equal(+o, sentinel)
+        Using si_impl As New test_synchronize_invoke(sync:=True)
+            Dim si As ISynchronizeInvoke = si_impl
+            assertion.is_false(async_sync(si.invoke(Nothing, Nothing, o)))
+            assertion.reference_equal(+o, sentinel)
+        End Using
     End Sub
 
     <test>
