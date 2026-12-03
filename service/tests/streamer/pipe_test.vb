@@ -108,10 +108,29 @@ Public Class pipe_test
         Return True
     End Function
 
+    Private Shared Function punishment_wait_wakes_promptly_on_stopped() As Boolean
+        For Each retries As Int32 In {npos, 1000}
+            Dim q As New pipe(Of Int32)(1, retries, True)
+            assertion.is_true(q.sync_push(1))
+            Dim stopped As New ref(Of singleentry)()
+            Dim push_ec As event_comb = q.push(2, stopped)
+            assert_begin(push_ec)
+            sleep(50)
+            Using assertion.timelimited_operation(0, 500)
+                stopped.mark_in_use()
+                If assertion.is_true(sleep_wait_until(Function() push_ec.end(), 1, 400)) Then
+                    assertion.is_false(push_ec.end_result())
+                End If
+            End Using
+        Next
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_case() AndAlso
                basic_case2() AndAlso
                multi_procedure_case() AndAlso
-               unlimited_without_punishment_can_cancel_and_timeout()
+               unlimited_without_punishment_can_cancel_and_timeout() AndAlso
+               punishment_wait_wakes_promptly_on_stopped()
     End Function
 End Class

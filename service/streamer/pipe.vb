@@ -89,7 +89,9 @@ Public Class pipe(Of T)
                                           assert(Not using_pending Is Nothing)
                                           Dim pending_time_ms As Int64 = 0
                                           assert(using_pending.record(False, pending_time_ms))
-                                          Return waitfor(pending_time_ms)
+                                          Return If(stopped Is Nothing,
+                                                    waitfor(pending_time_ms),
+                                                    waitfor(stopped, pending_time_ms))
                                       Else
                                           Return waitfor_yield()
                                       End If
@@ -126,7 +128,9 @@ Public Class pipe(Of T)
                                           assert(Not using_pending Is Nothing)
                                           Dim pending_time_ms As Int64 = 0
                                           assert(using_pending.record(False, pending_time_ms))
-                                          Return waitfor(pending_time_ms)
+                                          Return If(stopped Is Nothing,
+                                                    waitfor(pending_time_ms),
+                                                    waitfor(stopped, pending_time_ms))
                                       Else
                                           Return waitfor_yield()
                                       End If
