@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
@@ -157,6 +158,102 @@ Public NotInheritable Class receive_end_result_test
         Dim o2 As New ref(Of Int32)()
         assertion.is_true(async_sync(_pump.receive(Of Int32)(ok, o2)))
         assertion.equal(+o2, 42)
+    End Sub
+
+    Private NotInheritable Class stream_str_payload
+        Public ReadOnly text As String
+        Public ReadOnly should_succeed As Boolean
+
+        Shared Sub New()
+            string_serializer.register(Function(ByVal i As stream_str_payload, ByVal o As StringWriter) As Boolean
+                                           If i Is Nothing OrElse Not i.should_succeed Then
+                                               Return False
+                                           End If
+                                           o.Write(i.text)
+                                           Return True
+                                       End Function)
+        End Sub
+
+        Public Sub New(ByVal text As String, ByVal should_succeed As Boolean)
+            Me.text = text
+            Me.should_succeed = should_succeed
+        End Sub
+    End Class
+
+    <type_attribute()>
+    Private NotInheritable Class stub_stream_text
+        Implements stream_text
+
+        Shared Sub New()
+            type_attribute.of(Of stub_stream_text)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public send_calls As Int32
+        Public last_stream As Stream
+        Public last_text As String
+        Public next_ec As Func(Of event_comb)
+
+        Public Function send(ByVal s As Stream, ByVal len As UInt32) As event_comb Implements stream_injector.send
+            send_calls += 1
+            last_stream = s
+            Dim buf(CInt(len) - 1) As Byte
+            Dim n As Int32 = s.Read(buf, 0, CInt(len))
+            last_text = default_encoding.GetString(buf, 0, n)
+            Return next_ec()
+        End Function
+
+        Public Function receive(ByVal r As ref(Of String)) As event_comb Implements text_pump.receive
+            Return event_comb.failed()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub stream_text_dev_T_adapter_send_handles_serializer_failure_and_disposes_stream()
+        Dim st As New stub_stream_text()
+        st.next_ec = Function() As event_comb
+                         Return event_comb.succeeded()
+                     End Function
+        Dim adapter As New stream_text_dev_T_adapter(Of stream_str_payload)(st)
+
+        assertion.is_false(async_sync(adapter.send(New stream_str_payload("bad", False))))
+        assertion.equal(st.send_calls, 0)
+
+        st.next_ec = Function() As event_comb
+                         Return Nothing
+                     End Function
+        assertion.is_false(async_sync(adapter.send(New stream_str_payload("null_ec", True))))
+        assertion.equal(st.send_calls, 1)
+        If assertion.is_not_null(st.last_stream) Then
+            assertion.is_false(st.last_stream.CanRead())
+            assertion.is_false(st.last_stream.CanWrite())
+        End If
+
+        Dim ended As event_comb = event_comb.succeeded()
+        assertion.is_true(async_sync(ended))
+        st.next_ec = Function() As event_comb
+                         Return ended
+                     End Function
+        assertion.is_false(async_sync(adapter.send(New stream_str_payload("ended_ec", True))))
+        assertion.equal(st.send_calls, 2)
+        If assertion.is_not_null(st.last_stream) Then
+            assertion.is_false(st.last_stream.CanRead())
+            assertion.is_false(st.last_stream.CanWrite())
+        End If
+
+        st.next_ec = Function() As event_comb
+                         Return event_comb.succeeded()
+                     End Function
+        assertion.is_true(async_sync(adapter.send(New stream_str_payload("ok_stream", True))))
+        assertion.equal(st.send_calls, 3)
+        assertion.equal(st.last_text, "ok_stream")
+        If assertion.is_not_null(st.last_stream) Then
+            assertion.is_false(st.last_stream.CanRead())
+        End If
     End Sub
 
     Private Sub New()

@@ -31,15 +31,18 @@ Public Class stream_text_dev_T_adapter(Of T)
         Dim ec As event_comb = Nothing
         Dim ms As MemoryStream = Nothing
         Return New event_comb(Function() As Boolean
-                                  Dim s As String = string_serializer.to_str(i)
-                                  If memory_stream.[New](s, enc, ms) Then
-                                      assert(Not ms Is Nothing)
-                                      ec = underlying_device.send(ms)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
+                                  Dim s As String = Nothing
+                                  If Not string_serializer.to_str(i, s) OrElse Not memory_stream.[New](s, enc, ms) Then
                                       Return False
                                   End If
+                                  assert(Not ms Is Nothing)
+                                  ec = underlying_device.send(ms)
+                                  If Not waitfor(ec) Then
+                                      ms.Close()
+                                      ms.Dispose()
+                                      Return False
+                                  End If
+                                  Return goto_next()
                               End Function,
                               Function() As Boolean
                                   assert(Not ms Is Nothing)
