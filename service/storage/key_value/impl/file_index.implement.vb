@@ -32,22 +32,22 @@ Partial Public Class file_index
                                    Implements ikeyvt2(Of atom).delete_existing
         assert(Not key Is Nothing)
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
-                                  If result Is Nothing Then
-                                      result = New ref(Of Boolean)()
-                                  End If
-                                  ec = index.delete(key.fn_key, result)
+                                  r = New ref(Of Boolean)()
+                                  ec = index.delete(key.fn_key, r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      If (+result) Then
+                                      If (+r) Then
                                           ec = delete_file(key.full_file_path())
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
-                                          Return goto_end()
+                                          Return eva(result, False) AndAlso
+                                                 goto_end()
                                       End If
                                   Else
                                       Return False

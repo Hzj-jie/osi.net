@@ -49,6 +49,10 @@ Public NotInheritable Class file_index_seek_test
         Public empty_fn_read As Boolean
         Public fail_fn_modify As Boolean
         Public reject_fn_modify As Boolean
+        Public fail_fn_delete As Boolean
+        Public mutate_on_fail_fn_delete As Boolean
+        Public mutate_fail_fn_delete_value As Boolean
+        Public reject_fn_delete As Boolean
 
         Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
             Return inner.append(key, value, result)
@@ -59,6 +63,23 @@ Public NotInheritable Class file_index_seek_test
         End Function
 
         Public Function delete(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.delete
+            If Not isemptyarray(key) AndAlso key(0) = byte_1 Then
+                If fail_fn_delete Then
+                    If mutate_on_fail_fn_delete Then
+                        Dim v As Boolean = mutate_fail_fn_delete_value
+                        Return sync_async(Function() As Boolean
+                                              eva(result, v)
+                                              Return False
+                                          End Function)
+                    End If
+                    Return event_comb.failed()
+                End If
+                If reject_fn_delete Then
+                    Return sync_async(Sub()
+                                          eva(result, False)
+                                      End Sub)
+                End If
+            End If
             Return inner.delete(key, result)
         End Function
 
@@ -362,6 +383,65 @@ Public NotInheritable Class file_index_seek_test
         assertion.is_not_null(+list_r)
         assertion.equal((+list_r).size(), 1UI)
         assertion.array_equal((+list_r)(0UI), New Byte() {1, 2})
+    End Sub
+
+    <test>
+    Private Shared Sub delete_existing_stages_result_and_preserves_caller_ref_on_failure()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("file_index_delete_test_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Using defer.to(Sub()
+                           If Directory.Exists(dir) Then
+                               Directory.Delete(dir, True)
+                           End If
+                       End Sub)
+            Dim mock As New controllable_index_kv()
+            Dim fi As New file_index(mock, dir)
+            Dim key() As Byte = str_bytes("k")
+            Dim ok As New ref(Of Boolean)()
+            assertion.is_true(async_sync(fi.write_new(key, New Byte() {1, 2, 3}, ok)))
+            assertion.is_true(+ok)
+            assertion.is_true(async_sync(fi.write_new_timestamp(key, 100L, ok)))
+            assertion.is_true(+ok)
+
+            Dim a As New ref(Of file_index.atom)()
+            Dim found As New ref(Of Boolean)()
+            assertion.is_true(async_sync(fi.seek(key, a, found)))
+            assertion.is_true(+found)
+            assertion.is_not_null(+a)
+
+            mock.fail_fn_delete = True
+            ok.set(True)
+            assertion.is_false(async_sync(fi.delete_existing(+a, ok)))
+            assertion.is_true(+ok)
+            ok.set(False)
+            assertion.is_false(async_sync(fi.delete_existing(+a, ok)))
+            assertion.is_false(+ok)
+
+            mock.mutate_on_fail_fn_delete = True
+            mock.mutate_fail_fn_delete_value = True
+            ok.set(False)
+            assertion.is_false(async_sync(fi.delete_existing(+a, ok)))
+            assertion.is_false(+ok)
+            mock.mutate_fail_fn_delete_value = False
+            ok.set(True)
+            assertion.is_false(async_sync(fi.delete_existing(+a, ok)))
+            assertion.is_true(+ok)
+            assertion.is_false(async_sync(fi.delete_existing(+a, Nothing)))
+            mock.mutate_on_fail_fn_delete = False
+            mock.fail_fn_delete = False
+
+            mock.reject_fn_delete = True
+            ok.set(True)
+            assertion.is_true(async_sync(fi.delete_existing(+a, ok)))
+            assertion.is_false(+ok)
+            assertion.is_true(async_sync(fi.delete_existing(+a, Nothing)))
+            assertion.equal(Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length(), 1)
+            mock.reject_fn_delete = False
+
+            assertion.is_true(async_sync(fi.delete_existing(+a, Nothing)))
+            assertion.equal(Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length(), 0)
+            assertion.is_true(async_sync(fi.stop()))
+        End Using
     End Sub
 
     Private Sub New()
