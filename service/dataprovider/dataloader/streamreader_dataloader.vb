@@ -22,23 +22,23 @@ Public MustInherit Class streamreader_dataloader(Of T)
     Public Function load(ByVal s As Stream,
                          ByVal result As ref(Of T)) As event_comb Implements istreamdataloader(Of T).load
         Dim suc As Boolean = False
+        Dim rst As T = Nothing
         Return New event_comb(Function() As Boolean
+                                  If s Is Nothing Then
+                                      Return False
+                                  End If
                                   Return waitfor(Sub()
-                                                     Dim r As StreamReader = Nothing
-                                                     If e Is Nothing Then
-                                                         r = New StreamReader(s)
-                                                     Else
-                                                         r = New StreamReader(s, e)
-                                                     End If
-                                                     Dim rst As T = Nothing
-                                                     suc = load(r, rst) AndAlso eva(result, rst)
-                                                     r.Close()
-                                                     r.Dispose()
+                                                     Using r As StreamReader = If(e Is Nothing,
+                                                                                  New StreamReader(s),
+                                                                                  New StreamReader(s, e))
+                                                         suc = load(r, rst)
+                                                     End Using
                                                  End Sub) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   Return suc AndAlso
+                                         eva(result, rst) AndAlso
                                          goto_end()
                               End Function)
     End Function
