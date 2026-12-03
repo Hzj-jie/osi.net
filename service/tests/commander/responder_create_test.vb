@@ -9,6 +9,7 @@ Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.template
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.argument
@@ -324,6 +325,50 @@ Public NotInheritable Class responder_create_test
                                                1,
                                                seconds_to_milliseconds(5)))
             sleep(60)
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub continuous_name_responder_wakes_promptly_on_expiration()
+        Dim pool_name As String = guid_str()
+        Dim stopping As New ref(Of singleentry)()
+        Dim stopping_calls As New atomic_int()
+        Dim exec As New dispatcher()
+        Dim r As New name_responder(Of _true)(pool_name,
+                                              50,
+                                              exec,
+                                              Function() As Boolean
+                                                  stopping_calls.increment()
+                                                  Return stopping.in_use()
+                                              End Function,
+                                              device_change_check_interval_ms:=minutes_to_milliseconds(60))
+        assertion.is_true(r.respond_all())
+        assertion.is_true(sleep_wait_until(Function() +stopping_calls >= 1, 1, 5000))
+        sleep(20)
+        Dim before_stop As Int32 = +stopping_calls
+        stopping.mark_in_use()
+        queue_runner.trigger()
+        Using assertion.timelimited_operation(0, 5000)
+            assertion.is_true(sleep_wait_until(Function() +stopping_calls > before_stop, 1, 5000))
+        End Using
+        sleep(30)
+
+        Dim created As New atomic_int()
+        Dim pool As idevice_pool(Of herald) =
+            one_off_device_pool.[New](
+                delegate_device_creator.[New](Of herald)(
+                    Function() As idevice(Of herald)
+                        created.increment()
+                        Return Nothing
+                    End Function),
+                uint32_1)
+        assertion.is_true(device_pool_manager.register(pool_name, pool))
+        Try
+            queue_runner.trigger()
+            sleep(50)
+            assertion.equal(+created, 0)
+        Finally
+            device_pool_manager(Of herald).retire(pool_name)
         End Try
     End Sub
 

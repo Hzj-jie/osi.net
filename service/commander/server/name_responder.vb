@@ -54,7 +54,7 @@ Public Class name_responder(Of CONTINUOUS As _boolean)
                                               End If
                                           End If
                                       End If
-                                      Return waitfor(device_change_check_interval_ms)
+                                      Return waitfor(AddressOf expired, device_change_check_interval_ms)
                                   End Function)
         Return True
     End Function
