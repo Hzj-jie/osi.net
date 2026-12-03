@@ -71,6 +71,7 @@ Public NotInheritable Class target_questioner_test
         Dim req As command = command.[New]("echo")
         assertion.is_true(async_sync(tq(req, resp)))
         assertion.equal(h.send_count, 1)
+        assertion.is_false(req.has_parameter(commander_constants.parameter.name))
         assertion.is_not_null(h.last_request)
         assertion.is_true(h.last_request.has_parameter(commander_constants.parameter.name))
         assertion.equal(h.last_request.parameter(Of commander_constants.parameter, String)(
@@ -78,6 +79,21 @@ Public NotInheritable Class target_questioner_test
                         "svc-target")
         assertion.is_not_null(+resp)
         assertion.is_true((+resp).action_is(commander_constants.response.success))
+
+        assertion.is_true(async_sync(tq(req, resp)))
+        assertion.equal(h.send_count, 2)
+        assertion.is_false(req.has_parameter(commander_constants.parameter.name))
+        assertion.equal(h.last_request.parameter(Of commander_constants.parameter, String)(
+                            commander_constants.parameter.name),
+                        "svc-target")
+
+        Dim tq2 As target_questioner = target_questioner.ctor("other-target", New questioner(h))
+        assertion.is_true(async_sync(tq2(req, resp)))
+        assertion.equal(h.send_count, 3)
+        assertion.is_false(req.has_parameter(commander_constants.parameter.name))
+        assertion.equal(h.last_request.parameter(Of commander_constants.parameter, String)(
+                            commander_constants.parameter.name),
+                        "other-target")
     End Sub
 
     <test>

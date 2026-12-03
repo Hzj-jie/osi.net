@@ -84,8 +84,9 @@ Public NotInheritable Class target_questioner
                                      request.has_parameter(constants.parameter.name) Then
                                       Return False
                                   Else
-                                      request.attach(constants.parameter.name, name)
-                                      ec = q(request, response)
+                                      Dim r As command = copy(request)
+                                      r.attach(constants.parameter.name, name)
+                                      ec = q(r, response)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End If
