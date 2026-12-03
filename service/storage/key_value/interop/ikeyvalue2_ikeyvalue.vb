@@ -103,13 +103,12 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
                                        ByVal value() As Byte,
                                        ByVal result As ref(Of Boolean)) As event_comb
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Dim old_value As ref(Of Byte()) = Nothing
         Dim restored As ref(Of Boolean) = Nothing
         Dim write_ok As Boolean = False
         Return New event_comb(Function() As Boolean
-                                  If result Is Nothing Then
-                                      result = New ref(Of Boolean)()
-                                  End If
+                                  r = New ref(Of Boolean)()
                                   old_value = New ref(Of Byte())()
                                   ec = impl.read_existing(sr, old_value)
                                   Return waitfor(ec) AndAlso
@@ -117,7 +116,7 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      ec = impl.delete_existing(sr, result)
+                                      ec = impl.delete_existing(sr, r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -125,8 +124,8 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
                                   End If
                               End Function,
                               Function() As Boolean
-                                  If ec.end_result() AndAlso (+result) Then
-                                      ec = impl.write_new(key, value, result)
+                                  If ec.end_result() AndAlso (+r) Then
+                                      ec = impl.write_new(key, value, r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -135,8 +134,9 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
                               End Function,
                               Function() As Boolean
                                   write_ok = ec.end_result()
-                                  If write_ok AndAlso (+result) Then
-                                      Return goto_end()
+                                  If write_ok AndAlso (+r) Then
+                                      Return eva(result, True) AndAlso
+                                             goto_end()
                                   End If
                                   restored = New ref(Of Boolean)()
                                   ec = impl.write_new(key, +old_value, restored)
@@ -147,6 +147,7 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
                                   Return ec.end_result() AndAlso
                                          (+restored) AndAlso
                                          write_ok AndAlso
+                                         eva(result, False) AndAlso
                                          goto_end()
                               End Function)
     End Function

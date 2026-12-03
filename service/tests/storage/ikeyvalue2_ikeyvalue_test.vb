@@ -2,6 +2,7 @@
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.storage
@@ -22,6 +23,8 @@ Public NotInheritable Class ikeyvalue2_ikeyvalue_modify_rollback_test
 
         Private ReadOnly inner As ikeyvalue2(Of store_t.iterator)
         Public fail_next_write_new As Boolean
+        Public reject_next_write_new As Boolean
+        Public reject_next_delete_existing As Boolean
 
         Public Sub New(ByVal inner As ikeyvalue2(Of store_t.iterator))
             Me.inner = inner
@@ -36,6 +39,12 @@ Public NotInheritable Class ikeyvalue2_ikeyvalue_modify_rollback_test
         End Function
 
         Public Function delete_existing(ByVal r As store_t.iterator, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue2(Of store_t.iterator).delete_existing
+            If reject_next_delete_existing Then
+                reject_next_delete_existing = False
+                Return sync_async(Sub()
+                                      eva(result, False)
+                                  End Sub)
+            End If
             Return inner.delete_existing(r, result)
         End Function
 
@@ -48,6 +57,12 @@ Public NotInheritable Class ikeyvalue2_ikeyvalue_modify_rollback_test
         End Function
 
         Public Function write_new(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue2(Of store_t.iterator).write_new
+            If reject_next_write_new Then
+                reject_next_write_new = False
+                Return sync_async(Sub()
+                                      eva(result, False)
+                                  End Sub)
+            End If
             If fail_next_write_new Then
                 fail_next_write_new = False
                 Return event_comb.failed()
@@ -116,11 +131,36 @@ Public NotInheritable Class ikeyvalue2_ikeyvalue_modify_rollback_test
         assertion.is_true(async_sync(kv.modify(key, orig, r)))
         assertion.is_true(+r)
         ctrl.fail_next_write_new = True
+        r.set(False)
         assertion.is_false(async_sync(kv.modify(key, New Byte() {9, 8}, r)))
+        assertion.is_false(+r)
         assertion.is_true(async_sync(kv.read(key, read_val)))
         assertion.array_equal(+read_val, orig)
         assertion.is_true(async_sync(kv.valuesize(vs)))
         assertion.equal(+vs, 4L)
+
+        ctrl.reject_next_delete_existing = True
+        r.set(True)
+        assertion.is_false(async_sync(kv.modify(key, New Byte() {9, 8}, r)))
+        assertion.is_true(+r)
+        assertion.is_true(async_sync(kv.read(key, read_val)))
+        assertion.array_equal(+read_val, orig)
+
+        ctrl.reject_next_write_new = True
+        ctrl.fail_next_write_new = True
+        r.set(True)
+        assertion.is_false(async_sync(kv.modify(key, New Byte() {9, 8}, r)))
+        assertion.is_true(+r)
+
+        assertion.is_true(async_sync(kv.modify(key, orig, r)))
+        assertion.is_true(+r)
+        assertion.is_true(async_sync(kv.modify(key, New Byte() {5, 6}, Nothing)))
+        assertion.is_true(async_sync(kv.read(key, read_val)))
+        assertion.array_equal(+read_val, New Byte() {5, 6})
+        ctrl.reject_next_write_new = True
+        assertion.is_true(async_sync(kv.modify(key, New Byte() {7, 8}, Nothing)))
+        assertion.is_true(async_sync(kv.read(key, read_val)))
+        assertion.array_equal(+read_val, New Byte() {5, 6})
         assertion.is_true(async_sync(kv.stop()))
     End Sub
 
