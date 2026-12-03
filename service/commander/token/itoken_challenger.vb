@@ -40,6 +40,7 @@ Public MustInherit Class itoken_challenger(Of COLLECTION, CONNECTION)
                                               Implements itoken_challenger.challenge
         Get
             Dim ec As event_comb = Nothing
+            Dim local_accepted As ref(Of Boolean) = Nothing
             Return New event_comb(Function() As Boolean
                                       If bypass_empty_token() AndAlso isemptyarray(info.token(p)) Then
                                           Return eva(accepted, True) AndAlso
@@ -47,8 +48,8 @@ Public MustInherit Class itoken_challenger(Of COLLECTION, CONNECTION)
                                       Else
                                           Dim h As herald = Nothing
                                           If info.create_questioner_herald(p, c, h) Then
-                                              accepted.renew()
-                                              ec = question(h, accepted)
+                                              local_accepted = New ref(Of Boolean)()
+                                              ec = question(h, local_accepted)
                                               Return waitfor(ec) AndAlso
                                                      goto_next()
                                           Else
@@ -59,7 +60,7 @@ Public MustInherit Class itoken_challenger(Of COLLECTION, CONNECTION)
                                   End Function,
                                   Function() As Boolean
                                       If ec.end_result() Then
-                                          If Not +accepted Then
+                                          If Not +local_accepted Then
                                               If info.trace(p) Then
                                                   raise_error("Connection ",
                                                               info.identity(c),
@@ -67,7 +68,8 @@ Public MustInherit Class itoken_challenger(Of COLLECTION, CONNECTION)
                                               End If
                                               info.shutdown(c)
                                           End If
-                                          Return goto_end()
+                                          Return eva(accepted, +local_accepted) AndAlso
+                                                 goto_end()
                                       Else
                                           info.shutdown(c)
                                           Return False

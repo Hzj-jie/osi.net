@@ -293,3 +293,119 @@ Public NotInheritable Class token2_defender_failure_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class token2_challenger_failure_test
+    Private NotInheritable Class mock_ppt
+    End Class
+
+    Private NotInheritable Class test_token_info
+        Inherits token_info(Of mock_ppt, String)
+
+        Private ReadOnly k() As Byte = {1, 2, 3, 4, 5, 6, 7, 8}
+        Public h As herald
+        Public shutdown_count As Int32
+
+        Public Overrides Function identity(ByVal p As mock_ppt) As String
+            Return "p"
+        End Function
+
+        Public Overrides Function identity(ByVal c As String) As String
+            Return c
+        End Function
+
+        Public Overrides Function response_timeout_ms(ByVal p As mock_ppt) As Int64
+            Return 1000
+        End Function
+
+        Public Overrides Sub shutdown(ByVal c As String)
+            shutdown_count += 1
+        End Sub
+
+        Public Overrides Function token(ByVal p As mock_ppt) As Byte()
+            Return k
+        End Function
+
+        Protected Overrides Function create_herald(ByVal p As mock_ppt, ByVal c As String) As herald
+            Return h
+        End Function
+    End Class
+
+    Private NotInheritable Class failing_challenger_herald
+        Implements herald
+
+        Private ReadOnly ti As test_token_info
+        Private ReadOnly ppt As mock_ppt
+        Private ReadOnly fail_initial_receive As Boolean
+        Private send_step As Int32
+        Private recv_step As Int32
+        Private defender_reply As piece
+
+        Public Sub New(ByVal ti As test_token_info,
+                       ByVal ppt As mock_ppt,
+                       ByVal fail_initial_receive As Boolean)
+            Me.ti = ti
+            Me.ppt = ppt
+            Me.fail_initial_receive = fail_initial_receive
+        End Sub
+
+        Public Function send(ByVal i As command) As event_comb Implements T_injector(Of command).send
+            send_step += 1
+            If send_step = 1 Then
+                Return sync_async(Function() As Boolean
+                                      Return ti.sign(ppt, New piece(i.action()), defender_reply)
+                                  End Function)
+            End If
+            Return event_comb.failed()
+        End Function
+
+        Public Function receive(ByVal o As ref(Of command)) As event_comb Implements T_pump(Of command).receive
+            recv_step += 1
+            If fail_initial_receive Then
+                Return event_comb.failed()
+            End If
+            If recv_step = 1 Then
+                Return sync_async(Sub()
+                                      o.set(command.[New]().attach(
+                                                array_concat(osi.service.commander.constants.token2_prefix,
+                                                             New Byte() {9, 8, 7, 6, 5, 4, 3, 2})))
+                                  End Sub)
+            End If
+            Return sync_async(Sub()
+                                  o.set(command.[New]().attach(defender_reply.export()))
+                              End Sub)
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return sync_async(Sub()
+                                  pending.set(True)
+                              End Sub)
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub preserves_caller_accepted_ref_on_mid_handshake_and_initial_failure()
+        Dim ti As New test_token_info()
+        Dim ppt As New mock_ppt()
+
+        ti.h = New failing_challenger_herald(ti, ppt, True)
+        Dim accepted As New ref(Of Boolean)(True)
+        assertion.is_false(async_sync(token2_challenger.[New](ti, ppt, "c0")(accepted)))
+        assertion.equal(ti.shutdown_count, 1)
+        assertion.is_true(+accepted)
+
+        ti.h = New failing_challenger_herald(ti, ppt, False)
+        accepted.set(False)
+        assertion.is_false(async_sync(token2_challenger.[New](ti, ppt, "c1")(accepted)))
+        assertion.equal(ti.shutdown_count, 2)
+        assertion.is_false(+accepted)
+
+        ti.h = New failing_challenger_herald(ti, ppt, False)
+        assertion.is_false(async_sync(token2_challenger.[New](ti, ppt, "c2")(Nothing)))
+        assertion.equal(ti.shutdown_count, 3)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
