@@ -207,6 +207,53 @@ Public NotInheritable Class json_serializer_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub multidimensional_and_nonzero_lower_bound_arrays()
+        Dim arr2d(,) As Int32 = {{1, 2}, {3, 4}}
+        assertion.equal(json_serializer.to_str(arr2d), "[[1,2],[3,4]]")
+        assertion.equal(type_json_serializer.r.to_str(arr2d), "[[1,2],[3,4]]")
+
+        Dim arr3d(,,) As String = {{{"a", Nothing}, {"b", "c"}}}
+        assertion.equal(json_serializer.to_str(arr3d), "[[[""a"",null],[""b"",""c""]]]")
+        assertion.equal(type_json_serializer.r.to_str(arr3d), "[[[""a"",null],[""b"",""c""]]]")
+
+        Dim empty_0x2 As System.Array = System.Array.CreateInstance(GetType(Int32), {0, 2})
+        assertion.equal(json_serializer.to_str(empty_0x2), "[]")
+        assertion.equal(type_json_serializer.r.to_str(empty_0x2), "[]")
+
+        Dim empty_2x0 As System.Array = System.Array.CreateInstance(GetType(Int32), {2, 0})
+        assertion.equal(json_serializer.to_str(empty_2x0), "[[],[]]")
+        assertion.equal(type_json_serializer.r.to_str(empty_2x0), "[[],[]]")
+
+        Dim nz1d As System.Array = System.Array.CreateInstance(GetType(Int32), {2}, {5})
+        nz1d.SetValue(10, 5)
+        nz1d.SetValue(20, 6)
+        assertion.equal(json_serializer.to_str(nz1d), "[10,20]")
+        assertion.equal(type_json_serializer.r.to_str(nz1d), "[10,20]")
+
+        Dim nz1d_empty As System.Array = System.Array.CreateInstance(GetType(Int32), {0}, {5})
+        assertion.equal(json_serializer.to_str(nz1d_empty), "[]")
+        assertion.equal(type_json_serializer.r.to_str(nz1d_empty), "[]")
+
+        Dim nz2d As System.Array = System.Array.CreateInstance(GetType(Int32), {2, 2}, {-2, 3})
+        nz2d.SetValue(1, -2, 3)
+        nz2d.SetValue(2, -2, 4)
+        nz2d.SetValue(3, -1, 3)
+        nz2d.SetValue(4, -1, 4)
+        assertion.equal(json_serializer.to_str(nz2d), "[[1,2],[3,4]]")
+        assertion.equal(type_json_serializer.r.to_str(nz2d), "[[1,2],[3,4]]")
+
+        Dim obj2d(,) As Object = {{1, Nothing}, {"x", True}}
+        assertion.equal(json_serializer.to_str(obj2d), "[[1,null],[""x"",True]]")
+        assertion.equal(type_json_serializer.r.to_str(obj2d), "[[1,null],[""x"",True]]")
+
+        Dim bad2d(,) As Object = {{1, 2}, {3, New unserializable_type()}}
+        Using w As New StringWriter()
+            assertion.is_false(json_serializer.to_str(bad2d, w))
+            assertion.is_false(type_json_serializer.r.to_str(bad2d.GetType(), False, bad2d, w))
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
