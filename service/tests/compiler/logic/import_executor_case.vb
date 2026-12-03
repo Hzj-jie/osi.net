@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.service.interpreter.primitive
@@ -12,7 +13,7 @@ Namespace logic
     Public Class import_executor_case
         Inherits executor_case
 
-        Private ReadOnly functions As interrupts
+        Private ReadOnly current_functions As ref(Of interrupts)
 
         Private Shared Function build_case(ByVal str As String,
                                            Optional ByVal functions As interrupts = Nothing) As instruction_gen()
@@ -25,27 +26,25 @@ Namespace logic
             Return +es
         End Function
 
-        Private Sub New(ByVal es As Func(Of instruction_gen()), ByVal functions As interrupts)
-            MyBase.New(es)
-            Me.functions = functions
-        End Sub
-
-        Protected Sub New(ByVal str As String, ByVal functions As interrupts)
-            Me.New(Function() As instruction_gen()
-                       Return build_case(str, functions)
-                   End Function,
-                   functions)
+        Private Sub New(ByVal str As String, ByVal current_functions As ref(Of interrupts))
+            MyBase.New(Function() As instruction_gen()
+                           Return build_case(str, +current_functions)
+                       End Function)
+            Me.current_functions = current_functions
         End Sub
 
         Protected Sub New(ByVal str As String)
-            Me.New(Function() As instruction_gen()
-                       Return build_case(str)
-                   End Function,
-                   Nothing)
+            Me.New(str, New ref(Of interrupts)())
         End Sub
 
+        Protected Overridable Function create_interrupts() As interrupts
+            Return Nothing
+        End Function
+
         Protected NotOverridable Overrides Function interrupts() As interrupts
-            Return functions
+            Dim f As interrupts = create_interrupts()
+            current_functions.set(f)
+            Return f
         End Function
     End Class
 End Namespace

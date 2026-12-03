@@ -101,13 +101,26 @@ Namespace logic
         End Sub
     End Class
 
-    Public NotInheritable Class import_executor_test4
+    Public MustInherit Class console_io_import_executor_case
         Inherits import_executor_case
 
-        Private Shared ReadOnly io As New console_io.test_wrapper()
+        Protected io As console_io.test_wrapper
+
+        Protected Sub New(ByVal str As String)
+            MyBase.New(str)
+        End Sub
+
+        Protected NotOverridable Overrides Function create_interrupts() As interrupts
+            io = New console_io.test_wrapper()
+            Return New interrupts(+io)
+        End Function
+    End Class
+
+    Public NotInheritable Class import_executor_test4
+        Inherits console_io_import_executor_case
 
         Public Sub New()
-            MyBase.New(case4.as_text(), New interrupts(+io))
+            MyBase.New(case4.as_text())
         End Sub
 
         Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
@@ -118,12 +131,10 @@ Namespace logic
     End Class
 
     Public NotInheritable Class import_executor_heap
-        Inherits import_executor_case
-
-        Private Shared ReadOnly io As New console_io.test_wrapper()
+        Inherits console_io_import_executor_case
 
         Public Sub New()
-            MyBase.New(_import_executor_cases.heap.as_text(), New interrupts(+io))
+            MyBase.New(_import_executor_cases.heap.as_text())
         End Sub
 
         Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
@@ -138,12 +149,10 @@ Namespace logic
     End Class
 
     Public NotInheritable Class import_executor_callee_ref
-        Inherits import_executor_case
-
-        Private Shared ReadOnly io As New console_io.test_wrapper()
+        Inherits console_io_import_executor_case
 
         Public Sub New()
-            MyBase.New(_import_executor_cases.callee_ref.as_text(), New interrupts(+io))
+            MyBase.New(_import_executor_cases.callee_ref.as_text())
         End Sub
 
         Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
@@ -153,12 +162,10 @@ Namespace logic
     End Class
 
     Public NotInheritable Class import_executor_callee_ref2
-        Inherits import_executor_case
-
-        Private Shared ReadOnly io As New console_io.test_wrapper()
+        Inherits console_io_import_executor_case
 
         Public Sub New()
-            MyBase.New(_import_executor_cases.callee_ref2.as_text(), New interrupts(+io))
+            MyBase.New(_import_executor_cases.callee_ref2.as_text())
         End Sub
 
         Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
@@ -172,12 +179,10 @@ Namespace logic
     End Class
 
     Public NotInheritable Class import_executor_address_of
-        Inherits import_executor_case
-
-        Private Shared ReadOnly io As New console_io.test_wrapper()
+        Inherits console_io_import_executor_case
 
         Public Sub New()
-            MyBase.New(_import_executor_cases.address_of.as_text(), New interrupts(+io))
+            MyBase.New(_import_executor_cases.address_of.as_text())
         End Sub
 
         Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
@@ -195,12 +200,10 @@ Namespace logic
     End Class
 
     Public NotInheritable Class import_executor_address_of_ref
-        Inherits import_executor_case
-
-        Private Shared ReadOnly io As New console_io.test_wrapper()
+        Inherits console_io_import_executor_case
 
         Public Sub New()
-            MyBase.New(_import_executor_cases.address_of_ref.as_text(), New interrupts(+io))
+            MyBase.New(_import_executor_cases.address_of_ref.as_text())
         End Sub
 
         Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
@@ -218,12 +221,10 @@ Namespace logic
     End Class
 
     Public NotInheritable Class import_executor_address_of_param
-        Inherits import_executor_case
-
-        Private Shared ReadOnly io As New console_io.test_wrapper()
+        Inherits console_io_import_executor_case
 
         Public Sub New()
-            MyBase.New(_import_executor_cases.address_of_param.as_text(), New interrupts(+io))
+            MyBase.New(_import_executor_cases.address_of_param.as_text())
         End Sub
 
         Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
@@ -241,12 +242,10 @@ Namespace logic
     End Class
 
     Public NotInheritable Class import_executor_address_of_address_of_param
-        Inherits import_executor_case
-
-        Private Shared ReadOnly io As New console_io.test_wrapper()
+        Inherits console_io_import_executor_case
 
         Public Sub New()
-            MyBase.New(_import_executor_cases.address_of_address_of_param.as_text(), New interrupts(+io))
+            MyBase.New(_import_executor_cases.address_of_address_of_param.as_text())
         End Sub
 
         Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
@@ -260,12 +259,10 @@ Namespace logic
     End Class
 
     Public NotInheritable Class import_executor_copy_address_of
-        Inherits import_executor_case
-
-        Private Shared ReadOnly io As New console_io.test_wrapper()
+        Inherits console_io_import_executor_case
 
         Public Sub New()
-            MyBase.New(_import_executor_cases.copy_address_of.as_text(), New interrupts(+io))
+            MyBase.New(_import_executor_cases.copy_address_of.as_text())
         End Sub
 
         Protected Overrides Sub check_result(ByVal e As not_null(Of simulator))
