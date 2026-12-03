@@ -159,6 +159,27 @@ Public NotInheritable Class udp_connector_sources_test
             assertion.reference_equal(c, sentinel)
         End Using
     End Sub
+
+    <test>
+    Private Shared Sub sources_rejects_null_and_preserves_vector_on_dns_failure()
+        Dim wildcard As New connector(powerpoint.creator.[New]().
+                                          with_local_port(rnd_port()).
+                                          with_remote_port(12345).create())
+        assertion.is_false(async_sync(wildcard.sources(Nothing)))
+
+        Dim unresolvable As New connector(powerpoint.creator.[New]().
+                                              with_host_or_ip(strcat(guid_str(), ".invalid")).
+                                              with_remote_port(12345).
+                                              with_response_timeout_ms(100).create())
+        assertion.is_false(async_sync(unresolvable.sources(Nothing)))
+
+        Dim sentinel As New IPEndPoint(IPAddress.Loopback, 4321)
+        Dim r As New vector(Of IPEndPoint)()
+        r.emplace_back(sentinel)
+        assertion.is_false(async_sync(unresolvable.sources(r)))
+        assertion.equal(r.size(), 1UI)
+        assertion.is_true(r(0).Equals(sentinel))
+    End Sub
 End Class
 
 Public NotInheritable Class udp_connector_test

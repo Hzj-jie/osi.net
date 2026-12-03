@@ -94,8 +94,11 @@ Partial Public NotInheritable Class connector
         Dim e As ref(Of IPHostEntry) = Nothing
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  result.clear()
+                                  If result Is Nothing Then
+                                      Return False
+                                  End If
                                   If p.host_or_ip.null_or_empty() Then
+                                      result.clear()
                                       result.emplace_back({New IPEndPoint(IPAddress.Any, p.remote_port),
                                                            New IPEndPoint(IPAddress.IPv6Any, p.remote_port)})
                                       Return goto_end()
@@ -110,6 +113,7 @@ Partial Public NotInheritable Class connector
                                   If ec.end_result() AndAlso
                                      Not e.empty() AndAlso
                                      Not isemptyarray((+e).AddressList()) Then
+                                      result.clear()
                                       For i As Int32 = 0 To array_size_i((+e).AddressList()) - 1
                                           result.emplace_back(New IPEndPoint((+e).AddressList()(i), p.remote_port))
                                       Next
