@@ -14,8 +14,10 @@ Partial Public NotInheritable Class big_udec
         If is_zero() Then
             Return 0
         End If
-        reduce_fraction()
-        Return n.GetHashCode() Xor d.GetHashCode()
+        Dim rn As big_uint = n.CloneT()
+        Dim rd As big_uint = d.CloneT()
+        reduce_fraction(rn, rd)
+        Return rn.GetHashCode() Xor rd.GetHashCode()
     End Function
 
     Public Overrides Function ToString() As String

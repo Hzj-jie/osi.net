@@ -236,6 +236,44 @@ Public NotInheritable Class big_udec_test
         assertion.is_true(target.is_one())
     End Sub
 
+    <test>
+    Private Shared Sub get_hash_code_does_not_mutate_and_is_thread_safe()
+        Dim u As big_udec = big_udec.fraction(9, 6)
+        assertion.equal(u.fractional_str(), "9 / 6")
+        Dim reduced As big_udec = big_udec.fraction(3, 2)
+        assertion.equal(u.GetHashCode(), reduced.GetHashCode())
+        assertion.equal(u.fractional_str(), "9 / 6")
+
+        Dim factor As big_uint = Nothing
+        assertion.is_true(big_uint.parse("1234567890123456789012345678901", factor))
+        Dim big_u As big_udec = big_udec.fraction(factor * New big_uint(3UI), factor * New big_uint(5UI))
+        Dim big_u_before As String = big_u.fractional_str()
+        Dim expected_u_hash As Int32 = big_udec.fraction(3, 5).GetHashCode()
+        Dim big_d As big_dec = (New big_dec(big_udec.fraction(factor * New big_uint(3UI),
+                                                              factor * New big_uint(5UI)))).set_negative()
+        Dim expected_d_hash As Int32 = (New big_dec(big_udec.fraction(3, 5))).set_negative().GetHashCode()
+
+        Using go As New Threading.ManualResetEvent(False)
+            Dim threads(7) As Threading.Thread
+            For t As Int32 = 0 To threads.Length - 1
+                threads(t) = New Threading.Thread(
+                    Sub()
+                        assert(go.WaitOne())
+                        For i As Int32 = 0 To 99
+                            assertion.equal(big_u.GetHashCode(), expected_u_hash)
+                            assertion.equal(big_d.GetHashCode(), expected_d_hash)
+                        Next
+                    End Sub)
+                threads(t).Start()
+            Next
+            assert(go.Set())
+            For t As Int32 = 0 To threads.Length - 1
+                threads(t).Join()
+            Next
+        End Using
+        assertion.equal(big_u.fractional_str(), big_u_before)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
