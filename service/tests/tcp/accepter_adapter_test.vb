@@ -6,11 +6,15 @@ Option Strict On
 Imports System.Net
 Imports System.Net.Sockets
 Imports System.Reflection
+Imports System.Threading
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.lock
+Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.argument
+Imports osi.service.device
 Imports osi.service.tcp
 
 <test>
@@ -58,6 +62,118 @@ Public NotInheritable Class accepter_adapter_test
             End If
             listener.Stop()
         End Try
+    End Sub
+
+    <test>
+    Private Shared Sub after_start_attaches_defender_before_binding_listeners()
+        Dim port As UInt16 = rnd_port()
+        Dim p As powerpoint = Nothing
+        Dim client As TcpClient = Nothing
+        Dim exported_dev As idevice(Of ref_client) = Nothing
+        Dim v4 As reference_count_event_comb_1 = Nothing
+        Dim v6 As reference_count_event_comb_1 = Nothing
+        Dim v4_handler As reference_count_event_comb_1.before_initEventHandler = Nothing
+        Dim v6_handler As reference_count_event_comb_1.before_initEventHandler = Nothing
+        Using exported As New ManualResetEventSlim(False)
+            Try
+                assertion.is_true(powerpoint.creator.[New]().
+                                      with_port(port).
+                                      with_tokener(osi.service.tcp.constants.bypass_tokener).
+                                      create(p))
+                Dim adapters_field As FieldInfo =
+                    GetType(accepter).GetField("adapters", BindingFlags.Static Or BindingFlags.NonPublic)
+                Dim adapter_type As Type = GetType(accepter).GetNestedType("adapter", BindingFlags.NonPublic)
+                assert(Not adapters_field Is Nothing AndAlso Not adapter_type Is Nothing)
+                Dim adapters As Object = adapters_field.GetValue(Nothing)
+                assert(Not adapters Is Nothing)
+                Dim get_args() As Object = {CUInt(port), Nothing}
+                Dim get_method As MethodInfo = adapters.GetType().GetMethod(
+                    "get",
+                    New Type() {GetType(UInt32), adapter_type.MakeByRefType()})
+                assert(Not get_method Is Nothing)
+                assertion.is_true(DirectCast(get_method.Invoke(adapters, get_args), Boolean))
+                Dim adapter As Object = get_args(1)
+                assert(Not adapter Is Nothing)
+
+                Dim v4_field As FieldInfo = adapter_type.GetField("v4", BindingFlags.Instance Or BindingFlags.NonPublic)
+                Dim v6_field As FieldInfo = adapter_type.GetField("v6", BindingFlags.Instance Or BindingFlags.NonPublic)
+                Dim count_method As MethodInfo = adapter_type.GetMethod(
+                    "attached_powerpoint_count",
+                    BindingFlags.Instance Or BindingFlags.Public Or BindingFlags.NonPublic)
+                assert(Not v4_field Is Nothing AndAlso Not v6_field Is Nothing AndAlso Not count_method Is Nothing)
+
+                v4 = DirectCast(v4_field.GetValue(adapter), reference_count_event_comb_1)
+                v6 = DirectCast(v6_field.GetValue(adapter), reference_count_event_comb_1)
+                Dim v4_before_init_count As Int32 = 0
+                Dim v6_before_init_count As Int32 = 0
+                Dim v4_attached_at_bind As UInt32 = uint32_0
+                Dim v6_attached_at_bind As UInt32 = uint32_0
+                v4_handler = Sub()
+                                 v4_attached_at_bind = DirectCast(count_method.Invoke(adapter, Nothing), UInt32)
+                                 Interlocked.Increment(v4_before_init_count)
+                             End Sub
+                v6_handler = Sub()
+                                 v6_attached_at_bind = DirectCast(count_method.Invoke(adapter, Nothing), UInt32)
+                                 Interlocked.Increment(v6_before_init_count)
+                             End Sub
+                AddHandler v4.before_init, v4_handler
+                AddHandler v6.before_init, v6_handler
+
+                AddHandler p.ref_client_manual_device_exporter().new_device_exported,
+                    Sub(ByVal dev As idevice(Of ref_client), ByRef export_result As Boolean)
+                        exported_dev = dev
+                        export_result = True
+                        exported.Set()
+                    End Sub
+
+                assertion.is_true(p.ref_client_manual_device_exporter().start())
+                assertion.equal(v4_before_init_count, 1)
+                assertion.equal(v4_attached_at_bind, uint32_1)
+                assertion.equal(v6_before_init_count, 1)
+                assertion.equal(v6_attached_at_bind, uint32_1)
+
+                client = New TcpClient()
+                Dim connected As Boolean = sleep_wait_until(
+                    Function() As Boolean
+                        Try
+                            client.Connect(IPAddress.Loopback, port)
+                            Return True
+                        Catch ex As SocketException
+                            client.Close()
+                            client = New TcpClient()
+                            Return False
+                        End Try
+                    End Function,
+                    5,
+                    seconds_to_milliseconds(5))
+                assertion.is_true(connected)
+                assertion.is_true(exported.Wait(5000))
+                assertion.is_not_null(exported_dev)
+            Finally
+                If Not v4 Is Nothing AndAlso Not v4_handler Is Nothing Then
+                    RemoveHandler v4.before_init, v4_handler
+                End If
+                If Not v6 Is Nothing AndAlso Not v6_handler Is Nothing Then
+                    RemoveHandler v6.before_init, v6_handler
+                End If
+                If Not exported_dev Is Nothing Then
+                    exported_dev.close()
+                End If
+                If Not client Is Nothing Then
+                    client.Close()
+                End If
+                If Not p Is Nothing Then
+                    p.ref_client_manual_device_exporter().stop()
+                    p.close()
+                End If
+                If Not v4 Is Nothing Then
+                    v4.wait_for_stop(seconds_to_milliseconds(5))
+                End If
+                If Not v6 Is Nothing Then
+                    v6.wait_for_stop(seconds_to_milliseconds(5))
+                End If
+            End Try
+        End Using
     End Sub
 
     Private Sub New()

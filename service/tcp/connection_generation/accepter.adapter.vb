@@ -31,9 +31,9 @@ Partial Public NotInheritable Class accepter
             assert(Not v4.valid OrElse p.port = v4.port())
             assert(Not v6.valid OrElse p.port = v6.port())
             AddHandler p.ref_client_manual_device_exporter().after_start, Sub()
+                                                                              d.attach(p)
                                                                               v4.bind()
                                                                               v6.bind()
-                                                                              d.attach(p)
                                                                           End Sub
             AddHandler p.ref_client_manual_device_exporter().after_stop, Sub()
                                                                              v4.release()
