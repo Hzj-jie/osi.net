@@ -27,24 +27,29 @@ Public NotInheritable Class domain_unhandled_exception_test
 
         Public Overrides Function run() As Boolean
             enable_domain_unhandled_exception_handler(True)
-            Dim thrown As Boolean = False
-            Dim called As Boolean = False
-            Dim throw_id As Int32 = 0
-            AddHandler domain_unhandled_exception,
-                       Sub(ex As Exception)
-                           assertion.is_true(TypeOf ex Is an_exception)
-                           assertion.equal(throw_id, current_thread_id())
-                           called = True
-                       End Sub
-            'make sure the following logic is running in another not delegate wrapped thread
-            Dim th As Thread = New Thread(Sub()
-                                              thrown = True
-                                              throw_id = current_thread_id()
-                                              Throw New an_exception()
-                                          End Sub)
-            th.Start()
-            assertion.is_true(timeslice_sleep_wait_until(Function() thrown, seconds_to_milliseconds(1)))
-            assertion.is_true(timeslice_sleep_wait_until(Function() called, seconds_to_milliseconds(1)))
+            Dim thrown As New atomic_bool()
+            Dim called As New atomic_bool()
+            Dim throw_id As New atomic_int()
+            Dim h As _domain_unhandled_exception.domain_unhandled_exceptionEventHandler =
+                Sub(ex As Exception)
+                    assertion.is_true(TypeOf ex Is an_exception)
+                    assertion.equal(+throw_id, current_thread_id())
+                    called.set(True)
+                End Sub
+            AddHandler domain_unhandled_exception, h
+            Try
+                'make sure the following logic is running in another not delegate wrapped thread
+                Dim th As Thread = New Thread(Sub()
+                                                  throw_id.set(current_thread_id())
+                                                  thrown.set(True)
+                                                  Throw New an_exception()
+                                              End Sub)
+                th.Start()
+                assertion.is_true(timeslice_sleep_wait_until(Function() +thrown, seconds_to_milliseconds(1)))
+                assertion.is_true(timeslice_sleep_wait_until(Function() +called, seconds_to_milliseconds(1)))
+            Finally
+                RemoveHandler domain_unhandled_exception, h
+            End Try
             Return True
         End Function
     End Class
