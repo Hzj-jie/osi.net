@@ -175,6 +175,43 @@ Public NotInheritable Class async_thread_unsafe_lazier_test
         assertion.equal(+r, "keep")
     End Sub
 
+    <test>
+    Private Shared Sub timed_out_first_get_preserves_caller_ref_when_init_completes()
+        Dim gate As New signal_event()
+        Dim started As New signal_event()
+        Dim l As async_thread_unsafe_lazier(Of String) =
+            async_thread_unsafe_lazier.[New](Function(ByVal r As ref(Of String)) As event_comb
+                                                 Return New event_comb(Function() As Boolean
+                                                                           started.mark()
+                                                                           Return waitfor(gate) AndAlso
+                                                                                  goto_next()
+                                                                       End Function,
+                                                                       Function() As Boolean
+                                                                           r.set("initialized")
+                                                                           Return goto_end()
+                                                                       End Function)
+                                             End Function)
+        Dim r1 As New ref(Of String)("sentinel")
+        Dim ec1 As event_comb = l.get(r1)
+        assert_begin(ec1)
+        assertion.is_true(started.wait(seconds_to_milliseconds(10)))
+        ec1.cancellation_control.timeout(50)
+        If assertion.is_true(sleep_wait_until(Function() ec1.end(), 1, seconds_to_milliseconds(10))) Then
+            assertion.is_false(ec1.end_result())
+        End If
+        assertion.equal(+r1, "sentinel")
+
+        gate.mark()
+        l.wait_until_initialized()
+        assertion.equal(l.alive(), ternary.true)
+        assertion.equal(+r1, "sentinel")
+
+        Dim r2 As New ref(Of String)()
+        assertion.is_true(async_sync(l.get(r2)))
+        assertion.equal(+r2, "initialized")
+        assertion.equal(+r1, "sentinel")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

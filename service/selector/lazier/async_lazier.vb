@@ -113,7 +113,7 @@ Public Class async_thread_unsafe_lazier(Of T)
         Me.v = Nothing
     End Sub
 
-    Private Function do_initialize(ByVal r As ref(Of T)) As event_comb
+    Private Function do_initialize() As event_comb
         assert(initializing)
         assert(not_initialized())
         assert(v Is Nothing OrElse type_info(Of T).is_valuetype)
@@ -133,7 +133,6 @@ Public Class async_thread_unsafe_lazier(Of T)
                               Function() As Boolean
                                   If ec.end_result() Then
                                       v = (+local_r)
-                                      eva(r, v)
                                   End If
                                   state = ec.end_result()
                                   finish_get.mark()
@@ -146,7 +145,7 @@ Public Class async_thread_unsafe_lazier(Of T)
     Private Sub start_initialization()
         If Not initialized() AndAlso Not initializing Then
             initializing = True
-            assert_begin(do_initialize(Nothing))
+            assert_begin(do_initialize())
         End If
     End Sub
 
@@ -184,7 +183,7 @@ Public Class async_thread_unsafe_lazier(Of T)
                                   If not_initialized() Then
                                       If Not initializing Then
                                           initializing = True
-                                          ec = do_initialize(r)
+                                          ec = do_initialize()
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
@@ -205,6 +204,7 @@ Public Class async_thread_unsafe_lazier(Of T)
                                              goto_end()
                                   Else
                                       Return ec.end_result() AndAlso
+                                             eva(r, v) AndAlso
                                              goto_end()
                                   End If
                               End Function)
@@ -250,7 +250,7 @@ Public Class async_thread_safe_lazier(Of T)
         Me.v = Nothing
     End Sub
 
-    Private Function do_initialize(ByVal r As ref(Of T)) As event_comb
+    Private Function do_initialize() As event_comb
         assert(begin_get.in_use())
         assert(not_initialized())
         assert(v Is Nothing OrElse type_info(Of T).is_valuetype)
@@ -271,7 +271,6 @@ Public Class async_thread_safe_lazier(Of T)
                               Function() As Boolean
                                   If ec.end_result() Then
                                       v = (+local_r)
-                                      eva(r, v)
                                   End If
                                   Thread.MemoryBarrier()
                                   state = ec.end_result()
@@ -284,7 +283,7 @@ Public Class async_thread_safe_lazier(Of T)
 
     Private Sub start_initialization()
         If Not initialized() AndAlso begin_get.mark_in_use() Then
-            assert_begin(do_initialize(Nothing))
+            assert_begin(do_initialize())
         End If
     End Sub
 
@@ -323,7 +322,7 @@ Public Class async_thread_safe_lazier(Of T)
         Return New event_comb(Function() As Boolean
                                   If Not initialized() Then
                                       If begin_get.mark_in_use() Then
-                                          ec = do_initialize(r)
+                                          ec = do_initialize()
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
@@ -344,6 +343,7 @@ Public Class async_thread_safe_lazier(Of T)
                                              goto_end()
                                   Else
                                       Return ec.end_result() AndAlso
+                                             eva(r, v) AndAlso
                                              goto_end()
                                   End If
                               End Function)
