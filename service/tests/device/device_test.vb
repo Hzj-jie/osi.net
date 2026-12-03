@@ -4,6 +4,7 @@ Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.lock
+Imports osi.root.template
 Imports osi.root.utt
 Imports osi.service.device
 
@@ -464,6 +465,91 @@ Public NotInheritable Class device_creator_output_preservation_test
         Finally
             sentinel.close()
         End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<attributes.test>
+Public NotInheritable Class delegate_device_status_retriever_test
+    Private NotInheritable Class tracked_item
+        Public validator_calls As Int32
+        Public closer_calls As Int32
+        Public identifier_calls As Int32
+        Public checker_calls As Int32
+    End Class
+
+    Private NotInheritable Class item_validator
+        Inherits __do(Of tracked_item, Boolean)
+
+        Public Overrides Function at(ByRef k As tracked_item) As Boolean
+            k.validator_calls += 1
+            Return True
+        End Function
+    End Class
+
+    Private NotInheritable Class item_closer
+        Inherits __void(Of tracked_item)
+
+        Public Overrides Sub at(ByRef i As tracked_item)
+            i.closer_calls += 1
+        End Sub
+    End Class
+
+    Private NotInheritable Class item_identifier
+        Inherits __do(Of tracked_item, String)
+
+        Public Overrides Function at(ByRef k As tracked_item) As String
+            k.identifier_calls += 1
+            Return "tracked-id"
+        End Function
+    End Class
+
+    Private NotInheritable Class item_checker
+        Inherits __void(Of tracked_item)
+
+        Public Overrides Sub at(ByRef i As tracked_item)
+            i.checker_calls += 1
+        End Sub
+    End Class
+
+    <attributes.test>
+    Private Shared Sub typed_retriever_forwards_checker_and_all_callbacks()
+        Dim r As delegate_device_status_retriever(Of tracked_item, item_validator, item_closer, item_identifier, item_checker) =
+            delegate_device_status_retriever(Of tracked_item, item_validator, item_closer, item_identifier, item_checker).instance
+        Dim direct_item As New tracked_item()
+        assertion.is_true(r.validate(direct_item))
+        assertion.equal(r.identity(direct_item), "tracked-id")
+        r.check(direct_item)
+        r.close(direct_item)
+        assertion.equal(direct_item.validator_calls, 1)
+        assertion.equal(direct_item.identifier_calls, 1)
+        assertion.equal(direct_item.checker_calls, 1)
+        assertion.equal(direct_item.closer_calls, 1)
+
+        Dim dev_item As New tracked_item()
+        Dim dd As New delegate_device(Of tracked_item, item_validator, item_closer, item_identifier, item_checker)(dev_item)
+        assertion.is_true(dd.idevice_is_valid())
+        assertion.equal(DirectCast(dd, idevice(Of tracked_item)).identity(), "tracked-id")
+        dd.idevice_check()
+        dd.idevice_close()
+        assertion.equal(dev_item.validator_calls, 2)
+        assertion.equal(dev_item.identifier_calls, 1)
+        assertion.equal(dev_item.checker_calls, 1)
+        assertion.equal(dev_item.closer_calls, 1)
+
+        Dim made_item As New tracked_item()
+        Dim md As idevice(Of tracked_item) =
+            _delegate_device.make_device(Of tracked_item, item_validator, item_closer, item_identifier, item_checker)(made_item)
+        assertion.is_true(md.is_valid())
+        assertion.equal(md.identity(), "tracked-id")
+        md.check()
+        md.close()
+        assertion.equal(made_item.validator_calls, 2)
+        assertion.equal(made_item.identifier_calls, 1)
+        assertion.equal(made_item.checker_calls, 1)
+        assertion.equal(made_item.closer_calls, 1)
     End Sub
 
     Private Sub New()

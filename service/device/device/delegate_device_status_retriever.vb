@@ -91,6 +91,6 @@ Public Class delegate_device_status_retriever(Of T,
     End Sub
 
     Private Sub New()
-        MyBase.New(validator, closer, identifier)
+        MyBase.New(validator, closer, identifier, checker)
     End Sub
 End Class
