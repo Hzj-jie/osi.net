@@ -20,7 +20,7 @@ Imports osi.root.constants
 Imports constants = osi.root.constants
 
 Partial Public Structure npos_uint32
-    Implements IComparable, IComparable(Of npos_uint32), ICloneable, ICloneable(Of npos_uint32)
+    Implements IComparable, IComparable(Of npos_uint32), IEquatable(Of npos_uint32), ICloneable, ICloneable(Of npos_uint32)
 
     Public Shared ReadOnly inf As npos_uint32 =
         Function() As npos_uint32
@@ -800,14 +800,22 @@ Partial Public Structure npos_uint32
     End Function
 
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
-        If that Is Nothing Then
-            Return 1
-        End If
-        Dim other As npos_uint32 = Nothing
-        If cast(Of npos_uint32)(that, other) Then
-            Return CompareTo(other)
+        If TypeOf that Is npos_uint32 Then
+            Return CompareTo(DirectCast(that, npos_uint32))
         End If
         Return 1
+    End Function
+
+    Public Overloads Function Equals(ByVal other As npos_uint32) As Boolean Implements IEquatable(Of npos_uint32).Equals
+        Return Me = other
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return TypeOf obj Is npos_uint32 AndAlso Equals(DirectCast(obj, npos_uint32))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return If(npos(), constants.npos, raw_value().GetHashCode())
     End Function
 
     Public Function CloneT() As npos_uint32 Implements ICloneable(Of npos_uint32).Clone

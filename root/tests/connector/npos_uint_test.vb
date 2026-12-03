@@ -269,6 +269,61 @@ Public NotInheritable Class npos_uint_ops_test
         assertion.equal((New retry_times_t(1.4D)).attempts(), CUInt(2))
     End Sub
 
+    Private Shared Sub verify_equality_and_compare_obj(Of T As {Structure, IComparable, IEquatable(Of T)}) _
+                                                      (ByVal a As T, ByVal a2 As T, ByVal b As T, ByVal inf As T)
+        Dim bad_objs() As Object = {
+            Nothing, "wrong", 0, 1, 5, -1, CUInt(0), CUInt(1), CUInt(5), 0L, -1L, CULng(5), 5D
+        }
+        For i As Int32 = 0 To bad_objs.Length - 1
+            assertion.equal(a.CompareTo(bad_objs(i)), 1)
+            assertion.equal(inf.CompareTo(bad_objs(i)), 1)
+            assertion.is_false(CObj(a).Equals(bad_objs(i)))
+            assertion.is_false(CObj(inf).Equals(bad_objs(i)))
+        Next
+
+        assertion.is_true(a.Equals(a2))
+        assertion.is_false(a.Equals(b))
+        assertion.is_false(a.Equals(inf))
+        assertion.is_false(inf.Equals(a))
+        assertion.is_true(inf.Equals(inf))
+
+        assertion.is_true(CObj(a).Equals(CObj(a2)))
+        assertion.is_false(CObj(a).Equals(CObj(b)))
+        assertion.is_false(CObj(a).Equals(CObj(inf)))
+        assertion.is_false(CObj(inf).Equals(CObj(a)))
+        assertion.is_true(CObj(inf).Equals(CObj(inf)))
+
+        assertion.equal(a.GetHashCode(), a2.GetHashCode())
+        assertion.equal(inf.GetHashCode(), npos)
+        assertion.not_equal(a.GetHashCode(), inf.GetHashCode())
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub equals_hash_code_and_compare_to_object_reject_boxed_primitives()
+        verify_equality_and_compare_obj(npos_uint.zero, New npos_uint(0), New npos_uint(5), npos_uint.inf)
+        verify_equality_and_compare_obj(npos_uint32.zero, New npos_uint32(0), New npos_uint32(5), npos_uint32.inf)
+        verify_equality_and_compare_obj(npos_uint64.zero, New npos_uint64(0), New npos_uint64(5), npos_uint64.inf)
+        verify_equality_and_compare_obj(New positive_npos_uint(1), New positive_npos_uint(1),
+                                        New positive_npos_uint(5), positive_npos_uint.inf)
+        verify_equality_and_compare_obj(New positive_npos_uint32(1), New positive_npos_uint32(1),
+                                        New positive_npos_uint32(5), positive_npos_uint32.inf)
+        verify_equality_and_compare_obj(New positive_npos_uint64(1), New positive_npos_uint64(1),
+                                        New positive_npos_uint64(5), positive_npos_uint64.inf)
+        verify_equality_and_compare_obj(size_t.zero, New size_t(0), New size_t(5), size_t.inf)
+        verify_equality_and_compare_obj(size_t_32.zero, New size_t_32(0), New size_t_32(5), size_t_32.inf)
+        verify_equality_and_compare_obj(size_t_64.zero, New size_t_64(0), New size_t_64(5), size_t_64.inf)
+        verify_equality_and_compare_obj(New positive_size_t(1), New positive_size_t(1),
+                                        New positive_size_t(5), positive_size_t.inf)
+        verify_equality_and_compare_obj(New positive_size_t_32(1), New positive_size_t_32(1),
+                                        New positive_size_t_32(5), positive_size_t_32.inf)
+        verify_equality_and_compare_obj(New positive_size_t_64(1), New positive_size_t_64(1),
+                                        New positive_size_t_64(5), positive_size_t_64.inf)
+        verify_equality_and_compare_obj(retry_times_t.zero, New retry_times_t(0),
+                                        New retry_times_t(5), retry_times_t.inf)
+        verify_equality_and_compare_obj(timeout_ms_t.zero, New timeout_ms_t(0),
+                                        New timeout_ms_t(5), timeout_ms_t.inf)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

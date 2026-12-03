@@ -20,7 +20,7 @@ Imports osi.root.constants
 Imports constants = osi.root.constants
 
 Partial Public Structure retry_times_t
-    Implements IComparable, IComparable(Of retry_times_t), ICloneable, ICloneable(Of retry_times_t)
+    Implements IComparable, IComparable(Of retry_times_t), IEquatable(Of retry_times_t), ICloneable, ICloneable(Of retry_times_t)
 
     Public Shared ReadOnly inf As retry_times_t =
         Function() As retry_times_t
@@ -800,14 +800,22 @@ Partial Public Structure retry_times_t
     End Function
 
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
-        If that Is Nothing Then
-            Return 1
-        End If
-        Dim other As retry_times_t = Nothing
-        If cast(Of retry_times_t)(that, other) Then
-            Return CompareTo(other)
+        If TypeOf that Is retry_times_t Then
+            Return CompareTo(DirectCast(that, retry_times_t))
         End If
         Return 1
+    End Function
+
+    Public Overloads Function Equals(ByVal other As retry_times_t) As Boolean Implements IEquatable(Of retry_times_t).Equals
+        Return Me = other
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return TypeOf obj Is retry_times_t AndAlso Equals(DirectCast(obj, retry_times_t))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return If(npos(), constants.npos, raw_value().GetHashCode())
     End Function
 
     Public Function CloneT() As retry_times_t Implements ICloneable(Of retry_times_t).Clone

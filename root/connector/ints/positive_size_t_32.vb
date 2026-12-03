@@ -32,7 +32,7 @@ Imports osi.root.constants
 Imports constants = osi.root.constants
 
 Partial Public Structure positive_size_t_32
-    Implements IComparable, IComparable(Of positive_size_t_32), ICloneable, ICloneable(Of positive_size_t_32)
+    Implements IComparable, IComparable(Of positive_size_t_32), IEquatable(Of positive_size_t_32), ICloneable, ICloneable(Of positive_size_t_32)
 
     Public Shared ReadOnly inf As positive_size_t_32 =
         Function() As positive_size_t_32
@@ -812,14 +812,22 @@ Partial Public Structure positive_size_t_32
     End Function
 
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
-        If that Is Nothing Then
-            Return 1
-        End If
-        Dim other As positive_size_t_32 = Nothing
-        If cast(Of positive_size_t_32)(that, other) Then
-            Return CompareTo(other)
+        If TypeOf that Is positive_size_t_32 Then
+            Return CompareTo(DirectCast(that, positive_size_t_32))
         End If
         Return 1
+    End Function
+
+    Public Overloads Function Equals(ByVal other As positive_size_t_32) As Boolean Implements IEquatable(Of positive_size_t_32).Equals
+        Return Me = other
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return TypeOf obj Is positive_size_t_32 AndAlso Equals(DirectCast(obj, positive_size_t_32))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return If(npos(), constants.npos, raw_value().GetHashCode())
     End Function
 
     Public Function CloneT() As positive_size_t_32 Implements ICloneable(Of positive_size_t_32).Clone

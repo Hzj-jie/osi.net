@@ -17,7 +17,7 @@ Imports osi.root.constants
 Imports constants = osi.root.constants
 
 Partial Public Structure ##TYPE##
-    Implements IComparable, IComparable(Of ##TYPE##), ICloneable, ICloneable(Of ##TYPE##)
+    Implements IComparable, IComparable(Of ##TYPE##), IEquatable(Of ##TYPE##), ICloneable, ICloneable(Of ##TYPE##)
 
     Public Shared ReadOnly inf As ##TYPE## =
         Function() As ##TYPE##
@@ -397,14 +397,22 @@ Partial Public Structure ##TYPE##
     End Function
 
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
-        If that Is Nothing Then
-            Return 1
-        End If
-        Dim other As ##TYPE## = Nothing
-        If cast(Of ##TYPE##)(that, other) Then
-            Return CompareTo(other)
+        If TypeOf that Is ##TYPE## Then
+            Return CompareTo(DirectCast(that, ##TYPE##))
         End If
         Return 1
+    End Function
+
+    Public Overloads Function Equals(ByVal other As ##TYPE##) As Boolean Implements IEquatable(Of ##TYPE##).Equals
+        Return Me = other
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return TypeOf obj Is ##TYPE## AndAlso Equals(DirectCast(obj, ##TYPE##))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return If(npos(), constants.npos, raw_value().GetHashCode())
     End Function
 
     Public Function CloneT() As ##TYPE## Implements ICloneable(Of ##TYPE##).Clone

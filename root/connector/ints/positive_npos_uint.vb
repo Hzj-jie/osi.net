@@ -20,7 +20,7 @@ Imports osi.root.constants
 Imports constants = osi.root.constants
 
 Partial Public Structure positive_npos_uint
-    Implements IComparable, IComparable(Of positive_npos_uint), ICloneable, ICloneable(Of positive_npos_uint)
+    Implements IComparable, IComparable(Of positive_npos_uint), IEquatable(Of positive_npos_uint), ICloneable, ICloneable(Of positive_npos_uint)
 
     Public Shared ReadOnly inf As positive_npos_uint =
         Function() As positive_npos_uint
@@ -800,14 +800,22 @@ Partial Public Structure positive_npos_uint
     End Function
 
     Public Function CompareTo(ByVal that As Object) As Int32 Implements IComparable.CompareTo
-        If that Is Nothing Then
-            Return 1
-        End If
-        Dim other As positive_npos_uint = Nothing
-        If cast(Of positive_npos_uint)(that, other) Then
-            Return CompareTo(other)
+        If TypeOf that Is positive_npos_uint Then
+            Return CompareTo(DirectCast(that, positive_npos_uint))
         End If
         Return 1
+    End Function
+
+    Public Overloads Function Equals(ByVal other As positive_npos_uint) As Boolean Implements IEquatable(Of positive_npos_uint).Equals
+        Return Me = other
+    End Function
+
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return TypeOf obj Is positive_npos_uint AndAlso Equals(DirectCast(obj, positive_npos_uint))
+    End Function
+
+    Public Overrides Function GetHashCode() As Int32
+        Return If(npos(), constants.npos, raw_value().GetHashCode())
     End Function
 
     Public Function CloneT() As positive_npos_uint Implements ICloneable(Of positive_npos_uint).Clone
