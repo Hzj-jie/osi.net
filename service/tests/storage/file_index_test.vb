@@ -240,6 +240,101 @@ Public NotInheritable Class file_index_seek_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub double_keys_helpers_preserve_caller_refs_on_failure_and_allow_null_ref()
+        Dim r As New ref(Of Int64)(77L)
+        assertion.is_false(async_sync(half_keycount(Function(ByVal o As ref(Of Int64)) As event_comb
+                                                        Return event_comb.failed()
+                                                    End Function,
+                                                    r)))
+        assertion.equal(+r, 77L)
+
+        assertion.is_false(async_sync(half_keycount(Function(ByVal o As ref(Of Int64)) As event_comb
+                                                        Return sync_async(Function() As Boolean
+                                                                              o.set(100L)
+                                                                              Return False
+                                                                          End Function)
+                                                    End Function,
+                                                    r)))
+        assertion.equal(+r, 77L)
+
+        assertion.is_false(async_sync(half_keycount(Function(ByVal o As ref(Of Int64)) As event_comb
+                                                        Return sync_async(Sub()
+                                                                              o.set(-2L)
+                                                                          End Sub)
+                                                    End Function,
+                                                    r)))
+        assertion.equal(+r, 77L)
+
+        assertion.is_true(async_sync(half_keycount(Function(ByVal o As ref(Of Int64)) As event_comb
+                                                       Return sync_async(Sub()
+                                                                             o.set(6L)
+                                                                         End Sub)
+                                                   End Function,
+                                                   Nothing)))
+
+        assertion.is_true(async_sync(half_keycount(Function(ByVal o As ref(Of Int64)) As event_comb
+                                                       Return sync_async(Sub()
+                                                                             o.set(7L)
+                                                                         End Sub)
+                                                   End Function,
+                                                   r)))
+        assertion.equal(+r, 3L)
+
+        Dim selector As osi.root.delegates._do_val_ref(Of Byte(), Byte(), Boolean) =
+            Function(ByVal i() As Byte, ByRef o() As Byte) As Boolean
+                Return is_merged_key(i, byte_1, o)
+            End Function
+        Dim sentinel As vector(Of Byte()) = vector.of(Of Byte())(New Byte() {9})
+        Dim list_r As New ref(Of vector(Of Byte()))(sentinel)
+        assertion.is_false(async_sync(select_list(Function(ByVal o As ref(Of vector(Of Byte()))) As event_comb
+                                                      Return event_comb.failed()
+                                                  End Function,
+                                                  selector,
+                                                  list_r)))
+        assertion.reference_equal(+list_r, sentinel)
+
+        assertion.is_false(async_sync(select_list(Function(ByVal o As ref(Of vector(Of Byte()))) As event_comb
+                                                      Return sync_async(Function() As Boolean
+                                                                            o.set(vector.of(Of Byte())(merge_key(New Byte() {5}, byte_1)))
+                                                                            Return False
+                                                                        End Function)
+                                                  End Function,
+                                                  selector,
+                                                  list_r)))
+        assertion.reference_equal(+list_r, sentinel)
+
+        assertion.is_false(async_sync(select_list(Function(ByVal o As ref(Of vector(Of Byte()))) As event_comb
+                                                      Return sync_async(Sub()
+                                                                            o.set(Nothing)
+                                                                        End Sub)
+                                                  End Function,
+                                                  selector,
+                                                  list_r)))
+        assertion.reference_equal(+list_r, sentinel)
+
+        Dim raw As vector(Of Byte()) = vector.of(merge_key(New Byte() {1, 2}, byte_1),
+                                                 merge_key(New Byte() {3}, byte_0))
+        assertion.is_true(async_sync(select_list(Function(ByVal o As ref(Of vector(Of Byte()))) As event_comb
+                                                     Return sync_async(Sub()
+                                                                           o.set(raw)
+                                                                       End Sub)
+                                                 End Function,
+                                                 selector,
+                                                 Nothing)))
+
+        assertion.is_true(async_sync(select_list(Function(ByVal o As ref(Of vector(Of Byte()))) As event_comb
+                                                     Return sync_async(Sub()
+                                                                           o.set(raw)
+                                                                       End Sub)
+                                                 End Function,
+                                                 selector,
+                                                 list_r)))
+        assertion.is_not_null(+list_r)
+        assertion.equal((+list_r).size(), 1UI)
+        assertion.array_equal((+list_r)(0UI), New Byte() {1, 2})
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
