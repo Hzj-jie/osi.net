@@ -11,7 +11,12 @@ Partial Public Class rlexer
 
         Public Shared Function create(ByVal i As String, ByRef o As matching_group) As Boolean
             Dim pos As UInt32 = uint32_0
-            Return create(i, pos, o) AndAlso pos = strlen(i)
+            Dim r As matching_group = Nothing
+            If create(i, pos, r) AndAlso pos = strlen(i) Then
+                o = r
+                Return True
+            End If
+            Return False
         End Function
 
         'the input string i should be pre-processed, i.e. all the characters have been escaped.
@@ -20,41 +25,43 @@ Partial Public Class rlexer
                 Return False
             Else
                 If i(pos) = characters.matching_group_start Then
-                    pos += uint32_1
-                    Dim e As Int32 = strindexof(i, characters.matching_group_end, pos, uint32_1)
+                    Dim p As UInt32 = pos + uint32_1
+                    Dim e As Int32 = strindexof(i, characters.matching_group_end, p, uint32_1)
                     If e = npos Then
                         Return False
                     Else
-                        assert(e >= pos)
-                        o = Nothing
-                        If (e <> pos + uint32_1 OrElse i(pos) <> characters.any_matching) AndAlso
-                           Not string_matching_group.create_as_multi_matches(i, pos, CUInt(e) - pos, o) Then
+                        assert(e >= p)
+                        Dim r As matching_group = Nothing
+                        If (e <> p + uint32_1 OrElse i(p) <> characters.any_matching) AndAlso
+                           Not string_matching_group.create_as_multi_matches(i, p, CUInt(e) - p, r) Then
                             Return False
                         Else
-                            If o Is Nothing Then
-                                o = New any_character_matching_group()
+                            If r Is Nothing Then
+                                r = New any_character_matching_group()
                             End If
-                            pos = e + 1
-                            While pos < strlen(i)
-                                If i(pos) = characters.multi_matching Then
-                                    o = New multi_matching_group(o)
-                                    pos += uint32_1
-                                ElseIf i(pos) = characters.any_matching Then
-                                    o = New any_matching_group(o)
-                                    pos += uint32_1
-                                ElseIf i(pos) = characters.optional_matching Then
-                                    o = New optional_matching_group(o)
-                                    pos += uint32_1
-                                ElseIf i(pos) = characters.reverse_matching Then
-                                    o = New reverse_matching_group(o)
-                                    pos += uint32_1
-                                ElseIf i(pos) = characters.unmatched_matching Then
-                                    o = New unmatched_matching_group(o)
-                                    pos += uint32_1
+                            p = CUInt(e) + uint32_1
+                            While p < strlen(i)
+                                If i(p) = characters.multi_matching Then
+                                    r = New multi_matching_group(r)
+                                    p += uint32_1
+                                ElseIf i(p) = characters.any_matching Then
+                                    r = New any_matching_group(r)
+                                    p += uint32_1
+                                ElseIf i(p) = characters.optional_matching Then
+                                    r = New optional_matching_group(r)
+                                    p += uint32_1
+                                ElseIf i(p) = characters.reverse_matching Then
+                                    r = New reverse_matching_group(r)
+                                    p += uint32_1
+                                ElseIf i(p) = characters.unmatched_matching Then
+                                    r = New unmatched_matching_group(r)
+                                    p += uint32_1
                                 Else
                                     Exit While
                                 End If
                             End While
+                            pos = p
+                            o = r
                             Return True
                         End If
                     End If

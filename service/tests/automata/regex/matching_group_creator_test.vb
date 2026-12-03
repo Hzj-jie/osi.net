@@ -100,6 +100,43 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function preserves_outputs_on_failure_case() As Boolean
+            Dim sentinel As matching_group = New any_character_matching_group()
+            Dim o As matching_group = sentinel
+            Dim pos As UInt32 = uint32_0
+
+            assertion.is_false(matching_group_creator.create("[abc", pos, o))
+            assertion.equal(pos, uint32_0)
+            assertion.reference_equal(o, sentinel)
+
+            pos = uint32_1
+            assertion.is_false(matching_group_creator.create("x[abc", pos, o))
+            assertion.equal(pos, uint32_1)
+            assertion.reference_equal(o, sentinel)
+
+            pos = uint32_0
+            assertion.is_false(matching_group_creator.create("[]", pos, o))
+            assertion.equal(pos, uint32_0)
+            assertion.reference_equal(o, sentinel)
+
+            pos = 3UI
+            assertion.is_false(matching_group_creator.create("abc", pos, o))
+            assertion.equal(pos, 3UI)
+            assertion.reference_equal(o, sentinel)
+
+            pos = 10UI
+            assertion.is_false(matching_group_creator.create("abc", pos, o))
+            assertion.equal(pos, 10UI)
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_false(matching_group_creator.create("[a][b]", o))
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_false(matching_group_creator.create("a[b]", o))
+            assertion.reference_equal(o, sentinel)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return failure_case() AndAlso
                    case1() AndAlso
@@ -107,7 +144,8 @@ Namespace rlexer
                    case3() AndAlso
                    case4() AndAlso
                    case5() AndAlso
-                   case6()
+                   case6() AndAlso
+                   preserves_outputs_on_failure_case()
         End Function
     End Class
 End Namespace
