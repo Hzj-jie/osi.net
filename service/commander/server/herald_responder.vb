@@ -64,8 +64,13 @@ Public Class herald_responder(Of CONTINUOUS As _boolean)
                                           Return goto_end()
                                       Else
                                           ec = e.execute(i, o)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
+                                          If Not waitfor(ec) Then
+                                              If Not o.has_action() Then
+                                                  o.attach(constants.response.failure)
+                                              End If
+                                              Return goto_end()
+                                          End If
+                                          Return goto_next()
                                       End If
                                   End If
                               End Function,

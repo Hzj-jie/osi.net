@@ -379,6 +379,68 @@ Public NotInheritable Class responder_create_test
         End Try
     End Sub
 
+    Private NotInheritable Class null_on_action_executor
+        Implements executor
+
+        Private ReadOnly null_action() As Byte
+        Private ReadOnly ok_action() As Byte
+        Public ReadOnly calls As New atomic_int()
+
+        Public Sub New(ByVal null_action() As Byte, ByVal ok_action() As Byte)
+            Me.null_action = null_action
+            Me.ok_action = ok_action
+        End Sub
+
+        Public Function execute(ByVal i As command, ByVal o As command) As event_comb Implements executor.execute
+            calls.increment()
+            If i.action_is(null_action) Then
+                Return Nothing
+            End If
+            If i.action_is(ok_action) Then
+                Return event_comb.succeeded()
+            End If
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub continuous_herald_responder_returns_failure_and_continues_on_null_executor()
+        Dim client_h As New mock_herald()
+        Dim server_h As mock_herald = client_h.the_other_end()
+        Dim null_action() As Byte = {11, 12, 13}
+        Dim ok_action() As Byte = {14, 15, 16}
+        Dim exec As New null_on_action_executor(null_action, ok_action)
+        Dim stopping As New ref(Of singleentry)()
+        Dim r As New herald_responder(Of _true)(server_h,
+                                                seconds_to_milliseconds(5),
+                                                exec,
+                                                Function() As Boolean
+                                                    Return stopping.in_use()
+                                                End Function)
+        Dim r_ec As event_comb = r.respond()
+        assert_begin(r_ec)
+        Try
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(async_sync(client_h.send(command.[New]().attach(null_action))))
+                Dim resp1 As New ref(Of command)()
+                assertion.is_true(async_sync(client_h.receive(resp1)))
+                assertion.is_not_null(+resp1)
+                assertion.is_true((+resp1).action_is(osi.service.commander.constants.response.failure))
+
+                assertion.is_true(async_sync(client_h.send(command.[New]().attach(ok_action))))
+                Dim resp2 As New ref(Of command)()
+                assertion.is_true(async_sync(client_h.receive(resp2)))
+                assertion.is_not_null(+resp2)
+                assertion.is_true((+resp2).action_is(osi.service.commander.constants.response.success))
+            End Using
+            assertion.equal(+exec.calls, 2)
+        Finally
+            stopping.mark_in_use()
+            async_sync(client_h.send(command.[New](osi.service.commander.constants.action.ping)))
+            assertion.is_true(sleep_wait_until(Function() r_ec.end(), 1, seconds_to_milliseconds(5)))
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
