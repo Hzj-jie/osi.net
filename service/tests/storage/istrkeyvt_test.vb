@@ -39,6 +39,58 @@ End Class
 <test>
 Public NotInheritable Class memory_test
     <test>
+    Private Shared Sub null_and_empty_values_store_non_null_empty_array()
+        Dim m As New memory()
+        Dim r As Boolean = False
+        Dim sz As Int64 = 0
+        Dim data() As Byte = Nothing
+        Dim kc As Int64 = 0
+
+        assertion.is_true(m.modify({1}, Nothing, r))
+        assertion.is_true(r)
+        assertion.is_true(m.seek({1}, r))
+        assertion.is_true(r)
+        assertion.is_true(m.sizeof({1}, sz))
+        assertion.equal(sz, 0L)
+        assertion.is_true(m.read({1}, data))
+        assertion.is_not_null(data)
+        assertion.equal(array_size(data), uint32_0)
+
+        assertion.is_true(m.append({1}, Nothing, r))
+        assertion.is_true(r)
+        assertion.is_true(m.read({1}, data))
+        assertion.is_not_null(data)
+        assertion.equal(array_size(data), uint32_0)
+
+        assertion.is_true(m.append({2}, Nothing, r))
+        assertion.is_true(r)
+        assertion.is_true(m.seek({2}, r))
+        assertion.is_true(r)
+        assertion.is_true(m.sizeof({2}, sz))
+        assertion.equal(sz, 0L)
+        assertion.is_true(m.read({2}, data))
+        assertion.is_not_null(data)
+        assertion.equal(array_size(data), uint32_0)
+
+        assertion.is_true(m.modify({3}, New Byte() {}, r))
+        assertion.is_true(r)
+        assertion.is_true(m.read({3}, data))
+        assertion.is_not_null(data)
+        assertion.equal(array_size(data), uint32_0)
+
+        assertion.is_true(m.append({4}, New Byte() {}, r))
+        assertion.is_true(r)
+        assertion.is_true(m.read({4}, data))
+        assertion.is_not_null(data)
+        assertion.equal(array_size(data), uint32_0)
+
+        assertion.is_true(m.keycount(kc))
+        assertion.equal(kc, 4L)
+        assertion.is_true(m.read({99}, data))
+        assertion.is_null(data)
+    End Sub
+
+    <test>
     Private Shared Sub bounded_storage_and_full_transitions()
         Dim m As New memory(10)
         Dim cap As Int64 = 0

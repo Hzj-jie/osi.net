@@ -149,7 +149,7 @@ Public NotInheritable Class memory2
                              Implements isynckeyvalue2(Of store_t.iterator).write_new
         If enough_storage(array_size(value)) Then
             assert(m.find(array_ref.of(key)) = m.end())
-            m(array_ref.of(copy(key))) = copy(value)
+            m(array_ref.of(copy(key))) = If(value Is Nothing, New Byte() {}, copy(value))
             vs += array_size(value)
             result = True
         Else

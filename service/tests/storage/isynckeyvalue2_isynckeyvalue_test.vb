@@ -23,6 +23,45 @@ End Class
 <test>
 Public NotInheritable Class memory2_test
     <test>
+    Private Shared Sub null_and_empty_values_store_non_null_empty_array()
+        Dim m As New memory2()
+        Dim r As Boolean = False
+        Dim it As store_t.iterator = Nothing
+        Dim sz As Int64 = 0
+        Dim data() As Byte = Nothing
+        Dim kc As Int64 = 0
+
+        assertion.is_true(m.write_new({1}, Nothing, r))
+        assertion.is_true(r)
+        assertion.is_true(m.seek({1}, it, r))
+        assertion.is_true(r)
+        assertion.is_true(m.sizeof_existing(it, sz))
+        assertion.equal(sz, 0L)
+        assertion.is_true(m.read_existing(it, data))
+        assertion.is_not_null(data)
+        assertion.equal(array_size(data), uint32_0)
+
+        assertion.is_true(m.append_existing(it, Nothing, r))
+        assertion.is_true(r)
+        assertion.is_true(m.read_existing(it, data))
+        assertion.is_not_null(data)
+        assertion.equal(array_size(data), uint32_0)
+
+        assertion.is_true(m.write_new({2}, New Byte() {}, r))
+        assertion.is_true(r)
+        assertion.is_true(m.seek({2}, it, r))
+        assertion.is_true(r)
+        assertion.is_true(m.sizeof_existing(it, sz))
+        assertion.equal(sz, 0L)
+        assertion.is_true(m.read_existing(it, data))
+        assertion.is_not_null(data)
+        assertion.equal(array_size(data), uint32_0)
+
+        assertion.is_true(m.keycount(kc))
+        assertion.equal(kc, 2L)
+    End Sub
+
+    <test>
     Private Shared Sub bounded_storage_and_valuesize_accounting()
         Dim m As New memory2(10)
         Dim cap As Int64 = 0

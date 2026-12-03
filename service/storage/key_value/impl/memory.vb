@@ -43,7 +43,7 @@ Public NotInheritable Class memory
         If enough_storage(array_size(value)) Then
             Dim it As store_t.iterator = m.find(array_ref.of(key))
             If it = m.end() Then
-                m(array_ref.of(copy(key))) = copy(value)
+                m(array_ref.of(copy(key))) = If(value Is Nothing, New Byte() {}, copy(value))
             Else
                 Dim original_size As UInt32 = array_size((+it).second)
                 ReDim Preserve (+it).second(CInt(original_size) + array_size_i(value) - 1)
@@ -120,7 +120,7 @@ Public NotInheritable Class memory
             inc = array_size(value)
         End If
         If enough_storage(inc) Then
-            m(array_ref.of(copy(key))) = copy(value)
+            m(array_ref.of(copy(key))) = If(value Is Nothing, New Byte() {}, copy(value))
             vs += inc
             result = True
         Else
