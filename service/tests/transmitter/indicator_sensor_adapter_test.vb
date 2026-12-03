@@ -50,6 +50,51 @@ Public NotInheritable Class indicator_sensor_adapter_test
         assertion.is_false(async_sync(adapter.sense(pending, 10)))
     End Sub
 
+    Private NotInheritable Class failing_indicator
+        Implements indicator
+
+        Private ReadOnly write_value As Boolean?
+
+        Public Sub New(Optional ByVal write_value As Boolean? = Nothing)
+            Me.write_value = write_value
+        End Sub
+
+        Public Function indicate(ByVal pending As ref(Of Boolean)) As event_comb Implements indicator.indicate
+            If Not write_value.HasValue Then
+                Return event_comb.failed()
+            End If
+            Return sync_async(Function() As Boolean
+                                  pending.set(write_value.Value)
+                                  Return False
+                              End Function)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub sense_preserves_sentinel_on_failure_and_allows_null_pending()
+        Dim plain As New indicator_sensor_adapter(New failing_indicator())
+        Dim pending As New ref(Of Boolean)(True)
+        assertion.is_false(async_sync(plain.sense(pending, 10)))
+        assertion.is_true(+pending)
+
+        pending.set(False)
+        assertion.is_false(async_sync(plain.sense(pending, 10)))
+        assertion.is_false(+pending)
+
+        Dim write_false As New indicator_sensor_adapter(New failing_indicator(False))
+        pending.set(True)
+        assertion.is_false(async_sync(write_false.sense(pending, 10)))
+        assertion.is_true(+pending)
+
+        Dim write_true As New indicator_sensor_adapter(New failing_indicator(True))
+        pending.set(False)
+        assertion.is_false(async_sync(write_true.sense(pending, 10)))
+        assertion.is_false(+pending)
+
+        assertion.is_true(async_sync((New indicator_sensor_adapter(New sync_indicator_adapter(Function() True))).sense(Nothing, 10)))
+        assertion.is_true(async_sync((New indicator_sensor_adapter(New sync_indicator_adapter(Function() False))).sense(Nothing, 10)))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
