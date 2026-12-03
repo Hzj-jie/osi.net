@@ -323,14 +323,18 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                    ByVal result As ref(Of Byte()),
                                    ByVal ts As ref(Of Int64)) As event_comb
         Dim ec As event_comb = Nothing
+        Dim v As ref(Of Byte()) = Nothing
+        Dim t As ref(Of Int64) = Nothing
         Return New event_comb(Function() As Boolean
-                                  ec = impl.read_existing(sr, result)
+                                  v = New ref(Of Byte())()
+                                  ec = impl.read_existing(sr, v)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      ec = impl.read_existing_timestamp(sr, ts)
+                                      t = New ref(Of Int64)()
+                                      ec = impl.read_existing_timestamp(sr, t)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -339,6 +343,8 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(result, +v) AndAlso
+                                         eva(ts, +t) AndAlso
                                          goto_end()
                               End Function)
     End Function

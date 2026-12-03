@@ -27,12 +27,16 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         Private ReadOnly inner As ikeyvalue2(Of store_t.iterator)
         Public fail_next_write_new As Boolean
         Public reject_next_write_new As Boolean
+        Public fail_read_existing As Boolean
 
         Public Sub New(ByVal inner As ikeyvalue2(Of store_t.iterator))
             Me.inner = inner
         End Sub
 
         Public Function read_existing(ByVal r As store_t.iterator, ByVal value As ref(Of Byte())) As event_comb Implements ikeyvalue2(Of store_t.iterator).read_existing
+            If fail_read_existing Then
+                Return event_comb.failed()
+            End If
             Return inner.read_existing(r, value)
         End Function
 
@@ -166,6 +170,46 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         verify_state(kv, key, updated2, 100L)
 
         assertion.is_true(async_sync(kv.stop()))
+    End Sub
+
+    <test>
+    Private Shared Sub read_preserves_outputs_when_timestamp_read_fails()
+        Dim data_ctrl As New controllable_kv2(adapter.isynckeyvalue2_ikeyvalue2(New memory2()))
+        Dim ts_ctrl As New controllable_kv2(adapter.isynckeyvalue2_ikeyvalue2(New memory2()))
+        Dim raw_kv As New ikeyvt2_ikeyvt_false(Of pair(Of store_t.iterator, store_t.iterator))(
+            adapter.ikeyvalue2_ikeyvt2(data_ctrl, ts_ctrl))
+        Dim key() As Byte = str_bytes("k")
+        Dim payload() As Byte = {1, 2, 3, 4}
+        Dim r As New ref(Of Boolean)()
+        assertion.is_true(async_sync(raw_kv.modify(key, payload, 1234L, r)))
+        assertion.is_true(+r)
+
+        Dim sentinel_val() As Byte = {99}
+        Dim val As New ref(Of Byte())(sentinel_val)
+        Dim ts As New ref(Of Int64)(777L)
+        ts_ctrl.fail_read_existing = True
+        assertion.is_false(async_sync(raw_kv.read(key, val, ts)))
+        assertion.reference_equal(+val, sentinel_val)
+        assertion.equal(+ts, 777L)
+        ts_ctrl.fail_read_existing = False
+
+        assertion.is_true(async_sync(raw_kv.read(key, val, ts)))
+        assertion.array_equal(+val, payload)
+        assertion.equal(+ts, 1234L)
+
+        Dim adapted As istrkeyvt = adapt(adapter.ikeyvalue2_ikeyvt2(data_ctrl, ts_ctrl))
+        val.set(sentinel_val)
+        ts.set(777L)
+        ts_ctrl.fail_read_existing = True
+        assertion.is_false(async_sync(adapted.read("k", val, ts)))
+        assertion.is_null(+val)
+        assertion.equal(+ts, npos)
+        ts_ctrl.fail_read_existing = False
+
+        assertion.is_true(async_sync(adapted.read("k", val, ts)))
+        assertion.array_equal(+val, payload)
+        assertion.equal(+ts, 1234L)
+        assertion.is_true(async_sync(adapted.stop()))
     End Sub
 
     Private Sub New()
