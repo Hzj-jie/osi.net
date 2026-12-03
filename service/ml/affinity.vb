@@ -24,12 +24,14 @@ Public NotInheritable Class affinity
             assert(segment_count > 0)
             Dim incremental As Double = (range.second() - range.first()) / segment_count
             assert(incremental > 0)
-            Dim i As Double = range.first()
-            While i < range.second()
-                Dim c As Double = l.range_possibility(i, i + incremental) - r.range_possibility(i, i + incremental)
+            For k As UInt32 = uint32_0 To segment_count - uint32_1
+                Dim lo As Double = range.first() + k * incremental
+                Dim hi As Double = If(k = segment_count - uint32_1,
+                                      range.second(),
+                                      min(range.second(), range.first() + (k + uint32_1) * incremental))
+                Dim c As Double = l.range_possibility(lo, hi) - r.range_possibility(lo, hi)
                 d += (c * c)
-                i += incremental
-            End While
+            Next
         Else
             Dim i As UInt32 = 0
             While i < lp.second().size()
