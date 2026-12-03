@@ -294,6 +294,30 @@ Public NotInheritable Class action_event_test
         assertion.equal(r_v2.count, 1)
     End Sub
 
+    <test>
+    Private Shared Sub repeating_listener_remains_attached_after_exception()
+        Dim e As New action_event(Of _false)()
+        Dim calls As Int32 = 0
+        Dim should_throw As Boolean = True
+        assertion.is_true(e.attach(Sub()
+                                       calls += 1
+                                       If should_throw Then
+                                           Throw New InvalidOperationException("listener boom")
+                                       End If
+                                   End Sub))
+        assertion.thrown(Of InvalidOperationException)(Sub()
+                                                           e.raise()
+                                                       End Sub)
+        assertion.equal(calls, 1)
+        assertion.is_true(e.attached())
+        assertion.equal(e.attached_count(), uint32_1)
+
+        should_throw = False
+        e.raise()
+        assertion.equal(calls, 2)
+        assertion.equal(e.attached_count(), uint32_1)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

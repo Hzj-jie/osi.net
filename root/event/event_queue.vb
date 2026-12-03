@@ -36,10 +36,13 @@ Friend Class event_queue(Of PARA_T, _ONCE As _boolean)
         If q.pop(w) Then
             assert(Not w Is Nothing)
             If w.valid() Then
-                w.run(p)
-                If attach_after Then
-                    attach(w)
-                End If
+                Try
+                    w.run(p)
+                Finally
+                    If attach_after Then
+                        attach(w)
+                    End If
+                End Try
                 invoked = True
             End If
             Return True
