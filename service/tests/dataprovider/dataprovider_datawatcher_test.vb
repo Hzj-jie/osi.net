@@ -57,28 +57,6 @@ Public NotInheritable Class dataprovider_datawatcher_test
         End Sub
     End Class
 
-    Private Shared Function consume_trigger(ByVal w As dataprovider_datawatcher) As Boolean
-        Dim exp As expiration_controller.settable = expiration_controller.settable.[New]()
-        Dim done As New ref(Of Boolean)()
-        Dim result As New ref(Of Boolean)()
-        Dim ec As event_comb = Nothing
-        assert_begin(New event_comb(Function() As Boolean
-                                        ec = w.watch(exp)
-                                        Return waitfor(ec) AndAlso
-                                               goto_next()
-                                    End Function,
-                                    Function() As Boolean
-                                        result.set(ec.end_result())
-                                        done.set(True)
-                                        Return goto_end()
-                                    End Function))
-        If Not timeslice_sleep_wait_until(Function() +done, 40) Then
-            exp.stop()
-            assertion.is_true(timeslice_sleep_wait_until(Function() +done, 5000))
-        End If
-        Return +result
-    End Function
-
     <test>
     Private Shared Sub trigger_rule_all_waits_for_all_providers_to_advance()
         Dim dp1 As New fake_dataprovider()
@@ -86,28 +64,28 @@ Public NotInheritable Class dataprovider_datawatcher_test
         Dim w As New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.all, dp1, dp2)
 
         dp1.fire(10)
-        assertion.is_false(consume_trigger(w))
+        assertion.is_false(wait_watch_trigger(w, 60))
 
         dp2.fire(20)
-        assertion.is_true(consume_trigger(w))
+        assertion.is_true(wait_watch_trigger(w, 5000))
 
         ' Updating only dp1 while dp2 stays at 20 must not trigger again.
         dp1.fire(30)
-        assertion.is_false(consume_trigger(w))
+        assertion.is_false(wait_watch_trigger(w, 60))
         dp1.fire(40)
-        assertion.is_false(consume_trigger(w))
+        assertion.is_false(wait_watch_trigger(w, 60))
 
         ' Re-firing dp2 at the same timestamp (<= last_trigger_time_ticks) must not trigger.
         dp2.fire(20)
-        assertion.is_false(consume_trigger(w))
+        assertion.is_false(wait_watch_trigger(w, 60))
 
         ' Advancing dp2 past 20 satisfies all dependencies.
         dp2.fire(50)
-        assertion.is_true(consume_trigger(w))
+        assertion.is_true(wait_watch_trigger(w, 5000))
 
         ' Updating only dp1 past 50 while dp2 remains at 50 must not trigger.
         dp1.fire(60)
-        assertion.is_false(consume_trigger(w))
+        assertion.is_false(wait_watch_trigger(w, 60))
     End Sub
 
     <test>
@@ -117,13 +95,13 @@ Public NotInheritable Class dataprovider_datawatcher_test
         Dim w As New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.one, dp1, dp2)
 
         dp1.fire(10)
-        assertion.is_true(consume_trigger(w))
+        assertion.is_true(wait_watch_trigger(w, 5000))
 
         dp1.fire(20)
-        assertion.is_true(consume_trigger(w))
+        assertion.is_true(wait_watch_trigger(w, 5000))
 
         dp2.fire(30)
-        assertion.is_true(consume_trigger(w))
+        assertion.is_true(wait_watch_trigger(w, 5000))
     End Sub
 
     <test>
