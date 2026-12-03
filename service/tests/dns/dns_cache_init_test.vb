@@ -69,6 +69,36 @@ Public NotInheritable Class dns_cache_init_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub failed_or_timed_out_lookup_preserves_caller_ref_and_null_ref_caches()
+        Try
+            dns_cache.reset()
+            Dim sentinel As New IPHostEntry() With {.HostName = "sentinel.local"}
+            Dim r As New ref(Of IPHostEntry)(sentinel)
+
+            assertion.is_false(async_sync(dns_cache.resolve("", r)))
+            assertion.reference_equal(+r, sentinel)
+
+            assertion.is_false(async_sync(dns_cache.reverse_lookup("", r)))
+            assertion.reference_equal(+r, sentinel)
+
+            assertion.is_false(async_sync(dns_cache.resolve(strcat(guid_str(), ".invalid"), r, 0)))
+            assertion.reference_equal(+r, sentinel)
+
+            assertion.is_true(async_sync(dns_cache.resolve("localhost", DirectCast(Nothing, ref(Of IPHostEntry)))))
+            Dim cached As New ref(Of IPHostEntry)()
+            assertion.is_true(sleep_wait_until(
+                                  Function() As Boolean
+                                      Return async_sync(dns_cache.query_host_to_ip_cache("localhost", cached))
+                                  End Function,
+                                  1,
+                                  seconds_to_milliseconds(5)))
+            assertion.is_false(cached.empty())
+        Finally
+            dns_cache.reset()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

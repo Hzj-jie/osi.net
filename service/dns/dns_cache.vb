@@ -48,6 +48,7 @@ Partial Public NotInheritable Class dns_cache
                                     ByVal force_resolve As Boolean) As event_comb
         assert(Not c Is Nothing)
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of IPHostEntry) = Nothing
         Return New event_comb(Function() As Boolean
                                   If s.null_or_empty() Then
                                       Return False
@@ -60,34 +61,36 @@ Partial Public NotInheritable Class dns_cache
                                       Return eva(result, he) AndAlso
                                              goto_end()
                                   End If
-                                  result.renew()
-                                  ec = c.get(s, result)
+                                  r = New ref(Of IPHostEntry)()
+                                  ec = c.get(s, r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      Return goto_end()
+                                      Return eva(result, +r) AndAlso
+                                             goto_end()
                                   End If
-                                  ec = get_host_entry(s, result)
+                                  ec = get_host_entry(s, r)
                                   Return waitfor(ec, timeout_ms) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If Not ec.end_result() OrElse
-                                     result.empty() Then
+                                     r.empty() Then
                                       raise_error(error_type.warning, "failed to resolve name ", s, " to ip")
                                       Return False
                                   End If
-                                  assert_begin(c.set(s, +result))
-                                  assert_begin(h2ip.set((+result).HostName(), +result))
-                                  For i As Int32 = 0 To array_size_i((+result).Aliases()) - 1
-                                      assert_begin(h2ip.set((+result).Aliases()(i), (+result)))
+                                  assert_begin(c.set(s, +r))
+                                  assert_begin(h2ip.set((+r).HostName(), +r))
+                                  For i As Int32 = 0 To array_size_i((+r).Aliases()) - 1
+                                      assert_begin(h2ip.set((+r).Aliases()(i), (+r)))
                                   Next
-                                  For i As Int32 = 0 To array_size_i((+result).AddressList()) - 1
-                                      assert_begin(ip2h.set(Convert.ToString((+result).AddressList()(i)), (+result)))
+                                  For i As Int32 = 0 To array_size_i((+r).AddressList()) - 1
+                                      assert_begin(ip2h.set(Convert.ToString((+r).AddressList()(i)), (+r)))
                                   Next
-                                  Return goto_end()
+                                  Return eva(result, +r) AndAlso
+                                         goto_end()
                               End Function)
     End Function
 
