@@ -274,6 +274,27 @@ Public NotInheritable Class big_udec_test
         assertion.equal(big_u.fractional_str(), big_u_before)
     End Sub
 
+    <test>
+    Private Shared Sub object_equals_and_compare_are_type_exact_and_symmetric()
+        Dim five As New big_udec(5UI)
+        Dim ten_halves As big_udec = big_udec.fraction(10, 2)
+        Dim six As New big_udec(6UI)
+
+        assertion.is_true(five.Equals(CObj(ten_halves)))
+        assertion.is_true(ten_halves.Equals(CObj(five)))
+        assertion.equal(five.CompareTo(CObj(ten_halves)), 0)
+        assertion.is_false(five.Equals(CObj(six)))
+        assertion.less(five.CompareTo(CObj(six)), 0)
+        assertion.is_false(five.Equals(Nothing))
+        assertion.more(five.CompareTo(CObj(Nothing)), 0)
+
+        For Each other As Object In New Object() {5UI, New big_uint(5UI), New big_dec(5), 5.0R, "5"}
+            assertion.is_false(five.Equals(other))
+            assertion.is_false(other.Equals(CObj(five)))
+            assertion.more(five.CompareTo(other), 0)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

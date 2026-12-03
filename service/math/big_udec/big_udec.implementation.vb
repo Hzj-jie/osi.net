@@ -21,7 +21,7 @@ Partial Public NotInheritable Class big_udec
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of big_udec).from(obj, False))
+        Return CompareTo(TryCast(obj, big_udec))
     End Function
 
     Public Overloads Function Equals(ByVal other As big_udec) As Boolean Implements IEquatable(Of big_udec).Equals
