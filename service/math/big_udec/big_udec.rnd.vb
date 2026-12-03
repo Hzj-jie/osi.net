@@ -22,8 +22,10 @@ Partial Public NotInheritable Class big_udec
 
     Public Shared Function rnd_support_str(ByVal length As UInt32,
                                            Optional ByVal base As Byte = constants.str_base) As String
-        Dim s As String = big_uint.rnd_support_str(length, base)
-        Return s.strrplc(rnd_uint(0, length), character.dot)
+        If length <= uint32_1 Then
+            Return big_uint.rnd_support_str(length, base)
+        End If
+        Return big_uint.rnd_support_str(length, base).strrplc(rnd_uint(uint32_0, length - uint32_1), character.dot)
     End Function
 
     Public Shared Function rnd_support_base() As Byte
@@ -31,6 +33,10 @@ Partial Public NotInheritable Class big_udec
     End Function
 
     Public Shared Function rnd_unsupport_str_char(Optional ByVal base As Byte = constants.str_base) As Char
-        Return big_uint.rnd_unsupport_str_char(base)
+        Dim c As Char
+        Do
+            c = big_uint.rnd_unsupport_str_char(base)
+        Loop While c = character.dot
+        Return c
     End Function
 End Class

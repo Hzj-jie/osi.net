@@ -49,6 +49,40 @@ Public NotInheritable Class big_udec_parse_str_test
         assertion.equal(o.str(), "0.5")
     End Sub
 
+    <test>
+    Private Shared Sub rnd_support_str_and_unsupport_char_are_valid()
+        For Each length As UInt32 In {0UI, 1UI, 2UI, 10UI}
+            For i As Int32 = 0 To 63
+                Dim us As String = big_udec.rnd_support_str(length)
+                assertion.equal(strlen(us), length, us)
+                Dim uo As big_udec = Nothing
+                assertion.is_true(big_udec.parse(us, uo), us)
+
+                Dim ds As String = big_dec.rnd_support_str(length)
+                assertion.equal(strlen(ds), length, ds)
+                Dim d_out As big_dec = Nothing
+                assertion.is_true(big_dec.parse(ds, d_out), ds)
+            Next
+        Next
+
+        Dim b As Byte = 2
+        While big_udec.support_base(b)
+            For Each length As UInt32 In {0UI, 1UI, 2UI, 6UI}
+                Dim us As String = big_udec.rnd_support_str(length, b)
+                assertion.equal(strlen(us), length, us)
+                Dim uo As big_udec = Nothing
+                assertion.is_true(big_udec.parse(us, uo, b), us)
+            Next
+            b += byte_1
+        End While
+
+        For Each check_base As Byte In {CByte(2), CByte(10), CByte(16), CByte(36)}
+            For i As Int32 = 0 To 1023
+                assertion.not_equal(big_udec.rnd_unsupport_str_char(check_base), character.dot)
+            Next
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
