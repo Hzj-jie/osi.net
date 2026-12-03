@@ -50,6 +50,27 @@ Public NotInheritable Class socket_poll_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub set_buffer_size_handles_null_overflow_and_disposed_socket()
+        assertion.is_false(DirectCast(Nothing, Socket).set_receive_buffer_size(16384UI))
+        assertion.is_false(DirectCast(Nothing, Socket).set_send_buffer_size(16384UI))
+
+        Dim s As New Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)
+        Try
+            assertion.is_false(s.set_receive_buffer_size(CUInt(max_int32) + uint32_1))
+            assertion.is_false(s.set_send_buffer_size(CUInt(max_int32) + uint32_1))
+            assertion.is_false(s.set_receive_buffer_size(max_uint32))
+            assertion.is_false(s.set_send_buffer_size(max_uint32))
+            assertion.is_true(s.set_receive_buffer_size(16384UI))
+            assertion.is_true(s.set_send_buffer_size(16384UI))
+        Finally
+            s.Close()
+        End Try
+
+        assertion.is_false(s.set_receive_buffer_size(16384UI))
+        assertion.is_false(s.set_send_buffer_size(16384UI))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

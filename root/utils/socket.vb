@@ -304,21 +304,41 @@ Public Module _socket
     End Function
 
     <Extension()> Public Function set_receive_buffer_size(ByVal u As Socket, ByVal size As UInt32) As Boolean
-        If u Is Nothing Then
+        If u Is Nothing OrElse size > CUInt(max_int32) Then
             Return False
-        Else
+        End If
+        Try
             u.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReceiveBuffer, CInt(size))
             Return True
-        End If
+        Catch ex As Exception
+            If network_trace Then
+                raise_error(error_type.warning,
+                            "failed to set socket receive buffer size to ",
+                            size,
+                            ", ex ",
+                            ex.Message())
+            End If
+            Return False
+        End Try
     End Function
 
     <Extension()> Public Function set_send_buffer_size(ByVal u As Socket, ByVal size As UInt32) As Boolean
-        If u Is Nothing Then
+        If u Is Nothing OrElse size > CUInt(max_int32) Then
             Return False
-        Else
+        End If
+        Try
             u.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.SendBuffer, CInt(size))
             Return True
-        End If
+        Catch ex As Exception
+            If network_trace Then
+                raise_error(error_type.warning,
+                            "failed to set socket send buffer size to ",
+                            size,
+                            ", ex ",
+                            ex.Message())
+            End If
+            Return False
+        End Try
     End Function
 
     <Extension()> Public Function ipv4(ByVal u As Socket) As Boolean
