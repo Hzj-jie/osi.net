@@ -7,6 +7,7 @@ Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.lock
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.service.device
 
 Public Class auto_device_exporter_idevice_test
@@ -109,4 +110,82 @@ Public Class auto_device_exporter_idevice_test
         Return no_concurrent_generation_case() AndAlso
                concurrent_generation_case()
     End Function
+End Class
+
+<test>
+Public NotInheritable Class auto_device_exporter_wakeup_test
+    Private NotInheritable Class failing_device_creator
+        Implements idevice_creator(Of mock_dev(Of auto_device_exporter_wakeup_test))
+
+        Public ReadOnly attempts As New atomic_int()
+
+        Public Function create(ByRef o As idevice(Of mock_dev(Of auto_device_exporter_wakeup_test))) As Boolean _
+                              Implements idevice_creator(Of mock_dev(Of auto_device_exporter_wakeup_test)).create
+            attempts.increment()
+            Return False
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub require_wakes_idle_exporter_promptly()
+        mock_dev(Of auto_device_exporter_wakeup_test).reset()
+        Dim d As auto_device_exporter(Of mock_dev(Of auto_device_exporter_wakeup_test)) =
+            auto_device_exporter.[New](New mock_device_creator(Of auto_device_exporter_wakeup_test)(),
+                                       check_interval_ms:=minutes_to_milliseconds(60),
+                                       failure_wait_ms:=minutes_to_milliseconds(60))
+        Dim exported_count As New atomic_uint()
+        AddHandler d.new_device_exported, Sub(i As idevice(Of mock_dev(Of auto_device_exporter_wakeup_test)),
+                                              ByRef export_result As Boolean)
+                                              exported_count.increment()
+                                              export_result = True
+                                          End Sub
+        assertion.is_true(d.start())
+        sleep(30)
+        Using assertion.timelimited_operation(0, 2000)
+            d.require(uint32_1)
+            assertion.is_true(sleep_wait_until(Function() +exported_count = uint32_1, 1, 2000))
+        End Using
+        assertion.equal(d.exported(), uint32_1)
+        Using assertion.timelimited_operation(0, 2000)
+            assertion.is_true(d.stop())
+            d.wait_for_stop()
+        End Using
+        assertion.is_true(d.stopped())
+    End Sub
+
+    <test>
+    Private Shared Sub stop_wakes_idle_exporter_promptly()
+        Dim d As auto_device_exporter(Of mock_dev(Of auto_device_exporter_wakeup_test)) =
+            auto_device_exporter.[New](New mock_device_creator(Of auto_device_exporter_wakeup_test)(),
+                                       check_interval_ms:=minutes_to_milliseconds(60),
+                                       failure_wait_ms:=minutes_to_milliseconds(60))
+        assertion.is_true(d.start())
+        sleep(30)
+        Using assertion.timelimited_operation(0, 2000)
+            assertion.is_true(d.stop())
+            d.wait_for_stop()
+        End Using
+        assertion.is_true(d.stopped())
+    End Sub
+
+    <test>
+    Private Shared Sub stop_wakes_exporter_in_failure_backoff_promptly()
+        Dim creator As New failing_device_creator()
+        Dim d As auto_device_exporter(Of mock_dev(Of auto_device_exporter_wakeup_test)) =
+            auto_device_exporter.[New](creator,
+                                       check_interval_ms:=minutes_to_milliseconds(60),
+                                       failure_wait_ms:=minutes_to_milliseconds(60))
+        d.require(uint32_1)
+        assertion.is_true(d.start())
+        assertion.is_true(sleep_wait_until(Function() +creator.attempts >= 1, 1, 2000))
+        sleep(30)
+        Using assertion.timelimited_operation(0, 2000)
+            assertion.is_true(d.stop())
+            d.wait_for_stop()
+        End Using
+        assertion.is_true(d.stopped())
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

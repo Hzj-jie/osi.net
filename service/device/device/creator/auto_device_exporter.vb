@@ -29,7 +29,10 @@ Partial Public MustInherit Class auto_device_exporter(Of T)
         assert(check_interval_ms = npos OrElse check_interval_ms > 0)
         assert(failure_wait_ms = npos OrElse failure_wait_ms > 0)
         assert(max_concurrent_generations = npos OrElse max_concurrent_generations > 0)
-        Me.rcr = New reference_count_runner(AddressOf start_to_export)
+        Me.rcr = New reference_count_runner(AddressOf start_to_export,
+                                            Sub(ByVal x As reference_count_runner)
+                                                queue_runner.trigger()
+                                            End Sub)
         AddHandler Me.rcr.after_start, Sub()
                                            assert(MyBase.start())
                                        End Sub
@@ -61,7 +64,8 @@ Partial Public MustInherit Class auto_device_exporter(Of T)
                                             Dim this_round As Int32 = (+count) - CInt(exported())
                                             assert(this_round >= 0)
                                             If this_round = 0 Then
-                                                Return waitfor(check_interval_ms)
+                                                Return waitfor(Function() stopping() OrElse (+count) > CInt(exported()),
+                                                               check_interval_ms)
                                             Else
                                                 If max_concurrent_generations > 0 Then
                                                     this_round = min(this_round, max_concurrent_generations)
@@ -73,7 +77,9 @@ Partial Public MustInherit Class auto_device_exporter(Of T)
                                         End If
                                     End Function,
                                     Function() As Boolean
-                                        Return If(ec.end_result(), True, waitfor(failure_wait_ms)) AndAlso
+                                        Return If(ec.end_result(),
+                                                  True,
+                                                  waitfor(Function() stopping(), failure_wait_ms)) AndAlso
                                                goto_begin()
                                     End Function))
         rcr.mark_started()
@@ -81,6 +87,7 @@ Partial Public MustInherit Class auto_device_exporter(Of T)
 
     Public Sub require(Optional ByVal c As UInt32 = uint32_1) Implements iauto_device_exporter(Of T).require
         Me.count.add(CInt(c))
+        queue_runner.trigger()
     End Sub
 
     Protected MustOverride Function create_device(ByVal p As ref(Of idevice(Of T))) As event_comb
