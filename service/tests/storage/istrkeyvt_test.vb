@@ -156,6 +156,10 @@ Public NotInheritable Class memory_test
         Public hide_value As Boolean
         Public fail_value_read As Boolean
         Public corrupt_ts_read As Boolean
+        Public fail_ts_modify As Boolean
+        Public fail_value_delete As Boolean
+        Public fail_value_seek As Boolean
+        Public fail_heartbeat As Boolean
 
         Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByRef result As Boolean) As Boolean Implements isynckeyvalue.append
             Return inner.append(key, value, result)
@@ -166,6 +170,9 @@ Public NotInheritable Class memory_test
         End Function
 
         Public Function delete(ByVal key() As Byte, ByRef result As Boolean) As Boolean Implements isynckeyvalue.delete
+            If fail_value_delete AndAlso Not isemptyarray(key) AndAlso key(0) = str_bytes("v")(0) Then
+                Return False
+            End If
             Return inner.delete(key, result)
         End Function
 
@@ -178,6 +185,9 @@ Public NotInheritable Class memory_test
         End Function
 
         Public Function heartbeat() As Boolean Implements isynckeyvalue.heartbeat
+            If fail_heartbeat Then
+                Return False
+            End If
             Return inner.heartbeat()
         End Function
 
@@ -190,6 +200,9 @@ Public NotInheritable Class memory_test
         End Function
 
         Public Function modify(ByVal key() As Byte, ByVal value() As Byte, ByRef result As Boolean) As Boolean Implements isynckeyvalue.modify
+            If fail_ts_modify AndAlso Not isemptyarray(key) AndAlso key(0) = str_bytes("t")(0) Then
+                Return False
+            End If
             Return inner.modify(key, value, result)
         End Function
 
@@ -217,6 +230,9 @@ Public NotInheritable Class memory_test
         End Function
 
         Public Function seek(ByVal key() As Byte, ByRef result As Boolean) As Boolean Implements isynckeyvalue.seek
+            If fail_value_seek AndAlso Not isemptyarray(key) AndAlso key(0) = str_bytes("v")(0) Then
+                Return False
+            End If
             Return inner.seek(key, result)
         End Function
 
@@ -273,6 +289,46 @@ Public NotInheritable Class memory_test
         assertion.is_true(async_sync(kv.read("k", val, ts)))
         assertion.array_equal(+val, New Byte() {1, 2, 3})
         assertion.equal(+ts, 12345L)
+        assertion.is_true(async_sync(kv.stop()))
+    End Sub
+
+    <test>
+    Private Shared Sub ikeyvalue_ikeyvt_false_preserves_result_ref_on_second_step_failure()
+        Dim backing As New value_read_override_kv()
+        Dim kv As istrkeyvt = adapt(backing)
+        Dim res As New ref(Of Boolean)()
+
+        backing.fail_ts_modify = True
+        res.set(False)
+        assertion.is_false(async_sync(kv.modify("m", {1, 2}, 100L, res)))
+        assertion.is_false(+res)
+
+        res.set(False)
+        assertion.is_false(async_sync(kv.append("a", {3, 4}, 100L, res)))
+        assertion.is_false(+res)
+
+        res.set(False)
+        assertion.is_false(async_sync(kv.unique_write("u", {5, 6}, 100L, res)))
+        assertion.is_false(+res)
+        backing.fail_ts_modify = False
+
+        assertion.is_true(async_sync(kv.modify("k", {7, 8}, 200L, res)))
+        assertion.is_true(+res)
+
+        backing.fail_value_seek = True
+        res.set(False)
+        assertion.is_false(async_sync(kv.seek("k", res)))
+        assertion.is_false(+res)
+        backing.fail_value_seek = False
+
+        backing.fail_value_delete = True
+        backing.fail_heartbeat = True
+        res.set(False)
+        assertion.is_false(async_sync(kv.delete("k", res)))
+        assertion.is_false(+res)
+        backing.fail_heartbeat = False
+        backing.fail_value_delete = False
+
         assertion.is_true(async_sync(kv.stop()))
     End Sub
 

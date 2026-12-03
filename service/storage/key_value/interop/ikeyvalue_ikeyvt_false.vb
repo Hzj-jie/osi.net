@@ -54,21 +54,24 @@ Friend Class ikeyvalue_ikeyvt_false
                                                           event_comb)) As event_comb
         assert(Not op Is Nothing)
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Dim existed As ref(Of Boolean) = Nothing
         Dim deleted As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
-                                  ec = op(value_key(key), value, result)
+                                  r = New ref(Of Boolean)()
+                                  ec = op(value_key(key), value, r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      If +result Then
-                                          ec = s.modify(timestamp_key(key), ts.to_bytes(), result)
+                                      If +r Then
+                                          ec = s.modify(timestamp_key(key), ts.to_bytes(), r)
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
-                                          Return goto_end()
+                                          Return eva(result, False) AndAlso
+                                                 goto_end()
                                       End If
                                   Else
                                       Return False
@@ -78,8 +81,9 @@ Friend Class ikeyvalue_ikeyvt_false
                                   If Not ec.end_result() Then
                                       Return False
                                   End If
-                                  If +result Then
-                                      Return goto_end()
+                                  If +r Then
+                                      Return eva(result, True) AndAlso
+                                             goto_end()
                                   End If
                                   existed = New ref(Of Boolean)()
                                   ec = s.seek(timestamp_key(key), existed)
@@ -119,19 +123,22 @@ Friend Class ikeyvalue_ikeyvt_false
     Public Function delete(ByVal key() As Byte,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).delete
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
-                                  ec = s.delete(timestamp_key(key), result)
+                                  r = New ref(Of Boolean)()
+                                  ec = s.delete(timestamp_key(key), r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      If +result Then
-                                          ec = s.delete(value_key(key), result)
+                                      If +r Then
+                                          ec = s.delete(value_key(key), r)
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
-                                          Return goto_end()
+                                          Return eva(result, False) AndAlso
+                                                 goto_end()
                                       End If
                                   Else
                                       Return False
@@ -225,19 +232,22 @@ Friend Class ikeyvalue_ikeyvt_false
     Public Function seek(ByVal key() As Byte,
                          ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).seek
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
-                                  ec = s.seek(timestamp_key(key), result)
+                                  r = New ref(Of Boolean)()
+                                  ec = s.seek(timestamp_key(key), r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      If +result Then
-                                          ec = s.seek(value_key(key), result)
+                                      If +r Then
+                                          ec = s.seek(value_key(key), r)
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
-                                          Return goto_end()
+                                          Return eva(result, False) AndAlso
+                                                 goto_end()
                                       End If
                                   Else
                                       Return False
@@ -245,6 +255,7 @@ Friend Class ikeyvalue_ikeyvt_false
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(result, +r) AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -264,18 +275,20 @@ Friend Class ikeyvalue_ikeyvt_false
                                  ByVal result As ref(Of Boolean)) As event_comb _
                                 Implements ikeyvt(Of _false).unique_write
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
-                                  ec = seek(key, result)
+                                  r = New ref(Of Boolean)()
+                                  ec = seek(key, r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      If +result Then
+                                      If +r Then
                                           Return eva(result, False) AndAlso
                                                  goto_end()
                                       Else
-                                          ec = modify(key, value, ts, result)
+                                          ec = modify(key, value, ts, r)
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       End If
@@ -285,6 +298,7 @@ Friend Class ikeyvalue_ikeyvt_false
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(result, +r) AndAlso
                                          goto_end()
                               End Function)
     End Function
