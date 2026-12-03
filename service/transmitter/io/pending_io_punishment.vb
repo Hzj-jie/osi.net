@@ -52,9 +52,12 @@ Public Class pending_io_punishment(Of _THREAD_SAFE As _boolean)
                                       If Not record(has_data_this_round, pending_time_ms, last_ms) Then
                                           Return goto_end()
                                       End If
-                                      If idle_timeout_ms >= 0 AndAlso
-                                         nowadays.milliseconds() - last_ms >= idle_timeout_ms Then
-                                          Return False
+                                      If idle_timeout_ms >= 0 Then
+                                          Dim remaining_ms As Int64 = idle_timeout_ms - (nowadays.milliseconds() - last_ms)
+                                          If remaining_ms <= 0 Then
+                                              Return False
+                                          End If
+                                          pending_time_ms = min(pending_time_ms, remaining_ms)
                                       End If
                                       Return waitfor(pending_time_ms) AndAlso
                                                  goto_end()

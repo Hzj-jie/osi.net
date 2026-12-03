@@ -128,6 +128,25 @@ Public NotInheritable Class pending_io_punishment_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub invoke_clamps_wait_to_remaining_idle_timeout()
+        Dim p As New pending_io_punishment(40)
+        Dim ramped_ms As Int64 = 0
+        For i As UInt32 = uint32_0 To osi.service.transmitter.constants.max_pending_punishment
+            assertion.is_true(p.record(False, ramped_ms))
+        Next
+        Dim start_ms As Int64 = nowadays.milliseconds()
+        Dim ok As Boolean = async_sync(p(False))
+        Dim elapsed_ms As Int64 = nowadays.milliseconds() - start_ms
+        If ramped_ms > 80 Then
+            assertion.less(elapsed_ms, ramped_ms)
+        End If
+        If ok Then
+            sleep(10)
+            assertion.is_false(async_sync(p(False)))
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
