@@ -23,9 +23,10 @@ Public NotInheritable Class async_result_destructor
         ready_to_abort.mark_in_use()
 #End If
         Dim th As Thread = New Thread(Sub()
-                                          Dim v As Action = Nothing
-                                          While q.pop(v) OrElse are.WaitOne()
-                                              If Not v Is Nothing Then
+                                          While True
+                                              Dim v As Action = Nothing
+                                              If q.pop(v) Then
+                                                  assert(Not v Is Nothing)
                                                   Dim n As Int64 = Now().milliseconds()
                                                   Try
 #If Not NET8_0_OR_GREATER Then
@@ -43,6 +44,8 @@ Public NotInheritable Class async_result_destructor
                                                       counter.increase(ASYNC_OPERATION_FORCE_FINISH_TIMEMS,
                                                                        Now().milliseconds() - n)
                                                   End Try
+                                              Else
+                                                  assert(are.WaitOne())
                                               End If
                                           End While
                                       End Sub)
