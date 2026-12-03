@@ -127,6 +127,110 @@ Public NotInheritable Class event_comb_lock_release_test
         Next
     End Sub
 
+    <attributes.test>
+    Private Shared Sub locked_cancelling_queued_waiter_skips_delegate_and_unblocks_next()
+        Dim l As New ref(Of event_comb_lock)()
+        Using entered As New ManualResetEventSlim(False)
+            Dim release_hold As New signal_event()
+            Dim ec_hold As event_comb = l.locked(Function() As event_comb
+                                                     entered.Set()
+                                                     Return New event_comb(Function() As Boolean
+                                                                               Return waitfor(release_hold) AndAlso
+                                                                                      goto_end()
+                                                                           End Function)
+                                                 End Function)
+            Dim skipped_async As Boolean = False
+            Dim skipped_bool As Boolean = False
+            Dim skipped_action As Boolean = False
+            Dim next_ran As Boolean = False
+
+            Dim ec_cancel_async As event_comb = l.locked(Function() As event_comb
+                                                             skipped_async = True
+                                                             Return event_comb.succeeded()
+                                                         End Function)
+            Dim ec_cancel_bool As event_comb = l.locked(Function() As Boolean
+                                                            skipped_bool = True
+                                                            Return True
+                                                        End Function)
+            Dim ec_cancel_action As event_comb = l.locked(Sub()
+                                                              skipped_action = True
+                                                          End Sub)
+            Dim ec_next As event_comb = l.locked(Sub()
+                                                     next_ran = True
+                                                 End Sub)
+
+            assert_begin(ec_hold)
+            assertion.is_true(entered.Wait(5000))
+
+            assert_begin(ec_cancel_async)
+            assertion.is_true(sleep_wait_until(Function() ec_cancel_async.pending(), 1, 5000))
+            assert_begin(ec_cancel_bool)
+            assertion.is_true(sleep_wait_until(Function() ec_cancel_bool.pending(), 1, 5000))
+            assert_begin(ec_cancel_action)
+            assertion.is_true(sleep_wait_until(Function() ec_cancel_action.pending(), 1, 5000))
+            assert_begin(ec_next)
+            assertion.is_true(sleep_wait_until(Function() ec_next.pending(), 1, 5000))
+
+            ec_cancel_async.cancel()
+            ec_cancel_bool.cancel()
+            ec_cancel_action.cancel()
+            assertion.is_true(sleep_wait_until(Function() ec_cancel_async.end() AndAlso
+                                                          ec_cancel_bool.end() AndAlso
+                                                          ec_cancel_action.end(),
+                                               1,
+                                               5000))
+            assertion.is_false(ec_cancel_async.end_result())
+            assertion.is_false(ec_cancel_bool.end_result())
+            assertion.is_false(ec_cancel_action.end_result())
+
+            release_hold.mark()
+            If assertion.is_true(sleep_wait_until(Function() ec_hold.end() AndAlso ec_next.end(), 1, 5000)) Then
+                assertion.is_true(ec_hold.end_result())
+                assertion.is_true(ec_next.end_result())
+            End If
+            assertion.is_false(skipped_async)
+            assertion.is_false(skipped_bool)
+            assertion.is_false(skipped_action)
+            assertion.is_true(next_ran)
+        End Using
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub locked_cancelling_inflight_event_comb_preserves_exclusion_and_releases()
+        Dim l As New ref(Of event_comb_lock)()
+        Using entered As New ManualResetEventSlim(False),
+              next_entered As New ManualResetEventSlim(False)
+            Dim release_inner As New signal_event()
+            Dim ec_first As event_comb = l.locked(Function() As event_comb
+                                                      entered.Set()
+                                                      Return New event_comb(Function() As Boolean
+                                                                                Return waitfor(release_inner) AndAlso
+                                                                                       goto_end()
+                                                                            End Function)
+                                                  End Function)
+            Dim ec_second As event_comb = l.locked(Sub()
+                                                       next_entered.Set()
+                                                   End Sub)
+            assert_begin(ec_first)
+            assertion.is_true(entered.Wait(5000))
+            assert_begin(ec_second)
+            assertion.is_true(sleep_wait_until(Function() ec_second.pending(), 1, 5000))
+
+            ec_first.cancel()
+            If assertion.is_true(sleep_wait_until(Function() ec_first.end(), 1, 5000)) Then
+                assertion.is_false(ec_first.end_result())
+            End If
+            assertion.is_false(next_entered.Wait(40))
+            assertion.is_false(ec_second.end())
+
+            release_inner.mark()
+            assertion.is_true(next_entered.Wait(5000))
+            If assertion.is_true(sleep_wait_until(Function() ec_second.end(), 1, 5000)) Then
+                assertion.is_true(ec_second.end_result())
+            End If
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

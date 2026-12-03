@@ -6,7 +6,9 @@ Option Strict On
 Imports System.Runtime.CompilerServices
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.lock.slimlock
 Imports osi.root.template
 Imports lock_t = osi.root.lock.slimlock.monitorlock
@@ -24,34 +26,72 @@ Public Module _event_comb_lock
         i.p.wait()
     End Sub
 
+    Private NotInheritable Class locked_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal inner As event_comb,
+                       ByVal cancelled As ref(Of singleentry),
+                       ByVal done As signal_event,
+                       ByVal res As ref(Of Boolean))
+            MyBase.New({Function() As Boolean
+                            inner.[do]()
+                            If done.marked() Then
+                                Return (+res) AndAlso
+                                       goto_end()
+                            End If
+                            Return waitfor(done) AndAlso
+                                   goto_next()
+                        End Function,
+                        Function() As Boolean
+                            Return (+res) AndAlso
+                                   goto_end()
+                        End Function})
+            attach_suspending(Sub() cancelled.p.mark_in_use())
+        End Sub
+    End Class
+
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function locked(ByVal i As ref(Of event_comb_lock),
                                          ByVal d As Func(Of event_comb)) As event_comb
         assert(Not i Is Nothing)
         assert(Not d Is Nothing)
+        Dim cancelled As New ref(Of singleentry)()
+        Dim done As New signal_event()
+        Dim res As New ref(Of Boolean)()
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Return waitfor(i) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Try
-                                      ec = d()
-                                  Catch
-                                      i.release()
-                                      Throw
-                                  End Try
-                                  If Not waitfor(ec) Then
-                                      i.release()
-                                      Return False
-                                  End If
-                                  Return goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  i.release()
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Dim inner As New event_comb(Function() As Boolean
+                                        Return waitfor(i) AndAlso
+                                               goto_next()
+                                    End Function,
+                                    Function() As Boolean
+                                        If cancelled.p.in_use() Then
+                                            i.release()
+                                            done.mark()
+                                            Return False
+                                        End If
+                                        Try
+                                            ec = d()
+                                        Catch
+                                            i.release()
+                                            done.mark()
+                                            Throw
+                                        End Try
+                                        If Not waitfor(ec) Then
+                                            i.release()
+                                            done.mark()
+                                            Return False
+                                        End If
+                                        Return goto_next()
+                                    End Function,
+                                    Function() As Boolean
+                                        Dim r As Boolean = ec.end_result()
+                                        i.release()
+                                        res.set(r)
+                                        done.mark()
+                                        Return r AndAlso
+                                               goto_end()
+                                    End Function)
+        Return New locked_event_comb(inner, cancelled, done, res)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -59,20 +99,31 @@ Public Module _event_comb_lock
                                          ByVal d As Func(Of Boolean)) As event_comb
         assert(Not i Is Nothing)
         assert(Not d Is Nothing)
-        Return New event_comb(Function() As Boolean
-                                  Return waitfor(i) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Dim r As Boolean = False
-                                  Try
-                                      r = d()
-                                  Finally
-                                      i.release()
-                                  End Try
-                                  Return r AndAlso
-                                         goto_end()
-                              End Function)
+        Dim cancelled As New ref(Of singleentry)()
+        Dim done As New signal_event()
+        Dim res As New ref(Of Boolean)()
+        Dim inner As New event_comb(Function() As Boolean
+                                        Return waitfor(i) AndAlso
+                                               goto_next()
+                                    End Function,
+                                    Function() As Boolean
+                                        If cancelled.p.in_use() Then
+                                            i.release()
+                                            done.mark()
+                                            Return False
+                                        End If
+                                        Dim r As Boolean = False
+                                        Try
+                                            r = d()
+                                        Finally
+                                            i.release()
+                                            res.set(r)
+                                            done.mark()
+                                        End Try
+                                        Return r AndAlso
+                                               goto_end()
+                                    End Function)
+        Return New locked_event_comb(inner, cancelled, done, res)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
