@@ -74,21 +74,31 @@ Public Module _udpclient
                                           Optional ByVal r As ref(Of Byte()) = Nothing,
                                           Optional ByVal ep As ref(Of IPEndPoint) = Nothing) _
                                          As event_comb
-        Return create(Function() As Boolean
-                          Return Not this Is Nothing
-                      End Function,
-                      Function() As event_comb
-                          Return event_comb_async_operation.ctor(Function(ac As AsyncCallback) As IAsyncResult
-                                                                     Return this.BeginReceive(ac, Nothing)
-                                                                 End Function,
-                                                                 Function(ar As IAsyncResult) As Byte()
-                                                                     Dim rep As IPEndPoint = Nothing
-                                                                     Dim rtn() As Byte = Nothing
-                                                                     rtn = this.EndReceive(ar, rep)
-                                                                     eva(ep, rep)
-                                                                     Return rtn
-                                                                 End Function,
-                                                                 r)
-                      End Function)
+        Dim ec As event_comb = Nothing
+        Dim p As ref(Of pair(Of Byte(), IPEndPoint)) = Nothing
+        Return New event_comb(Function() As Boolean
+                                  If this Is Nothing Then
+                                      Return False
+                                  End If
+                                  p = New ref(Of pair(Of Byte(), IPEndPoint))()
+                                  ec = event_comb_async_operation.ctor(
+                                           Function(ac As AsyncCallback) As IAsyncResult
+                                               Return this.BeginReceive(ac, Nothing)
+                                           End Function,
+                                           Function(ar As IAsyncResult) As pair(Of Byte(), IPEndPoint)
+                                               Dim rep As IPEndPoint = Nothing
+                                               Dim rtn() As Byte = this.EndReceive(ar, rep)
+                                               Return pair.emplace_of(rtn, rep)
+                                           End Function,
+                                           p)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  Return ec.end_result() AndAlso
+                                         eva(r, (+p).first) AndAlso
+                                         eva(ep, (+p).second) AndAlso
+                                         goto_end()
+                              End Function)
     End Function
 End Module

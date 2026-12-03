@@ -88,6 +88,46 @@ Public NotInheritable Class event_comb_predefined_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub udpclient_receive_timeout_preserves_caller_refs()
+        Dim sentinel_bytes() As Byte = {9, 8, 7}
+        Dim sentinel_ep As New Net.IPEndPoint(Net.IPAddress.Loopback, 1)
+        Dim r As New ref(Of Byte())(sentinel_bytes)
+        Dim ep As New ref(Of Net.IPEndPoint)(sentinel_ep)
+
+        assertion.is_false(async_sync(DirectCast(Nothing, Net.Sockets.UdpClient).receive(r, ep)))
+        assertion.reference_equal(+r, sentinel_bytes)
+        assertion.reference_equal(+ep, sentinel_ep)
+
+        Dim port1 As UInt16 = rnd_port()
+        Dim port2 As UInt16 = rnd_port()
+        Dim c1 As New Net.Sockets.UdpClient(port1)
+        Dim c2 As New Net.Sockets.UdpClient(port2)
+        Try
+            Dim target As New Net.IPEndPoint(Net.IPAddress.Loopback, port1)
+            assertion.is_false(async_sync(c1.receive(r, ep), 30))
+            assertion.reference_equal(+r, sentinel_bytes)
+            assertion.reference_equal(+ep, sentinel_ep)
+
+            c2.Send(New Byte() {1, 2, 3, 4}, 4, target)
+            sleep(80)
+            assertion.reference_equal(+r, sentinel_bytes)
+            assertion.reference_equal(+ep, sentinel_ep)
+
+            c2.Send(New Byte() {5, 6, 7}, 3, target)
+            assertion.is_true(async_sync(c1.receive(r, ep), 2000))
+            assertion.array_equal(+r, New Byte() {5, 6, 7})
+            assertion.is_not_null(+ep)
+            assertion.equal((+ep).Port(), CInt(port2))
+
+            c2.Send(New Byte() {42}, 1, target)
+            assertion.is_true(async_sync(c1.receive(Nothing, Nothing), 2000))
+        Finally
+            c1.Close()
+            c2.Close()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
