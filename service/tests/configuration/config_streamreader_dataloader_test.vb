@@ -159,6 +159,49 @@ Public NotInheritable Class config_streamreader_dataloader_test
         assertion.equal(overlap_cfg("sec")("k2"), "v2")
     End Sub
 
+    <test>
+    Private Shared Sub multi_char_and_empty_filter_separator()
+        Dim multi_chars As New characters(character.semicolon,
+                                          character.left_mid_bracket,
+                                          character.right_mid_bracket,
+                                          character.equal_sign,
+                                          character.dollar,
+                                          character.at,
+                                          "&&",
+                                          character.colon)
+        Dim multi_cfg As config = load_custom_config(multi_chars,
+                                                     "[sec]",
+                                                     "val@a:x&y&&b:z=matched")
+        Dim multi_match As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(multi_match, "a", "x&y"))
+        assertion.is_true(append_variant(multi_match, "b", "z"))
+        assertion.equal(multi_cfg("sec", multi_match)("val", multi_match), "matched")
+
+        Dim multi_mismatch As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(multi_mismatch, "a", "x"))
+        assertion.is_true(append_variant(multi_mismatch, "b", "z"))
+        assertion.equal(multi_cfg("sec", multi_mismatch)("val", multi_mismatch), default_str)
+
+        Dim empty_chars As New characters(character.semicolon,
+                                          character.left_mid_bracket,
+                                          character.right_mid_bracket,
+                                          character.equal_sign,
+                                          character.dollar,
+                                          character.at,
+                                          "",
+                                          character.colon)
+        Dim empty_cfg As config = load_custom_config(empty_chars,
+                                                     "[sec]",
+                                                     "val@a:hello world=matched")
+        Dim empty_match As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(empty_match, "a", "hello world"))
+        assertion.equal(empty_cfg("sec", empty_match)("val", empty_match), "matched")
+
+        Dim empty_mismatch As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(empty_mismatch, "a", "hello"))
+        assertion.equal(empty_cfg("sec", empty_mismatch)("val", empty_mismatch), default_str)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -56,8 +56,9 @@ Friend NotInheritable Class config_streamreader_dataloader
     Private Function split_filters(ByVal f As String,
                                    ByRef r As vector(Of pair(Of String, String))) As Boolean
         If Not f.null_or_empty() Then
-            Dim ss() As String = Nothing
-            ss = f.Split(c.filter_separator.c_str())
+            Dim ss() As String = If(c.filter_separator.null_or_empty(),
+                                    New String() {f},
+                                    f.Split(New String() {c.filter_separator}, StringSplitOptions.None))
             assert(array_size(ss) > 0)
             r = New vector(Of pair(Of String, String))()
             For i As Int32 = 0 To array_size_i(ss) - 1
