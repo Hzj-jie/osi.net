@@ -715,6 +715,113 @@ Public NotInheritable Class headers_extension_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub copy_headers_to_and_proxy_do_not_duplicate_range_header()
+        Dim cases() As pair(Of String, String) = {
+            pair.emplace_of("bytes=0-10", "bytes=0-10"),
+            pair.emplace_of("bytes=0-10, 20-30", "bytes=0-10,20-30"),
+            pair.emplace_of("bytes=5-", "bytes=5-"),
+            pair.emplace_of("bytes=-5", "bytes=-5")
+        }
+
+        Dim direct_port As UInt16 = rnd_port()
+        Using listener As New HttpListener()
+            listener.Prefixes.Add(strcat("http://127.0.0.1:", direct_port, "/"))
+            listener.Start()
+
+            For Each tc As pair(Of String, String) In cases
+                Dim server_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                    Sub()
+                        Dim ctx As HttpListenerContext = listener.GetContext()
+                        Try
+                            Dim out_req As HttpWebRequest = Nothing
+                            assertion.is_true(try_create_http_web_request("http://127.0.0.1/", out_req), tc.first)
+                            assertion.is_true(ctx.Request().copy_headers_to(out_req), tc.first)
+                            assertion.equal(out_req.Headers()("Range"), tc.second, tc.first)
+                            ctx.Response().StatusCode() = CInt(HttpStatusCode.OK)
+                            ctx.Response().ContentLength64() = 0
+                        Finally
+                            ctx.Response().Close()
+                        End Try
+                    End Sub)
+                send_raw_http(direct_port,
+                              "GET / HTTP/1.1" & vbCrLf &
+                              "Host: 127.0.0.1" & vbCrLf &
+                              "Range: " & tc.first & vbCrLf &
+                              "Connection: close" & vbCrLf &
+                              vbCrLf)
+                server_task.GetAwaiter().GetResult()
+            Next
+
+            Dim overflow_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                Sub()
+                    Dim ctx As HttpListenerContext = listener.GetContext()
+                    Try
+                        Dim out_req As HttpWebRequest = Nothing
+                        assertion.is_true(try_create_http_web_request("http://127.0.0.1/", out_req))
+                        assertion.is_false(ctx.Request().copy_headers_to(out_req))
+                        assertion.is_null(out_req.Headers()("Range"))
+                        ctx.Response().StatusCode() = CInt(HttpStatusCode.OK)
+                        ctx.Response().ContentLength64() = 0
+                    Finally
+                        ctx.Response().Close()
+                    End Try
+                End Sub)
+            send_raw_http(direct_port,
+                          "GET / HTTP/1.1" & vbCrLf &
+                          "Host: 127.0.0.1" & vbCrLf &
+                          "Range: bytes=0-10, 0-3000000000" & vbCrLf &
+                          "Connection: close" & vbCrLf &
+                          vbCrLf)
+            overflow_task.GetAwaiter().GetResult()
+
+            listener.Stop()
+        End Using
+
+        Dim front_port As UInt16 = rnd_port()
+        Dim back_port As UInt16 = rnd_port()
+        Dim back_url As String = strcat("http://127.0.0.1:", back_port, "/")
+        Using front As New HttpListener(), back As New HttpListener()
+            front.Prefixes.Add(strcat("http://127.0.0.1:", front_port, "/"))
+            back.Prefixes.Add(back_url)
+            front.Start()
+            back.Start()
+
+            Dim ls As New link_status(seconds_to_milliseconds(2))
+            For Each tc As pair(Of String, String) In cases
+                Dim received_range As String = Nothing
+                Dim back_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                    Sub()
+                        Dim bctx As HttpListenerContext = back.GetContext()
+                        Try
+                            received_range = bctx.Request().Headers()("Range")
+                            bctx.Response().StatusCode() = CInt(HttpStatusCode.OK)
+                            bctx.Response().ContentLength64() = 0
+                        Finally
+                            bctx.Response().Close()
+                        End Try
+                    End Sub)
+                Dim proxy_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                    Sub()
+                        Dim fctx As HttpListenerContext = front.GetContext()
+                        assertion.is_true(async_sync(proxy(fctx, back_url, ls, ls)), tc.first)
+                    End Sub)
+                send_raw_http(front_port,
+                              "GET / HTTP/1.1" & vbCrLf &
+                              "Host: 127.0.0.1" & vbCrLf &
+                              "Range: " & tc.first & vbCrLf &
+                              "Connection: close" & vbCrLf &
+                              vbCrLf)
+                proxy_task.GetAwaiter().GetResult()
+                back_task.GetAwaiter().GetResult()
+                assertion.equal(received_range, tc.second, tc.first)
+            Next
+
+            front.Stop()
+            back.Stop()
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
