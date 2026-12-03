@@ -88,14 +88,16 @@ Public MustInherit Class async_getter_device(Of T)
                 close(r)
             End If
         Else
+            Dim ec As event_comb = Nothing
             Dim p As ref(Of T) = Nothing
             assert_begin(New event_comb(Function() As Boolean
                                             p = New ref(Of T)()
-                                            Return waitfor(c.get(p)) AndAlso
+                                            ec = c.get(p)
+                                            Return waitfor(ec) AndAlso
                                                    goto_next()
                                         End Function,
                                         Function() As Boolean
-                                            If Not p.empty() Then
+                                            If ec.end_result() Then
                                                 close(+p)
                                             End If
                                             Return goto_end()
