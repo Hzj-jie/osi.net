@@ -10,6 +10,7 @@ Public Class manual_pre_generated_device_pool_test
     Inherits [case]
 
     Public Overrides Function run() As Boolean
+        mock_dev(Of manual_pre_generated_device_pool_test).reset()
         Const max_count As UInt32 = 1024
         Dim e As New mock_dev_manual_device_exporter(Of manual_pre_generated_device_pool_test)()
         Dim p As manual_pre_generated_device_pool(Of mock_dev(Of manual_pre_generated_device_pool_test)) = manual_pre_generated_device_pool.[New](e, max_count)
