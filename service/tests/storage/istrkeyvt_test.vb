@@ -155,6 +155,7 @@ Public NotInheritable Class memory_test
         Private ReadOnly inner As New memory()
         Public hide_value As Boolean
         Public fail_value_read As Boolean
+        Public corrupt_ts_read As Boolean
 
         Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByRef result As Boolean) As Boolean Implements isynckeyvalue.append
             Return inner.append(key, value, result)
@@ -193,13 +194,19 @@ Public NotInheritable Class memory_test
         End Function
 
         Public Function read(ByVal key() As Byte, ByRef value() As Byte) As Boolean Implements isynckeyvalue.read
-            If Not isemptyarray(key) AndAlso key(0) = str_bytes("v")(0) Then
-                If fail_value_read Then
-                    Return False
-                End If
-                If hide_value Then
-                    value = Nothing
+            If Not isemptyarray(key) Then
+                If corrupt_ts_read AndAlso key(0) = str_bytes("t")(0) Then
+                    value = {1, 2, 3}
                     Return True
+                End If
+                If key(0) = str_bytes("v")(0) Then
+                    If fail_value_read Then
+                        Return False
+                    End If
+                    If hide_value Then
+                        value = Nothing
+                        Return True
+                    End If
                 End If
             End If
             Return inner.read(key, value)
@@ -251,9 +258,17 @@ Public NotInheritable Class memory_test
         backing.fail_value_read = True
         ts.set(npos)
         assertion.is_false(async_sync(kv.read("k", val, ts)))
+        assertion.is_null(+val)
         assertion.equal(+ts, npos)
 
         backing.fail_value_read = False
+        backing.corrupt_ts_read = True
+        ts.set(npos)
+        assertion.is_false(async_sync(kv.read("k", val, ts)))
+        assertion.is_null(+val)
+        assertion.equal(+ts, npos)
+
+        backing.corrupt_ts_read = False
         ts.set(npos)
         assertion.is_true(async_sync(kv.read("k", val, ts)))
         assertion.array_equal(+val, New Byte() {1, 2, 3})

@@ -180,21 +180,26 @@ Friend Class ikeyvalue_ikeyvt_false
                          ByVal result As ref(Of Byte()),
                          ByVal ts As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).read
         Dim ec As event_comb = Nothing
+        Dim ts_bytes As ref(Of Byte()) = Nothing
+        Dim val As ref(Of Byte()) = Nothing
         Dim o As Int64 = npos
         Return New event_comb(Function() As Boolean
-                                  ec = s.read(timestamp_key(key), result)
+                                  ts_bytes = New ref(Of Byte())()
+                                  ec = s.read(timestamp_key(key), ts_bytes)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      If +result Is Nothing Then
+                                      If +ts_bytes Is Nothing Then
                                           'no found
-                                          Return eva(ts, npos) AndAlso
+                                          Return eva(result, DirectCast(Nothing, Byte())) AndAlso
+                                                 eva(ts, npos) AndAlso
                                                  goto_end()
                                       Else
-                                          If to_timestamp(+result, o) Then
-                                              ec = s.read(value_key(key), result)
+                                          If to_timestamp(+ts_bytes, o) Then
+                                              val = New ref(Of Byte())()
+                                              ec = s.read(value_key(key), val)
                                               Return waitfor(ec) AndAlso
                                                      goto_next()
                                           Else
@@ -207,7 +212,8 @@ Friend Class ikeyvalue_ikeyvt_false
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
-                                         eva(ts, If(+result Is Nothing, npos, o)) AndAlso
+                                         eva(result, +val) AndAlso
+                                         eva(ts, If(+val Is Nothing, npos, o)) AndAlso
                                          goto_end()
                               End Function)
     End Function
