@@ -11,17 +11,18 @@ Public Class container(Of T)
     Private ReadOnly d As T
 
     Private Sub New(ByVal pool As idevice_pool(Of T),
-                    ByVal dev As idevice(Of T),
-                    ByVal d As T)
-        assert((d Is Nothing) Xor (dev Is Nothing))
-        assert(pool Is Nothing OrElse Not dev Is Nothing)
+                    ByVal dev As idevice(Of T))
+        assert(Not dev Is Nothing)
         Me.pool = pool
         Me.dev = dev
-        If d Is Nothing Then
-            Me.d = dev.get()
-        Else
-            Me.d = d
-        End If
+        Me.d = dev.get()
+    End Sub
+
+    Private Sub New(ByVal d As T)
+        assert(Not d Is Nothing)
+        Me.pool = Nothing
+        Me.dev = Nothing
+        Me.d = d
     End Sub
 
     Public Shared Function create(ByVal key As String, ByRef o As container(Of T)) As Boolean
@@ -29,13 +30,13 @@ Public Class container(Of T)
         Dim dev As idevice(Of T) = Nothing
         Dim d As T = Nothing
         If device_pool_manager(Of T).get(key, dev, pool) Then
-            o = New container(Of T)(pool, dev, Nothing)
+            o = New container(Of T)(pool, dev)
             Return True
         ElseIf device_manager(Of T).get(key, dev) Then
-            o = New container(Of T)(Nothing, dev, Nothing)
+            o = New container(Of T)(Nothing, dev)
             Return True
         ElseIf manager(Of T).get(key, d) Then
-            o = New container(Of T)(Nothing, Nothing, d)
+            o = New container(Of T)(d)
             Return True
         Else
             Return False

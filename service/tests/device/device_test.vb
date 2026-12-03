@@ -555,3 +555,73 @@ Public NotInheritable Class delegate_device_status_retriever_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class container_value_type_test
+    <attributes.test>
+    Private Shared Sub create_supports_value_types_across_all_managers()
+        Dim pool_key As String = guid_str()
+        Dim dev_key As String = guid_str()
+        Dim zero_key As String = guid_str()
+        Dim val_key As String = guid_str()
+        Dim pool As delay_generate_device_pool(Of Int32) =
+            delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As Int32
+                                                                               Return 42
+                                                                           End Function),
+                                             uint32_1)
+        Dim dev As idevice(Of Int32) = (77).make_device()
+        assertion.is_true(device_pool_manager(Of Int32).register(pool_key, pool))
+        assertion.is_true(device_manager(Of Int32).register(dev_key, dev))
+        assertion.is_true(manager(Of Int32).register(zero_key, 0))
+        assertion.is_true(manager(Of Int32).register(val_key, 99))
+        Try
+            Dim c As container(Of Int32) = Nothing
+            assertion.is_true(container(Of Int32).create(pool_key, c))
+            assertion.equal(+c, 42)
+            assertion.equal(c.instance(), 42)
+            assertion.reference_equal(c.device_pool(), pool)
+            assertion.is_not_null(c.device())
+            assertion.equal(c.device().get(), 42)
+            assertion.equal(pool.free_count(), uint32_0)
+            c.release()
+            assertion.is_true(c.released())
+            assertion.equal(pool.free_count(), uint32_1)
+
+            c = Nothing
+            assertion.is_true(container(Of Int32).create(dev_key, c))
+            assertion.equal(+c, 77)
+            assertion.equal(c.instance(), 77)
+            assertion.reference_equal(c.device(), dev)
+            assertion.is_null(c.device_pool())
+            c.release()
+
+            c = Nothing
+            assertion.is_true(container(Of Int32).create(zero_key, c))
+            assertion.equal(+c, 0)
+            assertion.equal(c.instance(), 0)
+            assertion.is_null(c.device())
+            assertion.is_null(c.device_pool())
+            c.release()
+
+            c = Nothing
+            assertion.is_true(container(Of Int32).create(val_key, c))
+            assertion.equal(+c, 99)
+            assertion.equal(c.instance(), 99)
+            assertion.is_null(c.device())
+            assertion.is_null(c.device_pool())
+            c.release()
+
+            Dim sentinel As container(Of Int32) = c
+            assertion.is_false(container(Of Int32).create(guid_str(), c))
+            assertion.reference_equal(c, sentinel)
+        Finally
+            device_pool_manager(Of Int32).retire(pool_key)
+            device_manager(Of Int32).retire(dev_key)
+            manager(Of Int32).erase(zero_key)
+            manager(Of Int32).erase(val_key)
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
