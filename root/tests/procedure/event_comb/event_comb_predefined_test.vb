@@ -53,6 +53,30 @@ Public NotInheritable Class event_comb_predefined_test
     End Sub
 
     <test>
+    Private Shared Sub qless2_stream_push_respects_short_and_negative_timeout()
+        Dim s As New qless2_stream(Of Byte, _8)()
+        Using assertion.timelimited_operation(0, 500)
+            assertion.is_false(async_sync(s.push(New Byte() {1}, -1, 60000)))
+        End Using
+        assertion.equal(s.size(), CULng(0))
+
+        Using assertion.timelimited_operation(0, 500)
+            assertion.is_true(async_sync(s.push(New Byte(6) {}, 0, 60000)))
+        End Using
+        assertion.equal(s.size(), CULng(7))
+
+        Using assertion.timelimited_operation(0, 500)
+            assertion.is_false(async_sync(s.push(New Byte() {1}, 0, 60000)))
+        End Using
+        assertion.equal(s.size(), CULng(7))
+
+        Using assertion.timelimited_operation(0, 2000)
+            assertion.is_false(async_sync(s.push(New Byte() {1}, 50, 60000)))
+        End Using
+        assertion.equal(s.size(), CULng(7))
+    End Sub
+
+    <test>
     Private Shared Sub stream_send_and_receive_reject_null_and_overflow_bounds()
         Using ms As New MemoryStream()
             Dim b() As Byte = {1, 2}

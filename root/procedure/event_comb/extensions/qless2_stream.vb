@@ -16,28 +16,26 @@ Public Module _qless2_stream
                                                                   ByVal d() As T,
                                                                   ByVal timeout_ms As Int64,
                                                                   ByVal interval_ms As Int64) As event_comb
-        Dim ec As event_comb = Nothing
+        Dim start_ms As Int64 = 0
         Return New event_comb(Function() As Boolean
                                   If i Is Nothing OrElse
                                      isemptyarray(d) OrElse
-                                     array_size(d) >= qless2_stream(Of T, MAX_COUNT).max_size Then
+                                     array_size(d) >= qless2_stream(Of T, MAX_COUNT).max_size OrElse
+                                     timeout_ms < 0 Then
                                       Return False
-                                  Else
-                                      ec = lifetime_event_comb(timeout_ms,
-                                                               Function() As Boolean
-                                                                   If i.push(d) Then
-                                                                       Return goto_end()
-                                                                   Else
-                                                                       Return waitfor(interval_ms)
-                                                                   End If
-                                                               End Function)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
                                   End If
+                                  start_ms = nowadays.milliseconds()
+                                  Return goto_next()
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
+                                  If i.push(d) Then
+                                      Return goto_end()
+                                  End If
+                                  Dim elapsed_ms As Int64 = nowadays.milliseconds() - start_ms
+                                  If elapsed_ms >= timeout_ms Then
+                                      Return False
+                                  End If
+                                  Return waitfor(min(interval_ms, timeout_ms - elapsed_ms))
                               End Function)
     End Function
 End Module
