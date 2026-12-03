@@ -25,8 +25,7 @@ Public Class file_datawatcher
     Public Shared Function generate(ByVal filename As String,
                                     Optional ByVal interval_ms As Int64 = default_interval_ms) As idatawatcher
         assert_fullpath(filename)
-        Return collection.generate(strcat("file-datawatcher://", filename, "?interval_ms=", interval_ms),
-                                   Function() New file_datawatcher(filename, interval_ms))
+        Return New file_datawatcher(filename, interval_ms)
     End Function
 
     Protected Overrides Function info(ByVal sz As ref(Of UInt64), ByVal tm As ref(Of UInt64)) As event_comb

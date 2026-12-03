@@ -301,6 +301,26 @@ Public NotInheritable Class dataprovider_datawatcher_test
         assertion.is_false(wait_watch_trigger(w, 60))
     End Sub
 
+    <test>
+    Private Shared Sub file_datawatcher_generate_returns_independent_watchers_for_same_file()
+        Dim f As String = Path.Combine(deploys.temp_folder, guid_str())
+        Try
+            File.WriteAllText(f, "initial")
+            Dim w1 As idatawatcher = file_datawatcher.generate(f, 20)
+            assertion.is_true(wait_watch_trigger(w1, 5000))
+
+            Dim w2 As idatawatcher = file_datawatcher.generate(f, 20)
+            assertion.not_reference_equal(w1, w2)
+            assertion.is_true(wait_watch_trigger(w2, 5000))
+
+            File.WriteAllText(f, "updated-content")
+            assertion.is_true(wait_watch_trigger(w1, 5000))
+            assertion.is_true(wait_watch_trigger(w2, 5000))
+        Finally
+            File.Delete(f)
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
