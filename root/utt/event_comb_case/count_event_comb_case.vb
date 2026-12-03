@@ -48,6 +48,11 @@ Public MustInherit Class count_event_comb_case
         Return r.trigger_times()
     End Function
 
+    Public Overrides Function prepare() As Boolean
+        r.prepare()
+        Return MyBase.prepare()
+    End Function
+
     Protected MustOverride Function create_case() As event_comb
 
     Public NotOverridable Overrides Function create() As event_comb

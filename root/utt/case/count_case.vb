@@ -49,6 +49,11 @@ Public MustInherit Class count_case
         Return r.trigger_times()
     End Function
 
+    Public Overrides Function prepare() As Boolean
+        r.prepare()
+        Return MyBase.prepare()
+    End Function
+
     Public NotOverridable Overrides Function run() As Boolean
         inc_run()
         Try
@@ -78,6 +83,12 @@ Public Class running_counter
         Me._run = New atomic_int()
         Me._finish = New atomic_int()
         Me._trigger = New atomic_int()
+    End Sub
+
+    Public Sub prepare()
+        _run.set(0)
+        _finish.set(0)
+        _trigger.set(0)
     End Sub
 
     Public Sub trigger()
