@@ -109,19 +109,23 @@ Public Module _proxy
         Dim ec As event_comb = Nothing
         Return New event_comb(
                         Function() As Boolean
-                            If i Is Nothing OrElse o.null_or_empty() Then
+                            If i Is Nothing Then
                                 Return False
+                            End If
+                            If o.null_or_empty() Then
+                                i.shutdown(abort:=True)
+                                Return False
+                            End If
+                            If request_comm Is Nothing Then
+                                request_comm = link_status.request
+                            End If
+                            If try_create_http_web_request(o, request) Then
+                                ec = sync_request(i, request, request_comm)
+                                Return waitfor(ec) AndAlso
+                                       goto_next()
                             Else
-                                If request_comm Is Nothing Then
-                                    request_comm = link_status.request
-                                End If
-                                If try_create_http_web_request(o, request) Then
-                                    ec = sync_request(i, request, request_comm)
-                                    Return waitfor(ec) AndAlso
-                                           goto_next()
-                                Else
-                                    Return False
-                                End If
+                                i.shutdown(abort:=True)
+                                Return False
                             End If
                         End Function,
                         Function() As Boolean
@@ -133,6 +137,8 @@ Public Module _proxy
                                 Return waitfor(ec) AndAlso
                                        goto_next()
                             Else
+                                request.Abort()
+                                i.shutdown(abort:=True)
                                 Return False
                             End If
                         End Function,

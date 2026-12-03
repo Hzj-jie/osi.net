@@ -822,6 +822,70 @@ Public NotInheritable Class headers_extension_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub proxy_aborts_downstream_on_invalid_target_and_sync_request_failure()
+        assertion.is_false(async_sync(proxy(Nothing, "http://127.0.0.1/")))
+
+        Dim proxy_port As UInt16 = rnd_port()
+        Dim closed_port As UInt16 = rnd_port()
+        Using front As New HttpListener()
+            front.Prefixes.Add(strcat("http://127.0.0.1:", proxy_port, "/"))
+            front.Start()
+
+            Dim ls As New link_status(seconds_to_milliseconds(2))
+            Dim assert_aborts As Action(Of String, String) =
+                Sub(ByVal target_url As String, ByVal raw_request As String)
+                    Dim proxy_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                        Sub()
+                            Dim fctx As HttpListenerContext = front.GetContext()
+                            assertion.is_false(async_sync(proxy(fctx, target_url, ls, ls)))
+                        End Sub)
+                    Using assertion.timelimited_operation(0, 5000)
+                        Using tcp As New TcpClient("127.0.0.1", proxy_port)
+                            tcp.ReceiveTimeout = 2000
+                            Dim ns As NetworkStream = tcp.GetStream()
+                            Dim req() As Byte = Encoding.ASCII.GetBytes(raw_request)
+                            ns.Write(req, 0, req.Length)
+                            Dim buf(4095) As Byte
+                            Dim closed As Boolean = False
+                            Try
+                                While ns.Read(buf, 0, buf.Length) > 0
+                                End While
+                                closed = True
+                            Catch ex As IO.IOException
+                                Dim se As SocketException = TryCast(ex.InnerException, SocketException)
+                                closed = Not se Is Nothing AndAlso se.SocketErrorCode <> SocketError.TimedOut
+                            End Try
+                            assertion.is_true(closed)
+                        End Using
+                    End Using
+                    proxy_task.GetAwaiter().GetResult()
+                End Sub
+
+            assert_aborts(strcat("http://127.0.0.1:", closed_port, "/"),
+                          strcat("POST / HTTP/1.1", vbCrLf,
+                                 "Host: 127.0.0.1:", proxy_port, vbCrLf,
+                                 "Content-Length: 5", vbCrLf,
+                                 vbCrLf,
+                                 "hello"))
+            assert_aborts("",
+                          strcat("GET / HTTP/1.1", vbCrLf,
+                                 "Host: 127.0.0.1:", proxy_port, vbCrLf,
+                                 vbCrLf))
+            assert_aborts("://not-a-url",
+                          strcat("GET / HTTP/1.1", vbCrLf,
+                                 "Host: 127.0.0.1:", proxy_port, vbCrLf,
+                                 vbCrLf))
+            assert_aborts(strcat("http://127.0.0.1:", closed_port, "/"),
+                          strcat("GET / HTTP/1.1", vbCrLf,
+                                 "Host: 127.0.0.1:", proxy_port, vbCrLf,
+                                 "Range: bytes=0-10, 0-3000000000", vbCrLf,
+                                 vbCrLf))
+
+            front.Stop()
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
