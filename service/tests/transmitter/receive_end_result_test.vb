@@ -256,6 +256,68 @@ Public NotInheritable Class receive_end_result_test
         End If
     End Sub
 
+    Private NotInheritable Class text_str_payload
+        Public ReadOnly text As String
+        Public ReadOnly should_succeed As Boolean
+
+        Shared Sub New()
+            string_serializer.register(Function(ByVal i As text_str_payload, ByVal o As StringWriter) As Boolean
+                                           If i Is Nothing OrElse Not i.should_succeed Then
+                                               Return False
+                                           End If
+                                           o.Write(i.text)
+                                           Return True
+                                       End Function)
+        End Sub
+
+        Public Sub New(ByVal text As String, ByVal should_succeed As Boolean)
+            Me.text = text
+            Me.should_succeed = should_succeed
+        End Sub
+    End Class
+
+    <type_attribute()>
+    Private NotInheritable Class stub_text
+        Implements text
+
+        Shared Sub New()
+            type_attribute.of(Of stub_text)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public send_calls As Int32
+        Public last_text As String
+
+        Public Function send(ByVal s As String,
+                             ByVal offset As UInt32,
+                             ByVal len As UInt32) As event_comb Implements text_injector.send
+            send_calls += 1
+            last_text = s.Substring(CInt(offset), CInt(len))
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function receive(ByVal r As ref(Of String)) As event_comb Implements text_pump.receive
+            Return event_comb.failed()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub text_dev_T_adapter_send_returns_false_on_serializer_failure()
+        Dim t As New stub_text()
+        Dim adapter As New text_dev_T_adapter(Of text_str_payload)(t)
+
+        assertion.is_false(async_sync(adapter.send(New text_str_payload("bad", False))))
+        assertion.equal(t.send_calls, 0)
+
+        assertion.is_true(async_sync(adapter.send(New text_str_payload("ok_text", True))))
+        assertion.equal(t.send_calls, 1)
+        assertion.equal(t.last_text, "ok_text")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
