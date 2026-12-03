@@ -76,12 +76,16 @@ Public Class isynckeyvalue2_isynckeyvalue(Of SEEK_RESULT)
                     Return False
                 End If
                 If impl.delete_existing(sr, r) AndAlso r Then
-                    Dim ok As Boolean = impl.write_new(key, value, result)
-                    If Not ok OrElse Not result Then
+                    Dim write_r As Boolean = False
+                    Dim ok As Boolean = impl.write_new(key, value, write_r)
+                    If Not ok OrElse Not write_r Then
                         Dim restored As Boolean = False
                         If Not impl.write_new(key, old_value, restored) OrElse Not restored Then
                             Return False
                         End If
+                    End If
+                    If ok Then
+                        result = write_r
                     End If
                     Return ok
                 Else
