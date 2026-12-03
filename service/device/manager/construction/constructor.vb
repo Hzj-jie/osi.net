@@ -57,19 +57,25 @@ Partial Public Class constructor(Of T)
                                     ByVal type As String,
                                     ByVal v As var,
                                     ByRef o As T) As Boolean
+        Dim r As T = Nothing
         Dim a As allocator(Of T, var) = Nothing
         If lt.get(type, a) Then
             assert(Not a Is Nothing)
-            If Not a.allocate(v, o) Then
+            If Not a.allocate(v, r) Then
                 Return False
             End If
         Else
             Dim default_a As allocator(Of T, var) = atomic.read(l)
-            If default_a Is Nothing OrElse Not default_a.allocate(v, o) Then
+            If default_a Is Nothing OrElse Not default_a.allocate(v, r) Then
                 Return False
             End If
         End If
-        Return wrapper(Of T).wrap(type_key, v, o, o)
+        Dim w As T = Nothing
+        If Not wrapper(Of T).wrap(type_key, v, r, w) Then
+            Return False
+        End If
+        o = w
+        Return True
     End Function
 
     Public Shared Function resolve(ByVal type_key As String, ByVal v As var, ByRef o As T) As Boolean

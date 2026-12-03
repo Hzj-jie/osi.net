@@ -160,6 +160,7 @@ Public Class constructor_test
         null_var_case()
         distinct_value_equal_vars_preserve_reference_case()
         concurrent_default_register_erase_resolve_case()
+        resolve_preserves_output_on_wrapper_failure_case()
         Dim r As mock_dev_interface = Nothing
         assertion.is_true(constructor(Of mock_dev_interface).resolve(New var({strcat("--type=", t1)}), r))
         assertion.is_not_null(r)
@@ -199,4 +200,75 @@ Public Class constructor_test
                assertion.is_true(constructor(Of mock_dev_interface).erase(t2)) And
                MyBase.finish()
     End Function
+
+    Private NotInheritable Class resolve_wrap_item
+        Public ReadOnly tag As String
+
+        Public Sub New(ByVal tag As String)
+            Me.tag = tag
+        End Sub
+    End Class
+
+    Private Shared Sub resolve_preserves_output_on_wrapper_failure_case()
+        constructor(Of resolve_wrap_item).clear()
+        wrapper(Of resolve_wrap_item).clear()
+        Try
+            Dim typed_name As String = guid_str()
+            Dim ok_wrap As String = guid_str()
+            Dim fail_wrap As String = guid_str()
+            Dim unknown_wrap As String = guid_str()
+
+            assertion.is_true(constructor(Of resolve_wrap_item).register(
+                              typed_name,
+                              Function(ByVal v As var) As resolve_wrap_item
+                                  Return New resolve_wrap_item("typed")
+                              End Function))
+            assertion.is_true(constructor(Of resolve_wrap_item).register(
+                              Function(ByVal v As var) As resolve_wrap_item
+                                  Return New resolve_wrap_item("default")
+                              End Function))
+            assertion.is_true(wrapper(Of resolve_wrap_item).register(
+                              ok_wrap,
+                              Function(ByVal v As var, ByVal i As resolve_wrap_item, ByRef r As resolve_wrap_item) As Boolean
+                                  r = New resolve_wrap_item(strcat("wrapped:", i.tag))
+                                  Return True
+                              End Function))
+            assertion.is_true(wrapper(Of resolve_wrap_item).register(
+                              fail_wrap,
+                              Function(ByVal v As var, ByVal i As resolve_wrap_item, ByRef r As resolve_wrap_item) As Boolean
+                                  Return False
+                              End Function))
+
+            Dim sentinel As New resolve_wrap_item("sentinel")
+            Dim o As resolve_wrap_item = sentinel
+
+            assertion.is_false(constructor(Of resolve_wrap_item).resolve(
+                               New var({strcat("--type=", typed_name), strcat("--wrapper=", unknown_wrap)}), o))
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_false(constructor(Of resolve_wrap_item).resolve(
+                               New var({strcat("--type=", typed_name), strcat("--wrapper=", fail_wrap)}), o))
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_false(constructor(Of resolve_wrap_item).resolve(
+                               New var({strcat("--wrapper=", unknown_wrap)}), o))
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_false(constructor(Of resolve_wrap_item).resolve(
+                               New var({strcat("--wrapper=", fail_wrap)}), o))
+            assertion.reference_equal(o, sentinel)
+
+            assertion.is_true(constructor(Of resolve_wrap_item).resolve(
+                              New var({strcat("--type=", typed_name), strcat("--wrapper=", ok_wrap)}), o))
+            assertion.equal(o.tag, "wrapped:typed")
+
+            o = sentinel
+            assertion.is_true(constructor(Of resolve_wrap_item).resolve(
+                              New var({strcat("--wrapper=", ok_wrap)}), o))
+            assertion.equal(o.tag, "wrapped:default")
+        Finally
+            wrapper(Of resolve_wrap_item).clear()
+            constructor(Of resolve_wrap_item).clear()
+        End Try
+    End Sub
 End Class
