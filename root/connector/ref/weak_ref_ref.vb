@@ -165,12 +165,17 @@ Public Class weak_ref_ref(Of T)
         If p Is Nothing Then
             Return False
         End If
+        Dim target As Object = p.Target()
+        If target Is Nothing Then
+            Return False
+        End If
         Try
-            o = DirectCast(p.Target(), ref(Of T))
+            o = DirectCast(target, ref(Of T))
+            Return True
         Catch
             assert(False)
+            Return False
         End Try
-        Return p.IsAlive()
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

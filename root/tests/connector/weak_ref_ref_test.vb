@@ -105,6 +105,36 @@ Public NotInheritable Class weak_ref_ref_null_test
         End If
     End Sub
 
+    <test>
+    Private Shared Sub get_preserves_sentinel_when_empty_or_null()
+        Dim sentinel As String = New String("s"c, 8)
+        Dim s As String = sentinel
+
+        Dim empty_w As New weak_ref_ref(Of String)()
+        assertion.is_false(empty_w.get(s))
+        assertion.reference_equal(s, sentinel)
+
+        Dim w As New weak_ref_ref(Of String)(CType(Nothing, String))
+        assertion.is_false(w.get(s))
+        assertion.reference_equal(s, sentinel)
+
+        Dim pinned As Object = set_and_pin(Function() As weak_ref_ref(Of String)
+                                               w.set("alive")
+                                               Return w
+                                           End Function,
+                                           w)
+        If assertion.is_not_null(pinned) Then
+            assertion.is_true(w.get(s))
+            assertion.equal(s, "alive")
+            GC.KeepAlive(pinned)
+        End If
+
+        w.set(CType(Nothing, String))
+        s = sentinel
+        assertion.is_false(w.get(s))
+        assertion.reference_equal(s, sentinel)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

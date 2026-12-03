@@ -31,12 +31,17 @@
         If p Is Nothing Then
             Return False
         End If
+        Dim target As Object = p.Target()
+        If target Is Nothing Then
+            Return False
+        End If
         Try
-            o = DirectCast(p.Target(), ##WEAKREFERENCE_TYPE##)
+            o = DirectCast(target, ##WEAKREFERENCE_TYPE##)
+            Return True
         Catch
             assert(False)
+            Return False
         End Try
-        Return p.IsAlive()
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

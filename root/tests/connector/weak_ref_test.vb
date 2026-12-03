@@ -160,8 +160,10 @@ Public NotInheritable Class weak_ref_test
             Dim p As weak_ref(Of test_class) = allocate_test_object(s)
             garbage_collector.repeat_collect()
             assertion.is_false(p.alive())
-            Dim c2 As test_class = Nothing
+            Dim sentinel As New test_class("sentinel")
+            Dim c2 As test_class = sentinel
             assertion.is_false(p.get(c2))
+            assertion.reference_equal(c2, sentinel)
             Return True
         End Function
 
@@ -207,5 +209,48 @@ Public NotInheritable Class weak_ref_test
                    not_pinning_multiple_instance_case()
         End Function
     End Class
+End Class
+
+<attributes.test>
+Public NotInheritable Class weak_ref_sentinel_test
+    <MethodImpl(MethodImplOptions.NoInlining)>
+    Private Shared Function allocate_string_weak_ref() As weak_ref(Of String)
+        Return weak_ref.of(New String("z"c, 16))
+    End Function
+
+    <attributes.test>
+    Private Shared Sub get_preserves_sentinel_when_empty_null_or_collected()
+        Dim sentinel As String = New String("s"c, 8)
+        Dim s As String = sentinel
+
+        Dim empty_ref As New weak_ref(Of String)()
+        assertion.is_false(empty_ref.get(s))
+        assertion.reference_equal(s, sentinel)
+
+        Dim null_ref As New weak_ref(Of String)(CType(Nothing, String))
+        assertion.is_false(null_ref.get(s))
+        assertion.reference_equal(s, sentinel)
+
+        Dim live As String = New String("a"c, 8)
+        null_ref.set(live)
+        assertion.is_true(null_ref.get(s))
+        assertion.reference_equal(s, live)
+        GC.KeepAlive(live)
+
+        null_ref.set(CType(Nothing, String))
+        s = sentinel
+        assertion.is_false(null_ref.get(s))
+        assertion.reference_equal(s, sentinel)
+
+        Dim collected As weak_ref(Of String) = allocate_string_weak_ref()
+        garbage_collector.repeat_collect()
+        assertion.is_false(collected.alive())
+        s = sentinel
+        assertion.is_false(collected.get(s))
+        assertion.reference_equal(s, sentinel)
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
 
