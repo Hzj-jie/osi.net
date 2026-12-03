@@ -71,6 +71,35 @@ Namespace normal_distribution
             assertion.equal(us.size(), CUInt(2))
         End Sub
 
+        <test>
+        Private Shared Sub handles_nan_infinities_reversed_and_extreme_bounds()
+            Dim n As New nd(10, 4)
+            assertion.is_true(Double.IsNaN(n.cumulative_distribute(Double.NaN)))
+            assertion.is_true(Double.IsNaN(n.cumulative_distribute(Double.NaN, 0.01)))
+            assertion.is_true(Double.IsNaN(n.range_possibility(Double.NaN, 10, 0.01)))
+            assertion.is_true(Double.IsNaN(n.range_possibility(10, Double.NaN, 0.01)))
+            assertion.is_true(Double.IsNaN(n.range_possibility(Double.NaN, Double.NaN, 0.01)))
+
+            assertion.equal(n.range_possibility(10, 10, 0.01), 0.0)
+            assertion.equal(n.range_possibility(Double.NegativeInfinity, Double.NegativeInfinity, 0.01), 0.0)
+            assertion.equal(n.range_possibility(Double.PositiveInfinity, Double.PositiveInfinity, 0.01), 0.0)
+
+            assertion.equal(n.range_possibility(-1000, -100, 0.01), 0.0)
+            assertion.equal(n.range_possibility(100, 1000, 0.01), 0.0)
+            assertion.equal(n.range_possibility(Double.NegativeInfinity, -6, 0.01), 0.0)
+            assertion.equal(n.range_possibility(26, Double.PositiveInfinity, 0.01), 0.0)
+
+            assertions.of(n.range_possibility(Double.NegativeInfinity, Double.PositiveInfinity, 0.001)).in_range(1.0, 0.001)
+            assertions.of(n.range_possibility(Double.PositiveInfinity, Double.NegativeInfinity, 0.001)).in_range(-1.0, 0.001)
+            assertions.of(n.range_possibility(Double.MinValue, Double.MaxValue, 0.001)).in_range(1.0, 0.001)
+            assertions.of(n.range_possibility(Double.NegativeInfinity, 10, 0.001)).in_range(0.5, 0.001)
+            assertions.of(n.range_possibility(10, Double.PositiveInfinity, 0.001)).in_range(0.5, 0.001)
+
+            Dim fwd As Double = n.range_possibility(8, 12, 0.001)
+            Dim rev As Double = n.range_possibility(12, 8, 0.001)
+            assertion.near_match(rev, -fwd, 0.0000001)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

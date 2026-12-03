@@ -36,10 +36,25 @@ Partial Public NotInheritable Class normal_distribution
 
     Public Function range_possibility(ByVal min As Double, ByVal max As Double, ByVal incremental As Double) As Double
         assert(incremental > 0)
+        If Double.IsNaN(min) OrElse Double.IsNaN(max) Then
+            Return Double.NaN
+        End If
+        If min = max Then
+            Return 0
+        End If
+        If min > max Then
+            Return -range_possibility(max, min, incremental)
+        End If
+        Dim sigma As Double = SysMath.Sqrt(variance)
+        Dim clamped_min As Double = SysMath.Max(min, mean - 8 * sigma)
+        Dim clamped_max As Double = SysMath.Min(max, mean + 8 * sigma)
+        If clamped_min >= clamped_max Then
+            Return 0
+        End If
         Return New integralor().
                        with_function(AddressOf possibility).
-                       with_start(min).
-                       with_end(max).
+                       with_start(clamped_min).
+                       with_end(clamped_max).
                        with_incremental(incremental).
                        calculate()
     End Function
@@ -51,6 +66,9 @@ Partial Public NotInheritable Class normal_distribution
 
     Public Function cumulative_distribute(ByVal v As Double, ByVal incremental As Double) As Double
         assert(incremental > 0)
+        If Double.IsNaN(v) Then
+            Return Double.NaN
+        End If
         Dim sigma As Double = SysMath.Sqrt(variance)
         Dim lower As Double = mean - 8 * sigma
         If v <= lower Then
