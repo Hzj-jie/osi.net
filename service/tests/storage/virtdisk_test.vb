@@ -164,6 +164,44 @@ Public NotInheritable Class virtdisk_bounds_test
         assertion.equal(+overflow_count, 0)
     End Sub
 
+    <test>
+    Private Shared Sub zero_length_read_and_write_enforce_bounds()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Try
+            assertion.is_true(async_sync(vd.write(0UL, 4UI, New Byte() {10, 20, 30, 40})))
+            assertion.equal(vd.size(), 4UL)
+
+            assertion.is_true(async_sync(vd.read(0UL, 0UI, New Byte() {1, 2}, 0UI)))
+            assertion.is_true(async_sync(vd.read(4UL, 0UI, New Byte() {1, 2}, 2UI)))
+            assertion.is_true(async_sync(vd.read(0UL, 0UI, Nothing, 0UI)))
+            assertion.is_true(async_sync(vd.read(4UL, 0UI, Nothing, 0UI)))
+
+            assertion.is_false(async_sync(vd.read(5UL, 0UI, New Byte() {1, 2}, 0UI)))
+            assertion.is_false(async_sync(vd.read(0UL, 0UI, New Byte() {1, 2}, 3UI)))
+            assertion.is_false(async_sync(vd.read(0UL, 0UI, Nothing, 1UI)))
+
+            Dim sentinel() As Byte = {99}
+            Dim out_r As New ref(Of Byte())(sentinel)
+            assertion.is_false(async_sync(vd.read(5UL, 0UI, out_r)))
+            assertion.reference_equal(+out_r, sentinel)
+
+            assertion.is_true(async_sync(vd.read(4UL, 0UI, out_r)))
+            assertion.is_not_null(+out_r)
+            assertion.equal(array_size(+out_r), uint32_0)
+
+            assertion.is_true(async_sync(vd.write(0UL, 0UI, New Byte() {1, 2}, 2UI)))
+            assertion.is_true(async_sync(vd.write(4UL, 0UI, Nothing, 0UI)))
+            assertion.is_true(async_sync(vd.write(CULng(max_int64), 0UI, Nothing, 0UI)))
+            assertion.equal(vd.size(), 4UL)
+
+            assertion.is_false(async_sync(vd.write(0UL, 0UI, New Byte() {1, 2}, 3UI)))
+            assertion.is_false(async_sync(vd.write(0UL, 0UI, Nothing, 1UI)))
+            assertion.is_false(async_sync(vd.write(CULng(max_int64) + 1UL, 0UI, Nothing, 0UI)))
+        Finally
+            vd.Dispose()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

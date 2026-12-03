@@ -163,20 +163,20 @@ Partial Public Class virtdisk
         Return New event_comb(Function() As Boolean
                                   If Not valid() Then
                                       Return False
-                                  ElseIf len = 0 Then
+                                  End If
+                                  Dim current_size As UInt64 = size()
+                                  If offset > array_size(buff) OrElse
+                                     len > array_size(buff) - offset OrElse
+                                     start > current_size OrElse
+                                     len > current_size - start Then
+                                      Return False
+                                  End If
+                                  If len = 0 Then
                                       'for perf concern, do not set position if not needed
                                       Return goto_end()
-                                  Else
-                                      Dim current_size As UInt64 = size()
-                                      If offset > array_size(buff) OrElse
-                                         len > array_size(buff) - offset OrElse
-                                         start > current_size OrElse
-                                         len > current_size - start Then
-                                          Return False
-                                      End If
-                                      Return waitfor(l) AndAlso
-                                             goto_next()
                                   End If
+                                  Return waitfor(l) AndAlso
+                                         goto_next()
                               End Function,
                               Function() As Boolean
                                   If valid() Then
@@ -227,22 +227,22 @@ Partial Public Class virtdisk
         Return New event_comb(Function() As Boolean
                                   If Not valid() Then
                                       Return False
-                                  ElseIf len = 0 Then
+                                  End If
+                                  Dim current_size As UInt64 = size()
+                                  If start > current_size OrElse
+                                     len > current_size - start OrElse
+                                     len > max_int32 Then
+                                      Return False
+                                  End If
+                                  If len = 0 Then
                                       ReDim r(-1)
                                       Return eva(output, r) AndAlso
                                              goto_end()
-                                  Else
-                                      Dim current_size As UInt64 = size()
-                                      If start > current_size OrElse
-                                         len > current_size - start OrElse
-                                         len > max_int32 Then
-                                          Return False
-                                      End If
-                                      ReDim r(CInt(len) - 1)
-                                      ec = read(start, len, r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
                                   End If
+                                  ReDim r(CInt(len) - 1)
+                                  ec = read(start, len, r)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
@@ -334,20 +334,19 @@ Partial Public Class virtdisk
                           Optional ByVal offset As UInt32 = 0) As event_comb
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  If Not valid() Then
+                                  If Not valid() OrElse
+                                     offset > array_size(buff) OrElse
+                                     count > array_size(buff) - offset OrElse
+                                     start > CULng(max_int64) OrElse
+                                     count > CULng(max_int64) - start Then
                                       Return False
-                                  ElseIf count = 0 Then
+                                  End If
+                                  If count = 0 Then
                                       'for perf concern, do not set position if not needed
                                       Return goto_end()
-                                  ElseIf offset > array_size(buff) OrElse
-                                         count > array_size(buff) - offset OrElse
-                                         start > CULng(max_int64) OrElse
-                                         count > CULng(max_int64) - start Then
-                                      Return False
-                                  Else
-                                      Return waitfor(l) AndAlso
-                                             goto_next()
                                   End If
+                                  Return waitfor(l) AndAlso
+                                         goto_next()
                               End Function,
                               Function() As Boolean
                                   If unlocked_fill(start + count) AndAlso
