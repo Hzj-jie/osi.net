@@ -234,6 +234,85 @@ Public NotInheritable Class server_context_test
         assertion.equal(s.prefixes_count(), 1)
     End Sub
 
+    <test>
+    Private Shared Sub timeout_aborts_context_and_finish_is_idempotent()
+        Dim port As UInt16 = rnd_port()
+        Dim s As New server(New server.configuration() With {.ls = New link_status(150)})
+        Dim captured As server.context = Nothing
+        Using received As New Threading.ManualResetEvent(False)
+            AddHandler s.context_received,
+                Sub(ByVal ctx As server.context)
+                    captured = ctx
+                    received.Set()
+                End Sub
+            If assertion.is_true(s.add_port(port)) AndAlso
+               assertion.is_true(s.start()) Then
+                Try
+                    Using assertion.timelimited_operation(0, 5000)
+                        Using tcp As New Sockets.TcpClient("127.0.0.1", port)
+                            tcp.ReceiveTimeout = 2000
+                            Dim ns As Sockets.NetworkStream = tcp.GetStream()
+                            Dim req() As Byte = Encoding.ASCII.GetBytes(
+                                strcat("GET /timeout HTTP/1.1", vbCrLf,
+                                       "Host: 127.0.0.1:", port, vbCrLf,
+                                       vbCrLf))
+                            ns.Write(req, 0, req.Length)
+                            Dim buf(4095) As Byte
+                            Dim closed As Boolean = False
+                            Try
+                                While ns.Read(buf, 0, buf.Length) > 0
+                                End While
+                                closed = True
+                            Catch ex As IO.IOException
+                                Dim se As Sockets.SocketException = TryCast(ex.InnerException, Sockets.SocketException)
+                                closed = Not se Is Nothing AndAlso se.SocketErrorCode <> Sockets.SocketError.TimedOut
+                            End Try
+                            assertion.is_true(closed)
+                        End Using
+                    End Using
+                    assertion.is_true(received.WaitOne(5000))
+                    assertion.is_not_null(captured)
+                    assertion.is_true(captured.abort)
+                    captured.finish(False)
+                    assertion.is_true(captured.abort)
+                Finally
+                    s.stop(CUInt(seconds_to_milliseconds(5)))
+                End Try
+                assertion.equal(s.connection_count(), 0)
+            End If
+        End Using
+
+        Dim port2 As UInt16 = rnd_port()
+        Dim s2 As New server(New server.configuration() With {.ls = New link_status(seconds_to_milliseconds(15))})
+        Dim captured2 As server.context = Nothing
+        Using received2 As New Threading.ManualResetEvent(False)
+            AddHandler s2.context_received,
+                Sub(ByVal ctx As server.context)
+                    captured2 = ctx
+                    ctx.set_status(HttpStatusCode.OK, "OK")
+                    ctx.finish(False)
+                    received2.Set()
+                End Sub
+            If assertion.is_true(s2.add_port(port2)) AndAlso
+               assertion.is_true(s2.start()) Then
+                Try
+                    Dim resp As New client.string_response()
+                    assertion.is_true(async_sync(request_builder.[New]().
+                                                     with_url(strcat("http://localhost:", port2, "/ok")).
+                                                     request(resp)))
+                    assertion.is_true(received2.WaitOne(5000))
+                    assertion.is_not_null(captured2)
+                    assertion.is_false(captured2.abort)
+                    captured2.finish(True)
+                    assertion.is_false(captured2.abort)
+                Finally
+                    s2.stop(CUInt(seconds_to_milliseconds(5)))
+                End Try
+                assertion.equal(s2.connection_count(), 0)
+            End If
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

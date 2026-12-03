@@ -8,6 +8,7 @@ Imports System.Text
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utils
 
@@ -17,7 +18,7 @@ Partial Public NotInheritable Class server
         Public ReadOnly context As HttpListenerContext
         Public ReadOnly ls As link_status
         Public ReadOnly encoder As Encoding
-        Private ReadOnly f As once_action
+        Private finished As singleentry
         Private ReadOnly se As stopwatch.event
 
         Public abort As Boolean = False
@@ -51,28 +52,27 @@ Partial Public NotInheritable Class server
             Me.context = context
             Me.ls = ls
             Me.encoder = encoder
-            Me.f = New once_action(Sub()
-                                       server.end_context(context, abort)
-                                   End Sub)
             If ls.timeout_ms >= 0 Then
                 Me.se = stopwatch.push(ls.timeout_ms,
                                        Sub()
-                                           f.run()
+                                           finish(True)
                                        End Sub)
                 assert(Not se Is Nothing)
             End If
         End Sub
 
         Public Sub finish()
-            f.run()
-            If Not se Is Nothing Then
-                se.cancel()
-            End If
+            finish(Me.abort)
         End Sub
 
         Public Sub finish(ByVal abort As Boolean)
-            Me.abort = abort
-            finish()
+            If finished.mark_in_use() Then
+                Me.abort = abort
+                server.end_context(context, abort)
+            End If
+            If Not se Is Nothing Then
+                se.cancel()
+            End If
         End Sub
 
         Public Function set_status(ByVal code As HttpStatusCode, ByVal description As String) As Boolean
