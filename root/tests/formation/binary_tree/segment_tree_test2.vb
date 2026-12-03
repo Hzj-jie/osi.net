@@ -154,6 +154,75 @@ Public NotInheritable Class segment_tree_bounds_and_move_test
         assertion.reference_equal(out, sentinel)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub segment_equality_hash_code_and_compare_to_object()
+        Dim t1 As New segment_tree(Of Int32)(0, 10)
+        assertion.is_true(t1.emplace(0, 5, 0))
+        Dim it_zero As segment_tree(Of Int32).iterator = t1.find(2)
+        Dim it_empty As segment_tree(Of Int32).iterator = t1.find(8)
+        assertion.is_false(it_zero.is_end())
+        assertion.is_false(it_empty.is_end())
+        Dim seg_zero As segment_tree(Of Int32).segment = +it_zero
+        Dim seg_empty As segment_tree(Of Int32).segment = +it_empty
+        assertion.is_true(seg_zero.has_value())
+        assertion.equal(seg_zero.value(), 0)
+        assertion.is_false(seg_empty.has_value())
+
+        Dim seg_zero2 As segment_tree(Of Int32).segment =
+            DirectCast(seg_zero.Clone(), segment_tree(Of Int32).segment)
+        Dim seg_empty2 As segment_tree(Of Int32).segment =
+            DirectCast(seg_empty.Clone(), segment_tree(Of Int32).segment)
+
+        Dim t2 As New segment_tree(Of Int32)(0, 10)
+        assertion.is_true(t2.emplace(0, 5, 42))
+        Dim seg_42 As segment_tree(Of Int32).segment = +t2.find(2)
+        Dim seg_42_clone As segment_tree(Of Int32).segment =
+            DirectCast(seg_42.Clone(), segment_tree(Of Int32).segment)
+
+        assertion.is_true(seg_zero.Equals(seg_zero))
+        assertion.is_true(seg_zero.Equals(seg_zero2))
+        assertion.is_true(DirectCast(seg_zero, IEquatable(Of segment_tree(Of Int32).segment)).Equals(seg_zero2))
+        assertion.is_true(seg_zero.Equals(CObj(seg_zero2)))
+        assertion.equal(seg_zero.CompareTo(CObj(seg_zero2)), 0)
+        assertion.equal(seg_zero.GetHashCode(), seg_zero2.GetHashCode())
+
+        assertion.is_true(seg_empty.Equals(seg_empty2))
+        assertion.is_true(seg_empty.Equals(CObj(seg_empty2)))
+        assertion.equal(seg_empty.CompareTo(CObj(seg_empty2)), 0)
+        assertion.equal(seg_empty.GetHashCode(), 0)
+        assertion.equal(seg_empty.GetHashCode(), seg_empty2.GetHashCode())
+
+        assertion.is_false(seg_zero.Equals(seg_empty))
+        assertion.is_false(seg_empty.Equals(seg_zero))
+        assertion.is_false(seg_zero.Equals(CObj(seg_empty)))
+        assertion.not_equal(seg_zero.GetHashCode(), seg_empty.GetHashCode())
+        assertion.equal(seg_zero.CompareTo(CObj(seg_empty)), 1)
+        assertion.equal(seg_empty.CompareTo(CObj(seg_zero)), -1)
+
+        assertion.is_true(seg_42.Equals(seg_42_clone))
+        assertion.equal(seg_42.GetHashCode(), seg_42_clone.GetHashCode())
+        assertion.is_false(seg_zero.Equals(seg_42))
+        assertion.is_false(seg_zero.Equals(CObj(seg_42)))
+
+        Dim bad_objs() As Object = {Nothing, 0, 42, "wrong", New Object()}
+        For Each bad As Object In bad_objs
+            assertion.is_false(seg_zero.Equals(bad))
+            assertion.is_false(seg_empty.Equals(bad))
+            assertion.equal(seg_zero.CompareTo(bad), 1)
+            assertion.equal(seg_empty.CompareTo(bad), 1)
+        Next
+        assertion.is_false(seg_zero.Equals(DirectCast(Nothing, segment_tree(Of Int32).segment)))
+
+        Dim hs As New System.Collections.Generic.HashSet(Of segment_tree(Of Int32).segment)()
+        assertion.is_true(hs.Add(seg_empty))
+        assertion.is_false(hs.Add(seg_empty2))
+        assertion.is_true(hs.Add(seg_zero))
+        assertion.is_false(hs.Add(seg_zero2))
+        assertion.is_true(hs.Add(seg_42))
+        assertion.is_false(hs.Add(seg_42_clone))
+        assertion.equal(hs.Count, 3)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

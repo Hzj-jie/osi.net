@@ -101,7 +101,7 @@ Public Class segment_tree(Of T As IComparable(Of T), is_acc As _boolean)
 #End If
 
     Public Class segment
-        Implements IComparable(Of segment), IComparable, ICloneable
+        Implements IComparable(Of segment), IComparable, IEquatable(Of segment), ICloneable
 
         Private hv As Boolean
         Private v As T
@@ -147,7 +147,31 @@ Public Class segment_tree(Of T As IComparable(Of T), is_acc As _boolean)
         End Function
 
         Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-            Return CompareTo(cast(Of segment)(obj, False))
+            Return CompareTo(TryCast(obj, segment))
+        End Function
+
+        Public Overloads Function Equals(ByVal other As segment) As Boolean Implements IEquatable(Of segment).Equals
+            Dim c As Int32 = object_compare(Me, other)
+            If c <> object_compare_undetermined Then
+                Return c = 0
+            End If
+            assert(Not other Is Nothing)
+            If Me.has_value() <> other.has_value() Then
+                Return False
+            End If
+            Return Not Me.has_value() OrElse equal(Me.value(), other.value())
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, segment))
+        End Function
+
+        Public Overrides Function GetHashCode() As Int32
+            If Not has_value() Then
+                Return 0
+            End If
+            Dim h As UInt64 = (1UL + (CULng(fast_to_uint32(Of T).[on](value())) * 2654435761UL)) And max_uint32
+            Return uint32_int32(CUInt(If(h = 0UL, 1UL, h)))
         End Function
 
         Public Function CompareTo(ByVal other As segment) As Int32 Implements IComparable(Of segment).CompareTo
