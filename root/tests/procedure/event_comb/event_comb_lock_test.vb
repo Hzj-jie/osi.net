@@ -71,6 +71,62 @@ Public NotInheritable Class event_comb_lock_release_test
         Next
     End Sub
 
+    <attributes.test>
+    Private Shared Sub unlimited_event_comb_lock_concurrent_first_wait_never_loses_waiters()
+        Const waiter_count As Int32 = 12
+        For iter As Int32 = 0 To 99
+            Dim u As New ref(Of unlimited_event_comb_lock)()
+            Dim active As Int32 = 0
+            Dim completed As Int32 = 0
+            Dim ecs(waiter_count - 1) As event_comb
+            Using go As New ManualResetEventSlim(False)
+                For w As Int32 = 0 To waiter_count - 1
+                    ecs(w) = New event_comb(Function() As Boolean
+                                                u.p.wait()
+                                                Return goto_next()
+                                            End Function,
+                                            Function() As Boolean
+                                                assertion.equal(Interlocked.Increment(active), 1)
+                                                Interlocked.Increment(completed)
+                                                Interlocked.Decrement(active)
+                                                u.p.release()
+                                                Return goto_end()
+                                            End Function)
+                Next
+                Dim threads(waiter_count - 1) As Thread
+                For w As Int32 = 0 To waiter_count - 1
+                    Dim idx As Int32 = w
+                    threads(w) = New Thread(Sub()
+                                                go.Wait()
+                                                assert_begin(ecs(idx))
+                                            End Sub)
+                    threads(w).Start()
+                Next
+                go.Set()
+                For w As Int32 = 0 To waiter_count - 1
+                    assertion.is_true(threads(w).Join(5000))
+                Next
+                assertion.is_true(sleep_wait_until(Function() As Boolean
+                                                       For w As Int32 = 0 To waiter_count - 1
+                                                           If Not ecs(w).end() Then
+                                                               Return False
+                                                           End If
+                                                       Next
+                                                       Return True
+                                                   End Function,
+                                                   1,
+                                                   seconds_to_milliseconds(5)))
+                For w As Int32 = 0 To waiter_count - 1
+                    If ecs(w).end() Then
+                        assertion.is_true(ecs(w).end_result())
+                    End If
+                Next
+                assertion.equal(completed, waiter_count)
+                assertion.equal(active, 0)
+            End Using
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -7,7 +7,6 @@ Imports System.Runtime.CompilerServices
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
-Imports osi.root.lock.atomic
 Imports osi.root.lock.slimlock
 Imports osi.root.template
 Imports lock_t = osi.root.lock.slimlock.monitorlock
@@ -194,8 +193,10 @@ Public Structure unlimited_event_comb_lock
     Private q As queue(Of ref(Of Action))
 
     Public Sub wait() Implements islimlock.wait
-        create_if_nothing(q)
         l.wait()
+        If q Is Nothing Then
+            q = New queue(Of ref(Of Action))()
+        End If
         Dim v As Action = event_comb.wait()
         assert(Not v Is Nothing)
         If inuse = IN_USE Then
