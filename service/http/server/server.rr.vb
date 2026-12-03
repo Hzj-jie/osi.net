@@ -257,7 +257,7 @@ Public Module _server_rr
         End Try
 
         Try
-            If Not ctx Is Nothing Then
+            If Not ctx Is Nothing AndAlso Not abort Then
                 ctx.Response().OutputStream().Close()
                 ctx.Response().OutputStream().Dispose()
             End If

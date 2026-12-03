@@ -281,6 +281,7 @@ End Class
 Public NotInheritable Class module_handle_factory_test
     Private Shared pre_ended_ec As event_comb
     Private Shared handled_ctx As server.context
+    Private Shared failed_ctx As server.context
 
     Private Shared Function handle_ping(ByVal ctx As server.context, ByRef ec As event_comb) As Boolean
         ec = ctx.respond("pong")
@@ -291,6 +292,33 @@ Public NotInheritable Class module_handle_factory_test
         handled_ctx = ctx
         ec = pre_ended_ec
         Return True
+    End Function
+
+    Private Shared Function handle_failed(ByVal ctx As server.context, ByRef ec As event_comb) As Boolean
+        failed_ctx = ctx
+        ec = event_comb.failed()
+        Return True
+    End Function
+
+    Private Shared Function send_keepalive_expect_closed(ByVal port As UInt16, ByVal path As String) As Boolean
+        Using tcp As New Net.Sockets.TcpClient("127.0.0.1", port)
+            tcp.ReceiveTimeout = 2000
+            Dim ns As Net.Sockets.NetworkStream = tcp.GetStream()
+            Dim req() As Byte = Text.Encoding.ASCII.GetBytes(
+                strcat("GET ", path, " HTTP/1.1", vbCrLf,
+                       "Host: 127.0.0.1:", port, vbCrLf,
+                       vbCrLf))
+            ns.Write(req, 0, req.Length)
+            Dim buf(4095) As Byte
+            Try
+                While ns.Read(buf, 0, buf.Length) > 0
+                End While
+                Return True
+            Catch ex As IO.IOException
+                Dim se As Net.Sockets.SocketException = TryCast(ex.InnerException, Net.Sockets.SocketException)
+                Return Not se Is Nothing AndAlso se.SocketErrorCode <> Net.Sockets.SocketError.TimedOut
+            End Try
+        End Using
     End Function
 
     <test>
@@ -339,16 +367,38 @@ Public NotInheritable Class module_handle_factory_test
         If assertion.is_true(s.add_port(port)) AndAlso
            assertion.is_true(s.start()) Then
             Try
-                Dim resp As New client.string_response()
-                Dim req_ec As event_comb = request_builder.[New]().
-                                               with_url(generate_url("localhost", port, "/ended")).
-                                               request(resp)
                 Using assertion.timelimited_operation(0, 5000)
-                    assert_begin(req_ec)
-                    assertion.is_true(sleep_wait_until(Function() req_ec.end(), 1, 5000))
+                    assertion.is_true(send_keepalive_expect_closed(port, "/ended"))
                 End Using
                 assertion.is_not_null(handled_ctx)
                 assertion.is_true(handled_ctx.abort)
+            Finally
+                Using assertion.timelimited_operation(0, 5000)
+                    s.stop(CUInt(seconds_to_milliseconds(5)))
+                End Using
+            End Try
+            assertion.equal(s.connection_count(), 0)
+        End If
+    End Sub
+
+    <test>
+    Private Shared Sub failed_handler_aborts_context_and_closes_connection()
+        failed_ctx = Nothing
+        Dim port As UInt16 = rnd_port()
+        Dim s As New server(New server.configuration() With {.ls = link_status.unlimited})
+        Dim h As module_handle = module_handle.[New](s)
+        assertion.is_true(h.add("osi.tests.service.http.module_handle_factory_test",
+                                default_str,
+                                binding_flags.static_private_method,
+                                "handle_failed"))
+        If assertion.is_true(s.add_port(port)) AndAlso
+           assertion.is_true(s.start()) Then
+            Try
+                Using assertion.timelimited_operation(0, 5000)
+                    assertion.is_true(send_keepalive_expect_closed(port, "/fail"))
+                End Using
+                assertion.is_not_null(failed_ctx)
+                assertion.is_true(failed_ctx.abort)
             Finally
                 Using assertion.timelimited_operation(0, 5000)
                     s.stop(CUInt(seconds_to_milliseconds(5)))
