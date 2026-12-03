@@ -20,6 +20,7 @@ Public Class balance_distributor
     Private ReadOnly expired As ref(Of singleentry)
     Private ReadOnly container As istrkeyvt_container
     Private ReadOnly capacities As vector(Of Int64)
+    Private ReadOnly update_ecs() As event_comb
     Private ReadOnly update_frequency As Int32
 
     Shared Sub New()
@@ -48,6 +49,7 @@ Public Class balance_distributor
         Else
             Me.update_frequency = update_frequency
         End If
+        Me.update_ecs = New event_comb(CInt(Me.container.size()) - 1) {}
         start()
     End Sub
 
@@ -63,31 +65,36 @@ Public Class balance_distributor
     Private Sub update_capacity(ByVal i As UInt32)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of Int64) = Nothing
-        begin_lifetime_event_comb(expired,
-                                  Function() As Boolean
-                                      p = New ref(Of Int64)()
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      ec = container(CInt(i)).capacity(p)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      If ec.end_result() AndAlso ((+p) >= 0 OrElse (+p) = npos) Then
-                                          assert(capacities.size() = container.size())
-                                          capacities(i) = (+p)
-                                      Else
-                                          raise_error(error_type.warning,
-                                                      "failed to get capacity information from ",
-                                                      container.name(i),
-                                                      ":",
-                                                      i,
-                                                      ", wait for next round")
-                                      End If
-                                      Return waitfor(update_frequency) AndAlso
-                                             goto_prev()
-                                  End Function)
+        Dim r As event_comb = lifetime_event_comb(expired,
+                                                  Function() As Boolean
+                                                      p = New ref(Of Int64)()
+                                                      Return goto_next()
+                                                  End Function,
+                                                  Function() As Boolean
+                                                      ec = container(CInt(i)).capacity(p)
+                                                      Return waitfor(ec) AndAlso
+                                                             goto_next()
+                                                  End Function,
+                                                  Function() As Boolean
+                                                      If ec.end_result() AndAlso ((+p) >= 0 OrElse (+p) = npos) Then
+                                                          assert(capacities.size() = container.size())
+                                                          capacities(i) = (+p)
+                                                      Else
+                                                          raise_error(error_type.warning,
+                                                                      "failed to get capacity information from ",
+                                                                      container.name(i),
+                                                                      ":",
+                                                                      i,
+                                                                      ", wait for next round")
+                                                      End If
+                                                      If expired.in_use() Then
+                                                          Return goto_end()
+                                                      End If
+                                                      Return waitfor(Function() expired.in_use(), update_frequency) AndAlso
+                                                             goto_prev()
+                                                  End Function)
+        update_ecs(CInt(i)) = r
+        assert_begin(r)
     End Sub
 
     Private Sub start()
@@ -336,9 +343,21 @@ Public Class balance_distributor
     End Function
 
     Public Function [stop]() As event_comb Implements istrkeyvt.stop
-        Return sync_async(Function() As Boolean
-                              Return expired.mark_in_use()
-                          End Function)
+        Return New event_comb(Function() As Boolean
+                                  If Not expired.mark_in_use() Then
+                                      Return False
+                                  End If
+                                  queue_runner.trigger()
+                                  Return waitfor(Function() As Boolean
+                                                     For i As Int32 = 0 To array_size_i(update_ecs) - 1
+                                                         If Not update_ecs(i).end() Then
+                                                             Return False
+                                                         End If
+                                                     Next
+                                                     Return True
+                                                 End Function) AndAlso
+                                         goto_end()
+                              End Function)
     End Function
 
     Public Function unique_write(ByVal key As String,

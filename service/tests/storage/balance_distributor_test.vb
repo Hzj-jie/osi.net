@@ -5,7 +5,9 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.template
 Imports osi.root.utils
@@ -241,6 +243,149 @@ Public NotInheritable Class balance_distributor_behavior_test
         Finally
             assertion.is_true(async_sync(bd.stop()))
         End Try
+    End Sub
+
+    Private NotInheritable Class blocking_capacity_istrkeyvt
+        Implements istrkeyvt
+
+        Private ReadOnly impl As istrkeyvt
+        Private ReadOnly capacity_started As signal_event
+        Private ReadOnly allow_capacity As signal_event
+        Public ReadOnly calls As New atomic_int()
+        Public ReadOnly completed As New atomic_int()
+
+        Public Sub New(ByVal impl As istrkeyvt,
+                       Optional ByVal capacity_started As signal_event = Nothing,
+                       Optional ByVal allow_capacity As signal_event = Nothing)
+            Me.impl = impl
+            Me.capacity_started = capacity_started
+            Me.allow_capacity = allow_capacity
+        End Sub
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return impl.append(key, value, ts, result)
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Dim ec As event_comb = Nothing
+            Return New event_comb(Function() As Boolean
+                                      calls.increment()
+                                      If Not capacity_started Is Nothing Then
+                                          capacity_started.mark()
+                                      End If
+                                      If Not allow_capacity Is Nothing Then
+                                          Return waitfor(allow_capacity) AndAlso
+                                                 goto_next()
+                                      End If
+                                      Return goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      ec = impl.capacity(result)
+                                      Return waitfor(ec) AndAlso
+                                             goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      completed.increment()
+                                      Return ec.end_result() AndAlso
+                                             goto_end()
+                                  End Function)
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return impl.delete(key, result)
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return impl.empty(result)
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return impl.full(result)
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return impl.heartbeat()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return impl.keycount(result)
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return impl.list(result)
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return impl.modify(key, value, ts, result)
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Return impl.read(key, result, ts)
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return impl.retire()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Return impl.seek(key, result)
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return impl.sizeof(key, result)
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            Return impl.stop()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return impl.unique_write(key, value, ts, result)
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return impl.valuesize(result)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub stop_wakes_idle_and_is_idempotent()
+        Dim s0 As New blocking_capacity_istrkeyvt(memory.ctor())
+        Dim s1 As New blocking_capacity_istrkeyvt(memory.ctor())
+        Dim bd As New balance_distributor(
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(DirectCast(s0, istrkeyvt), "s0"),
+                                  pair.emplace_of(DirectCast(s1, istrkeyvt), "s1"))),
+            CInt(minutes_to_milliseconds(60)))
+        assertion.is_true(sleep_wait_until(Function() +s0.completed >= 1 AndAlso +s1.completed >= 1, 1, 5000))
+        sleep(20)
+        Using assertion.timelimited_operation(0, 1000)
+            assertion.is_true(async_sync(bd.stop()))
+        End Using
+        assertion.is_false(async_sync(bd.stop()))
+    End Sub
+
+    <test>
+    Private Shared Sub stop_awaits_inflight_capacity_and_stops_further_calls()
+        Dim started As New signal_event()
+        Dim allow As New signal_event()
+        Dim s0 As New blocking_capacity_istrkeyvt(memory.ctor(), started, allow)
+        Dim bd As New balance_distributor(
+            New istrkeyvt_container(vector.emplace_of(pair.emplace_of(DirectCast(s0, istrkeyvt), "s0"))),
+            10)
+        assertion.is_true(sleep_wait_until(Function() +s0.calls >= 1 AndAlso started.marked(), 1, 5000))
+        Dim stop_ec As event_comb = bd.stop()
+        assert_begin(stop_ec)
+        sleep(50)
+        assertion.is_false(stop_ec.end())
+        allow.mark()
+        assertion.is_true(sleep_wait_until(Function() stop_ec.end(), 1, 2000))
+        assertion.is_true(stop_ec.end_result())
+        Dim calls_after_stop As Int32 = +s0.calls
+        assertion.equal(calls_after_stop, 1)
+        sleep(60)
+        assertion.equal(+s0.calls, calls_after_stop)
+        assertion.is_false(async_sync(bd.stop()))
     End Sub
 
     Private Sub New()
