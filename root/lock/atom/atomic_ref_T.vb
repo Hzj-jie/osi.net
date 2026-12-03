@@ -5,7 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 
-Public NotInheritable Class atomic_ref(Of T)
+Public NotInheritable Class atomic_ref(Of T As Class)
     Private ReadOnly r As atomic_ref
 
     Public Sub New(ByVal r As atomic_ref)
