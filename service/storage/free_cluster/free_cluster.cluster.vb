@@ -73,10 +73,15 @@ Partial Public NotInheritable Class free_cluster
     Private Sub chained_clusters(ByVal h As cluster, ByVal cs As vector(Of cluster))
         assert(head_cluster(h))
         assert(Not cs Is Nothing AndAlso cs.empty())
+        Dim visited As New unordered_set(Of Int64)()
         Dim n As cluster = Nothing
         Do
             If Not n Is Nothing Then
                 h = n
+            End If
+            If Not visited.emplace(h.id()).second Then
+                raise_error(error_type.warning, "detected cyclic cluster chain at cluster id ", h.id())
+                Exit Do
             End If
             cs.emplace_back(h)
         Loop While next_cluster(h, n)

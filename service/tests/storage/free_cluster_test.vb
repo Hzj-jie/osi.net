@@ -566,4 +566,41 @@ Public NotInheritable Class cluster_data_test
         assertion.not_equal(+drop_id2, 1L)
         assertion.not_equal(+drop_id2, 2L)
     End Sub
+
+    <test>
+    Private Shared Sub cyclic_cluster_chain_terminates_cleanly()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim c1 As New ref(Of cluster)()
+        Dim c2 As New ref(Of cluster)()
+        assertion.is_true(async_sync(cluster.ctor(vd, 1, 64UL, c1)))
+        assertion.is_true(async_sync((+c1).append(New Byte() {1, 2, 3})))
+        assertion.is_true(async_sync(cluster.ctor(vd, 2, 64UL, c2)))
+        assertion.is_true(async_sync((+c2).append(New Byte() {4, 5})))
+        assertion.is_true(async_sync(cluster.chain(+c1, {+c2})))
+
+        ' Overwrite c2's next_id field (after id, used, length) to point back to c1, forming a 2-node cycle.
+        assertion.is_true(async_sync(vd.write((+c2).disk_offset() + CULng(2 * sizeof_int64 + sizeof_uint64),
+                                              sizeof_int64,
+                                              int64_bytes(1L))))
+
+        Dim fc As New ref(Of free_cluster)()
+        assertion.is_true(async_sync(free_cluster.ctor(fc, vd)))
+        Using assertion.timelimited_operation(0, 5000)
+            Dim sz As New ref(Of Int64)()
+            assertion.is_true(async_sync((+fc).sizeof(1, sz)))
+            assertion.equal(+sz, 5L)
+
+            Dim data As New ref(Of Byte())()
+            assertion.is_true(async_sync((+fc).read(1, data)))
+            assertion.array_equal(+data, New Byte() {1, 2, 3, 4, 5})
+
+            Dim del_ok As New ref(Of Boolean)()
+            assertion.is_true(async_sync((+fc).delete(1, del_ok)))
+            assertion.is_true(+del_ok)
+
+            Dim found As New ref(Of Boolean)()
+            assertion.is_true(async_sync((+fc).seek(1, found)))
+            assertion.is_false(+found)
+        End Using
+    End Sub
 End Class
