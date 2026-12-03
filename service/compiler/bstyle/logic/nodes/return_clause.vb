@@ -17,6 +17,12 @@ Partial Public NotInheritable Class bstyle
             assert(Not n Is Nothing)
             assert(Not o Is Nothing)
             assert(n.child_count() = 1 OrElse n.child_count() = 2)
+            If scope.current().current_function().name().empty() Then
+                raise_error(error_type.user,
+                            "Return statement is only allowed inside a function, ",
+                            n.trace_back_str())
+                Return False
+            End If
             If scope.current().current_function().allow_return_value() Then
                 If n.child_count() <> 2 Then
                     raise_error(error_type.user,

@@ -153,6 +153,19 @@ Public NotInheritable Class bstyle_compile_error_test
         run(str_bytes(to_void), "Return type", "does not match delegate", "d")
     End Sub
 
+    <test>
+    Private Sub return_outside_function_in_top_level_ifdef_fails()
+        For Each stmt As String In {"return;", "return 1;"}
+            Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                       "#define A", character.newline,
+                                       "#ifdef A", character.newline,
+                                       stmt, character.newline,
+                                       "#endif", character.newline,
+                                       "void main() {}", character.newline)
+            run(str_bytes(src), "Return statement is only allowed inside a function")
+        Next
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return bstyle.with_default_functions().compile(content, Nothing)
     End Function
