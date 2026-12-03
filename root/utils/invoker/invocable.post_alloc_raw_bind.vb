@@ -13,7 +13,7 @@ Public Module _invocable_post_alloc_raw_bind
         If invoker Is Nothing Then
             Return False
         End If
-        If Not invoker.post_binding() Then
+        If invoker.pre_binding() OrElse invoker.static() Then
             Return False
         End If
 
@@ -64,6 +64,12 @@ Public Module _invocable_post_alloc_raw_bind
         If invoker.pre_binding() Then
             o = Function(ByVal parameters() As Object) As Object
                     Return invoker.pre_invoke(parameters)
+                End Function
+            Return True
+        End If
+        If invoker.static() Then
+            o = Function(ByVal parameters() As Object) As Object
+                    Return invoker.invoke(Nothing, parameters)
                 End Function
             Return True
         End If
