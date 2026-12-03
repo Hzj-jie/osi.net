@@ -61,7 +61,11 @@ Public Module _levenshtein
     End Function
 
     Public Function levenshtein(Of T)(ByVal s1() As T, ByVal s2() As T) As Int32
-        Return levenshtein(s1, s2, AddressOf compare)
+        Return levenshtein(s1,
+                           s2,
+                           Function(ByVal x As T, ByVal y As T) As Boolean
+                               Return equal(x, y)
+                           End Function)
     End Function
 
     <Extension()> Public Function levenshtein(ByVal s1() As Char,
