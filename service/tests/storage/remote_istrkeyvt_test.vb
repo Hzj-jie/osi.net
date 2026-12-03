@@ -319,6 +319,41 @@ Public NotInheritable Class istrkeyvt_questioner_list_test
         assertion.is_true(async_sync(t.create()))
     End Sub
 
+    <test>
+    Private Shared Sub read_preserves_caller_refs_on_missing_or_corrupt_timestamp()
+        Dim h As New static_response_herald()
+        Dim q As istrkeyvt = istrkeyvt_questioner.ctor("test-target", New questioner(h))
+        Dim sentinel_buf() As Byte = {9, 8, 7}
+        Dim result As New ref(Of Byte())(sentinel_buf)
+        Dim ts As New ref(Of Int64)(12345L)
+
+        h.response = command.[New](osi.service.commander.constants.response.success).attach(
+            osi.service.storage.constants.remote.parameter.buff,
+            New Byte() {1, 2, 3})
+        assertion.is_false(async_sync(q.read("k", result, ts)))
+        assertion.reference_equal(+result, sentinel_buf)
+        assertion.equal(+ts, 12345L)
+
+        h.response = command.[New](osi.service.commander.constants.response.success).attach(
+            osi.service.storage.constants.remote.parameter.buff,
+            New Byte() {1, 2, 3}).attach(
+            osi.service.storage.constants.remote.parameter.timestamp,
+            New Byte() {1, 2})
+        assertion.is_false(async_sync(q.read("k", result, ts)))
+        assertion.reference_equal(+result, sentinel_buf)
+        assertion.equal(+ts, 12345L)
+
+        h.response = command.[New](osi.service.commander.constants.response.success).attach(
+            osi.service.storage.constants.remote.parameter.buff,
+            New Byte() {4, 5}).attach(
+            osi.service.storage.constants.remote.parameter.timestamp,
+            999L)
+        assertion.is_true(async_sync(q.read("k", Nothing, Nothing)))
+        assertion.is_true(async_sync(q.read("k", result, ts)))
+        assertion.array_equal(+result, New Byte() {4, 5})
+        assertion.equal(+ts, 999L)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

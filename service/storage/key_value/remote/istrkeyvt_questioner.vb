@@ -141,9 +141,13 @@ Partial Public Class istrkeyvt_questioner
                          ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
         Return q(request(action.istrkeyvt_read, key),
                  Function(c As command) As Boolean
+                     Dim b() As Byte = Nothing
+                     Dim t As Int64 = 0
                      Return Not c Is Nothing AndAlso
-                            c.parameter(Of parameter)(parameter.buff, result) AndAlso
-                            c.parameter(Of parameter, Int64)(parameter.timestamp, ts)
+                            c.parameter(Of parameter)(parameter.buff, b) AndAlso
+                            c.parameter(Of parameter, Int64)(parameter.timestamp, t) AndAlso
+                            eva(result, b) AndAlso
+                            eva(ts, t)
                  End Function)
     End Function
 
