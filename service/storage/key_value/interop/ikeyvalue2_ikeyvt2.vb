@@ -84,13 +84,8 @@ Public Class ikeyvalue2_ikeyvt2(Of SEEK_RESULT)
         Return parallel(AddressOf d.list,
                         AddressOf t.list,
                         Function(i As vector(Of Byte()), j As vector(Of Byte())) As Boolean
-                            If i Is Nothing AndAlso j Is Nothing Then
-                                Return True
-                            ElseIf i Is Nothing OrElse j Is Nothing Then
-                                Return False
-                            Else
-                                Return i.size() = j.size()
-                            End If
+                            Return (i.null_or_empty() AndAlso j.null_or_empty()) OrElse
+                                   (Not i Is Nothing AndAlso Not j Is Nothing AndAlso i.size() = j.size())
                         End Function,
                         result)
     End Function

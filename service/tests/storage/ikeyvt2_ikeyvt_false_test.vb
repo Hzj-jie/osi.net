@@ -28,6 +28,8 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         Public fail_next_write_new As Boolean
         Public reject_next_write_new As Boolean
         Public fail_read_existing As Boolean
+        Public override_list As Boolean
+        Public list_value As vector(Of Byte())
 
         Public Sub New(ByVal inner As ikeyvalue2(Of store_t.iterator))
             Me.inner = inner
@@ -53,6 +55,11 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         End Function
 
         Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvalue2(Of store_t.iterator).list
+            If override_list Then
+                Return sync_async(Sub()
+                                      eva(result, list_value)
+                                  End Sub)
+            End If
             Return inner.list(result)
         End Function
 
@@ -210,6 +217,60 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         assertion.array_equal(+val, payload)
         assertion.equal(+ts, 1234L)
         assertion.is_true(async_sync(adapted.stop()))
+    End Sub
+
+    <test>
+    Private Shared Sub list_treats_null_and_empty_vectors_as_consistent()
+        Dim data_ctrl As New controllable_kv2(adapter.isynckeyvalue2_ikeyvalue2(New memory2()))
+        Dim ts_ctrl As New controllable_kv2(adapter.isynckeyvalue2_ikeyvalue2(New memory2()))
+        data_ctrl.override_list = True
+        ts_ctrl.override_list = True
+        Dim kv2 As ikeyvt2(Of pair(Of store_t.iterator, store_t.iterator)) =
+            adapter.ikeyvalue2_ikeyvt2(data_ctrl, ts_ctrl)
+
+        Dim keys As New ref(Of vector(Of Byte()))()
+        data_ctrl.list_value = Nothing
+        ts_ctrl.list_value = New vector(Of Byte())()
+        assertion.is_true(async_sync(kv2.list(keys)))
+        assertion.is_true((+keys).null_or_empty())
+
+        data_ctrl.list_value = New vector(Of Byte())()
+        ts_ctrl.list_value = Nothing
+        assertion.is_true(async_sync(kv2.list(keys)))
+        assertion.is_true((+keys).null_or_empty())
+
+        data_ctrl.list_value = Nothing
+        ts_ctrl.list_value = Nothing
+        assertion.is_true(async_sync(kv2.list(keys)))
+        assertion.is_true((+keys).null_or_empty())
+
+        Dim one As New vector(Of Byte())()
+        one.emplace_back(New Byte() {1})
+        Dim two As New vector(Of Byte())()
+        two.emplace_back(New Byte() {1})
+        two.emplace_back(New Byte() {2})
+
+        data_ctrl.list_value = one
+        ts_ctrl.list_value = Nothing
+        assertion.is_false(async_sync(kv2.list(keys)))
+
+        data_ctrl.list_value = Nothing
+        ts_ctrl.list_value = one
+        assertion.is_false(async_sync(kv2.list(keys)))
+
+        data_ctrl.list_value = one
+        ts_ctrl.list_value = New vector(Of Byte())()
+        assertion.is_false(async_sync(kv2.list(keys)))
+
+        data_ctrl.list_value = one
+        ts_ctrl.list_value = two
+        assertion.is_false(async_sync(kv2.list(keys)))
+
+        data_ctrl.list_value = one
+        ts_ctrl.list_value = one
+        assertion.is_true(async_sync(kv2.list(keys)))
+        assertion.equal((+keys).size(), uint32_1)
+        assertion.is_true(async_sync(kv2.stop()))
     End Sub
 
     Private Sub New()
