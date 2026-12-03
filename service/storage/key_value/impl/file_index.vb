@@ -203,16 +203,19 @@ Public NotInheritable Class file_index
                                     ByVal key() As Byte,
                                     ByVal o As ref(Of atom)) As event_comb
             Dim ec As event_comb = Nothing
+            Dim a As ref(Of atom) = Nothing
             Dim found As ref(Of Boolean) = Nothing
             Return New event_comb(Function() As Boolean
+                                      a = New ref(Of atom)()
                                       found = New ref(Of Boolean)()
-                                      ec = ctor(fi, key, o, found)
+                                      ec = ctor(fi, key, a, found)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End Function,
                                   Function() As Boolean
                                       Return ec.end_result() AndAlso
                                              (+found) AndAlso
+                                             eva(o, +a) AndAlso
                                              goto_end()
                                   End Function)
         End Function

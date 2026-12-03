@@ -176,10 +176,27 @@ Public NotInheritable Class file_index_seek_test
             assertion.is_true(+found)
             assertion.is_not_null(+a)
 
+            Dim existing_atom As file_index.atom = +a
+            Dim fresh_a As New ref(Of file_index.atom)()
+            assertion.is_true(async_sync(file_index.atom.ctor(fi, key, fresh_a)))
+            assertion.is_not_null(+fresh_a)
+            assertion.is_true(async_sync(file_index.atom.ctor(fi, key, Nothing)))
+
+            Dim sentinel As New ref(Of file_index.atom)(existing_atom)
+            assertion.is_false(async_sync(file_index.atom.ctor(fi, str_bytes("missing"), sentinel)))
+            assertion.reference_equal(+sentinel, existing_atom)
+
+            mock.fail_ts_read = True
+            assertion.is_false(async_sync(file_index.atom.ctor(fi, key, sentinel)))
+            assertion.reference_equal(+sentinel, existing_atom)
+            mock.fail_ts_read = False
+
             ' fn_key read I/O failure propagates as seek failure.
             mock.fail_fn_read = True
             assertion.is_false(async_sync(fi.seek(key, a, found)))
             assertion.is_false(async_sync(kv.seek("k", found)))
+            assertion.is_false(async_sync(file_index.atom.ctor(fi, key, sentinel)))
+            assertion.reference_equal(+sentinel, existing_atom)
             mock.fail_fn_read = False
 
             ' Missing fn_key (index read succeeds with Nothing) is treated as not found.
@@ -189,7 +206,8 @@ Public NotInheritable Class file_index_seek_test
             assertion.is_true(async_sync(fi.seek(key, a, found)))
             assertion.is_false(+found)
             assertion.is_null(+a)
-            assertion.is_false(async_sync(file_index.atom.ctor(fi, key, a)))
+            assertion.is_false(async_sync(file_index.atom.ctor(fi, key, sentinel)))
+            assertion.reference_equal(+sentinel, existing_atom)
             mock.hide_fn_read = False
 
             ' Empty fn_key (index read succeeds with empty bytes) is treated as not found.
@@ -199,7 +217,8 @@ Public NotInheritable Class file_index_seek_test
             assertion.is_true(async_sync(fi.seek(key, a, found)))
             assertion.is_false(+found)
             assertion.is_null(+a)
-            assertion.is_false(async_sync(file_index.atom.ctor(fi, key, a)))
+            assertion.is_false(async_sync(file_index.atom.ctor(fi, key, sentinel)))
+            assertion.reference_equal(+sentinel, existing_atom)
             mock.empty_fn_read = False
 
             assertion.is_true(async_sync(kv.stop()))
