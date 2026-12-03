@@ -22,8 +22,14 @@ Public NotInheritable Class rlp
     Public Function parse(ByVal txt As String,
                           Optional ByRef words As vector(Of typed_word) = Nothing,
                           Optional ByRef root As typed_node = Nothing) As Boolean Implements lang_parser.parse
-        Return r.rlexer.match(txt, words) AndAlso
-               s.syntaxer.match(words, root)
+        Dim w As vector(Of typed_word) = Nothing
+        Dim n As typed_node = Nothing
+        If r.rlexer.match(txt, w) AndAlso s.syntaxer.match(w, n) Then
+            words = w
+            root = n
+            Return True
+        End If
+        Return False
     End Function
 
     Public Shared Function create(ByVal r As rlexer.rule.exporter,

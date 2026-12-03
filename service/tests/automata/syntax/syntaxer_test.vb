@@ -66,9 +66,36 @@ Namespace syntaxer
             Return True
         End Function
 
+        Private Shared Function rlp_parse_preserves_outputs_on_lex_and_syntax_failure_case() As Boolean
+            Dim p As rlp = Nothing
+            assertion.is_true(rlp.create_from_content("a a", "ROOT_TYPES s" + Environment.NewLine() + "s a a", p))
+            Dim sentinel_words As vector(Of typed_word) = Nothing
+            Dim sentinel_root As typed_node = Nothing
+            assertion.is_true(p.parse("aa", sentinel_words, sentinel_root))
+            assertion.is_not_null(sentinel_words)
+            assertion.is_not_null(sentinel_root)
+
+            Dim words As vector(Of typed_word) = sentinel_words
+            Dim root As typed_node = sentinel_root
+            assertion.is_false(p.parse("z", words, root))
+            assertion.reference_equal(words, sentinel_words)
+            assertion.reference_equal(root, sentinel_root)
+
+            assertion.is_false(p.parse("a", words, root))
+            assertion.reference_equal(words, sentinel_words)
+            assertion.reference_equal(root, sentinel_root)
+
+            assertion.is_true(p.parse("aa", words, root))
+            assertion.not_reference_equal(words, sentinel_words)
+            assertion.not_reference_equal(root, sentinel_root)
+            assertion.equal(words.size(), 2UI)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             Return missing_or_empty_root_types_case() AndAlso
                    invalid_export_returns_false_case() AndAlso
+                   rlp_parse_preserves_outputs_on_lex_and_syntax_failure_case() AndAlso
                    lang_parser_test.run_cases(Function(ByRef o As lang_parser) As Boolean
                                                   Dim r As rlp = Nothing
                                                   Return rlp.create_from_content(syntaxer_test_rule_files.rlexer,
