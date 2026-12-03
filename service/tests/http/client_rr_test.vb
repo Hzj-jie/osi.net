@@ -859,6 +859,31 @@ Public NotInheritable Class client_rr_behavior_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub send_and_read_from_stream_reject_count_exceeding_max_int64()
+        Dim target As New Object()
+        Dim set_len_called As Boolean = False
+        Dim fetch_called As Boolean = False
+        Dim set_len As Action(Of Object, Int64) = Sub(ByVal o As Object, ByVal l As Int64)
+                                                      set_len_called = True
+                                                  End Sub
+        Dim fetch As Func(Of Object, ref(Of Stream), event_comb) = Function(ByVal o As Object, ByVal r As ref(Of Stream)) As event_comb
+                                                                       fetch_called = True
+                                                                       Return event_comb.failed()
+                                                                   End Function
+        Dim send_to As Func(Of Stream, UInt64, event_comb) = Function(ByVal s As Stream, ByVal l As UInt64) As event_comb
+                                                                 Return event_comb.failed()
+                                                             End Function
+        Using ms As New MemoryStream(New Byte() {1, 2, 3})
+            For Each cnt As UInt64 In {CULng(max_int64) + uint64_1, max_uint64}
+                assertion.is_false(async_sync(_rr.send(target, cnt, set_len, fetch, send_to)))
+                assertion.is_false(async_sync(read_from_stream(ms, target, cnt, 64UI, uint32_0, uint32_0, set_len, fetch, False)))
+            Next
+        End Using
+        assertion.is_false(set_len_called)
+        assertion.is_false(fetch_called)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

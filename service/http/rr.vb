@@ -214,7 +214,7 @@ Public Module _rr
         Dim ec As event_comb = Nothing
         Dim os As ref(Of Stream) = Nothing
         Return New event_comb(Function() As Boolean
-                                  If o Is Nothing Then
+                                  If o Is Nothing OrElse count > CULng(max_int64) Then
                                       Return False
                                   Else
                                       set_content_length(o, CLng(count))
