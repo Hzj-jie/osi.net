@@ -24,11 +24,11 @@ Partial Public NotInheritable Class streams
     End Function
 
     Public Shared Function range_closed(ByVal start As Int32, ByVal [end] As Int32) As stream(Of Int32)
-        Return range(start, [end] + 1)
+        Return New stream(Of Int32)(enumerators.range_closed(start, [end]))
     End Function
 
     Public Shared Function range_closed(ByVal start As UInt32, ByVal [end] As UInt32) As stream(Of Int32)
-        Return range(start, [end] + uint32_1)
+        Return New stream(Of Int32)(enumerators.range_closed(start, [end]))
     End Function
 
     Private Sub New()

@@ -48,6 +48,20 @@ Partial Public NotInheritable Class streams
             Return New ranger(CInt(start), CInt([end]))
         End Function
 
+        Public Shared Function range_closed(ByVal start As Int32,
+                                            ByVal [end] As Int32) As container_operator(Of Int32).enumerator
+            assert(start <= [end])
+            Return New ranger(start, CLng([end]) + 1L)
+        End Function
+
+        Public Shared Function range_closed(ByVal start As UInt32,
+                                            ByVal [end] As UInt32) As container_operator(Of Int32).enumerator
+            assert(start <= max_int32)
+            assert([end] <= max_int32)
+            assert(start <= [end])
+            Return New ranger(start, CLng([end]) + 1L)
+        End Function
+
         Private Structure filterer(Of T)
             Implements container_operator(Of T).enumerator
 
@@ -239,11 +253,12 @@ Partial Public NotInheritable Class streams
         Private Structure ranger
             Implements container_operator(Of Int32).enumerator
 
-            Private ReadOnly e As Int32
-            Private i As Int32
+            Private ReadOnly e As Int64
+            Private i As Int64
 
-            Public Sub New(ByVal start As Int32, ByVal [end] As Int32)
+            Public Sub New(ByVal start As Int64, ByVal [end] As Int64)
                 assert(start <= [end])
+                assert(start >= min_int32 AndAlso [end] <= CLng(max_int32) + 1L)
                 e = [end]
                 i = start
             End Sub
@@ -253,7 +268,8 @@ Partial Public NotInheritable Class streams
             End Sub
 
             Public Function current() As Int32 Implements container_operator(Of Int32).enumerator.current
-                Return i
+                assert(Not [end]())
+                Return CInt(i)
             End Function
 
             Public Function [end]() As Boolean Implements container_operator(Of Int32).enumerator.end

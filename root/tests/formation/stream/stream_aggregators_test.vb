@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -86,6 +87,36 @@ Public NotInheritable Class stream_aggregators_test
         assertion.equal(streams.of("", "", "x").collect_by(stream(Of String).collectors.to_str()).ToString(), ", , x")
         assertion.equal(streams.of("a", "b").collect_by(stream(Of String).collectors.to_str()).ToString(), "a, b")
         assertion.equal(streams.of("", "a", "b").collect_by(stream(Of String).collectors.to_str(",")).ToString(), ",a,b")
+    End Sub
+
+    <test>
+    Private Shared Sub range_closed_bounds_and_invalid_inputs()
+        assertion.equal(streams.range_closed(max_int32 - 2, max_int32).collect_to(Of vector(Of Int32))(),
+                        vector.emplace_of(max_int32 - 2, max_int32 - 1, max_int32))
+        assertion.equal(streams.range_closed(max_int32, max_int32).collect_to(Of vector(Of Int32))(),
+                        vector.emplace_of(max_int32))
+        assertion.equal(streams.range_closed(CUInt(max_int32 - 1), CUInt(max_int32)).collect_to(Of vector(Of Int32))(),
+                        vector.emplace_of(max_int32 - 1, max_int32))
+        assertion.equal(streams.range_closed(CUInt(max_int32), CUInt(max_int32)).collect_to(Of vector(Of Int32))(),
+                        vector.emplace_of(max_int32))
+        assertion.equal(streams.range_closed(min_int32, min_int32 + 1).collect_to(Of vector(Of Int32))(),
+                        vector.emplace_of(min_int32, min_int32 + 1))
+
+        assertion.death(Sub()
+                            streams.range_closed(5, 4)
+                        End Sub)
+        assertion.death(Sub()
+                            streams.range_closed(5UI, 4UI)
+                        End Sub)
+        assertion.death(Sub()
+                            streams.range_closed(CUInt(max_int32) + uint32_1, CUInt(max_int32) + uint32_1)
+                        End Sub)
+        assertion.death(Sub()
+                            streams.range_closed(0UI, CUInt(max_int32) + uint32_1)
+                        End Sub)
+        assertion.death(Sub()
+                            streams.range_closed(max_uint32, max_uint32)
+                        End Sub)
     End Sub
 
     Private Sub New()
