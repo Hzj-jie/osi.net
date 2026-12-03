@@ -399,6 +399,54 @@ Public NotInheritable Class cached_ikeyvalue_large_value_test
         assertion.is_true(async_sync(kv.stop()))
     End Sub
 
+    <attributes.test>
+    Private Shared Sub modify_null_and_empty_value_caches_existing_zero_byte_entry()
+        Dim backing As New memory()
+        Dim kv As ikeyvalue = adapter.cached(backing, CULng(16), CULng(64))
+        Dim ok As New ref(Of Boolean)()
+        Dim exists As New ref(Of Boolean)()
+        Dim sz As New ref(Of Int64)()
+        Dim got As New ref(Of Byte())()
+        Dim backing_exists As Boolean = False
+
+        Dim k_null() As Byte = str_bytes("k_null")
+        assertion.is_true(async_sync(kv.modify(k_null, Nothing, ok)))
+        assertion.is_true(+ok)
+        assertion.is_true(async_sync(kv.seek(k_null, exists)))
+        assertion.is_true(+exists)
+        assertion.is_true(async_sync(kv.sizeof(k_null, sz)))
+        assertion.equal(+sz, 0L)
+        assertion.is_true(async_sync(kv.read(k_null, got)))
+        assertion.is_not_null(+got)
+        assertion.equal(array_size(+got), 0UI)
+        assertion.is_true(async_sync(kv.delete(k_null, ok)))
+        assertion.is_true(+ok)
+        assertion.is_true(async_sync(kv.seek(k_null, exists)))
+        assertion.is_false(+exists)
+        assertion.is_true(async_sync(kv.sizeof(k_null, sz)))
+        assertion.equal(+sz, -1L)
+        assertion.is_true(async_sync(kv.read(k_null, got)))
+        assertion.is_null(+got)
+        assertion.is_true(backing.seek(k_null, backing_exists))
+        assertion.is_false(backing_exists)
+
+        Dim k_empty() As Byte = str_bytes("k_empty")
+        assertion.is_true(async_sync(kv.modify(k_empty, New Byte() {}, ok)))
+        assertion.is_true(+ok)
+        assertion.is_true(async_sync(kv.seek(k_empty, exists)))
+        assertion.is_true(+exists)
+        assertion.is_true(async_sync(kv.sizeof(k_empty, sz)))
+        assertion.equal(+sz, 0L)
+        assertion.is_true(async_sync(kv.read(k_empty, got)))
+        assertion.is_not_null(+got)
+        assertion.equal(array_size(+got), 0UI)
+        assertion.is_true(async_sync(kv.delete(k_empty, ok)))
+        assertion.is_true(+ok)
+        assertion.is_true(backing.seek(k_empty, backing_exists))
+        assertion.is_false(backing_exists)
+        assertion.is_true(async_sync(kv.stop()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -125,7 +125,7 @@ Partial Friend Class cached_ikeyvalue
 
         Public Sub modify_set(ByVal key() As Byte, ByVal value() As Byte, ByVal result As Boolean)
             If result Then
-                read_set(key, value)
+                read_set(key, If(value Is Nothing, New Byte() {}, value))
             End If
         End Sub
 
