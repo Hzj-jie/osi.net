@@ -217,18 +217,24 @@ Public NotInheritable Class big_uint_cast_test
 
         Dim over_i64 As New big_uint(CULng(max_int64) + 1UL)
         assertion.is_false(over_i64.fit_int64())
-        over_i64.as_int64(overflow)
+        assertion.equal(over_i64.as_int64(overflow), 0L)
         assertion.is_true(overflow)
 
         Dim max_u64 As New big_uint(max_uint64)
         assertion.is_false(max_u64.fit_int64())
-        max_u64.as_int64(overflow)
+        assertion.equal(max_u64.as_int64(overflow), max_int64)
         assertion.is_true(overflow)
 
         Dim three_limbs As New big_uint(max_uint64)
         three_limbs.add(uint32_1)
         assertion.is_false(three_limbs.fit_int64())
-        three_limbs.as_int64(overflow)
+        assertion.equal(three_limbs.as_int64(overflow), 0L)
+        assertion.is_true(overflow)
+
+        Dim three_limbs_plus_5 As New big_uint(three_limbs)
+        three_limbs_plus_5.add(5UI)
+        assertion.is_false(three_limbs_plus_5.fit_int64())
+        assertion.equal(three_limbs_plus_5.as_int64(overflow), 5L)
         assertion.is_true(overflow)
     End Sub
 

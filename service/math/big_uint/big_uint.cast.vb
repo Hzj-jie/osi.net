@@ -46,7 +46,7 @@ Partial Public NotInheritable Class big_uint
             Return v.get(0)
         End If
         overflow = Not fit_int64()
-        Return v.get(0) + (CLng(v.get(1)) << bit_count_in_uint32)
+        Return v.get(0) + (CLng(v.get(1) And CUInt(max_int32)) << bit_count_in_uint32)
     End Function
 
     Public Function fit_uint64() As Boolean
