@@ -23,8 +23,14 @@ Public NotInheritable Class nlp
     Public Function parse(ByVal txt As String,
                           Optional ByRef words As vector(Of typed_word) = Nothing,
                           Optional ByRef root As typed_node = Nothing) As Boolean Implements lang_parser.parse
-        Return n.match(txt, words) AndAlso
-               s.match(words, root)
+        Dim w As vector(Of typed_word) = Nothing
+        Dim r As typed_node = Nothing
+        If n.match(txt, w) AndAlso s.match(w, r) Then
+            words = w
+            root = r
+            Return True
+        End If
+        Return False
     End Function
 
     Public Shared Function [of](ByVal n As nlexer, ByVal s As syntaxer, ByRef o As nlp) As Boolean
