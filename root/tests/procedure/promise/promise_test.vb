@@ -68,24 +68,25 @@ Public NotInheritable Class promise_test
 
     Private Shared Function reject_case() As Boolean
         Const reason As Int32 = 20
-        Dim mre As New ManualResetEvent(False)
-        Dim start_ms As Int64 = nowadays.milliseconds()
-        Dim p As promise = promise.of(Sub(ByVal resolve As Action(Of Object), ByVal reject As Action(Of Object))
-                                          assert(Not stopwatch.push(20,
-                                                      Sub()
-                                                          reject(reason)
-                                                      End Sub) Is Nothing)
-                                      End Sub).
-                                   then(Sub(ByVal result As Object)
-                                            assertion.is_true(False)
-                                        End Sub,
-                                        Sub(ByVal r As Object)
-                                            assertion.is_true(r.GetType().[is](Of Int32)())
-                                            assertion.equal(r, reason)
-                                            assert(mre.force_set())
-                                        End Sub)
-        assert(mre.wait())
-        assertion.more_or_equal(nowadays.milliseconds() - start_ms, 20)
+        Using mre As New ManualResetEvent(False)
+            Dim start_ms As Int64 = nowadays.milliseconds()
+            Dim p As promise = promise.of(Sub(ByVal resolve As Action(Of Object), ByVal reject As Action(Of Object))
+                                              assert(Not stopwatch.push(20,
+                                                          Sub()
+                                                              reject(reason)
+                                                          End Sub) Is Nothing)
+                                          End Sub).
+                                       then(Sub(ByVal result As Object)
+                                                assertion.is_true(False)
+                                            End Sub,
+                                            Sub(ByVal r As Object)
+                                                assertion.is_true(r.GetType().[is](Of Int32)())
+                                                assertion.equal(r, reason)
+                                                assert(mre.force_set())
+                                            End Sub)
+            assert(mre.wait())
+            assertion.more_or_equal(nowadays.milliseconds() - start_ms, 20)
+        End Using
         Return True
     End Function
 
@@ -122,23 +123,24 @@ Public NotInheritable Class promise_test
 
     Private Shared Function share_resolve_case() As Boolean
         Const value As Int32 = 20
-        Dim mre As New ManualResetEvent(False)
-        Dim start_ms As Int64 = nowadays.milliseconds()
-        Dim p As promise = promise.of(Function() As Object
-                                          Return promise.resolve(New promise(
-                                                  Sub(ByVal resolve As Action(Of Object))
-                                                      assert(Not stopwatch.push(10, Sub()
-                                                                                        resolve(value)
-                                                                                    End Sub) Is Nothing)
-                                                  End Sub))
-                                      End Function).
-                                   then(Sub(ByVal result As Object)
-                                            assertion.is_true(result.GetType().[is](Of Int32)())
-                                            assertion.equal(result, value)
-                                            assert(mre.force_set())
-                                        End Sub)
-        assert(mre.wait())
-        assertion.more_or_equal(nowadays.milliseconds() - start_ms, 10)
+        Using mre As New ManualResetEvent(False)
+            Dim start_ms As Int64 = nowadays.milliseconds()
+            Dim p As promise = promise.of(Function() As Object
+                                              Return promise.resolve(New promise(
+                                                      Sub(ByVal resolve As Action(Of Object))
+                                                          assert(Not stopwatch.push(10, Sub()
+                                                                                            resolve(value)
+                                                                                        End Sub) Is Nothing)
+                                                      End Sub))
+                                          End Function).
+                                       then(Sub(ByVal result As Object)
+                                                assertion.is_true(result.GetType().[is](Of Int32)())
+                                                assertion.equal(result, value)
+                                                assert(mre.force_set())
+                                            End Sub)
+            assert(mre.wait())
+            assertion.more_or_equal(nowadays.milliseconds() - start_ms, 10)
+        End Using
         Return True
     End Function
 
@@ -159,22 +161,23 @@ Public NotInheritable Class promise_test
 
     Private Shared Function return_promise_case() As Boolean
         Const value As Int32 = 20
-        Dim mre As New ManualResetEvent(False)
-        Dim start_ms As Int64 = nowadays.milliseconds()
-        Dim p As promise = promise.of(Function() As Object
-                                          Return New promise(Sub(ByVal resolve As Action(Of Object))
-                                                                 assert(Not stopwatch.push(10, Sub()
-                                                                                                   resolve(value)
-                                                                                               End Sub) Is Nothing)
-                                                             End Sub)
-                                      End Function).
-                                   then(Sub(v As Object)
-                                            assertion.is_true(v.GetType().[is](Of Int32)())
-                                            assertion.equal(v, value)
-                                            assert(mre.force_set())
-                                        End Sub)
-        assert(mre.wait())
-        assertion.more_or_equal(nowadays.milliseconds() - start_ms, 10)
+        Using mre As New ManualResetEvent(False)
+            Dim start_ms As Int64 = nowadays.milliseconds()
+            Dim p As promise = promise.of(Function() As Object
+                                              Return New promise(Sub(ByVal resolve As Action(Of Object))
+                                                                     assert(Not stopwatch.push(10, Sub()
+                                                                                                       resolve(value)
+                                                                                                   End Sub) Is Nothing)
+                                                                 End Sub)
+                                          End Function).
+                                       then(Sub(v As Object)
+                                                assertion.is_true(v.GetType().[is](Of Int32)())
+                                                assertion.equal(v, value)
+                                                assert(mre.force_set())
+                                            End Sub)
+            assert(mre.wait())
+            assertion.more_or_equal(nowadays.milliseconds() - start_ms, 10)
+        End Using
         Return True
     End Function
 

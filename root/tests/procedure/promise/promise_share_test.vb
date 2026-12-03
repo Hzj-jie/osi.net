@@ -15,32 +15,33 @@ Public NotInheritable Class promise_share_test
 
     Private Shared Function all_case() As Boolean
         Const size As Int32 = 100
-        Dim mre As New ManualResetEvent(False)
-        Dim start_ms As Int64 = nowadays.milliseconds()
-        Dim finished(size - 1) As Boolean
-        arrays.clear(finished)
-        Dim ps(size - 1) As promise
-        For i As Int32 = 0 To size - 1
-            Dim j As Int32 = i
-            ps(i) = New promise(Sub(ByVal resolve As Action(Of Object))
-                                    assert(Not stopwatch.push(10,
-                                                              Sub()
-                                                                  ' resolve() will immediately call on_resolve in p.then
-                                                                  finished(j) = True
-                                                                  resolve(rnd_int())
-                                                              End Sub) Is Nothing)
-                                End Sub)
-        Next
-        Dim p As promise = promise.all(ps).
-                                   then(Sub(ByVal result As Object)
-                                            assertion.is_null(result)
-                                            For i As Int32 = 0 To size - 1
-                                                assertion.is_true(finished(i))
-                                            Next
-                                            assert(mre.force_set())
-                                        End Sub)
-        assert(mre.wait())
-        assertion.more_or_equal(nowadays.milliseconds() - start_ms, 10)
+        Using mre As New ManualResetEvent(False)
+            Dim start_ms As Int64 = nowadays.milliseconds()
+            Dim finished(size - 1) As Boolean
+            arrays.clear(finished)
+            Dim ps(size - 1) As promise
+            For i As Int32 = 0 To size - 1
+                Dim j As Int32 = i
+                ps(i) = New promise(Sub(ByVal resolve As Action(Of Object))
+                                        assert(Not stopwatch.push(10,
+                                                                  Sub()
+                                                                      ' resolve() will immediately call on_resolve in p.then
+                                                                      finished(j) = True
+                                                                      resolve(rnd_int())
+                                                                  End Sub) Is Nothing)
+                                    End Sub)
+            Next
+            Dim p As promise = promise.all(ps).
+                                       then(Sub(ByVal result As Object)
+                                                assertion.is_null(result)
+                                                For i As Int32 = 0 To size - 1
+                                                    assertion.is_true(finished(i))
+                                                Next
+                                                assert(mre.force_set())
+                                            End Sub)
+            assert(mre.wait())
+            assertion.more_or_equal(nowadays.milliseconds() - start_ms, 10)
+        End Using
         Return True
     End Function
 
