@@ -47,8 +47,8 @@ Public NotInheritable Class delegator_bidirectional_send_test
         Dim c1 As New UdpClient(l.Port())
         Dim c2 As New UdpClient(r.Port())
         Try
-            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024))
-            Dim a2 As New delegator_datagram_adapter(c2, Nothing, l, New transceive_timeout(1024, 1024))
+            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024, 10240))
+            Dim a2 As New delegator_datagram_adapter(c2, Nothing, l, New transceive_timeout(1024, 1024, 10240))
             send_and_receive(a1, a2, rnd_bytes(64))
             send_and_receive(a2, a1, rnd_bytes(64))
             send_and_receive(a1, a2, rnd_bytes(64))
@@ -65,8 +65,8 @@ Public NotInheritable Class delegator_bidirectional_send_test
         Dim c1 As New UdpClient(l.Port())
         Dim c2 As New UdpClient(r.Port())
         Try
-            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024))
-            Dim a2 As New delegator_datagram_adapter(c2, Nothing, Nothing, New transceive_timeout(1024, 1024))
+            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024, 10240))
+            Dim a2 As New delegator_datagram_adapter(c2, Nothing, Nothing, New transceive_timeout(1024, 1024, 10240))
             Dim b0() As Byte = rnd_bytes(32)
             assertion.is_false(async_sync(a2.send(b0, 0UI, array_size(b0), New ref(Of UInt32)())))
             send_and_receive(a1, a2, rnd_bytes(64))
@@ -86,8 +86,8 @@ Public NotInheritable Class delegator_bidirectional_send_test
         c1.set_send_buffer_size(8192 * 64)
         c2.set_receive_buffer_size(8192 * 64)
         Try
-            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024))
-            Dim a2 As New delegator_datagram_adapter(c2, Nothing, l, New transceive_timeout(1024, 1024))
+            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024, 10240))
+            Dim a2 As New delegator_datagram_adapter(c2, Nothing, l, New transceive_timeout(1024, 1024, 10240))
             Dim buff(CInt(delegator_datagram_adapter.max_packet_size + 10UI) - 1) As Byte
             Dim sent As New ref(Of UInt32)()
             assertion.is_false(async_sync(a1.send(buff,
@@ -122,7 +122,7 @@ Public NotInheritable Class delegator_bidirectional_send_test
         Dim r As New IPEndPoint(IPAddress.Loopback, rnd_port())
         Dim c1 As New UdpClient(l.Port())
         Try
-            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024))
+            Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024, 10240))
             Dim buff() As Byte = {1, 2, 3, 4}
             Dim sent As New ref(Of UInt32)(99UI)
             assertion.is_true(async_sync(a1.send(buff, 0UI, 0UI, sent)))
@@ -209,7 +209,7 @@ Public Class delegator_datagram_adapter_test
         Return New datagram_flow_adapter(New delegator_datagram_adapter(receive_client,
                                                                         If(fixed_source, {l}, Nothing),
                                                                         If(missing_target, Nothing, l),
-                                                                        New transceive_timeout(1024, 1024)))
+                                                                        New transceive_timeout(1024, 1024, 10240)))
     End Function
 
     Protected Overrides Function create_send_flow() As datagram_flow_adapter
@@ -218,6 +218,6 @@ Public Class delegator_datagram_adapter_test
         Return New datagram_flow_adapter(New delegator_datagram_adapter(send_client,
                                                                         If(fixed_source, {r}, Nothing),
                                                                         r,
-                                                                        New transceive_timeout(1024, 1024)))
+                                                                        New transceive_timeout(1024, 1024, 10240)))
     End Function
 End Class
