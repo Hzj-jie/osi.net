@@ -178,30 +178,31 @@ Public Class pather(Of _PATH_SEPARATORS As _strings,
         If isemptyarray(v) Then
             Return False
         End If
-        o.renew()
-        o.emplace_back(v(0))
+        Dim r As New vector(Of String)()
+        r.emplace_back(v(0))
         Dim is_root As Boolean = v(0).null_or_empty()
         For i As Int32 = 1 To array_size_i(v) - 1
             If Not is_this_level_path(v(i)) Then
                 If parent_level_paths.has(v(i)) Then
-                    If o.empty() OrElse parent_level_paths.has(o.back()) Then
-                        o.emplace_back(v(i))
-                    ElseIf is_root AndAlso o.size() = uint32_1 Then
+                    If r.empty() OrElse parent_level_paths.has(r.back()) Then
+                        r.emplace_back(v(i))
+                    ElseIf is_root AndAlso r.size() = uint32_1 Then
                         ' Stay at root.
-                    ElseIf o.size() = uint32_1 AndAlso this_level_paths.has(o.back()) Then
-                        o.pop_back()
-                        o.emplace_back(v(i))
+                    ElseIf r.size() = uint32_1 AndAlso this_level_paths.has(r.back()) Then
+                        r.pop_back()
+                        r.emplace_back(v(i))
                     Else
-                        o.pop_back()
+                        r.pop_back()
                     End If
                 Else
-                    o.emplace_back(v(i))
+                    r.emplace_back(v(i))
                 End If
             End If
         Next
-        If o.empty() Then
-            o.emplace_back(this_level_paths(0))
+        If r.empty() Then
+            r.emplace_back(this_level_paths(0))
         End If
+        o = r
         Return True
     End Function
 

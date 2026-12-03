@@ -217,9 +217,52 @@ Public NotInheritable Class pather_test
         Return True
     End Function
 
+    Private Shared Function normalize_and_split_reuse_and_aliasing_cases() As Boolean
+        Dim o As vector(Of String) = vector.of("stale1", "stale2", "stale3")
+        assertion.is_true(p.split("/..", o))
+        assertion.equal(o, vector.of(""))
+
+        o = vector.of("stale1", "stale2")
+        assertion.is_true(p.split("a/..", o))
+        assertion.equal(o, vector.of("."))
+
+        o = vector.of("stale1", "stale2")
+        assertion.is_true(p.split("./..", o))
+        assertion.equal(o, vector.of(".."))
+
+        o = vector.of("stale1", "stale2")
+        assertion.is_true(p.split("/c/d", o))
+        assertion.equal(o, vector.of("", "c", "d"))
+
+        o = vector.of("stale1", "stale2")
+        assertion.is_true(p.normalize({"", "x", "..", "y"}, o))
+        assertion.equal(o, vector.of("", "y"))
+
+        Dim aliased1 As vector(Of String) = vector.of("", "a", "b", "..", "c")
+        assertion.is_true(p.normalize(aliased1, aliased1))
+        assertion.equal(aliased1, vector.of("", "a", "c"))
+
+        Dim aliased2 As vector(Of String) = vector.of("a", "..")
+        assertion.is_true(p.normalize(aliased2, aliased2))
+        assertion.equal(aliased2, vector.of("."))
+
+        Dim sentinel As vector(Of String) = vector.of("keep")
+        o = sentinel
+        assertion.is_false(p.normalize(DirectCast(Nothing, String()), o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_false(p.normalize(New String() {}, o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_false(p.normalize(DirectCast(Nothing, vector(Of String)), o))
+        assertion.reference_equal(o, sentinel)
+        assertion.is_false(p.normalize(New vector(Of String)(), o))
+        assertion.reference_equal(o, sentinel)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return run_cases() AndAlso
                directory_name_cases() AndAlso
-               relative_path_cases()
+               relative_path_cases() AndAlso
+               normalize_and_split_reuse_and_aliasing_cases()
     End Function
 End Class
