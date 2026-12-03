@@ -46,10 +46,15 @@ Public Class socket_overlapped_peek_behavior_test
 
     Public Overrides Function run() As Boolean
         Dim ready As New AutoResetEvent(False)
+        Dim client_done As New ManualResetEvent(False)
         Dim l As New TcpListener(IPAddress.Loopback, port)
         l.Start()
         managed_thread_pool.push(Sub()
-                                     client_thread(ready)
+                                     Try
+                                         client_thread(ready)
+                                     Finally
+                                         assertion.is_true(client_done.Set())
+                                     End Try
                                  End Sub)
         Dim r As TcpClient = l.AcceptTcpClient()
         Dim peek_done As New zero_reset_event()
@@ -100,6 +105,8 @@ Public Class socket_overlapped_peek_behavior_test
         peek_done.dispose()
         recv_done.Close()
         r.Close()
+        assertion.is_true(client_done.WaitOne())
+        client_done.Close()
         l.Stop()
         ready.Close()
         Return True
