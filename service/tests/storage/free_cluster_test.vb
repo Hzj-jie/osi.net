@@ -3,10 +3,12 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.storage
@@ -602,5 +604,33 @@ Public NotInheritable Class cluster_data_test
             assertion.is_true(async_sync((+fc).seek(1, found)))
             assertion.is_false(+found)
         End Using
+    End Sub
+
+    <test>
+    Private Shared Sub ctor_rejects_null_closed_and_unopenable_virtdisk()
+        Dim sentinel_ref As New ref(Of free_cluster)()
+        assertion.is_true(async_sync(free_cluster.ctor(sentinel_ref, virtdisk.memory_virtdisk())))
+        Dim sentinel As free_cluster = +sentinel_ref
+        Dim out_fc As New ref(Of free_cluster)(sentinel)
+
+        assertion.is_false(async_sync(free_cluster.ctor(out_fc, DirectCast(Nothing, virtdisk))))
+        assertion.reference_equal(+out_fc, sentinel)
+
+        Dim closed_vd As virtdisk = virtdisk.memory_virtdisk()
+        closed_vd.close()
+        assertion.is_false(closed_vd.valid())
+        assertion.is_false(async_sync(free_cluster.ctor(out_fc, closed_vd)))
+        assertion.reference_equal(+out_fc, sentinel)
+
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("free_cluster_unopenable_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Try
+            assertion.is_false(async_sync(free_cluster.ctor(out_fc, dir)))
+            assertion.reference_equal(+out_fc, sentinel)
+        Finally
+            If Directory.Exists(dir) Then
+                Directory.Delete(dir, True)
+            End If
+        End Try
     End Sub
 End Class

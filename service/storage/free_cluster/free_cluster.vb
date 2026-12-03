@@ -38,7 +38,7 @@ Partial Public NotInheritable Class free_cluster
         Dim ec As event_comb = Nothing
         Dim f As free_cluster = Nothing
         Return New event_comb(Function() As Boolean
-                                  If i Is Nothing Then
+                                  If i Is Nothing OrElse Not i.valid() Then
                                       Return False
                                   Else
                                       f = New free_cluster(i)
@@ -57,7 +57,21 @@ Partial Public NotInheritable Class free_cluster
     Public Shared Function ctor(ByVal r As ref(Of free_cluster),
                                 ByVal file As String,
                                 Optional ByVal buff_size As Int32 = npos) As event_comb
-        Return ctor(r, New virtdisk(file, buff_size))
+        Dim vd As virtdisk = Nothing
+        Dim ec As event_comb = Nothing
+        Return New event_comb(Function() As Boolean
+                                  vd = New virtdisk(file, buff_size)
+                                  ec = ctor(r, vd)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  If ec.end_result() Then
+                                      Return goto_end()
+                                  End If
+                                  vd.close()
+                                  Return False
+                              End Function)
     End Function
 
     Public Function file_name() As String
