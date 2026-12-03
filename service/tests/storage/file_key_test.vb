@@ -57,6 +57,10 @@ Public NotInheritable Class localfile_test
         Dim dir_size As New ref(Of Int64)()
         assertion.is_false(async_sync(_localfile.directory_size(missing_path, dir_size)))
 
+        Dim ts As New ref(Of Int64)(123456L)
+        assertion.is_false(async_sync(_localfile.get_timestamp(missing_path, ts)))
+        assertion.equal(+ts, 123456L)
+
         Dim tmp_file As String = Path.Combine(osi.root.utils.deploys.temp_folder, guid_str())
         Try
             Dim payload() As Byte = {1, 2, 3, 4, 5}
@@ -65,6 +69,8 @@ Public NotInheritable Class localfile_test
             assertion.is_true(+write_ok)
             assertion.is_true(async_sync(_localfile.read_file(tmp_file, read_out)))
             assertion.array_equal(+read_out, payload)
+            assertion.is_true(async_sync(_localfile.get_timestamp(tmp_file, ts)))
+            assertion.equal(+ts, File.GetLastWriteTimeUtc(tmp_file).to_timestamp())
         Finally
             If File.Exists(tmp_file) Then
                 File.Delete(tmp_file)

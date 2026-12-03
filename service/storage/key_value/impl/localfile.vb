@@ -70,8 +70,12 @@ Public Module _localfile
         Return New event_comb(Function() As Boolean
                                   Return waitfor(Sub()
                                                      Try
-                                                         t = IO.File.GetLastWriteTimeUtc(fp)
-                                                         r = True
+                                                         If IO.File.Exists(fp) Then
+                                                             t = IO.File.GetLastWriteTimeUtc(fp)
+                                                             r = True
+                                                         Else
+                                                             r = False
+                                                         End If
                                                      Catch ex As Exception
                                                          raise_error(error_type.warning,
                                                                      "failed to get last write time of ",
