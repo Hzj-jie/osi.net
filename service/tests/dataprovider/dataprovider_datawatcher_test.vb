@@ -382,6 +382,42 @@ Public NotInheritable Class dataprovider_datawatcher_test
         assertion.equal(+w_short.calls, 1)
     End Sub
 
+    Private NotInheritable Class stub_size_time_datawatcher
+        Inherits size_time_datawatcher
+
+        Public sz As UInt64
+        Public tm As UInt64
+
+        Public Sub New(ByVal interval_ms As Int64)
+            MyBase.New(interval_ms)
+        End Sub
+
+        Protected Overrides Function info(ByVal sz As ref(Of UInt64), ByVal tm As ref(Of UInt64)) As event_comb
+            Return sync_async(Sub()
+                                  eva(sz, Me.sz)
+                                  eva(tm, Me.tm)
+                              End Sub)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub size_time_datawatcher_handles_uint64_above_max_int64()
+        Dim high As UInt64 = CULng(Int64.MaxValue) + 1UL
+        Dim w As New stub_size_time_datawatcher(20) With {
+            .sz = high,
+            .tm = UInt64.MaxValue
+        }
+        assertion.is_true(wait_watch_trigger(w, 5000))
+        assertion.is_false(wait_watch_trigger(w, 60))
+
+        w.sz = UInt64.MaxValue
+        assertion.is_true(wait_watch_trigger(w, 5000))
+        assertion.is_false(wait_watch_trigger(w, 60))
+
+        w.tm = high
+        assertion.is_true(wait_watch_trigger(w, 5000))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

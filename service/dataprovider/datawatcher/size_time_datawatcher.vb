@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.root.procedure
 Imports osi.root.formation
@@ -25,8 +29,8 @@ Public MustInherit Class size_time_datawatcher
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      field(size_field, +sz)
-                                      field(time_field, +tm)
+                                      field(size_field, uint64_int64(+sz))
+                                      field(time_field, uint64_int64(+tm))
                                       Return goto_end()
                                   Else
                                       Return False
