@@ -225,6 +225,75 @@ Public NotInheritable Class default_functor_test
         assertion.is_false(acc.accept(Nothing))
     End Sub
 
+    Private NotInheritable Class controllable_collection
+        Implements sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).collection
+
+        Public ReadOnly created_component As ref_instance(Of Object)
+        Public ReadOnly created_dispenser As dispenser(Of Int32, const_pair(Of Byte, Byte))
+        Public fail_dispenser As Boolean
+
+        Public Sub New(ByVal created_component As ref_instance(Of Object),
+                       ByVal created_dispenser As dispenser(Of Int32, const_pair(Of Byte, Byte)))
+            Me.created_component = created_component
+            Me.created_dispenser = created_dispenser
+        End Sub
+
+        Public Function [New](ByVal p As Int32,
+                              ByRef local_port As Byte,
+                              ByRef o As ref_instance(Of Object)) As Boolean _
+                             Implements sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).collection.[New]
+            local_port = CByte(7)
+            o = created_component
+            Return True
+        End Function
+
+        Public Function [New](ByVal p As Int32,
+                              ByVal local_port As Byte,
+                              ByVal i As ref_instance(Of Object),
+                              ByRef dispenser As dispenser(Of Int32, const_pair(Of Byte, Byte))) As Boolean _
+                             Implements sharedtransmitter(Of Byte, Byte, Object, Int32, Int32).collection.[New]
+            If fail_dispenser Then
+                Return False
+            End If
+            dispenser = created_dispenser
+            Return True
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub collection_new_preserves_outputs_when_dispenser_creation_fails()
+        Dim sentinel_comp As ref_instance(Of Object) = ref_instance.[New](Function() As Object
+                                                                              Return New Object()
+                                                                          End Function)
+        Dim created_comp As ref_instance(Of Object) = ref_instance.[New](Function() As Object
+                                                                             Return New Object()
+                                                                         End Function)
+        Dim sentinel_pump As New slimqless2_event_sync_T_pump(Of pair(Of Int32, const_pair(Of Byte, Byte)))()
+        Dim sentinel_disp As dispenser(Of Int32, const_pair(Of Byte, Byte)) =
+            dispenser.[New](event_sync_T_pump_T_receiver_adapter.[New](sentinel_pump), 10)
+        Dim created_pump As New slimqless2_event_sync_T_pump(Of pair(Of Int32, const_pair(Of Byte, Byte)))()
+        Dim created_disp As dispenser(Of Int32, const_pair(Of Byte, Byte)) =
+            dispenser.[New](event_sync_T_pump_T_receiver_adapter.[New](created_pump), 10)
+        Try
+            Dim coll As New controllable_collection(created_comp, created_disp)
+            Dim comp As ref_instance(Of Object) = sentinel_comp
+            Dim disp As dispenser(Of Int32, const_pair(Of Byte, Byte)) = sentinel_disp
+
+            coll.fail_dispenser = True
+            assertion.is_false(coll.[New](0, comp, disp))
+            assertion.reference_equal(comp, sentinel_comp)
+            assertion.reference_equal(disp, sentinel_disp)
+
+            coll.fail_dispenser = False
+            assertion.is_true(coll.[New](0, comp, disp))
+            assertion.reference_equal(comp, created_comp)
+            assertion.reference_equal(disp, created_disp)
+        Finally
+            sentinel_disp.wait_for_stop()
+            created_disp.wait_for_stop()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

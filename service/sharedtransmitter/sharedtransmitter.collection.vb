@@ -38,7 +38,14 @@ Public Module _sharedtransmitter_collection
                                        As Boolean
         assert(Not this Is Nothing)
         Dim local_port As PORT_T = Nothing
-        Return this.[New](p, local_port, component) AndAlso
-               this.[New](p, local_port, component, dispenser)
+        Dim c As ref_instance(Of COMPONENT_T) = Nothing
+        Dim d As dispenser(Of DATA_T, const_pair(Of ADDRESS_T, PORT_T)) = Nothing
+        If this.[New](p, local_port, c) AndAlso
+           this.[New](p, local_port, c, d) Then
+            component = c
+            dispenser = d
+            Return True
+        End If
+        Return False
     End Function
 End Module
