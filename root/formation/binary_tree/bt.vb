@@ -13,7 +13,7 @@ Friend Module binary_tree
 End Module
 
 Partial Public Class bt(Of T)
-    Implements IComparable, IComparable(Of bt(Of T))
+    Implements IComparable, IComparable(Of bt(Of T)), IEquatable(Of bt(Of T))
 
     Protected root As node
 
@@ -232,12 +232,52 @@ Partial Public Class bt(Of T)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of bt(Of T))(obj, False))
+        Return CompareTo(TryCast(obj, bt(Of T)))
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function CompareTo(ByVal other As bt(Of T)) As Int32 Implements IComparable(Of bt(Of T)).CompareTo
         Return compare(Me, other)
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overloads Function Equals(ByVal other As bt(Of T)) As Boolean Implements IEquatable(Of bt(Of T)).Equals
+        Dim c As Int32 = object_compare(Me, other)
+        If c <> object_compare_undetermined Then
+            Return c = 0
+        End If
+        assert(Not other Is Nothing)
+        If Not Me.[GetType]().Equals(other.[GetType]()) Then
+            Return False
+        End If
+        Dim i As iterator = begin()
+        Dim j As iterator = other.begin()
+        While i <> [end]() AndAlso j <> other.[end]()
+            If Not equal(i.value(), j.value()) Then
+                Return False
+            End If
+            i += 1
+            j += 1
+        End While
+        Return i = [end]() AndAlso j = other.[end]()
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overrides Function Equals(ByVal obj As Object) As Boolean
+        Return Equals(TryCast(obj, bt(Of T)))
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overrides Function GetHashCode() As Int32
+        Dim h As UInt64 = 0
+        Dim count As UInt64 = 0
+        Dim i As iterator = begin()
+        While i <> [end]()
+            h = ((h * 31UL) + (CULng(fast_to_uint32(Of T).[on](i.value())) * 2654435761UL)) And max_uint32
+            count += 1UL
+            i += 1
+        End While
+        Return uint32_int32(CUInt((h + count) And max_uint32))
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

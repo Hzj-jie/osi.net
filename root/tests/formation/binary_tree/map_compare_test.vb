@@ -77,3 +77,94 @@ Public Class map_compare_test
         End Function
     End Class
 End Class
+
+<attributes.test>
+Public NotInheritable Class binary_tree_equality_test
+    Private Shared Function populate(Of T As obst(Of Int32))(ByVal factory As Func(Of T),
+                                                             ByVal ParamArray values() As Int32) As T
+        Dim r As T = factory()
+        For Each v As Int32 In values
+            assertion.is_true(r.insert(v).second)
+        Next
+        Return r
+    End Function
+
+    Private Shared Sub verify_tree_equality(Of T As obst(Of Int32))(ByVal factory As Func(Of T),
+                                                                    Optional ByVal cloner As Func(Of T, T) = Nothing)
+        Dim a As T = populate(factory, 3, 1, 2)
+        Dim b As T = populate(factory, 1, 2, 3)
+        Dim diff_val As T = populate(factory, 1, 2, 4)
+        Dim shorter As T = populate(factory, 1, 2)
+
+        assertion.is_true(a.Equals(a))
+        assertion.is_true(a.Equals(DirectCast(b, obst(Of Int32))))
+        assertion.is_true(DirectCast(a, IEquatable(Of obst(Of Int32))).Equals(b))
+        assertion.is_true(DirectCast(a, IEquatable(Of bt(Of Int32))).Equals(b))
+        assertion.is_true(CObj(a).Equals(CObj(b)))
+        assertion.equal(a.GetHashCode(), b.GetHashCode())
+        assertion.equal(a.CompareTo(CObj(b)), 0)
+        assertion.equal(DirectCast(a, bt(Of Int32)).CompareTo(CObj(b)), 0)
+
+        If Not cloner Is Nothing Then
+            Dim cloned As T = cloner(a)
+            assertion.is_true(a.Equals(DirectCast(cloned, obst(Of Int32))))
+            assertion.is_true(CObj(a).Equals(CObj(cloned)))
+            assertion.equal(a.GetHashCode(), cloned.GetHashCode())
+        End If
+
+        assertion.is_false(a.Equals(DirectCast(diff_val, obst(Of Int32))))
+        assertion.is_false(CObj(a).Equals(CObj(diff_val)))
+        assertion.is_false(a.Equals(DirectCast(shorter, obst(Of Int32))))
+        assertion.is_false(CObj(a).Equals(CObj(shorter)))
+        assertion.is_false(a.Equals(DirectCast(Nothing, obst(Of Int32))))
+        assertion.is_false(DirectCast(a, bt(Of Int32)).Equals(DirectCast(Nothing, bt(Of Int32))))
+
+        Dim bad_objs() As Object = {Nothing, 1, "wrong", New Object()}
+        For Each bad As Object In bad_objs
+            assertion.is_false(CObj(a).Equals(bad))
+            assertion.equal(a.CompareTo(bad), 1)
+            assertion.equal(DirectCast(a, bt(Of Int32)).CompareTo(bad), 1)
+        Next
+
+        Dim hs As New System.Collections.Generic.HashSet(Of T)()
+        assertion.is_true(hs.Add(a))
+        assertion.is_false(hs.Add(b))
+        assertion.is_true(hs.Add(diff_val))
+        assertion.is_true(hs.Add(shorter))
+        assertion.equal(hs.Count, 3)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub bt_and_obst_subclasses_implement_value_equality_and_hash_code()
+        verify_tree_equality(Function() New obst(Of Int32)(), Function(x) x.clone())
+        verify_tree_equality(Function() New bbst(Of Int32)())
+        verify_tree_equality(Function() New sbst(Of Int32)())
+        verify_tree_equality(Function() New oset(Of Int32)(), Function(x) x.clone())
+        verify_tree_equality(Function() New sset(Of Int32)(), Function(x) x.clone())
+
+        Dim oset1 As oset(Of Int32) = populate(Function() New oset(Of Int32)(), 1, 2, 3)
+        Dim sset1 As sset(Of Int32) = populate(Function() New sset(Of Int32)(), 1, 2, 3)
+        Dim obst1 As obst(Of Int32) = populate(Function() New obst(Of Int32)(), 1, 2, 3)
+        Dim bset1 As bset(Of Int32) = populate(Function() New bset(Of Int32)(), 1, 2, 3)
+        Dim bset2 As bset(Of Int32) = populate(Function() New bset(Of Int32)(), 3, 2, 1)
+
+        assertion.is_false(oset1.Equals(CObj(bset1)))
+        assertion.is_false(bset1.Equals(CObj(oset1)))
+        assertion.is_false(oset1.Equals(DirectCast(bset1, obst(Of Int32))))
+        assertion.is_false(oset1.Equals(DirectCast(sset1, obst(Of Int32))))
+        assertion.is_false(oset1.Equals(CObj(obst1)))
+        assertion.is_false(obst1.Equals(CObj(oset1)))
+        assertion.is_true(DirectCast(bset1, bt(Of Int32)).Equals(DirectCast(bset2, bt(Of Int32))))
+        assertion.equal(bset1.GetHashCode(), bset2.GetHashCode())
+
+        Dim poly As New System.Collections.Generic.HashSet(Of bt(Of Int32))()
+        assertion.is_true(poly.Add(oset1))
+        assertion.is_true(poly.Add(sset1))
+        assertion.is_true(poly.Add(bset1))
+        assertion.is_false(poly.Add(bset2))
+        assertion.equal(poly.Count, 3)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

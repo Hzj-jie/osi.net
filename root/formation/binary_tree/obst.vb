@@ -9,7 +9,7 @@ Imports osi.root.constants
 
 Public Class obst(Of T)
     Inherits bst(Of T)
-    Implements IComparable, IComparable(Of obst(Of T))
+    Implements IComparable, IComparable(Of obst(Of T)), IEquatable(Of obst(Of T))
 
     Private ReadOnly create_node As Func(Of T, node)
     Private ReadOnly copy_node As Func(Of node, node)
@@ -214,12 +214,21 @@ Public Class obst(Of T)
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shadows Function CompareTo(ByVal other As Object) As Int32 Implements IComparable.CompareTo
-        Return CompareTo(cast(Of obst(Of T))(other, False))
+        Return CompareTo(TryCast(other, obst(Of T)))
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Shadows Function CompareTo(ByVal other As obst(Of T)) As Int32 _
                                      Implements IComparable(Of obst(Of T)).CompareTo
         Return compare(Me, other, AddressOf connector.compare)
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Overloads Function Equals(ByVal other As obst(Of T)) As Boolean _
+                                    Implements IEquatable(Of obst(Of T)).Equals
+        If Not other Is Nothing AndAlso size() <> other.size() Then
+            Return False
+        End If
+        Return MyBase.Equals(other)
     End Function
 End Class
