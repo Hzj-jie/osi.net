@@ -146,6 +146,30 @@ Public NotInheritable Class big_dec_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub object_equals_and_compare_are_type_exact_and_symmetric()
+        Dim five As New big_dec(5)
+        Dim five2 As New big_dec(big_udec.fraction(10, 2))
+        Dim six As New big_dec(6)
+
+        assertion.is_true(five.Equals(CObj(five2)))
+        assertion.is_true(five2.Equals(CObj(five)))
+        assertion.equal(five.CompareTo(CObj(five2)), 0)
+        assertion.is_false(five.Equals(CObj(six)))
+        assertion.less(five.CompareTo(CObj(six)), 0)
+        assertion.is_false(five.Equals(Nothing))
+        assertion.more(five.CompareTo(CObj(Nothing)), 0)
+
+        For Each other As Object In New Object() {5, 5L, 5UI, 5UL, 5.0R, New big_uint(5UI), New big_udec(5UI), New big_int(5), "5"}
+            assertion.is_false(five.Equals(other))
+            assertion.is_false(other.Equals(CObj(five)))
+            assertion.more(five.CompareTo(other), 0)
+        Next
+
+        assertion.equal(five.CompareTo(New big_udec(5UI)), 0)
+        assertion.less(five.CompareTo(New big_udec(6UI)), 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -278,7 +278,7 @@ Partial Public NotInheritable Class big_dec
     End Function
 
     Public Function CompareTo(ByVal other As Object) As Int32 Implements IComparable.CompareTo
-        Return compare(cast(Of big_dec)().from(other, False))
+        Return compare(TryCast(other, big_dec))
     End Function
 
     Public Overloads Function Equals(ByVal other As big_dec) As Boolean Implements IEquatable(Of big_dec).Equals
@@ -362,7 +362,7 @@ End Class
 
 Partial Public NotInheritable Class big_dec
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
-        Return equal(cast(Of big_dec)().from(obj, False))
+        Return equal(TryCast(obj, big_dec))
     End Function
 
     Public Overrides Function GetHashCode() As Int32

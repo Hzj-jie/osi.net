@@ -24,7 +24,7 @@ Partial Public NotInheritable Class ##CLASS_NAME##
     End Function
 
     Public Function CompareTo(ByVal other As Object) As Int32 Implements IComparable.CompareTo
-        Return compare(cast(Of ##CLASS_NAME##)().from(other, False))
+        Return compare(TryCast(other, ##CLASS_NAME##))
     End Function
 
     Public Overloads Function Equals(ByVal other As ##CLASS_NAME##) As Boolean Implements IEquatable(Of ##CLASS_NAME##).Equals

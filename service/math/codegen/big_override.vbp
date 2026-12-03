@@ -1,7 +1,7 @@
 
 Partial Public NotInheritable Class ##CLASS_NAME##
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
-        Return equal(cast(Of ##CLASS_NAME##)().from(obj, False))
+        Return equal(TryCast(obj, ##CLASS_NAME##))
     End Function
 
     Public Overrides Function GetHashCode() As Int32
