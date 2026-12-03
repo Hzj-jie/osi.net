@@ -55,7 +55,7 @@ Public NotInheritable Class configuration
         End If
         assert(Not loader Is Nothing)
 
-        Me.loader_name = Me.loader.GetType().AssemblyQualifiedName()
+        Me.loader_name = strcat(Me.loader.GetType().AssemblyQualifiedName(), "@", guid_str())
 
         If provider_ctor Is Nothing Then
             Me.provider_ctor = AddressOf config_dataprovider.generate

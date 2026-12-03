@@ -202,6 +202,55 @@ Public NotInheritable Class config_streamreader_dataloader_test
         assertion.equal(empty_cfg("sec", empty_mismatch)("val", empty_mismatch), default_str)
     End Sub
 
+    <test>
+    Private Shared Sub separate_configurations_do_not_collide_on_same_file()
+        Dim sv1 As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(sv1, "env", "alpha"))
+        Dim sv2 As New vector(Of pair(Of String, String))()
+        assertion.is_true(append_variant(sv2, "env", "beta"))
+        Dim store1 As New osi.service.configuration.configuration(static_variants:=sv1)
+        Dim store2 As New osi.service.configuration.configuration(static_variants:=sv2)
+        Dim f1 As String = Path.Combine(deploys.temp_folder, guid_str().with_file_extension("ini"))
+        File.WriteAllLines(f1, {"[sec]", "env:alpha$k=v1", "env:beta$k=v2"})
+        Using defer.to(Sub()
+                           store1.unload(f1)
+                           store2.unload(f1)
+                           sleep()
+                           File.Delete(f1)
+                       End Sub)
+            If assertion.is_true(store1.load(seconds_to_milliseconds(10), f1)) AndAlso
+               assertion.is_true(store2.load(seconds_to_milliseconds(10), f1)) Then
+                assertion.equal(store1(f1)("sec")("k"), "v1")
+                assertion.equal(store2(f1)("sec")("k"), "v2")
+            End If
+        End Using
+
+        Dim custom_chars As New characters(character.semicolon,
+                                           "{",
+                                           "}",
+                                           "|",
+                                           character.dollar,
+                                           character.at,
+                                           character.and_mark,
+                                           character.colon)
+        Dim cstore1 As New osi.service.configuration.configuration()
+        Dim cstore2 As New osi.service.configuration.configuration(c:=custom_chars)
+        Dim f2 As String = Path.Combine(deploys.temp_folder, guid_str().with_file_extension("ini"))
+        File.WriteAllLines(f2, {"[sec]", "k=from_default", "{sec}", "k|from_custom"})
+        Using defer.to(Sub()
+                           cstore1.unload(f2)
+                           cstore2.unload(f2)
+                           sleep()
+                           File.Delete(f2)
+                       End Sub)
+            If assertion.is_true(cstore1.load(seconds_to_milliseconds(10), f2)) AndAlso
+               assertion.is_true(cstore2.load(seconds_to_milliseconds(10), f2)) Then
+                assertion.equal(cstore1(f2)("sec")("k"), "from_default")
+                assertion.equal(cstore2(f2)("sec")("k"), "from_custom")
+            End If
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
