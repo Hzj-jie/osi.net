@@ -609,6 +609,24 @@ Public NotInheritable Class istrkeyvt_extension_test
         assertion.is_true(+r2)
         assertion.is_true(async_sync(kv.release("k")))
 
+        ' When d() returns an already-ended event_comb, locked must fail and still release the distributed lock.
+        Dim ended As New event_comb(Function() As Boolean
+                                        Return goto_end()
+                                    End Function)
+        assertion.is_true(async_sync(ended))
+        r.set(False)
+        assertion.is_false(async_sync(kv.locked("k",
+                                                Function() As event_comb
+                                                    Return ended
+                                                End Function,
+                                                r,
+                                                0)))
+        assertion.is_true(+r)
+        r2.set(False)
+        assertion.is_true(async_sync(kv.lock("k", r2, 0)))
+        assertion.is_true(+r2)
+        assertion.is_true(async_sync(kv.release("k")))
+
         ' Normal success and inner failure also release the lock.
         r.set(False)
         assertion.is_false(async_sync(kv.locked("k", Function() event_comb.failed(), r, 0)))

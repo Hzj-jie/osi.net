@@ -35,11 +35,10 @@ Public Module _synchronize
                                   If ec.end_result() Then
                                       If (+result) Then
                                           ec = d()
-                                          If ec Is Nothing Then
-                                              Return goto_next()
+                                          If Not waitfor(ec) Then
+                                              ec = Nothing
                                           End If
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
+                                          Return goto_next()
                                       Else
                                           Return goto_end()
                                       End If
