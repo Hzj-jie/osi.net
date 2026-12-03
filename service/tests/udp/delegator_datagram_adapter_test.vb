@@ -225,6 +225,38 @@ Public NotInheritable Class delegator_bidirectional_send_test
             c2.Close()
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub timed_out_receive_preserves_sentinel_and_does_not_deadlock()
+        Dim l As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim r As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim c1 As New UdpClient(l.Port())
+        Dim c2 As New UdpClient(r.Port())
+        Try
+            Dim t As New transceive_timeout(1000000UI, 1000000UI, 434513UI)
+            assertion.equal(t.receive_timeout_ms(delegator_datagram_adapter.max_packet_size), 500L)
+            Dim a2 As New delegator_datagram_adapter(c2, Nothing, l, t)
+            Dim sentinel() As Byte = {9, 8, 7}
+            Dim timed_out_res As New ref(Of Byte())(sentinel)
+            assertion.is_false(async_sync(a2.receive(timed_out_res)))
+            assertion.reference_equal(+timed_out_res, sentinel)
+
+            Dim delayed() As Byte = {1, 2, 3, 4}
+            c1.Send(delayed, delayed.Length, r)
+            sleep(50)
+            assertion.reference_equal(+timed_out_res, sentinel)
+
+            Dim second() As Byte = {5, 6, 7, 8}
+            c1.Send(second, second.Length, r)
+            Dim next_res As New ref(Of Byte())()
+            assertion.is_true(async_sync(a2.receive(next_res)))
+            assertion.array_equal(+next_res, second)
+            assertion.reference_equal(+timed_out_res, sentinel)
+        Finally
+            c1.Close()
+            c2.Close()
+        End Try
+    End Sub
 End Class
 
 Public Class delegator_datagram_adapter_fix_source_test

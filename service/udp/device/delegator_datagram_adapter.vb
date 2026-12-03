@@ -56,16 +56,19 @@ Partial Public Class delegator_datagram_adapter
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
         Dim ec As event_comb = Nothing
         Dim p As ref(Of IPEndPoint) = Nothing
+        Dim local_result As ref(Of Byte()) = Nothing
         Return New event_comb(Function() As Boolean
                                   p = New ref(Of IPEndPoint)()
-                                  ec = c.receive(result, p)
+                                  local_result = New ref(Of Byte())()
+                                  ec = c.receive(local_result, p)
                                   Return waitfor(ec, timeout.receive_timeout_ms_or_npos(max_packet_size)) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
                                       last_target = +p
-                                      Return goto_end()
+                                      Return eva(result, +local_result) AndAlso
+                                             goto_end()
                                   Else
                                       Return False
                                   End If
