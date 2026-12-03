@@ -92,31 +92,33 @@ Public Structure one_of(Of T1, T2)
     End Function
 
     Public Function CloneT() As one_of(Of T1, T2) Implements ICloneable(Of one_of(Of T1, T2)).Clone
-        Return New one_of(Of T1, T2)(t.CloneT())
+        If is_first() Then
+            Return of_first(copy_no_error(first()))
+        End If
+        Return of_second(copy_no_error(second()))
     End Function
 
     Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
-        If obj Is Nothing Then
-            Return 1
-        End If
-        Dim other As one_of(Of T1, T2) = Nothing
-        If cast(Of one_of(Of T1, T2))().from(obj, other) Then
-            Return CompareTo(other)
+        If TypeOf obj Is one_of(Of T1, T2) Then
+            Return CompareTo(DirectCast(obj, one_of(Of T1, T2)))
         End If
         Return 1
     End Function
 
     Public Function CompareTo(ByVal other As one_of(Of T1, T2)) As Int32 _
             Implements IComparable(Of one_of(Of T1, T2)).CompareTo
-        Return t.CompareTo(other.t)
+        Dim r As Int32 = compare(is_first(), other.is_first())
+        If r <> 0 Then
+            Return r
+        End If
+        If is_first() Then
+            Return compare(first(), other.first())
+        End If
+        Return compare(second(), other.second())
     End Function
 
     Public Overrides Function Equals(ByVal obj As Object) As Boolean
-        If obj Is Nothing Then
-            Return False
-        End If
-        Dim other As one_of(Of T1, T2) = Nothing
-        Return cast(Of one_of(Of T1, T2))().from(obj, other) AndAlso EqualsT(other)
+        Return TypeOf obj Is one_of(Of T1, T2) AndAlso EqualsT(DirectCast(obj, one_of(Of T1, T2)))
     End Function
 
     Public Overrides Function GetHashCode() As Int32

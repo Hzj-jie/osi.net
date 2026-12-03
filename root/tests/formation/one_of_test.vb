@@ -82,6 +82,76 @@ Public NotInheritable Class one_of_test
         assertion.not_reference_equal(o.second(), o2.second())
     End Sub
 
+    Private Structure non_comparable_struct
+        Public ReadOnly value As Int32
+
+        Public Sub New(ByVal value As Int32)
+            Me.value = value
+        End Sub
+    End Structure
+
+    <test>
+    Public Sub inactive_non_comparable_struct_compare_clone_and_equals()
+        Dim f1 As one_of(Of Int32, non_comparable_struct) =
+            one_of(Of Int32, non_comparable_struct).of_first(10)
+        Dim f1_eq As one_of(Of Int32, non_comparable_struct) =
+            one_of(Of Int32, non_comparable_struct).of_first(10)
+        Dim f2 As one_of(Of Int32, non_comparable_struct) =
+            one_of(Of Int32, non_comparable_struct).of_first(20)
+        Dim s1 As one_of(Of Int32, non_comparable_struct) =
+            one_of(Of Int32, non_comparable_struct).of_second(New non_comparable_struct(5))
+
+        assertion.equal(f1.CompareTo(f1_eq), 0)
+        assertion.equal(f1.CompareTo(CObj(f1_eq)), 0)
+        assertion.less(f1.CompareTo(f2), 0)
+        assertion.more(f2.CompareTo(f1), 0)
+        assertion.more(f1.CompareTo(s1), 0)
+        assertion.less(s1.CompareTo(f1), 0)
+        assertion.equal(f1.CompareTo(CObj(10)), 1)
+        assertion.equal(f1.CompareTo(CType(Nothing, Object)), 1)
+        assertion.is_true(f1.Equals(CObj(f1_eq)))
+        assertion.is_false(f1.Equals(CObj(f2)))
+        assertion.is_false(f1.Equals(CObj(s1)))
+        assertion.is_false(f1.Equals(CObj(10)))
+        assertion.is_false(f1.Equals(Nothing))
+
+        Dim fc As one_of(Of Int32, non_comparable_struct) = f1.CloneT()
+        assertion.is_true(fc.is_first())
+        assertion.equal(fc.first(), 10)
+        Dim sc As one_of(Of Int32, non_comparable_struct) = s1.CloneT()
+        assertion.is_true(sc.is_second())
+        assertion.equal(sc.second().value, 5)
+
+        Dim b1 As one_of(Of non_comparable_struct, Int32) =
+            one_of(Of non_comparable_struct, Int32).of_second(10)
+        Dim b1_eq As one_of(Of non_comparable_struct, Int32) =
+            one_of(Of non_comparable_struct, Int32).of_second(10)
+        Dim b2 As one_of(Of non_comparable_struct, Int32) =
+            one_of(Of non_comparable_struct, Int32).of_second(20)
+        Dim a1 As one_of(Of non_comparable_struct, Int32) =
+            one_of(Of non_comparable_struct, Int32).of_first(New non_comparable_struct(7))
+
+        assertion.equal(b1.CompareTo(b1_eq), 0)
+        assertion.equal(b1.CompareTo(CObj(b1_eq)), 0)
+        assertion.less(b1.CompareTo(b2), 0)
+        assertion.more(b2.CompareTo(b1), 0)
+        assertion.less(b1.CompareTo(a1), 0)
+        assertion.more(a1.CompareTo(b1), 0)
+        assertion.equal(b1.CompareTo(CObj(10)), 1)
+        assertion.is_true(b1.Equals(CObj(b1_eq)))
+        assertion.is_false(b1.Equals(CObj(b2)))
+        assertion.is_false(b1.Equals(CObj(a1)))
+        assertion.is_false(b1.Equals(CObj(10)))
+        assertion.is_false(b1.Equals(Nothing))
+
+        Dim ac As one_of(Of non_comparable_struct, Int32) = a1.CloneT()
+        assertion.is_true(ac.is_first())
+        assertion.equal(ac.first().value, 7)
+        Dim bc As one_of(Of non_comparable_struct, Int32) = b1.CloneT()
+        assertion.is_true(bc.is_second())
+        assertion.equal(bc.second(), 10)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
