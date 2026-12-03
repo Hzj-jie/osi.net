@@ -196,4 +196,66 @@ Public NotInheritable Class qless2_bounded_test
         assertion.equal(popped_sum, total * (total + 1) \ 2)
         assertion.is_true(h.empty())
     End Sub
+
+    Private NotInheritable Class counting_class_lock
+        Implements slimlock.islimlock
+
+        Public Shared ReadOnly total_waits As New atomic_int32()
+        Public Shared ReadOnly total_releases As New atomic_int32()
+        Private ReadOnly sync As New Object()
+        Private held As Int32
+
+        Public Sub wait() Implements slimlock.islimlock.wait
+            Monitor.Enter(sync)
+            assertion.equal(Interlocked.Increment(held), 1)
+            total_waits.increment()
+        End Sub
+
+        Public Sub release() Implements slimlock.islimlock.release
+            assertion.equal(Interlocked.Decrement(held), 0)
+            total_releases.increment()
+            Monitor.Exit(sync)
+        End Sub
+
+        Public Function can_thread_owned() As Boolean Implements slimlock.islimlock.can_thread_owned
+            Return True
+        End Function
+
+        Public Function can_cross_thread() As Boolean Implements slimlock.islimlock.can_cross_thread
+            Return False
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub qless_supports_reference_type_islimlock()
+        Dim w0 As Int32 = +counting_class_lock.total_waits
+        Dim r0 As Int32 = +counting_class_lock.total_releases
+        Dim q As New qless(Of Int32, counting_class_lock)()
+        Dim v As Int32 = 0
+
+        assertion.is_true(q.empty())
+        assertion.equal(q.size(), uint32_0)
+        assertion.is_false(q.pick(v))
+        assertion.is_false(q.pop(v))
+
+        q.emplace(10)
+        q.emplace(20)
+        assertion.is_false(q.empty())
+        assertion.equal(q.size(), uint32_2)
+        assertion.is_true(q.pick(v))
+        assertion.equal(v, 10)
+        assertion.is_true(q.pop(v))
+        assertion.equal(v, 10)
+        assertion.equal(q.size(), uint32_1)
+
+        q.clear()
+        assertion.is_true(q.empty())
+        assertion.equal(q.size(), uint32_0)
+        assertion.is_false(q.pop(v))
+
+        Dim waits As Int32 = (+counting_class_lock.total_waits) - w0
+        Dim releases As Int32 = (+counting_class_lock.total_releases) - r0
+        assertion.more(waits, 0)
+        assertion.equal(waits, releases)
+    End Sub
 End Class

@@ -14,7 +14,7 @@ Public Class qless(Of T, lock_t As islimlock)
     Private f As ref_node(Of T) = Nothing
     Private e As ref_node(Of T) = Nothing
     Private _size As UInt32 = uint32_0
-    Private l As lock_t
+    Private l As lock_t = If(type_info(Of lock_t).is_valuetype, CType(Nothing, lock_t), alloc(Of lock_t)())
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Function size() As UInt32
