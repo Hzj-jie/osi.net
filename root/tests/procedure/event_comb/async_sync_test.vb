@@ -21,24 +21,25 @@ Public NotInheritable Class async_sync_test
         ' async_sync.
         count = CInt(thread_pool.thread_count() << 1)
         Dim c As New atomic_int()
-        Dim w As New AutoResetEvent(False)
-        For i As Int32 = 0 To count - 1
-            assert_begin(New event_comb(Function() As Boolean
-                                            Return async_sync(New event_comb(
-                                                       Function() As Boolean
-                                                           Return waitfor(seconds_to_milliseconds(1)) AndAlso
-                                                                  goto_end()
-                                                       End Function)) AndAlso
-                                                   goto_next()
-                                        End Function,
-                                        Function() As Boolean
-                                            If c.increment() = count Then
-                                                assert(w.Set())
-                                            End If
-                                            Return goto_end()
-                                        End Function))
-        Next
-        assertion.is_true(w.WaitOne(CInt(seconds_to_milliseconds(If(tp.in_restricted_threadpool_thread(), 10, 60)))))
+        Using w As New AutoResetEvent(False)
+            For i As Int32 = 0 To count - 1
+                assert_begin(New event_comb(Function() As Boolean
+                                                Return async_sync(New event_comb(
+                                                           Function() As Boolean
+                                                               Return waitfor(seconds_to_milliseconds(1)) AndAlso
+                                                                      goto_end()
+                                                           End Function)) AndAlso
+                                                       goto_next()
+                                            End Function,
+                                            Function() As Boolean
+                                                If c.increment() = count Then
+                                                    assert(w.Set())
+                                                End If
+                                                Return goto_end()
+                                            End Function))
+            Next
+            assertion.is_true(w.WaitOne(CInt(seconds_to_milliseconds(If(tp.in_restricted_threadpool_thread(), 10, 60)))))
+        End Using
         Return True
     End Function
 
