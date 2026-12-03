@@ -29,7 +29,7 @@ Partial Public NotInheritable Class logic
 
             Public Function define(ByVal type As String, ByVal size As UInt32) As Boolean
                 assert(Not type.null_or_whitespace())
-                If size = variable_size AndAlso Not strsame(type, variable_type) Then
+                If is_variable_size(size) AndAlso Not strsame(type, variable_type) Then
                     Return False
                 End If
                 If size = zero_size AndAlso Not strsame(type, zero_type) Then

@@ -382,6 +382,46 @@ Namespace logic
             assertion.reference_equal(existing_out(0), first)
         End Sub
 
+        <test>
+        Private Shared Sub type_define_rejects_zero_and_variable_size_or_larger()
+            Using s As New scope()
+                Dim t As scope.type_t = s.types()
+                Dim sz As UInt32 = uint32_0
+
+                For Each bad As pair(Of String, UInt32) In {
+                    pair.emplace_of("empty", uint32_0),
+                    pair.emplace_of("var_exact", CUInt(max_int32)),
+                    pair.emplace_of("var_plus_one", CUInt(max_int32) + uint32_1),
+                    pair.emplace_of("var_max", max_uint32)
+                }
+                    assertion.is_false(t.define(bad.first, bad.second), bad.first)
+                    assertion.is_false(t.retrieve(bad.first, sz), bad.first)
+                Next
+
+                assertion.is_true(t.define("t_one", uint32_1))
+                assertion.is_false(t.define("t_one", uint32_1))
+                assertion.is_true(t.retrieve("t_one", sz))
+                assertion.equal(sz, uint32_1)
+
+                Dim max_fixed As UInt32 = CUInt(max_int32) - uint32_1
+                assertion.is_true(t.define("t_max", max_fixed))
+                assertion.is_false(t.define("t_max", max_fixed))
+                assertion.is_true(t.retrieve("t_max", sz))
+                assertion.equal(sz, max_fixed)
+            End Using
+
+            For Each src As String In {
+                "type empty 0",
+                "type huge 2147483647",
+                "type huge 2147483648",
+                "type huge 4294967295"
+            }
+                Dim e As executor = Nothing
+                assertion.is_false(New importer().import(src, e), src)
+                assertion.is_null(e, src)
+            Next
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
