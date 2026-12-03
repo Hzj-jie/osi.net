@@ -355,6 +355,33 @@ Namespace logic
             Next
         End Sub
 
+        <test>
+        Private Shared Sub import_preserves_output_vector_on_partial_failure()
+            Dim imp As New importer()
+            Dim empty_out As New vector(Of instruction_gen)()
+            assertion.is_false(imp.import(vector.of("type", "int", "4", "unknown"), empty_out))
+            assertion.is_true(empty_out.empty())
+            assertion.is_false(imp.import(make_case("type int 4", "unknown"), empty_out))
+            assertion.is_true(empty_out.empty())
+
+            Dim existing_out As New vector(Of instruction_gen)()
+            assertion.is_true(imp.import("define keep type*", existing_out))
+            assertion.equal(existing_out.size(), uint32_1)
+            Dim first As instruction_gen = existing_out(0)
+
+            assertion.is_false(imp.import(vector.of("type", "int", "4", "unknown"), existing_out))
+            assertion.equal(existing_out.size(), uint32_1)
+            assertion.reference_equal(existing_out(0), first)
+
+            assertion.is_false(imp.import(make_case("type int 4", "unknown"), existing_out))
+            assertion.equal(existing_out.size(), uint32_1)
+            assertion.reference_equal(existing_out(0), first)
+
+            assertion.is_true(imp.import(make_case("type int 4", "define x int"), existing_out))
+            assertion.equal(existing_out.size(), CUInt(3))
+            assertion.reference_equal(existing_out(0), first)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

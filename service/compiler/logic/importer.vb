@@ -37,12 +37,17 @@ Partial Public NotInheritable Class logic
             If s Is Nothing OrElse o Is Nothing Then
                 Return False
             End If
+            Dim r As New vector(Of instruction_gen)()
             Dim p As UInt32 = 0
             Dim e As instruction_gen = Nothing
             While parse(s, p, e)
-                o.emplace_back(e)
+                r.emplace_back(e)
             End While
-            Return p = s.size()
+            If p <> s.size() Then
+                Return False
+            End If
+            o.emplace_back(r)
+            Return True
         End Function
 
         Public Function import(ByVal s As String, ByVal o As vector(Of instruction_gen)) As Boolean
