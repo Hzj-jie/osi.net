@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
@@ -22,7 +23,12 @@ Public Class block_dev_T_adapter(Of T)
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim b() As Byte = Nothing
-                                  b = bytes_serializer.to_bytes(i)
+                                  Using ms As New MemoryStream()
+                                      If Not bytes_serializer.write_to(i, ms) Then
+                                          Return False
+                                      End If
+                                      b = ms.ToArray()
+                                  End Using
                                   ec = underlying_device.send(b)
                                   Return waitfor(ec) AndAlso
                                          goto_next()

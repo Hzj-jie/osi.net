@@ -318,6 +318,74 @@ Public NotInheritable Class receive_end_result_test
         assertion.equal(t.last_text, "ok_text")
     End Sub
 
+    Private NotInheritable Class block_bytes_payload
+        Public ReadOnly data() As Byte
+        Public ReadOnly should_succeed As Boolean
+
+        Shared Sub New()
+            bytes_serializer.fixed.register(
+                Function(ByVal i As block_bytes_payload, ByVal o As MemoryStream) As Boolean
+                    If i Is Nothing OrElse Not i.should_succeed Then
+                        Return False
+                    End If
+                    o.Write(i.data, 0, i.data.Length())
+                    Return True
+                End Function,
+                Function(ByVal i As MemoryStream, ByRef o As block_bytes_payload) As Boolean
+                    Return False
+                End Function)
+        End Sub
+
+        Public Sub New(ByVal data() As Byte, ByVal should_succeed As Boolean)
+            Me.data = data
+            Me.should_succeed = should_succeed
+        End Sub
+    End Class
+
+    <type_attribute()>
+    Private NotInheritable Class recording_block
+        Implements block
+
+        Shared Sub New()
+            type_attribute.of(Of recording_block)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public send_calls As Int32
+        Public last_bytes() As Byte
+
+        Public Function send(ByVal buff() As Byte,
+                             ByVal offset As UInt32,
+                             ByVal count As UInt32) As event_comb Implements block_injector.send
+            send_calls += 1
+            Dim copy_buf(CInt(count) - 1) As Byte
+            System.Array.Copy(buff, CInt(offset), copy_buf, 0, CInt(count))
+            last_bytes = copy_buf
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
+            Return event_comb.failed()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub block_dev_T_adapter_send_returns_false_on_serializer_failure()
+        Dim b As New recording_block()
+        Dim adapter As New block_dev_T_adapter(Of block_bytes_payload)(b)
+
+        assertion.is_false(async_sync(adapter.send(New block_bytes_payload({1, 2}, False))))
+        assertion.equal(b.send_calls, 0)
+
+        assertion.is_true(async_sync(adapter.send(New block_bytes_payload({3, 4, 5}, True))))
+        assertion.equal(b.send_calls, 1)
+        assertion.array_equal(b.last_bytes, New Byte() {3, 4, 5})
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
