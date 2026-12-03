@@ -185,6 +185,9 @@ Public NotInheritable Class connectivity
         Return New event_comb(Function() As Boolean
                                   dns_resolve_result.set(False)
                                   access_result.set(False)
+                                  If host.null_or_empty() Then
+                                      Return goto_end()
+                                  End If
                                   ec = get_host_entry(host, Nothing)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
@@ -195,10 +198,28 @@ Public NotInheritable Class connectivity
                                       Return goto_end()
                                   End If
                                   dns_resolve_result.set(True)
-                                  resp = New ref(Of Net.WebResponse)()
+                                  Dim url_host As String = host
+                                  Dim addr As Net.IPAddress = Nothing
+                                  If Not url_host.StartsWith("[", StringComparison.Ordinal) AndAlso
+                                     Net.IPAddress.TryParse(url_host, addr) AndAlso
+                                     addr.AddressFamily() = Net.Sockets.AddressFamily.InterNetworkV6 Then
+                                      url_host = strcat("[", url_host, "]")
+                                  End If
+                                  Dim req As Net.WebRequest = Nothing
+                                  Try
 #Disable Warning SYSLIB0014
-                                  ec = Net.WebRequest.Create(strcat("http://", host)).get_response(resp)
+                                      req = Net.WebRequest.Create(strcat("http://", url_host))
 #Enable Warning SYSLIB0014
+                                  Catch ex As Exception
+                                      raise_error(error_type.warning,
+                                                  "Failed to create http request for host ",
+                                                  host,
+                                                  ", ex ",
+                                                  ex.Message())
+                                      Return goto_end()
+                                  End Try
+                                  resp = New ref(Of Net.WebResponse)()
+                                  ec = req.get_response(resp)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,

@@ -50,3 +50,26 @@ Public NotInheritable Class connectivity_test
                               End Function)
     End Function
 End Class
+
+<attributes.test>
+Public NotInheritable Class connectivity_host_validation_test
+    <attributes.test>
+    Private Shared Sub handles_empty_null_and_ipv6_hosts_without_throwing()
+        Dim r As New ref(Of connectivity.result_t)()
+        assertion.is_true(async_sync(connectivity.check(r, const_array.elements(""))))
+        assertion.equal(+r, connectivity.result_t.fail)
+
+        r.set(connectivity.result_t.accessible)
+        assertion.is_true(async_sync(connectivity.check(r, const_array.elements(DirectCast(Nothing, String)))))
+        assertion.equal(+r, connectivity.result_t.fail)
+
+        r.set(connectivity.result_t.accessible)
+        assertion.is_true(async_sync(connectivity.check(r, const_array.elements(Of String)())))
+        assertion.equal(+r, connectivity.result_t.fail)
+
+        assertion.is_true(async_sync(connectivity.check(r, const_array.elements("::1")), seconds_to_milliseconds(5)))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
