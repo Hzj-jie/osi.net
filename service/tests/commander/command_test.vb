@@ -145,7 +145,12 @@ Public NotInheritable Class command_test
         verify_empty_command(r)
         assertion.is_true(string_serializer.from_str(string_serializer.to_str(empty_cmd), r))
         verify_empty_command(r)
-        verify_empty_command(copy(empty_cmd))
+        Dim empty_copy As command = copy(empty_cmd)
+        assertion.is_false(Object.ReferenceEquals(empty_copy, empty_cmd))
+        verify_empty_command(empty_copy)
+        assertion.is_true(empty_cmd.empty())
+        assertion.is_false(empty_cmd.has_action())
+        assertion.is_false(empty_cmd.has_parameters())
 
         Dim k1 As String = guid_str()
         Dim v1 As Int64 = rnd_int(min_int32, max_int32)
@@ -159,11 +164,58 @@ Public NotInheritable Class command_test
         verify_parameter_only_command(r, k1, v1, k2, v2)
         assertion.is_true(string_serializer.from_str(string_serializer.to_str(param_cmd), r))
         verify_parameter_only_command(r, k1, v1, k2, v2)
-        verify_parameter_only_command(copy(param_cmd), k1, v1, k2, v2)
+        Dim param_copy As command = copy(param_cmd)
+        assertion.is_false(Object.ReferenceEquals(param_copy, param_cmd))
+        verify_parameter_only_command(param_copy, k1, v1, k2, v2)
+        assertion.is_false(param_cmd.empty())
+        assertion.is_false(param_cmd.has_action())
+        assertion.is_true(param_cmd.has_parameters())
+        assertion.equal(param_cmd.parameter(Of String, Int64)(k1), v1)
+        assertion.equal(param_cmd.parameter(Of Int32, String)(k2), v2)
+    End Sub
+
+    Private Shared Sub run_clone_isolation_case()
+        Dim empty_cmd As New command()
+        Dim empty_iface_copy As command = DirectCast(DirectCast(empty_cmd, ICloneable).Clone(), command)
+        assertion.is_false(Object.ReferenceEquals(empty_iface_copy, empty_cmd))
+        empty_iface_copy.set_action("mut")
+        assertion.is_true(empty_cmd.empty())
+
+        Dim orig As command = command.[New](New Byte() {1, 2, 3}).
+                                      attach(New Byte() {4, 5}, New Byte() {6, 7}).
+                                      attach(New Byte() {8}, DirectCast(Nothing, Byte()))
+        For Each cloned As command In {copy(orig), DirectCast(DirectCast(orig, ICloneable).Clone(), command)}
+            assertion.is_not_null(cloned)
+            assertion.is_false(Object.ReferenceEquals(cloned, orig))
+            assertion.array_equal(cloned.action(), New Byte() {1, 2, 3})
+            assertion.array_equal(cloned.parameter(New Byte() {4, 5}), New Byte() {6, 7})
+            Dim null_val() As Byte = {9}
+            assertion.is_true(cloned.parameter(New Byte() {8}, null_val))
+            assertion.is_null(null_val)
+
+            cloned.action()(0) = 99
+            assertion.is_true(cloned.foreach(Sub(ByVal k() As Byte, ByVal v() As Byte)
+                                                 k(0) = 77
+                                                 If Not v Is Nothing Then
+                                                     v(0) = 88
+                                                 End If
+                                             End Sub))
+            cloned.set_action(New Byte() {10, 11})
+            cloned.attach("extra", "val")
+            cloned.clear()
+
+            assertion.array_equal(orig.action(), New Byte() {1, 2, 3})
+            assertion.array_equal(orig.parameter(New Byte() {4, 5}), New Byte() {6, 7})
+            assertion.is_false(orig.has_parameter("extra"))
+            Dim orig_null_val() As Byte = {9}
+            assertion.is_true(orig.parameter(New Byte() {8}, orig_null_val))
+            assertion.is_null(orig_null_val)
+        Next
     End Sub
 
     Public Overrides Function run() As Boolean
         run_actionless_cases()
+        run_clone_isolation_case()
         For i As Int32 = 0 To 128 - 1
             If Not run_case() Then
                 Return False

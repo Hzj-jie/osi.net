@@ -10,6 +10,8 @@ Imports osi.root.utils
 
 ' TODO: Remove. Basic types and collections should be able to be used directly with dev_T.
 Partial Public NotInheritable Class command
+    Implements ICloneable, ICloneable(Of command)
+
     Private ReadOnly a As array_ref(Of Byte)
     Private ReadOnly ps As map(Of array_ref(Of Byte), Byte())
 
@@ -206,4 +208,15 @@ Partial Public NotInheritable Class command
     Public Sub set_parameter(Of KT, VT)(ByVal k As KT, ByVal v As VT)
         set_parameter_no_copy(bytes_serializer.to_bytes(k), bytes_serializer.to_bytes(v))
     End Sub
+
+    Public Function Clone() As Object Implements ICloneable.Clone
+        Return CloneT()
+    End Function
+
+    Public Function CloneT() As command Implements ICloneable(Of command).Clone
+        Dim r As New command()
+        r.set_action(+a)
+        assert(foreach(AddressOf r.set_parameter))
+        Return r
+    End Function
 End Class
