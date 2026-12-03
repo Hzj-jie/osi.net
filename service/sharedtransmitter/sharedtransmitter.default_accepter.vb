@@ -19,7 +19,7 @@ Partial Public Class sharedtransmitter(Of PORT_T, ADDRESS_T, COMPONENT_T, DATA_T
         End Sub
 
         Public Overrides Function accept(ByVal remote As const_pair(Of ADDRESS_T, PORT_T)) As Boolean
-            Return Me.remote.CompareTo(remote) = 0
+            Return Me.remote.Equals(remote)
         End Function
     End Class
 End Class

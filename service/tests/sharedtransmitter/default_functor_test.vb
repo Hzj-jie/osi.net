@@ -184,6 +184,47 @@ Public NotInheritable Class default_functor_test
         assertion.is_false(async_sync(st.receiver.sense(0)))
     End Sub
 
+    Private NotInheritable Class ip_test_functor
+        Inherits sharedtransmitter(Of UInt16, Net.IPAddress, Object, Int32, Int32).default_functor
+
+        Public Overrides Function is_valid_port(ByVal id As UInt16) As Boolean
+            Return True
+        End Function
+
+        Public Overrides Function accept_new_component(ByVal p As Int32) As Boolean
+            Return True
+        End Function
+
+        Public Overrides Function create_component(ByVal p As Int32,
+                                                   ByVal id As UInt16,
+                                                   ByRef o As Object) As Boolean
+            o = New Object()
+            Return True
+        End Function
+
+        Public Overrides Sub dispose_component(ByVal c As Object)
+        End Sub
+
+        Protected Overrides Function create_sender(
+                ByVal dev As ref_instance(Of Object),
+                ByVal remote As const_pair(Of Net.IPAddress, UInt16)) _
+                As sharedtransmitter(Of UInt16, Net.IPAddress, Object, Int32, Int32).exclusive_sender
+            Return Nothing
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub default_accepter_handles_non_comparable_address_type()
+        Dim f As New ip_test_functor()
+        Dim acc As dispenser(Of Int32, const_pair(Of Net.IPAddress, UInt16)).accepter =
+            f.new_accepter(0, const_pair.emplace_of(Net.IPAddress.Parse("127.0.0.1"), 8080US))
+        assertion.is_not_null(acc)
+        assertion.is_true(acc.accept(const_pair.emplace_of(Net.IPAddress.Parse("127.0.0.1"), 8080US)))
+        assertion.is_false(acc.accept(const_pair.emplace_of(Net.IPAddress.Parse("127.0.0.2"), 8080US)))
+        assertion.is_false(acc.accept(const_pair.emplace_of(Net.IPAddress.Parse("127.0.0.1"), 8081US)))
+        assertion.is_false(acc.accept(Nothing))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
