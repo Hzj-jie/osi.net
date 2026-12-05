@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Reflection
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.event
@@ -799,6 +800,125 @@ Public NotInheritable Class redundance_distributor_list_test
             assertion.is_true(async_sync(d.retire()))
         Finally
             assertion.is_true(async_sync(d.stop()))
+        End Try
+    End Sub
+
+    Private NotInheritable Class stub_syncqueue_distributor
+        Implements iredundance_distributor
+
+        Private ReadOnly w As key_locked_istrkeyvt = New key_locked_istrkeyvt(memory.ctor())
+        Public ReadOnly exp As New ref(Of singleentry)()
+
+        Public Function wrappered() As key_locked_istrkeyvt Implements iredundance_distributor.wrappered
+            Return w
+        End Function
+
+        Public Function expired() As ref(Of singleentry) Implements iredundance_distributor.expired
+            Return exp
+        End Function
+
+        Public Function read(ByVal key As String,
+                             ByVal result As ref(Of Byte()),
+                             ByVal ts As ref(Of Int64),
+                             ByVal nodes_result As ref(Of Boolean())) As event_comb _
+                            Implements iredundance_distributor.read
+            Return sync_async(Sub()
+                                  If Not result Is Nothing Then
+                                      result.set(Nothing)
+                                  End If
+                                  If Not ts Is Nothing Then
+                                      ts.set(npos)
+                                  End If
+                              End Sub)
+        End Function
+
+        Public Function modify(ByVal key As String,
+                               ByVal value() As Byte,
+                               ByVal ts As Int64,
+                               ByVal excluded_nodes() As Boolean) As event_comb _
+                              Implements iredundance_distributor.modify
+            Return event_comb.succeeded()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub syncqueue_clear_and_retire_cancel_do_not_deadlock()
+        Dim stub As New stub_syncqueue_distributor()
+        Dim sq As New syncqueue(stub)
+        Try
+            Dim sq_lock As ref(Of event_comb_lock) =
+                DirectCast(GetType(syncqueue).GetField("sync_queue_lock",
+                                                       BindingFlags.Instance Or BindingFlags.NonPublic).GetValue(sq),
+                           ref(Of event_comb_lock))
+            Dim entered As New signal_event()
+            Dim release_hold As New signal_event()
+            Dim hold_ec As event_comb = sq_lock.locked(Function() As event_comb
+                                                           entered.mark()
+                                                           Return New event_comb(Function() As Boolean
+                                                                                     Return waitfor(release_hold) AndAlso
+                                                                                            goto_end()
+                                                                                 End Function)
+                                                       End Function)
+            Try
+                assert_begin(hold_ec)
+                assertion.is_true(entered.wait(5000))
+
+                sq.push_to_prepare_sync_queue("k1")
+                Dim clear_ec As event_comb = sq.clear()
+                assert_begin(clear_ec)
+                assertion.is_true(sleep_wait_until(Function() clear_ec.pending(), 1, 5000))
+                clear_ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() clear_ec.end(), 1, 5000))
+                assertion.is_false(clear_ec.end_result())
+            Finally
+                release_hold.mark()
+                assertion.is_true(sleep_wait_until(Function() hold_ec.end(), 1, 5000))
+            End Try
+
+            For i As Int32 = 0 To 15
+                sq.push_to_prepare_sync_queue(strcat("k", i))
+                Dim ec As event_comb = sq.clear()
+                assert_begin(ec)
+                ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+            Next
+
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(async_sync(sq.clear()))
+            End Using
+        Finally
+            stub.exp.p.mark_in_use()
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(async_sync(sq.stop()))
+            End Using
+        End Try
+
+        Dim m0 As istrkeyvt = memory.ctor()
+        Dim m1 As istrkeyvt = memory.ctor()
+        Dim d As istrkeyvt = redundance_distributor.ctor(
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(m0, "n0"),
+                                  pair.emplace_of(m1, "n1"))))
+        Try
+            Dim ok As New ref(Of Boolean)()
+            For i As Int32 = 0 To 7
+                assertion.is_true(async_sync(m0.modify(strcat("rk", i), New Byte() {CByte(i)}, 100L, ok)))
+                assertion.is_true(+ok)
+                Dim v As New ref(Of Byte())()
+                Dim ts As New ref(Of Int64)()
+                assertion.is_true(async_sync(d.read(strcat("rk", i), v, ts)))
+                Dim retire_ec As event_comb = d.retire()
+                assert_begin(retire_ec)
+                retire_ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() retire_ec.end(), 1, 5000))
+            Next
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(async_sync(d.retire()))
+            End Using
+        Finally
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(async_sync(d.stop()))
+            End Using
         End Try
     End Sub
 

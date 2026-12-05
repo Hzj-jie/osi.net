@@ -143,15 +143,9 @@ Public NotInheritable Class syncqueue
     End Sub
 
     Public Function clear() As event_comb
-        Return New event_comb(Function() As Boolean
-                                  prepare_sync_queue.clear()
-                                  Return waitfor(sync_queue_lock) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  sync_queue.clear()
-                                  sync_queue_lock.release()
-                                  Return goto_end()
-                              End Function)
+        Return sync_queue_lock.locked(Sub()
+                                          prepare_sync_queue.clear()
+                                          sync_queue.clear()
+                                      End Sub)
     End Function
 End Class
