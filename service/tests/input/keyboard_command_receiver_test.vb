@@ -3,9 +3,12 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.input
@@ -108,6 +111,67 @@ Public NotInheritable Class keyboard_command_receiver_test
         assertion.is_false(async_sync(r.receive(keyboard_press_case(ConsoleKey.Y))))
         assertion.is_true(async_sync(r.receive(keyboard_up_case(constants.keyboard.ctrl))))
         assertion.equal(command_runs, 0)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class status_receiver_cancel_test
+    Private NotInheritable Class blocking_status_receiver
+        Inherits status_receiver(Of keyboard_status)
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Sub New()
+            MyBase.New(New keyboard_status())
+        End Sub
+
+        Protected Overrides Function handle(ByVal c As osi.service.input.[case], ByRef ec As event_comb) As Boolean
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            ec = ie
+            Return True
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub receive_forwards_cancel_and_timeout()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim r As New blocking_status_receiver()
+            Dim ec As event_comb = r.receive(keyboard_press_case(ConsoleKey.A))
+            Try
+                assert_begin(ec)
+                assertion.is_true(r.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+r.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+r.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+r.inner_ec).end_result())
+                End If
+            Finally
+                r.gate.mark()
+                If Not (+r.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+r.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()
