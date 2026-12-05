@@ -980,58 +980,60 @@ Public NotInheritable Class headers_extension_test
                 End Using
             Next
 
-            ' 2. Cancel while downstream stalls mid-POST request body.
-            Dim post_upstream As New TcpListener(IPAddress.Loopback, 0)
-            post_upstream.Start()
-            Dim post_up_port As Int32 = DirectCast(post_upstream.LocalEndpoint, IPEndPoint).Port
-            Dim post_up_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
-                Sub()
-                    Try
-                        Using uc As TcpClient = post_upstream.AcceptTcpClient()
-                            uc.ReceiveTimeout = 5000
-                            read_closed(uc.GetStream())
-                        End Using
-                    Catch
-                    End Try
-                End Sub)
-            Dim post_ec As event_comb = Nothing
-            Using post_started As New Threading.ManualResetEvent(False)
-                Dim post_accept_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+            ' 2. Cancel while downstream stalls mid-POST request body (chunked and fixed Content-Length).
+            For Each body_header As String In New String() {"Transfer-Encoding: chunked", "Content-Length: 100"}
+                Dim post_upstream As New TcpListener(IPAddress.Loopback, 0)
+                post_upstream.Start()
+                Dim post_up_port As Int32 = DirectCast(post_upstream.LocalEndpoint, IPEndPoint).Port
+                Dim post_up_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
                     Sub()
-                        Dim fctx As HttpListenerContext = front.GetContext()
-                        post_ec = proxy(fctx, strcat("http://127.0.0.1:", post_up_port, "/"), ls, ls)
-                        assert_begin(post_ec)
-                        post_started.Set()
+                        Try
+                            Using uc As TcpClient = post_upstream.AcceptTcpClient()
+                                uc.ReceiveTimeout = 5000
+                                read_closed(uc.GetStream())
+                            End Using
+                        Catch
+                        End Try
                     End Sub)
-                Try
-                    Using assertion.timelimited_operation(0, 1500)
-                        Using tcp As New TcpClient("127.0.0.1", proxy_port)
-                            tcp.ReceiveTimeout = 1500
-                            Dim ns As NetworkStream = tcp.GetStream()
-                            Dim req() As Byte = Encoding.ASCII.GetBytes(
-                                strcat("POST / HTTP/1.1", vbCrLf,
-                                       "Host: 127.0.0.1:", proxy_port, vbCrLf,
-                                       "Transfer-Encoding: chunked", vbCrLf,
-                                       vbCrLf))
-                            ns.Write(req, 0, req.Length)
-                            ns.Flush()
-                            assertion.is_true(post_started.WaitOne(1000))
-                            sleep(50)
-                            post_ec.cancel()
-                            assertion.is_true(sleep_wait_until(Function() post_ec.end(), 1, 1000))
-                            assertion.is_false(post_ec.end_result())
-                            assertion.is_true(read_closed(ns))
-                        End Using
-                    End Using
-                    post_accept_task.GetAwaiter().GetResult()
-                Finally
-                    post_upstream.Stop()
+                Dim post_ec As event_comb = Nothing
+                Using post_started As New Threading.ManualResetEvent(False)
+                    Dim post_accept_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                        Sub()
+                            Dim fctx As HttpListenerContext = front.GetContext()
+                            post_ec = proxy(fctx, strcat("http://127.0.0.1:", post_up_port, "/"), ls, ls)
+                            assert_begin(post_ec)
+                            post_started.Set()
+                        End Sub)
                     Try
-                        post_up_task.Wait(5000)
-                    Catch
+                        Using assertion.timelimited_operation(0, 1500)
+                            Using tcp As New TcpClient("127.0.0.1", proxy_port)
+                                tcp.ReceiveTimeout = 1500
+                                Dim ns As NetworkStream = tcp.GetStream()
+                                Dim req() As Byte = Encoding.ASCII.GetBytes(
+                                    strcat("POST / HTTP/1.1", vbCrLf,
+                                           "Host: 127.0.0.1:", proxy_port, vbCrLf,
+                                           body_header, vbCrLf,
+                                           vbCrLf))
+                                ns.Write(req, 0, req.Length)
+                                ns.Flush()
+                                assertion.is_true(post_started.WaitOne(1000))
+                                sleep(50)
+                                post_ec.cancel()
+                                assertion.is_true(sleep_wait_until(Function() post_ec.end(), 1, 1000))
+                                assertion.is_false(post_ec.end_result())
+                                assertion.is_true(read_closed(ns))
+                            End Using
+                        End Using
+                        post_accept_task.GetAwaiter().GetResult()
+                    Finally
+                        post_upstream.Stop()
+                        Try
+                            post_up_task.Wait(5000)
+                        Catch
+                        End Try
                     End Try
-                End Try
-            End Using
+                End Using
+            Next
 
             front.Stop()
         End Using

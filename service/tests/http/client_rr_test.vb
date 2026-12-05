@@ -1010,3 +1010,506 @@ Public NotInheritable Class client_rr_behavior_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class rr_cancel_test
+    Private NotInheritable Class blocking_rr_stream
+        Inherits Stream
+
+        Private ReadOnly can_read_flag As Boolean
+        Private ReadOnly can_write_flag As Boolean
+        Public ReadOnly started As New ManualResetEvent(False)
+        Public ReadOnly gate As New ManualResetEvent(False)
+        Public ReadOnly done As New ManualResetEvent(False)
+        Public ReadOnly close_count As New atomic_int()
+        Public ReadOnly dispose_count As New atomic_int()
+
+        Public Sub New(ByVal can_read_flag As Boolean, ByVal can_write_flag As Boolean)
+            Me.can_read_flag = can_read_flag
+            Me.can_write_flag = can_write_flag
+        End Sub
+
+        Public Overrides ReadOnly Property CanRead() As Boolean
+            Get
+                Return can_read_flag
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property CanSeek() As Boolean
+            Get
+                Return False
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property CanWrite() As Boolean
+            Get
+                Return can_write_flag
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property Length() As Int64
+            Get
+                Throw New NotSupportedException()
+            End Get
+        End Property
+
+        Public Overrides Property Position() As Int64
+            Get
+                Throw New NotSupportedException()
+            End Get
+            Set(ByVal value As Int64)
+                Throw New NotSupportedException()
+            End Set
+        End Property
+
+        Public Overrides Sub Flush()
+        End Sub
+
+        Public Overrides Function Read(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32) As Int32
+            started.Set()
+            gate.WaitOne(10000)
+            done.Set()
+            Return 0
+        End Function
+
+        Public Overrides Function Seek(ByVal offset As Int64, ByVal origin As SeekOrigin) As Int64
+            Throw New NotSupportedException()
+        End Function
+
+        Public Overrides Sub SetLength(ByVal value As Int64)
+            Throw New NotSupportedException()
+        End Sub
+
+        Public Overrides Sub Write(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32)
+            started.Set()
+            gate.WaitOne(10000)
+            done.Set()
+        End Sub
+
+        Public Overrides Sub Close()
+            close_count.increment()
+            MyBase.Close()
+        End Sub
+
+        Protected Overrides Sub Dispose(ByVal disposing As Boolean)
+            dispose_count.increment()
+            MyBase.Dispose(disposing)
+        End Sub
+
+        Public Sub release_events()
+            started.Close()
+            gate.Close()
+            done.Close()
+        End Sub
+    End Class
+
+    Private Shared Function blocking_ec(ByVal started As osi.root.event.signal_event,
+                                        ByVal gate As osi.root.event.signal_event) As event_comb
+        Return New event_comb(Function() As Boolean
+                                  started.mark()
+                                  Return waitfor(gate) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  Return goto_end()
+                              End Function)
+    End Function
+
+    Private Shared Sub cancel_or_timeout(ByVal ec As event_comb, ByVal use_timeout As Boolean)
+        If use_timeout Then
+            ec.cancellation_control.timeout(30)
+        Else
+            ec.cancel()
+        End If
+    End Sub
+
+    <test>
+    Private Shared Sub write_helpers_forward_cancel_and_timeout()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            ' write_to_stream (fixed and chunked).
+            For Each content_len As Int64 In New Int64() {4, -1}
+                Dim src As New blocking_rr_stream(True, False)
+                Using dst As New MemoryStream()
+                    Dim res As New ref(Of UInt64)(77UL)
+                    Try
+                        Dim ec As event_comb = write_to_stream(
+                            New Object(),
+                            dst,
+                            16UI,
+                            0UI,
+                            0UI,
+                            0UL,
+                            res,
+                            Function(ByVal x As Object) As WebHeaderCollection
+                                Return New WebHeaderCollection()
+                            End Function,
+                            Function(ByVal x As Object) As Stream
+                                Return src
+                            End Function,
+                            Function(ByVal x As Object) As Int64
+                                Return content_len
+                            End Function)
+                        assert_begin(ec)
+                        assertion.is_true(src.started.WaitOne(2000))
+                        cancel_or_timeout(ec, use_timeout)
+                        assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                        assertion.is_false(ec.end_result())
+                        assertion.more(+src.close_count, 0)
+                        If content_len > 0 Then
+                            assertion.equal(+res, 77UL)
+                        End If
+                    Finally
+                        src.gate.Set()
+                        If src.started.WaitOne(0) Then
+                            assertion.is_true(src.done.WaitOne(5000))
+                        End If
+                        src.release_events()
+                    End Try
+                End Using
+            Next
+
+            ' write_to_bytes.
+            Dim src_b As New blocking_rr_stream(True, False)
+            Dim bytes_sentinel() As Byte = {9}
+            Dim bytes_ref As New ref(Of Byte())(bytes_sentinel)
+            Try
+                Dim ec As event_comb = write_to_bytes(
+                    New Object(),
+                    bytes_ref,
+                    16UI,
+                    0UI,
+                    0UL,
+                    Function(ByVal x As Object) As WebHeaderCollection
+                        Return New WebHeaderCollection()
+                    End Function,
+                    Function(ByVal x As Object) As Stream
+                        Return src_b
+                    End Function,
+                    Function(ByVal x As Object) As Int64
+                        Return 4
+                    End Function)
+                assert_begin(ec)
+                assertion.is_true(src_b.started.WaitOne(2000))
+                cancel_or_timeout(ec, use_timeout)
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                assertion.is_false(ec.end_result())
+                assertion.more(+src_b.close_count, 0)
+                assertion.reference_equal(+bytes_ref, bytes_sentinel)
+            Finally
+                src_b.gate.Set()
+                If src_b.started.WaitOne(0) Then
+                    assertion.is_true(src_b.done.WaitOne(5000))
+                End If
+                src_b.release_events()
+            End Try
+
+            ' write_to_string.
+            Dim src_s As New blocking_rr_stream(True, False)
+            Dim str_ref As New ref(Of String)("keep")
+            Try
+                Dim ec As event_comb = write_to_string(
+                    New Object(),
+                    str_ref,
+                    Encoding.UTF8,
+                    16UI,
+                    0UI,
+                    0UL,
+                    Function(ByVal x As Object) As WebHeaderCollection
+                        Return New WebHeaderCollection()
+                    End Function,
+                    Function(ByVal x As Object) As Stream
+                        Return src_s
+                    End Function,
+                    Function(ByVal x As Object) As Int64
+                        Return 4
+                    End Function)
+                assert_begin(ec)
+                assertion.is_true(src_s.started.WaitOne(2000))
+                cancel_or_timeout(ec, use_timeout)
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                assertion.is_false(ec.end_result())
+                assertion.more(+src_s.close_count, 0)
+                assertion.equal(+str_ref, "keep")
+            Finally
+                src_s.gate.Set()
+                If src_s.started.WaitOne(0) Then
+                    assertion.is_true(src_s.done.WaitOne(5000))
+                End If
+                src_s.release_events()
+            End Try
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    <test>
+    Private Shared Sub send_and_read_helpers_forward_cancel_and_close_unhanded_stream()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            ' read_from_string cancels fetch_stream and closes pre-populated stream once.
+            Dim g_rs As New osi.root.event.signal_event()
+            Dim os_rs As New blocking_rr_stream(False, True)
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim ec As event_comb = read_from_string(
+                    "abcd",
+                    0UI,
+                    4UI,
+                    Encoding.ASCII,
+                    New Object(),
+                    0UI,
+                    Sub(ByVal x As Object, ByVal l As Int64)
+                    End Sub,
+                    Function(ByVal x As Object, ByVal os As ref(Of Stream)) As event_comb
+                        osi.root.utils.eva(os, DirectCast(os_rs, Stream))
+                        Dim fe As event_comb = blocking_ec(started, g_rs)
+                        inner.set(fe)
+                        Return fe
+                    End Function)
+                assert_begin(ec)
+                assertion.is_true(started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+inner).pending(), 1, 2000))
+                cancel_or_timeout(ec, use_timeout)
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                assertion.is_false(ec.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+inner).end(), 1, 2000))
+                assertion.is_false((+inner).end_result())
+                assertion.equal(+os_rs.close_count, 2)
+            Finally
+                g_rs.mark()
+                os_rs.release_events()
+            End Try
+
+            ' send cancelled during fetch_stream closes pre-populated os once and skips send_to.
+            Dim g_s1 As New osi.root.event.signal_event()
+            Dim os_s1 As New blocking_rr_stream(False, True)
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim send_to_called As Boolean = False
+                Dim ec As event_comb = _rr.send(
+                    New Object(),
+                    4UL,
+                    Sub(ByVal x As Object, ByVal l As Int64)
+                    End Sub,
+                    Function(ByVal x As Object, ByVal os As ref(Of Stream)) As event_comb
+                        osi.root.utils.eva(os, DirectCast(os_s1, Stream))
+                        Dim fe As event_comb = blocking_ec(started, g_s1)
+                        inner.set(fe)
+                        Return fe
+                    End Function,
+                    Function(ByVal s As Stream, ByVal l As UInt64) As event_comb
+                        send_to_called = True
+                        Return event_comb.succeeded()
+                    End Function)
+                assert_begin(ec)
+                assertion.is_true(started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+inner).pending(), 1, 2000))
+                cancel_or_timeout(ec, use_timeout)
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                assertion.is_false(ec.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+inner).end(), 1, 2000))
+                assertion.is_false((+inner).end_result())
+                assertion.is_false(send_to_called)
+                assertion.equal(+os_s1.close_count, 2)
+            Finally
+                g_s1.mark()
+                os_s1.release_events()
+            End Try
+
+            ' send cancelled during send_to cancels inner ec without closing handed-off os directly.
+            Dim g_s2 As New osi.root.event.signal_event()
+            Dim os_s2 As New blocking_rr_stream(False, True)
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim ec As event_comb = _rr.send(
+                    New Object(),
+                    4UL,
+                    Sub(ByVal x As Object, ByVal l As Int64)
+                    End Sub,
+                    Function(ByVal x As Object, ByVal os As ref(Of Stream)) As event_comb
+                        Return sync_async(Sub()
+                                              osi.root.utils.eva(os, DirectCast(os_s2, Stream))
+                                          End Sub)
+                    End Function,
+                    Function(ByVal s As Stream, ByVal l As UInt64) As event_comb
+                        Dim se As event_comb = blocking_ec(started, g_s2)
+                        inner.set(se)
+                        Return se
+                    End Function)
+                assert_begin(ec)
+                assertion.is_true(started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+inner).pending(), 1, 2000))
+                cancel_or_timeout(ec, use_timeout)
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                assertion.is_false(ec.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+inner).end(), 1, 2000))
+                assertion.is_false((+inner).end_result())
+                assertion.equal(+os_s2.close_count, 0)
+            Finally
+                g_s2.mark()
+                os_s2.release_events()
+            End Try
+
+            ' chunked read_from_stream cancelled during fetch_stream closes pre-populated os once.
+            Dim g_c1 As New osi.root.event.signal_event()
+            Dim os_c1 As New blocking_rr_stream(False, True)
+            Using src_c1 As New MemoryStream(New Byte() {1, 2, 3})
+                Try
+                    Dim started As New osi.root.event.signal_event()
+                    Dim inner As New ref(Of event_comb)()
+                    Dim ec As event_comb = read_from_stream(
+                        src_c1,
+                        New Object(),
+                        16UI,
+                        0UI,
+                        0UI,
+                        Sub(ByVal x As Object)
+                        End Sub,
+                        Function(ByVal x As Object, ByVal os As ref(Of Stream)) As event_comb
+                            osi.root.utils.eva(os, DirectCast(os_c1, Stream))
+                            Dim fe As event_comb = blocking_ec(started, g_c1)
+                            inner.set(fe)
+                            Return fe
+                        End Function,
+                        Nothing,
+                        False)
+                    assert_begin(ec)
+                    assertion.is_true(started.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() (+inner).pending(), 1, 2000))
+                    cancel_or_timeout(ec, use_timeout)
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                    assertion.is_false(ec.end_result())
+                    assertion.is_true(sleep_wait_until(Function() (+inner).end(), 1, 2000))
+                    assertion.is_false((+inner).end_result())
+                    assertion.equal(+os_c1.close_count, 2)
+                Finally
+                    g_c1.mark()
+                    os_c1.release_events()
+                End Try
+            End Using
+
+            ' chunked read_from_stream cancelled during copy_to cancels copy and closes both streams.
+            Dim src_c2 As New blocking_rr_stream(True, False)
+            Dim os_c2 As New blocking_rr_stream(False, True)
+            Try
+                Dim ec As event_comb = read_from_stream(
+                    src_c2,
+                    New Object(),
+                    16UI,
+                    0UI,
+                    0UI,
+                    Sub(ByVal x As Object)
+                    End Sub,
+                    Function(ByVal x As Object, ByVal os As ref(Of Stream)) As event_comb
+                        Return sync_async(Sub()
+                                              osi.root.utils.eva(os, DirectCast(os_c2, Stream))
+                                          End Sub)
+                    End Function,
+                    Nothing,
+                    True)
+                assert_begin(ec)
+                assertion.is_true(src_c2.started.WaitOne(2000))
+                cancel_or_timeout(ec, use_timeout)
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                assertion.is_false(ec.end_result())
+                assertion.more(+src_c2.close_count, 0)
+                assertion.more(+os_c2.close_count, 0)
+            Finally
+                src_c2.gate.Set()
+                If src_c2.started.WaitOne(0) Then
+                    assertion.is_true(src_c2.done.WaitOne(5000))
+                End If
+                src_c2.release_events()
+                os_c2.release_events()
+            End Try
+        Next
+
+        ' send closes stream when fetch_stream fails, send_to returns Nothing, or send_to throws.
+        Dim os_fail As New blocking_rr_stream(False, True)
+        Try
+            assertion.is_false(async_sync(_rr.send(
+                New Object(),
+                4UL,
+                Sub(ByVal x As Object, ByVal l As Int64)
+                End Sub,
+                Function(ByVal x As Object, ByVal os As ref(Of Stream)) As event_comb
+                    osi.root.utils.eva(os, DirectCast(os_fail, Stream))
+                    Return event_comb.failed()
+                End Function,
+                Function(ByVal s As Stream, ByVal l As UInt64) As event_comb
+                    Return event_comb.succeeded()
+                End Function)))
+            assertion.equal(+os_fail.close_count, 2)
+        Finally
+            os_fail.release_events()
+        End Try
+
+        Dim os_null As New blocking_rr_stream(False, True)
+        Try
+            assertion.is_false(async_sync(_rr.send(
+                New Object(),
+                4UL,
+                Sub(ByVal x As Object, ByVal l As Int64)
+                End Sub,
+                Function(ByVal x As Object, ByVal os As ref(Of Stream)) As event_comb
+                    osi.root.utils.eva(os, DirectCast(os_null, Stream))
+                    Return event_comb.succeeded()
+                End Function,
+                Function(ByVal s As Stream, ByVal l As UInt64) As event_comb
+                    Return Nothing
+                End Function)))
+            assertion.equal(+os_null.close_count, 2)
+        Finally
+            os_null.release_events()
+        End Try
+
+        Dim os_throw As New blocking_rr_stream(False, True)
+        Try
+            assertion.is_false(async_sync(_rr.send(
+                New Object(),
+                4UL,
+                Sub(ByVal x As Object, ByVal l As Int64)
+                End Sub,
+                Function(ByVal x As Object, ByVal os As ref(Of Stream)) As event_comb
+                    osi.root.utils.eva(os, DirectCast(os_throw, Stream))
+                    Return event_comb.succeeded()
+                End Function,
+                Function(ByVal s As Stream, ByVal l As UInt64) As event_comb
+                    Throw New InvalidOperationException("injected_rr_send_to_error")
+                End Function)))
+            assertion.equal(+os_throw.close_count, 2)
+        Finally
+            os_throw.release_events()
+        End Try
+
+        Dim os_cfail As New blocking_rr_stream(False, True)
+        Using src_cfail As New MemoryStream(New Byte() {1})
+            Try
+                assertion.is_false(async_sync(read_from_stream(
+                    src_cfail,
+                    New Object(),
+                    16UI,
+                    0UI,
+                    0UI,
+                    Sub(ByVal x As Object)
+                    End Sub,
+                    Function(ByVal x As Object, ByVal os As ref(Of Stream)) As event_comb
+                        osi.root.utils.eva(os, DirectCast(os_cfail, Stream))
+                        Return event_comb.failed()
+                    End Function,
+                    Nothing,
+                    False)))
+                assertion.equal(+os_cfail.close_count, 2)
+            Finally
+                os_cfail.release_events()
+            End Try
+        End Using
+
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+

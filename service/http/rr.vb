@@ -8,12 +8,33 @@ Imports System.Net
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.service.transmitter
 Imports Text = System.Text
 
 Public Module _rr
+    Private NotInheritable Class rr_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
+    Private Sub close_stream_once(ByVal os As ref(Of Stream), ByVal closed As ref(Of singleentry))
+        If Not os Is Nothing AndAlso Not (+os) Is Nothing AndAlso closed.p.mark_in_use() Then
+            Try
+                disposable.dispose(+os)
+            Catch
+            End Try
+        End If
+    End Sub
+
     Public Sub set_chunked_transfer(ByVal x As HttpWebRequest)
         assert(Not x Is Nothing)
         x.SendChunked() = True
@@ -90,24 +111,31 @@ Public Module _rr
                                           ByVal get_content_length As Func(Of T, Int64)) As event_comb
         Dim r As ref(Of Byte()) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = New ref(Of Byte())()
-                                  ec = write_to_bytes(i,
-                                                      r,
-                                                      buff_size,
-                                                      receive_rate_sec,
-                                                      max_content_length,
-                                                      fetch_headers,
-                                                      fetch_stream,
-                                                      get_content_length)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(p, If(enc Is Nothing, default_encoding, enc).GetString(+r)) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New rr_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = New ref(Of Byte())()
+                    ec = write_to_bytes(i,
+                                        r,
+                                        buff_size,
+                                        receive_rate_sec,
+                                        max_content_length,
+                                        fetch_headers,
+                                        fetch_stream,
+                                        get_content_length)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(p, If(enc Is Nothing, default_encoding, enc).GetString(+r)) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function write_to_bytes(Of T)(ByVal i As T,
@@ -121,28 +149,35 @@ Public Module _rr
         Dim o As MemoryStream = Nothing
         Dim r As ref(Of UInt64) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  o = New MemoryStream()
-                                  r = New ref(Of UInt64)()
-                                  ec = write_to_stream(i,
-                                                       o,
-                                                       buff_size,
-                                                       receive_rate_sec,
-                                                       uint32_0,
-                                                       max_content_length,
-                                                       r,
-                                                       fetch_headers,
-                                                       fetch_stream,
-                                                       get_content_length)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         assert((+r) = o.Length()) AndAlso
-                                         eva(p, o.fit_buffer()) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New rr_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    o = New MemoryStream()
+                    r = New ref(Of UInt64)()
+                    ec = write_to_stream(i,
+                                         o,
+                                         buff_size,
+                                         receive_rate_sec,
+                                         uint32_0,
+                                         max_content_length,
+                                         r,
+                                         fetch_headers,
+                                         fetch_stream,
+                                         get_content_length)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           assert((+r) = o.Length()) AndAlso
+                           eva(p, o.fit_buffer()) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function write_to_stream(Of T)(ByVal i As T,
@@ -160,47 +195,54 @@ Public Module _rr
         assert(Not get_content_length Is Nothing)
         Dim ec As event_comb = Nothing
         Dim fixed_length As UInt64 = uint64_0
-        Return New event_comb(Function() As Boolean
-                                  If i Is Nothing OrElse o Is Nothing Then
-                                      Return False
-                                  Else
-                                      Dim content_length As Int64 = get_content_length(i)
-                                      If fetch_headers(i).chunked_transfer() OrElse content_length < 0 Then
-                                          eva(result, uint64_0)
-                                          ec = fetch_stream(i).copy_to(o,
-                                                                       buff_size,
-                                                                       receive_rate_sec,
-                                                                       send_rate_sec,
-                                                                       result:=result,
-                                                                       max_count:=max_content_length)
-                                      ElseIf content_length = 0 Then
-                                          eva(result, uint64_0)
-                                          Return goto_end()
-                                      ElseIf max_content_length = 0 OrElse
-                                             CULng(content_length) <= max_content_length Then
-                                          fixed_length = CULng(content_length)
-                                          ec = fetch_stream(i).copy_to(o,
-                                                                       fixed_length,
-                                                                       buff_size,
-                                                                       receive_rate_sec,
-                                                                       send_rate_sec)
-                                      Else
-                                          Return False
-                                      End If
-                                      assert(Not ec Is Nothing)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      Return False
-                                  End If
-                                  If fixed_length > uint64_0 Then
-                                      eva(result, fixed_length)
-                                  End If
-                                  Return goto_end()
-                              End Function)
+        Return New rr_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If i Is Nothing OrElse o Is Nothing Then
+                        Return False
+                    Else
+                        Dim content_length As Int64 = get_content_length(i)
+                        If fetch_headers(i).chunked_transfer() OrElse content_length < 0 Then
+                            eva(result, uint64_0)
+                            ec = fetch_stream(i).copy_to(o,
+                                                         buff_size,
+                                                         receive_rate_sec,
+                                                         send_rate_sec,
+                                                         result:=result,
+                                                         max_count:=max_content_length)
+                        ElseIf content_length = 0 Then
+                            eva(result, uint64_0)
+                            Return goto_end()
+                        ElseIf max_content_length = 0 OrElse
+                               CULng(content_length) <= max_content_length Then
+                            fixed_length = CULng(content_length)
+                            ec = fetch_stream(i).copy_to(o,
+                                                         fixed_length,
+                                                         buff_size,
+                                                         receive_rate_sec,
+                                                         send_rate_sec)
+                        Else
+                            Return False
+                        End If
+                        assert(Not ec Is Nothing)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        Return False
+                    End If
+                    If fixed_length > uint64_0 Then
+                        eva(result, fixed_length)
+                    End If
+                    Return goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function send(Of T)(ByVal o As T,
@@ -213,35 +255,57 @@ Public Module _rr
         assert(Not send_to Is Nothing)
         Dim ec As event_comb = Nothing
         Dim os As ref(Of Stream) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If o Is Nothing OrElse count > CULng(max_int64) Then
-                                      Return False
-                                  Else
-                                      set_content_length(o, CLng(count))
-                                      If count = 0 Then
-                                          Return goto_end()
-                                      Else
-                                          os = New ref(Of Stream)()
-                                          ec = fetch_stream(o, os)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      End If
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() AndAlso
-                                     Not (+os) Is Nothing Then
-                                      ec = send_to(+os, count)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Dim handed_off As Boolean = False
+        Dim os_closed As New ref(Of singleentry)()
+        Return New rr_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If o Is Nothing OrElse count > CULng(max_int64) Then
+                        Return False
+                    Else
+                        set_content_length(o, CLng(count))
+                        If count = 0 Then
+                            Return goto_end()
+                        Else
+                            os = New ref(Of Stream)()
+                            ec = fetch_stream(o, os)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        End If
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() AndAlso
+                       Not (+os) Is Nothing Then
+                        handed_off = True
+                        Try
+                            ec = send_to(+os, count)
+                        Catch
+                            close_stream_once(os, os_closed)
+                            Throw
+                        End Try
+                        If waitfor(ec) Then
+                            Return goto_next()
+                        End If
+                        close_stream_once(os, os_closed)
+                        Return False
+                    Else
+                        close_stream_once(os, os_closed)
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                If Not handed_off Then
+                    close_stream_once(os, os_closed)
+                End If
+            End Sub)
     End Function
 
     Public Function read_from_string(Of T)(ByVal i As String,
@@ -254,31 +318,38 @@ Public Module _rr
                                            ByVal fetch_stream As Func(Of T, ref(Of Stream), event_comb)) _
                                           As event_comb
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim b() As Byte = Nothing
-                                  If offset > strlen(i) OrElse count > strlen(i) - offset Then
-                                      Return False
-                                  End If
-                                  If Not i Is Nothing Then
-                                      If enc Is Nothing Then
-                                          enc = default_encoding
-                                      End If
-                                      b = enc.GetBytes(i, CInt(offset), CInt(count))
-                                  End If
-                                  ec = read_from_bytes(b,
-                                                       uint32_0,
-                                                       array_size(b),
-                                                       o,
-                                                       send_rate_sec,
-                                                       set_content_length,
-                                                       fetch_stream)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New rr_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim b() As Byte = Nothing
+                    If offset > strlen(i) OrElse count > strlen(i) - offset Then
+                        Return False
+                    End If
+                    If Not i Is Nothing Then
+                        If enc Is Nothing Then
+                            enc = default_encoding
+                        End If
+                        b = enc.GetBytes(i, CInt(offset), CInt(count))
+                    End If
+                    ec = read_from_bytes(b,
+                                         uint32_0,
+                                         array_size(b),
+                                         o,
+                                         send_rate_sec,
+                                         set_content_length,
+                                         fetch_stream)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function read_from_bytes(Of T)(ByVal i() As Byte,
@@ -359,37 +430,59 @@ Public Module _rr
         assert(Not fetch_stream Is Nothing)
         Dim ec As event_comb = Nothing
         Dim os As ref(Of Stream) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If i Is Nothing OrElse o Is Nothing Then
-                                      Return False
-                                  Else
-                                      set_chunked_transfer(o)
-                                      os = New ref(Of Stream)()
-                                      ec = fetch_stream(o, os)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() AndAlso
-                                     Not (+os) Is Nothing Then
-                                      ec = i.copy_to(+os,
-                                                     buff_size,
-                                                     receive_rate_sec,
-                                                     send_rate_sec,
-                                                     close_input_stream,
-                                                     True,
-                                                     result)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Dim handed_off As Boolean = False
+        Dim os_closed As New ref(Of singleentry)()
+        Return New rr_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If i Is Nothing OrElse o Is Nothing Then
+                        Return False
+                    Else
+                        set_chunked_transfer(o)
+                        os = New ref(Of Stream)()
+                        ec = fetch_stream(o, os)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() AndAlso
+                       Not (+os) Is Nothing Then
+                        handed_off = True
+                        Try
+                            ec = i.copy_to(+os,
+                                           buff_size,
+                                           receive_rate_sec,
+                                           send_rate_sec,
+                                           close_input_stream,
+                                           True,
+                                           result)
+                        Catch
+                            close_stream_once(os, os_closed)
+                            Throw
+                        End Try
+                        If waitfor(ec) Then
+                            Return goto_next()
+                        End If
+                        close_stream_once(os, os_closed)
+                        Return False
+                    Else
+                        close_stream_once(os, os_closed)
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                If Not handed_off Then
+                    close_stream_once(os, os_closed)
+                End If
+            End Sub)
     End Function
 End Module
 
