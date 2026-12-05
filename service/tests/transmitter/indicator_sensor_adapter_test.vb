@@ -5,7 +5,10 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
+Imports osi.root.lock
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.transmitter
@@ -93,6 +96,90 @@ Public NotInheritable Class indicator_sensor_adapter_test
 
         assertion.is_true(async_sync((New indicator_sensor_adapter(New sync_indicator_adapter(Function() True))).sense(Nothing, 10)))
         assertion.is_true(async_sync((New indicator_sensor_adapter(New sync_indicator_adapter(Function() False))).sense(Nothing, 10)))
+    End Sub
+
+    Private NotInheritable Class blocking_indicator
+        Implements indicator
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function indicate(ByVal pending As ref(Of Boolean)) As event_comb Implements indicator.indicate
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         eva(pending, True)
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub sense_forwards_cancel_and_timeout_while_indicating_and_between_polls()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each sentinel As Boolean In New Boolean() {False, True}
+                ' Cancel/timeout while blocked inside i.indicate(local_pending).
+                Dim ind As New blocking_indicator()
+                Dim adapter As New indicator_sensor_adapter(ind)
+                Dim pending As New ref(Of Boolean)(sentinel)
+                Dim ec As event_comb = adapter.sense(pending, 500)
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(ind.started.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() (+ind.inner_ec).pending(), 1, 2000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                        assertion.is_false(ec.end_result())
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() (+ind.inner_ec).end(), 1, 2000)) Then
+                        assertion.is_false((+ind.inner_ec).end_result())
+                    End If
+                    assertion.equal(+pending, sentinel)
+                Finally
+                    ind.gate.mark()
+                    If Not (+ind.inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+ind.inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+
+                ' Cancel/timeout while waiting between poll rounds stops polling and preserves sentinel.
+                Dim calls As New atomic_int()
+                Dim first_poll As New signal_event()
+                Dim poll_adapter As New indicator_sensor_adapter(
+                    New sync_indicator_adapter(Function() As Boolean
+                                                   calls.increment()
+                                                   first_poll.mark()
+                                                   Return False
+                                               End Function))
+                pending.set(sentinel)
+                Dim poll_ec As event_comb = poll_adapter.sense(pending, 500)
+                assert_begin(poll_ec)
+                assertion.is_true(first_poll.wait(2000))
+                sleep(15)
+                If use_timeout Then
+                    poll_ec.cancellation_control.timeout(30)
+                Else
+                    poll_ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() poll_ec.end(), 1, 2000)) Then
+                    assertion.is_false(poll_ec.end_result())
+                End If
+                Dim after_cancel As Int32 = +calls
+                sleep(40)
+                assertion.equal(+calls, after_cancel)
+                assertion.equal(+pending, sentinel)
+            Next
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()
