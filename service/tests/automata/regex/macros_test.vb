@@ -20,6 +20,7 @@ Namespace rlexer
              {"\\d", "\x5Cd"},
              {"\-", "\x2D"},
              {"\*", "\x2A"},
+             {"\+", "\x2B"},
              {"\d\D\\", "0,1,2,3,4,5,6,7,8,9[0,1,2,3,4,5,6,7,8,9]!\x5C"}}
 
         Public Overrides Function run() As Boolean

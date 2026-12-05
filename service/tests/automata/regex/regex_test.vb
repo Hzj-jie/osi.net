@@ -62,7 +62,9 @@ Namespace rlexer
                                     {"returna", "return_", "return1", "retuRn"}),
                      New regex_case("\D+", {"abc", "def"}, {"123", "ab3", ""}),
                      New regex_case("\W+", {"**(", "123"}, {"**a", "12c", ""}),
-                     New regex_case("\-", {"-"}, {"*", ""})}
+                     New regex_case("\-", {"-"}, {"*", ""}),
+                     New regex_case("\+", {"+"}, {"*", ""}),
+                     New regex_case("[a]\+", {"a+"}, {"aa", "a", "a\+"})}
         End Sub
 
         Public Overrides Function run() As Boolean
