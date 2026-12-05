@@ -143,7 +143,13 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             Return name_with_namespace.of_global_namespace(name)
         End Function
 
-        Private Shared Function function_type_of(ByVal type As String) As name_with_namespace
+        Private Shared Function function_type_of(ByVal type As String,
+                                                 ByVal template_type_set As unordered_set(Of String)) _
+                                As name_with_namespace
+            If Not template_type_set Is Nothing AndAlso
+               template_type_set.find(builders.parameter_type.remove_ref(type)) <> template_type_set.end() Then
+                Return name_with_namespace.of_global_namespace(type)
+            End If
             Return name_with_namespace.of(normalized_type.parameter_type_of(type).full_type())
         End Function
 
@@ -151,6 +157,13 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                                         ByVal type As function_def.type_t,
                                         ByVal template_types As vector(Of String)) As function_def
             assert(Not node Is Nothing)
+            Dim template_type_set As unordered_set(Of String) = Nothing
+            If Not template_types.null_or_empty() Then
+                template_type_set = New unordered_set(Of String)()
+                For i As UInt32 = 0 To template_types.size() - uint32_1
+                    template_type_set.emplace(template_types(i))
+                Next
+            End If
             Dim signature As New vector(Of name_with_namespace)()
             signature.emplace_back(function_name_of(node.child(1).input()))
             Dim param_names As New vector(Of String)()
@@ -161,12 +174,12 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                         p = p.child(0)
                     End If
                     assert(p.type_name.Equals("param"))
-                    signature.emplace_back(function_type_of(type_name.of(p.child(0))))
+                    signature.emplace_back(function_type_of(type_name.of(p.child(0)), template_type_set))
                     param_names.emplace_back(p.child(1).input())
                 Next
             End If
             Dim f As New function_def(Me,
-                                      function_type_of(type_name.of(node.child(0))),
+                                      function_type_of(type_name.of(node.child(0)), template_type_set),
                                       signature,
                                       type,
                                       "// This content should never be used.",

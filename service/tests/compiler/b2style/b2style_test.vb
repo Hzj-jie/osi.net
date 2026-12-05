@@ -2237,6 +2237,84 @@ Public MustInherit Class b2style_test_runner
         End If
     End Sub
 
+    <test>
+    Private Sub cross_namespace_override_of_template_class_method()
+        ' End-to-end compilation of derived template methods stops at the pre-existing duplicate template name error
+        ' (template_name_of omits parameter types), so verify cross-namespace override matching via class_def.
+        Dim base_node As typed_node = Nothing
+        assertion.is_true(b2style.nlp().parse(
+            strcat("class Base {", character.newline,
+                   "  ::int bias;", character.newline,
+                   "  template <T> overridable T echo(T x) { return x; }", character.newline,
+                   "  template <T> overridable T bump(T& x) { x = x + this.bias; return x; }", character.newline,
+                   "  template <T> overridable T keep(T x) { return x; }", character.newline,
+                   "};", character.newline),
+            root:=base_node))
+        Dim derived_node As typed_node = Nothing
+        assertion.is_true(b2style.nlp().parse(
+            strcat("class Derived : ::A::Base {", character.newline,
+                   "  template <T> override T echo(T x) { return x + this.bias; }", character.newline,
+                   "  template <T> override T bump(T& x) { x = x + (this.bias * 2); return x; }", character.newline,
+                   "};", character.newline),
+            root:=derived_node))
+        Using s As New b2style.scope()
+            Dim base_def As b2style.scope.class_def = Nothing
+            Using s.current_namespace().define("::A")
+                base_def = (New b2style.scope.class_def("Base")).with_funcs(base_node.child().child())
+            End Using
+            Using s.current_namespace().define("::B")
+                Dim temps As vector(Of tuple(Of String, b2style.scope.class_def.function_def)) =
+                    (New b2style.scope.class_def("Derived")).
+                        with_funcs(derived_node.child().child()).
+                        inherit_from(base_def).
+                        temps().
+                        collect_to(Of vector(Of tuple(Of String, b2style.scope.class_def.function_def)))()
+                assertion.equal(temps.size(), CUInt(3))
+                assertions.of(temps(0).second().content).contains("echo")
+                assertions.of(temps(0).second().content).not_contains("reinterpret_cast")
+                assertions.of(temps(1).second().content).contains("bump")
+                assertions.of(temps(1).second().content).not_contains("reinterpret_cast")
+                assertions.of(temps(2).second().content).contains("keep", "reinterpret_cast", "return")
+            End Using
+        End Using
+
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(
+               io,
+               strcat("#include <b2style.h>", character.newline,
+                      "#include <b2style/stdio.h>", character.newline,
+                      "typedef string T;", character.newline,
+                      "class C {", character.newline,
+                      "  template <T> T id(T x) { return x; }", character.newline,
+                      "  template <T> void inc(T& x) { x = x + 1; }", character.newline,
+                      "};", character.newline,
+                      "void main() {", character.newline,
+                      "  C c;", character.newline,
+                      "  int n = 41;", character.newline,
+                      "  c.inc<int>(n);", character.newline,
+                      "  b2style::std_out(c.id<int>(n));", character.newline,
+                      "}", character.newline),
+               e)) AndAlso
+           assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "42")
+        End If
+
+        assertions.of(error_event.capture_log(
+            error_type.user,
+            Sub()
+                assertion.is_false(parse(
+                    New console_io.test_wrapper(),
+                    strcat("#include <b2style.h>", character.newline,
+                           "class Dup {", character.newline,
+                           "  template <T, T> T f(T x) { return x; }", character.newline,
+                           "};", character.newline,
+                           "void main() {}", character.newline),
+                    Nothing))
+            End Sub)).contains("T, T")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

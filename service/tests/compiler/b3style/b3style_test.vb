@@ -5,8 +5,10 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
+Imports osi.service.automata
 Imports osi.service.compiler
 Imports osi.service.interpreter.primitive
 Imports osi.service.resource
@@ -1067,6 +1069,86 @@ Public NotInheritable Class b3style_test
             e.assert_execute_without_errors()
             assertion.equal(io.output(), "1,2,3,4,5,6")
         End If
+    End Sub
+
+    <test>
+    Private Shared Sub class_template_method_preserves_type_params_across_namespaces_and_typedefs()
+        Dim base_node As typed_node = Nothing
+        assertion.is_true(b3style.nlp().parse(
+            strcat("class Base {", character.newline,
+                   "  ::int bias;", character.newline,
+                   "  template <T> overridable T echo(T x) { return x; }", character.newline,
+                   "  template <T> overridable T bump(T& x) { x = x + this.bias; return x; }", character.newline,
+                   "  template <T> overridable T keep(T x) { return x; }", character.newline,
+                   "};", character.newline),
+            root:=base_node))
+        Dim derived_node As typed_node = Nothing
+        assertion.is_true(b3style.nlp().parse(
+            strcat("class Derived : ::A::Base {", character.newline,
+                   "  template <T> override T echo(T x) { return x + this.bias; }", character.newline,
+                   "  template <T> override T bump(T& x) { x = x + (this.bias * 2); return x; }", character.newline,
+                   "};", character.newline),
+            root:=derived_node))
+        Using s As New b3style.scope()
+            Dim base_def As b3style.scope.class_def = Nothing
+            Using s.current_namespace().define("::A")
+                base_def = (New b3style.scope.class_def("Base")).with_funcs(base_node.child().child())
+            End Using
+            Using s.current_namespace().define("::B")
+                Dim temps As vector(Of tuple(Of String, b3style.scope.class_def.function_def)) =
+                    (New b3style.scope.class_def("Derived")).
+                        with_funcs(derived_node.child().child()).
+                        inherit_from(base_def).
+                        temps().
+                        collect_to(Of vector(Of tuple(Of String, b3style.scope.class_def.function_def)))()
+                assertion.equal(temps.size(), CUInt(3))
+                assertions.of(temps(0).second().content).contains("echo")
+                assertions.of(temps(0).second().content).not_contains("reinterpret_cast")
+                assertions.of(temps(1).second().content).contains("bump")
+                assertions.of(temps(1).second().content).not_contains("reinterpret_cast")
+                assertions.of(temps(2).second().content).contains("keep", "reinterpret_cast", "return")
+            End Using
+        End Using
+
+        Dim io2 As New console_io.test_wrapper()
+        Dim e2 As executor = Nothing
+        If assertion.is_true(b3style.with_functions(New interrupts(+io2)).compile(
+               strcat("#include <b2style.h>", character.newline,
+                      "#include <b2style/stdio.h>", character.newline,
+                      "typedef string T;", character.newline,
+                      "class C {", character.newline,
+                      "  template <T> T id(T x) { return x; }", character.newline,
+                      "  template <T> void inc(T& x) { x = x + 1; }", character.newline,
+                      "};", character.newline,
+                      "void main() {", character.newline,
+                      "  C c;", character.newline,
+                      "  int n = 41;", character.newline,
+                      "  c.inc<int>(n);", character.newline,
+                      "  b2style::std_out(c.id<int>(n));", character.newline,
+                      "}", character.newline),
+               e2)) AndAlso
+           assertion.is_not_null(e2) Then
+            e2.assert_execute_without_errors()
+            assertion.equal(io2.output(), "42")
+        End If
+
+        ' Forwarding stops at the pre-existing duplicate template name error; confirm T is not normalized to void.
+        assertions.of(error_event.capture_log(
+            error_type.user,
+            Sub()
+                assertion.is_false(b3style.with_default_functions().compile(
+                    strcat("#include <b2style.h>", character.newline,
+                           "typedef void T;", character.newline,
+                           "class VoidBase {", character.newline,
+                           "  template <T> overridable T id(T x) { return x; }", character.newline,
+                           "};", character.newline,
+                           "class VoidDerived : VoidBase {", character.newline,
+                           "};", character.newline,
+                           "void main() {}", character.newline),
+                    Nothing))
+            End Sub)).contains(
+            "has been defined already.",
+            "template < T > T :: id ( :: VoidDerived & this , T i0 ) { reinterpret_cast ( this , :: VoidBase ) ; return :: id < T > ( this , i0 ) ; }")
     End Sub
 
     Private Sub New()
