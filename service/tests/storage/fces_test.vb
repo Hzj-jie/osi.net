@@ -476,3 +476,58 @@ Public NotInheritable Class storage_null_ref_sync_async_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class fces_in_mem_switch_test
+    <test>
+    Private Shared Sub create_recognizes_bare_and_explicit_in_mem_switches()
+        For Each arg As String In {"--in-mem", "~in-mem", "-i", "--in-mem=true"}
+            Dim f As New ref(Of fces)()
+            assertion.is_true(async_sync(fces.create(New osi.service.argument.var(arg), f)), arg)
+            If assertion.is_not_null(+f, arg) Then
+                assertion.is_true(async_sync((+f).stop()), arg)
+            End If
+        Next
+
+        Dim rejected As New ref(Of fces)()
+        assertion.is_false(async_sync(fces.create(New osi.service.argument.var("--in-mem=false"), rejected)))
+        assertion.is_null(+rejected)
+
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("fces_in_mem_false_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Try
+            Dim idx_file As String = Path.Combine(dir, "store.idx")
+            Dim cnt_file As String = Path.Combine(dir, "store.cnt")
+            Dim cfg As osi.service.argument.config = osi.service.argument.config.[default]()
+            cfg.switcher_prefix = character.minus_sign
+            Dim disk_f As New ref(Of fces)()
+            assertion.is_true(async_sync(fces.create(
+                                             New osi.service.argument.var(strcat("--in-mem=false ", idx_file, " ", cnt_file), cfg),
+                                             disk_f)))
+            If assertion.is_not_null(+disk_f) Then
+                assertion.is_true(async_sync((+disk_f).stop()))
+            End If
+            assertion.is_true(File.Exists(idx_file))
+            assertion.is_true(File.Exists(cnt_file))
+        Finally
+            If Directory.Exists(dir) Then
+                Directory.Delete(dir, True)
+            End If
+        End Try
+
+        Dim resolved As osi.service.selector.async_getter(Of istrkeyvt) = Nothing
+        assertion.is_true(osi.service.device.constructor.resolve(
+                              New osi.service.argument.var("--type=fces --in-mem"),
+                              resolved))
+        If assertion.is_not_null(resolved) Then
+            Dim kv As New ref(Of istrkeyvt)()
+            assertion.is_true(async_sync(resolved.get(kv)))
+            If assertion.is_not_null(+kv) Then
+                assertion.is_true(async_sync((+kv).stop()))
+            End If
+        End If
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
