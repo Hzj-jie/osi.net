@@ -61,38 +61,68 @@ Public NotInheritable Class manual_device_exporter(Of T)
         Return device_exported(d)
     End Function
 
+    Private NotInheritable Class inject_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Public Function inject(ByVal d As idevice(Of async_getter(Of T))) As event_comb _
                           Implements imanual_device_exporter(Of T).inject
         Dim ec As event_comb = Nothing
         Dim p As ref(Of T) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim a As async_getter(Of T) = Nothing
-                                  If d Is Nothing Then
-                                      Return False
-                                  Else
-                                      a = d.get()
-                                      If a Is Nothing Then
-                                          d.close()
-                                          Return False
-                                      Else
-                                          p = New ref(Of T)()
-                                          ec = a.get(p)
-                                          If waitfor(ec) Then
-                                              Return goto_next()
-                                          End If
-                                          d.close()
-                                          Return False
-                                      End If
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() AndAlso Not p.empty() Then
-                                      Return inject(device_adapter.[New](d, +p)) AndAlso
-                                             goto_end()
-                                  Else
-                                      d.close()
-                                      Return False
-                                  End If
-                              End Function)
+        Dim closed As New ref(Of singleentry)()
+        Dim close_d As Action = Sub()
+                                    If Not d Is Nothing AndAlso closed.p.mark_in_use() Then
+                                        d.close()
+                                    End If
+                                End Sub
+        Return New inject_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim a As async_getter(Of T) = Nothing
+                    If d Is Nothing Then
+                        Return False
+                    Else
+                        a = d.get()
+                        If a Is Nothing Then
+                            close_d()
+                            Return False
+                        Else
+                            p = New ref(Of T)()
+                            Try
+                                ec = a.get(p)
+                            Catch
+                                close_d()
+                                Throw
+                            End Try
+                            If waitfor(ec) Then
+                                Return goto_next()
+                            End If
+                            close_d()
+                            Return False
+                        End If
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() AndAlso Not p.empty() Then
+                        Return inject(device_adapter.[New](d, +p)) AndAlso
+                               goto_end()
+                    Else
+                        close_d()
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                close_d()
+            End Sub)
     End Function
 End Class

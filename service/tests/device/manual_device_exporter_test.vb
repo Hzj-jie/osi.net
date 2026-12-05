@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.Threading
 Imports osi.root.connector
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
@@ -246,6 +247,92 @@ Public NotInheritable Class manual_device_exporter_lifecycle_test
             exported.close()
         End If
         assertion.equal(ok_dev.close_count, 1)
+    End Sub
+
+    Private NotInheritable Class blocking_async_getter
+        Implements async_getter(Of String)
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public inner_ec As event_comb
+        Public throw_on_get As Boolean
+
+        Public Function alive() As ternary Implements async_getter(Of String).alive
+            Return ternary.unknown
+        End Function
+
+        Public Function [get](ByVal r As ref(Of String)) As event_comb Implements async_getter(Of String).get
+            If throw_on_get Then
+                Throw New InvalidOperationException("injected_exporter_getter_error")
+            End If
+            inner_ec = New event_comb(Function() As Boolean
+                                          started.mark()
+                                          Return waitfor(gate) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          r.set("late")
+                                          Return goto_end()
+                                      End Function)
+            Return inner_ec
+        End Function
+
+        Public Function [get](ByRef r As String) As Boolean Implements async_getter(Of String).get
+            Return False
+        End Function
+
+        Public Function initialized_wait_handle() As WaitHandle Implements async_getter(Of String).initialized_wait_handle
+            Return Nothing
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub inject_async_getter_cancels_inner_and_closes_once_on_cancel_timeout_and_throw()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim m As New manual_device_exporter(Of String)()
+            Dim exported As idevice(Of String) = Nothing
+            AddHandler m.new_device_exported,
+                Sub(ByVal d As idevice(Of String), ByRef export_result As Boolean)
+                    exported = d
+                    export_result = True
+                End Sub
+            Dim ag As New blocking_async_getter()
+            Dim dev As New tracking_async_getter_device(ag)
+            Dim ec As event_comb = m.inject(dev)
+            Try
+                assert_begin(ec)
+                assertion.is_true(ag.started.wait(seconds_to_milliseconds(5)))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5)))
+                assertion.is_false(ec.end_result())
+                assertion.is_true(sleep_wait_until(Function() ag.inner_ec.end(), 1, seconds_to_milliseconds(5)))
+                assertion.is_false(ag.inner_ec.end_result())
+                assertion.equal(dev.close_count, 1)
+                assertion.is_null(exported)
+            Finally
+                ag.gate.mark()
+            End Try
+            sleep(20)
+            assertion.equal(dev.close_count, 1)
+            assertion.is_null(exported)
+        Next
+
+        Dim m_throw As New manual_device_exporter(Of String)()
+        Dim exported_throw As idevice(Of String) = Nothing
+        AddHandler m_throw.new_device_exported,
+            Sub(ByVal d As idevice(Of String), ByRef export_result As Boolean)
+                exported_throw = d
+                export_result = True
+            End Sub
+        Dim ag_throw As New blocking_async_getter()
+        ag_throw.throw_on_get = True
+        Dim dev_throw As New tracking_async_getter_device(ag_throw)
+        assertion.is_false(async_sync(m_throw.inject(dev_throw)))
+        assertion.equal(dev_throw.close_count, 1)
+        assertion.is_null(exported_throw)
     End Sub
 
     Private Sub New()
