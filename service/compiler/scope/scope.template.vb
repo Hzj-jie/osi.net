@@ -66,9 +66,11 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             Return False
         End Function
 
-        Public Function resolve(ByVal input_name As String,
+        Public Function resolve(ByVal def_scope As scope(Of T),
+                                ByVal input_name As String,
                                 ByVal types As vector(Of String),
                                 ByRef extended_type_name As String) As ternary
+            assert(Not def_scope Is Nothing)
             assert(Not types.null_or_empty())
             Dim name As name_with_namespace = name_with_namespace.of(input_name)
             Dim d As definition = Nothing
@@ -82,12 +84,14 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             End If
             assert(s Is Nothing OrElse Not s.empty_or_whitespace())
             If Not s Is Nothing Then
-                Using If(name.namespace().empty_or_whitespace(),
-                         scope(Of T).current().current_namespace().define_global(),
-                         scope(Of T).current().current_namespace().define(name.namespace()))
-                    If Not code_build(s, scope(Of T).current().root_type_injector().current()) Then
-                        Return ternary.false
-                    End If
+                Using def_scope.as_current()
+                    Using If(name.namespace().empty_or_whitespace(),
+                             scope(Of T).current().current_namespace().define_global(),
+                             scope(Of T).current().current_namespace().define(name.namespace()))
+                        If Not code_build(s, scope(Of T).current().root_type_injector().current()) Then
+                            Return ternary.false
+                        End If
+                    End Using
                 End Using
             End If
             extended_type_name = namespace_t.fully_qualified_name(
@@ -234,7 +238,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             While Not s Is Nothing
                 Dim r As ternary = s.myself().
                                      template().
-                                     resolve(name, types, extended_type_name)
+                                     resolve(s, name, types, extended_type_name)
                 If Not r.unknown_() Then
                     Return r
                 End If

@@ -2149,6 +2149,44 @@ Public MustInherit Class b2style_test_runner
         End If
     End Sub
 
+    <test>
+    Private Sub template_instantiated_in_inner_scope_remains_visible_globally()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "template <T> class Box {", character.newline,
+                                   "  T v;", character.newline,
+                                   "  T get() { return this.v; }", character.newline,
+                                   "};", character.newline,
+                                   "void helper() {", character.newline,
+                                   "  Box<int> b;", character.newline,
+                                   "  b.v = 11;", character.newline,
+                                   "  b2style::std_out(b.get());", character.newline,
+                                   "}", character.newline,
+                                   "class Derived : Box<int> {", character.newline,
+                                   "  int extra;", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  helper();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  Derived d;", character.newline,
+                                   "  d.v = 22;", character.newline,
+                                   "  d.extra = 33;", character.newline,
+                                   "  b2style::std_out(d.get());", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(d.extra);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  Box<int> b2;", character.newline,
+                                   "  b2.v = 44;", character.newline,
+                                   "  b2style::std_out(b2.get());", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "11,22,33,44")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

@@ -961,6 +961,55 @@ Public NotInheritable Class b3style_test
         End If
     End Sub
 
+    <test>
+    Private Shared Sub template_instantiated_in_defining_scope_and_isolates_typedefs()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "#define INNER", character.newline,
+                                   "template <T> class Box {", character.newline,
+                                   "  T v;", character.newline,
+                                   "  T get() { return this.v; }", character.newline,
+                                   "};", character.newline,
+                                   "template <T> T add_one(T x) {", character.newline,
+                                   "  int one = 1;", character.newline,
+                                   "  return x + one;", character.newline,
+                                   "}", character.newline,
+                                   "void helper() {", character.newline,
+                                   "  #ifdef INNER", character.newline,
+                                   "  class InnerDerived : Box<int> {", character.newline,
+                                   "  };", character.newline,
+                                   "  #endif", character.newline,
+                                   "  InnerDerived d;", character.newline,
+                                   "  d.v = 11;", character.newline,
+                                   "  typedef int local_int;", character.newline,
+                                   "  local_int v = 40;", character.newline,
+                                   "  typedef string int;", character.newline,
+                                   "  int label = ""h"";", character.newline,
+                                   "  b2style::std_out(label);", character.newline,
+                                   "  b2style::std_out(add_one<local_int>(v));", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(d.get());", character.newline,
+                                   "}", character.newline,
+                                   "class OuterDerived : Box<int> {", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  helper();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  OuterDerived o;", character.newline,
+                                   "  o.v = 22;", character.newline,
+                                   "  b2style::std_out(o.get());", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(add_one<int>(9));", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e)) AndAlso
+           assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "h41,11,22,10")
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

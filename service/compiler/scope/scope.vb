@@ -55,6 +55,19 @@ Partial Public Class scope(Of T As scope(Of T))
                         End Sub)
     End Function
 
+    Public Function as_current() As IDisposable
+        Dim prev_thread As T = in_thread
+        Dim prev_child As T = child
+        in_thread = +this
+        child = Nothing
+        Return defer.to(Sub()
+                            assert(child Is Nothing)
+                            assert(object_compare(in_thread, Me) = 0)
+                            child = prev_child
+                            in_thread = prev_thread
+                        End Sub)
+    End Function
+
     Public Sub Dispose() Implements IDisposable.Dispose
         assert(object_compare(in_thread, Me) = 0)
         Dim i As Int64 = ds.size() - 1
