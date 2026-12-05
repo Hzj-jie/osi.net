@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.IO
 Imports osi.root.connector
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.formation
 Imports osi.root.utils
@@ -30,27 +31,45 @@ Public Class stream_text_dev_T_adapter(Of T)
     Public Function send(ByVal i As T) As event_comb Implements dev_T(Of T).send
         Dim ec As event_comb = Nothing
         Dim ms As MemoryStream = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim s As String = Nothing
-                                  If Not string_serializer.to_str(i, s) OrElse Not memory_stream.[New](s, enc, ms) Then
-                                      Return False
-                                  End If
-                                  assert(Not ms Is Nothing)
-                                  ec = underlying_device.send(ms)
-                                  If Not waitfor(ec) Then
-                                      ms.Close()
-                                      ms.Dispose()
-                                      Return False
-                                  End If
-                                  Return goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  assert(Not ms Is Nothing)
-                                  ms.Close()
-                                  ms.Dispose()
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Dim close_ms_once As New ref(Of singleentry)()
+        Dim close_ms As Action = Sub()
+                                     If Not ms Is Nothing AndAlso close_ms_once.p.mark_in_use() Then
+                                         ms.Close()
+                                         ms.Dispose()
+                                     End If
+                                 End Sub
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim s As String = Nothing
+                    If Not string_serializer.to_str(i, s) OrElse Not memory_stream.[New](s, enc, ms) Then
+                        Return False
+                    End If
+                    assert(Not ms Is Nothing)
+                    Try
+                        ec = underlying_device.send(ms)
+                    Catch
+                        close_ms()
+                        Throw
+                    End Try
+                    If Not waitfor(ec) Then
+                        close_ms()
+                        Return False
+                    End If
+                    Return goto_next()
+                End Function,
+                Function() As Boolean
+                    assert(Not ms Is Nothing)
+                    close_ms()
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                close_ms()
+            End Sub)
     End Function
 
     Public Function receive(ByVal o As ref(Of T)) As event_comb Implements dev_T(Of T).receive

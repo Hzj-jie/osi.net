@@ -1340,3 +1340,98 @@ Public NotInheritable Class piece_dev_block_adapter_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class stream_text_dev_T_adapter_cancel_test
+    <type_attribute()>
+    Private NotInheritable Class blocking_stream_text
+        Implements stream_text
+
+        Shared Sub New()
+            type_attribute.of(Of blocking_stream_text)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public ReadOnly throw_on_send As Boolean
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+        Public last_stream As Stream
+
+        Public Sub New(Optional ByVal throw_on_send As Boolean = False)
+            Me.throw_on_send = throw_on_send
+        End Sub
+
+        Public Function send(ByVal s As Stream, ByVal len As UInt32) As event_comb Implements stream_injector.send
+            last_stream = s
+            If throw_on_send Then
+                Throw New InvalidOperationException("injected_stream_text_send_error")
+            End If
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function receive(ByVal r As ref(Of String)) As event_comb Implements text_pump.receive
+            Return event_comb.failed()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub send_forwards_cancel_and_timeout_and_disposes_stream_on_cancel_and_throw()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim st As New blocking_stream_text()
+            Dim ec As event_comb = (New stream_text_dev_T_adapter(Of String)(st)).send("payload")
+            Try
+                assert_begin(ec)
+                assertion.is_true(st.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+st.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+st.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+st.inner_ec).end_result())
+                End If
+                If assertion.is_not_null(st.last_stream) Then
+                    assertion.is_false(st.last_stream.CanRead())
+                    assertion.is_false(st.last_stream.CanWrite())
+                End If
+            Finally
+                st.gate.mark()
+                If Not (+st.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+st.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+
+        Dim throwing As New blocking_stream_text(throw_on_send:=True)
+        Dim throw_ec As event_comb = (New stream_text_dev_T_adapter(Of String)(throwing)).send("boom")
+        assert_begin(throw_ec)
+        If assertion.is_true(sleep_wait_until(Function() throw_ec.end(), 1, 2000)) Then
+            assertion.is_false(throw_ec.end_result())
+        End If
+        If assertion.is_not_null(throwing.last_stream) Then
+            assertion.is_false(throwing.last_stream.CanRead())
+            assertion.is_false(throwing.last_stream.CanWrite())
+        End If
+        sleep_wait_until(Function() queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
