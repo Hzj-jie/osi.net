@@ -2187,6 +2187,56 @@ Public MustInherit Class b2style_test_runner
         End If
     End Sub
 
+    <test>
+    Private Sub class_inheritance_across_namespaces_normalizes_member_types()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "class GlobalBase {", character.newline,
+                                   "  int x;", character.newline,
+                                   "};", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  class Derived : ::GlobalBase {", character.newline,
+                                   "    ::int y;", character.newline,
+                                   "  };", character.newline,
+                                   "}", character.newline,
+                                   "namespace A {", character.newline,
+                                   "  struct Inner {", character.newline,
+                                   "    ::int v;", character.newline,
+                                   "  };", character.newline,
+                                   "  class Base {", character.newline,
+                                   "    Inner a;", character.newline,
+                                   "  };", character.newline,
+                                   "}", character.newline,
+                                   "class GlobalDerived : A::Base {", character.newline,
+                                   "};", character.newline,
+                                   "namespace B {", character.newline,
+                                   "  class NsDerived : ::A::Base {", character.newline,
+                                   "  };", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  N::Derived nd;", character.newline,
+                                   "  nd.x = 1;", character.newline,
+                                   "  nd.y = 2;", character.newline,
+                                   "  GlobalDerived gd;", character.newline,
+                                   "  gd.a.v = 3;", character.newline,
+                                   "  B::NsDerived bd;", character.newline,
+                                   "  bd.a.v = 4;", character.newline,
+                                   "  b2style::std_out(nd.x);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(nd.y);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(gd.a.v);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(bd.a.v);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "1,2,3,4")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

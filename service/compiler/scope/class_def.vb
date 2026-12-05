@@ -127,7 +127,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         Public Function with_var(ByVal p As builders.parameter) As class_def
             assert(Not p Is Nothing)
             assert(Not p.ref)
-            _vars.emplace_back(p)
+            _vars.emplace_back(struct_def.nested(p))
             Return Me
         End Function
 
