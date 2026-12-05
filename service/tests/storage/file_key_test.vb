@@ -412,3 +412,119 @@ Public NotInheritable Class file_key_capacity_clamp_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class file_key_read_cancel_test
+    <test>
+    Private Shared Sub empty_keycount_list_and_seek_handle_cancel_and_timeout()
+        Dim tmp_dir As String = Path.Combine(osi.root.utils.deploys.temp_folder, strcat("fk_rcancel_", guid_str()))
+        Directory.CreateDirectory(tmp_dir)
+        Try
+            Dim fk As New file_key(tmp_dir)
+            Dim ok As New ref(Of Boolean)()
+            For i As Int32 = 0 To 63
+                assertion.is_true(async_sync(fk.write_new(str_bytes(strcat("k_", i)), New Byte() {CByte(i)}, ok)))
+                assertion.is_true(+ok)
+            Next
+
+            Dim sentinel_list As New osi.root.formation.vector(Of Byte())()
+            Dim target_key() As Byte = str_bytes("k_0")
+            For i As Int32 = 0 To 23
+                Dim er As New ref(Of Boolean)(True)
+                Dim e_ec As event_comb = fk.empty(er)
+                Dim kr As New ref(Of Int64)(-11L)
+                Dim k_ec As event_comb = fk.keycount(kr)
+                Dim lr As New ref(Of osi.root.formation.vector(Of Byte()))(sentinel_list)
+                Dim l_ec As event_comb = fk.list(lr)
+                Dim sp As New ref(Of String)("sentinel-path")
+                Dim sf As New ref(Of Boolean)(False)
+                Dim s_ec As event_comb = fk.seek(target_key, sp, sf)
+
+                If i < 4 Then
+                    e_ec.cancel()
+                    k_ec.cancel()
+                    l_ec.cancel()
+                    s_ec.cancel()
+                    assert_begin(e_ec)
+                    assert_begin(k_ec)
+                    assert_begin(l_ec)
+                    assert_begin(s_ec)
+                Else
+                    assert_begin(e_ec)
+                    assert_begin(k_ec)
+                    assert_begin(l_ec)
+                    assert_begin(s_ec)
+                    If (i And 1) = 0 Then
+                        e_ec.cancel()
+                        k_ec.cancel()
+                        l_ec.cancel()
+                        s_ec.cancel()
+                    Else
+                        e_ec.cancellation_control.timeout(1)
+                        k_ec.cancellation_control.timeout(1)
+                        l_ec.cancellation_control.timeout(1)
+                        s_ec.cancellation_control.timeout(1)
+                    End If
+                End If
+
+                assertion.is_true(sleep_wait_until(Function() e_ec.end() AndAlso
+                                                              k_ec.end() AndAlso
+                                                              l_ec.end() AndAlso
+                                                              s_ec.end(),
+                                                   1,
+                                                   5000))
+                If i < 4 Then
+                    assertion.is_false(e_ec.end_result())
+                    assertion.is_false(k_ec.end_result())
+                    assertion.is_false(l_ec.end_result())
+                    assertion.is_false(s_ec.end_result())
+                End If
+                If Not e_ec.end_result() Then
+                    assertion.is_true(+er)
+                Else
+                    assertion.is_false(+er)
+                End If
+                If Not k_ec.end_result() Then
+                    assertion.equal(+kr, -11L)
+                Else
+                    assertion.equal(+kr, 64L)
+                End If
+                If Not l_ec.end_result() Then
+                    assertion.reference_equal(+lr, sentinel_list)
+                Else
+                    assertion.equal((+lr).size(), 64UI)
+                End If
+                If Not s_ec.end_result() Then
+                    assertion.equal(+sp, "sentinel-path")
+                    assertion.is_false(+sf)
+                Else
+                    assertion.is_true(+sf)
+                    assertion.is_false((+sp).null_or_empty())
+                End If
+            Next
+
+            Dim er_ok As New ref(Of Boolean)(True)
+            Dim kr_ok As New ref(Of Int64)(-1L)
+            Dim lr_ok As New ref(Of osi.root.formation.vector(Of Byte()))()
+            Dim sp_ok As New ref(Of String)()
+            Dim sf_ok As New ref(Of Boolean)()
+            assertion.is_true(async_sync(fk.empty(er_ok)))
+            assertion.is_false(+er_ok)
+            assertion.is_true(async_sync(fk.keycount(kr_ok)))
+            assertion.equal(+kr_ok, 64L)
+            assertion.is_true(async_sync(fk.list(lr_ok)))
+            assertion.equal((+lr_ok).size(), 64UI)
+            assertion.is_true(async_sync(fk.seek(target_key, sp_ok, sf_ok)))
+            assertion.is_true(+sf_ok)
+            assertion.is_false((+sp_ok).null_or_empty())
+        Finally
+            If Directory.Exists(tmp_dir) Then
+                Directory.Delete(tmp_dir, True)
+            End If
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

@@ -52,17 +52,24 @@ Partial Public Class file_key
     Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of String).empty
         Dim ec As event_comb = Nothing
         Dim r As ref(Of String()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = New ref(Of String())()
-                                  ec = list_files(r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(result, isemptyarray(+r)) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = New ref(Of String())()
+                    ec = list_files(r)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(result, isemptyarray(+r)) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of String).full
@@ -78,43 +85,57 @@ Partial Public Class file_key
     Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt2(Of String).keycount
         Dim ec As event_comb = Nothing
         Dim r As ref(Of String()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = New ref(Of String())()
-                                  ec = list_files(r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(result, array_size(+r)) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = New ref(Of String())()
+                    ec = list_files(r)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(result, array_size(+r)) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb _
                         Implements ikeyvt2(Of String).list
         Dim ec As event_comb = Nothing
         Dim r As ref(Of String()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = New ref(Of String())()
-                                  ec = list_files(r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      Return False
-                                  End If
-                                  Dim v As New vector(Of Byte())()
-                                  For i As Int32 = 0 To array_size_i(+r) - 1
-                                      Dim k() As Byte = Nothing
-                                      If key((+r)(i), k) Then
-                                          v.emplace_back(k)
-                                      End If
-                                  Next
-                                  Return eva(result, v) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = New ref(Of String())()
+                    ec = list_files(r)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        Return False
+                    End If
+                    Dim v As New vector(Of Byte())()
+                    For i As Int32 = 0 To array_size_i(+r) - 1
+                        Dim k() As Byte = Nothing
+                        If key((+r)(i), k) Then
+                            v.emplace_back(k)
+                        End If
+                    Next
+                    Return eva(result, v) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function read_existing(ByVal key As String,
@@ -139,23 +160,30 @@ Partial Public Class file_key
         Dim f As String = Nothing
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If Not file_full_path(key, f) Then
-                                      'should never happen
-                                      Return False
-                                  End If
-                                  assert(Not f.null_or_empty())
-                                  local_r = New ref(Of Boolean)()
-                                  ec = file_exists(f, local_r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(r, f) AndAlso
-                                         eva(result, +local_r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If Not file_full_path(key, f) Then
+                        'should never happen
+                        Return False
+                    End If
+                    assert(Not f.null_or_empty())
+                    local_r = New ref(Of Boolean)()
+                    ec = file_exists(f, local_r)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(r, f) AndAlso
+                           eva(result, +local_r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function sizeof_existing(ByVal key As String,
