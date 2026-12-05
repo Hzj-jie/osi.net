@@ -844,3 +844,111 @@ Public NotInheritable Class block_dev_T_adapter_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class block_piece_dev_adapter_cancel_test
+    <type_attribute()>
+    Private NotInheritable Class blocking_block
+        Implements block
+
+        Shared Sub New()
+            type_attribute.of(Of blocking_block)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function send(ByVal buff() As Byte,
+                             ByVal offset As UInt32,
+                             ByVal count As UInt32) As event_comb Implements block_injector.send
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         eva(result, New Byte() {1, 2, 3})
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub send_and_receive_forward_cancel_and_timeout_and_preserve_sentinel()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim b_send As New blocking_block()
+            Dim ec_send As event_comb = block_piece_dev_adapter.[New](b_send).send(New piece(New Byte() {1, 2, 3}))
+            Try
+                assert_begin(ec_send)
+                assertion.is_true(b_send.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+b_send.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_send.cancellation_control.timeout(30)
+                Else
+                    ec_send.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_send.end(), 1, 2000)) Then
+                    assertion.is_false(ec_send.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+b_send.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+b_send.inner_ec).end_result())
+                End If
+            Finally
+                b_send.gate.mark()
+                If Not (+b_send.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+b_send.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+
+            Dim b_recv As New blocking_block()
+            Dim sentinel As New piece(New Byte() {9, 9})
+            Dim out_piece As New ref(Of piece)(sentinel)
+            Dim ec_recv As event_comb = block_piece_dev_adapter.[New](b_recv).receive(out_piece)
+            Try
+                assert_begin(ec_recv)
+                assertion.is_true(b_recv.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+b_recv.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_recv.cancellation_control.timeout(30)
+                Else
+                    ec_recv.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_recv.end(), 1, 2000)) Then
+                    assertion.is_false(ec_recv.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+b_recv.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+b_recv.inner_ec).end_result())
+                End If
+                assertion.reference_equal(+out_piece, sentinel)
+            Finally
+                b_recv.gate.mark()
+                If Not (+b_recv.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+b_recv.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

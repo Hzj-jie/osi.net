@@ -28,34 +28,48 @@ Public Class block_piece_dev_adapter
 
     Public Function send(ByVal i As piece) As event_comb Implements piece_dev.send
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If i Is Nothing Then
-                                      Return False
-                                  Else
-                                      ec = underlying_device.send(i.buff, i.offset, i.count)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If i Is Nothing Then
+                        Return False
+                    Else
+                        ec = underlying_device.send(i.buff, i.offset, i.count)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function receive(ByVal o As ref(Of piece)) As event_comb Implements piece_dev.receive
         Dim ec As event_comb = Nothing
         Dim p As ref(Of Byte()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of Byte())()
-                                  ec = underlying_device.receive(p)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(o, New piece(+p)) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of Byte())()
+                    ec = underlying_device.receive(p)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(o, New piece(+p)) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Class
