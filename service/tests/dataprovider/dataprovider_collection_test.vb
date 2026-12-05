@@ -206,3 +206,166 @@ Public NotInheritable Class dataprovider_collection_test
         Next
     End Sub
 End Class
+
+<osi.root.utt.attributes.test>
+Public NotInheritable Class dataprovider_collection_generate_test
+    Private NotInheritable Class stub_dataprovider
+        Implements idataprovider
+
+        Private ReadOnly keep_fresh As Boolean
+        Private expired_flag As Int32
+        Public expire_calls As Int32
+
+        Public Sub New(Optional ByVal keep_fresh As Boolean = True)
+            Me.keep_fresh = keep_fresh
+        End Sub
+
+        Public Function last_refered_ticks() As Int64 Implements idataprovider.last_refered_ticks
+            Return If(keep_fresh, nowadays.ticks(), 0L)
+        End Function
+
+        Public Function last_updated_ticks() As Int64 Implements idataprovider.last_updated_ticks
+            Return 1L
+        End Function
+
+        Public Function get_object() As Object Implements idataprovider.get_object
+            Return Nothing
+        End Function
+
+        Public Function valid() As Boolean Implements idataprovider.valid
+            Return Not expired()
+        End Function
+
+        Public Sub expire() Implements idataprovider.expire
+            Interlocked.Increment(expire_calls)
+            Interlocked.Exchange(expired_flag, 1)
+        End Sub
+
+        Public Function expired() As Boolean Implements idataprovider.expired
+            Return atomic.read(expired_flag) <> 0
+        End Function
+
+        Public Sub register_update_event(Of T)(ByVal v As T, ByVal a As Action(Of T)) _
+                                              Implements idataprovider.register_update_event
+        End Sub
+    End Class
+
+    Private Shared Function new_collection() As Object
+        Dim t As Type = GetType(collection).Assembly.GetType("osi.service.dataprovider.dataprovider_collection")
+        assert(Not t Is Nothing)
+        Return Activator.CreateInstance(t, True)
+    End Function
+
+    Private Shared Function call_generate(ByVal col As Object,
+                                          ByVal key As String,
+                                          ByVal ctor As Func(Of idataprovider)) As idataprovider
+        Dim m As System.Reflection.MethodInfo =
+            col.GetType().GetMethod("generate", New Type() {GetType(String), GetType(Func(Of idataprovider))})
+        assert(Not m Is Nothing)
+        Return DirectCast(m.Invoke(col, New Object() {key, ctor}), idataprovider)
+    End Function
+
+    <osi.root.utt.attributes.test>
+    Private Shared Sub generate_replaces_expired_and_expires_concurrent_losers()
+        Dim col As Object = new_collection()
+        Dim p1 As New stub_dataprovider()
+        Dim p2 As New stub_dataprovider()
+        assertion.reference_equal(call_generate(col, "k", Function() p1), p1)
+        assertion.reference_equal(call_generate(col, "k", Function()
+                                                              assertion.is_true(False)
+                                                              Return p2
+                                                          End Function),
+                                  p1)
+        p1.expire()
+        assertion.reference_equal(call_generate(col, "k", Function() p2), p2)
+        assertion.is_false(p2.expired())
+
+        ' Concurrent generate must expire every losing speculative instance.
+        Const workers As Int32 = 8
+        Dim created(workers - 1) As stub_dataprovider
+        Dim returned(workers - 1) As idataprovider
+        Using ready As New CountdownEvent(workers)
+            Using gate As New ManualResetEventSlim(False)
+                Dim threads(workers - 1) As Thread
+                For i As Int32 = 0 To workers - 1
+                    Dim idx As Int32 = i
+                    threads(idx) = New Thread(
+                        Sub()
+                            returned(idx) = call_generate(col,
+                                                          "race",
+                                                          Function() As idataprovider
+                                                              Dim inst As New stub_dataprovider()
+                                                              created(idx) = inst
+                                                              ready.Signal()
+                                                              gate.Wait()
+                                                              Return inst
+                                                          End Function)
+                        End Sub)
+                    threads(idx).Start()
+                Next
+                assertion.is_true(ready.Wait(5000))
+                gate.Set()
+                For i As Int32 = 0 To workers - 1
+                    threads(i).Join()
+                Next
+            End Using
+        End Using
+
+        Dim winner As idataprovider = returned(0)
+        assertion.is_not_null(winner)
+        assertion.is_false(winner.expired())
+        Dim losers As Int32 = 0
+        For i As Int32 = 0 To workers - 1
+            assertion.reference_equal(returned(i), winner)
+            If Object.ReferenceEquals(created(i), winner) Then
+                assertion.equal(atomic.read(created(i).expire_calls), 0)
+            Else
+                losers += 1
+                assertion.is_true(created(i).expired())
+                assertion.equal(atomic.read(created(i).expire_calls), 1)
+            End If
+        Next
+        assertion.equal(losers, workers - 1)
+
+        ' Also exercise public collection.generate after expire().
+        Dim pub_key As String = strcat("dp-gen-test://", guid_str())
+        Dim pub1 As New stub_dataprovider()
+        Dim pub2 As New stub_dataprovider()
+        assertion.reference_equal(collection.generate(pub_key, Function() pub1), pub1)
+        pub1.expire()
+        assertion.reference_equal(collection.generate(pub_key, Function() pub2), pub2)
+        assertion.is_false(pub2.expired())
+        pub2.expire()
+    End Sub
+
+    <osi.root.utt.attributes.test>
+    Private Shared Sub auto_cleanup_preserves_replaced_live_provider()
+        Dim col As Object = new_collection()
+        Dim start_m As System.Reflection.MethodInfo = col.GetType().GetMethod("start_auto_cleanup")
+        Dim stop_m As System.Reflection.MethodInfo = col.GetType().GetMethod("stop_auto_cleanup")
+        Dim wait_m As System.Reflection.MethodInfo = col.GetType().GetMethod("waitfor_auto_cleanup_stop")
+        assert(Not start_m Is Nothing AndAlso Not stop_m Is Nothing AndAlso Not wait_m Is Nothing)
+
+        start_m.Invoke(col, New Object() {2L})
+        Try
+            For i As Int32 = 0 To 31
+                Dim key As String = strcat("replace_", i)
+                Dim old_p As New stub_dataprovider(keep_fresh:=False)
+                Dim live_p As New stub_dataprovider(keep_fresh:=True)
+                assertion.reference_equal(call_generate(col, key, Function() old_p), old_p)
+                old_p.expire()
+                assertion.reference_equal(call_generate(col, key, Function() live_p), live_p)
+                sleep(5)
+                assertion.reference_equal(call_generate(col, key, Function() New stub_dataprovider()), live_p)
+                assertion.is_false(live_p.expired())
+            Next
+        Finally
+            stop_m.Invoke(col, Nothing)
+            wait_m.Invoke(col, Nothing)
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

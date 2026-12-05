@@ -18,6 +18,33 @@ Friend NotInheritable Class dataprovider_collection
     Private auto_cleanup_running As singleentry
     Private auto_cleanup_stop_signal As signal_event
 
+    Public Shadows Function generate(ByVal key As String, ByVal ctor As Func(Of idataprovider)) As idataprovider
+        assert(Not key Is Nothing)
+        assert(Not ctor Is Nothing)
+        While True
+            Dim existing As idataprovider = Nothing
+            If [get](key, existing) Then
+                assert(Not existing Is Nothing)
+                If Not existing.expired() Then
+                    Return existing
+                End If
+                If Not erase_if(key,
+                                Function(ByVal x As idataprovider) As Boolean
+                                    Return Object.ReferenceEquals(x, existing)
+                                End Function) Then
+                    Continue While
+                End If
+            End If
+            Dim created As idataprovider = ctor()
+            assert(Not created Is Nothing)
+            If [set](key, created) Then
+                Return created
+            End If
+            created.expire()
+        End While
+        Return Nothing
+    End Function
+
     Public Sub start_auto_cleanup(ByVal lifetime_ms As Int64)
         If lifetime_ms <= 0 Then
             lifetime_ms = minutes_to_milliseconds(60)
@@ -25,7 +52,7 @@ Friend NotInheritable Class dataprovider_collection
         assert(auto_cleanup_enabled.mark_in_use())
         waitfor_auto_cleanup_stop()
         assert(auto_cleanup_running.mark_in_use())
-        Dim ns As vector(Of String) = New vector(Of String)()
+        Dim ns As New vector(Of pair(Of String, idataprovider))()
         begin_application_lifetime_event_comb(Function() As Boolean
                                                   If Not auto_cleanup_enabled.in_use() Then
                                                       Return goto_last()
@@ -50,10 +77,18 @@ Friend NotInheritable Class dataprovider_collection
                                                               End If
                                                               If v.expired() Then
                                                                   assert(Not k Is Nothing)
-                                                                  ns.push_back(k)
+                                                                  ns.emplace_back(pair.emplace_of(k, v))
                                                               End If
                                                           End Sub)
-                                                  assert([erase](ns) = ns.size())
+                                                  Dim i As UInt32 = 0
+                                                  While i < ns.size()
+                                                      Dim target As idataprovider = ns(i).second
+                                                      erase_if(ns(i).first,
+                                                               Function(ByVal x As idataprovider) As Boolean
+                                                                   Return Object.ReferenceEquals(x, target)
+                                                               End Function)
+                                                      i += 1UI
+                                                  End While
                                                   Return (auto_cleanup_enabled.in_use() AndAlso goto_begin()) OrElse
                                                          goto_next()
                                               End Function,
