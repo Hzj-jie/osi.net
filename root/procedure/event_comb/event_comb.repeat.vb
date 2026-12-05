@@ -18,16 +18,22 @@ Partial Public Class event_comb
         assert(Not f Is Nothing)
         Dim e As event_comb = Nothing
         Dim i As UInt32 = 0
-        Return New event_comb(Function() As Boolean
-                                  If Not e.end_result_or_null() Then
-                                      Return False
-                                  End If
-                                  If i < c Then
-                                      e = f(i)
-                                      i += uint32_1
-                                      Return waitfor(e)
-                                  End If
-                                  Return goto_end()
-                              End Function)
+        Dim r As New event_comb(Function() As Boolean
+                                    If Not e.end_result_or_null() Then
+                                        Return False
+                                    End If
+                                    If i < c Then
+                                        e = f(i)
+                                        i += uint32_1
+                                        Return waitfor(e)
+                                    End If
+                                    Return goto_end()
+                                End Function)
+        r.attach_suspending(Sub()
+                                If Not e Is Nothing Then
+                                    e.cancel()
+                                End If
+                            End Sub)
+        Return r
     End Function
 End Class
