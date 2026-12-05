@@ -3078,3 +3078,131 @@ Public NotInheritable Class list_extension_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class disable_istrkeyvt_cancel_test
+    Private NotInheritable Class blocking_istrkeyvt
+        Implements istrkeyvt
+
+        Public calls As Int32
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Private Function make_block() As event_comb
+            calls += 1
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return make_block()
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return make_block()
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return make_block()
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return make_block()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return make_block()
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return make_block()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return make_block()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return make_block()
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return make_block()
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Return make_block()
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return make_block()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Return make_block()
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return make_block()
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            Return make_block()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return make_block()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return make_block()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub disabled_ops_skip_impl_and_enabled_ops_delegate_cancel_directly()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim impl As New blocking_istrkeyvt()
+            Dim wrapped As New disable_istrkeyvt(True, False, False, False, False, False, False, False,
+                                                 False, False, False, False, False, False, False, False,
+                                                 impl)
+            Dim app_res As New ref(Of Boolean)(True)
+            assertion.is_false(async_sync(wrapped.append("k", New Byte() {1}, 10L, app_res)))
+            assertion.equal(impl.calls, 0)
+            assertion.is_true(+app_res)
+
+            Dim cap_res As New ref(Of Int64)(-99L)
+            Dim ec As event_comb = wrapped.capacity(cap_res)
+            assertion.reference_equal(ec, +impl.inner_ec)
+            Try
+                assert_begin(ec)
+                assertion.is_true(impl.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() ec.pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                assertion.equal(+cap_res, -99L)
+            Finally
+                impl.gate.mark()
+                sleep_wait_until(Function() ec.end(), 1, 2000)
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

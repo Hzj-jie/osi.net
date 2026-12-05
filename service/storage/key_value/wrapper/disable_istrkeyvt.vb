@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
@@ -122,20 +126,11 @@ Public Class disable_istrkeyvt
     Private Function work(ByVal d As Boolean,
                           ByVal w As Func(Of event_comb)) As event_comb
         assert(Not w Is Nothing)
-        Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If d Then
-                                      Return False
-                                  Else
-                                      ec = w()
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        If d Then
+            Return event_comb.failed()
+        Else
+            Return w()
+        End If
     End Function
 
     Public Function take_effect() As Boolean
