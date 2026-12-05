@@ -289,6 +289,148 @@ Public NotInheritable Class iquestioner_test
         End Try
     End Sub
 
+    <type_attribute()>
+    Private NotInheritable Class pool_test_herald
+        Implements herald
+
+        Shared Sub New()
+            type_attribute.of(Of pool_test_herald)().set(trait.[New]().
+                with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public started As signal_event
+        Public gate As signal_event
+        Public done As signal_event
+        Public fail_send As Boolean
+        Public throw_send As Boolean
+        Public return_null_send As Boolean
+        Public reply As command
+
+        Public Function send(ByVal i As command) As event_comb Implements T_injector(Of command).send
+            If throw_send Then
+                Throw New InvalidOperationException("injected_pool_herald_error")
+            End If
+            If return_null_send Then
+                Return Nothing
+            End If
+            If fail_send Then
+                Return event_comb.failed()
+            End If
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return sync_async(Sub()
+                                  pending.set(True)
+                              End Sub)
+        End Function
+
+        Public Function receive(ByVal o As ref(Of command)) As event_comb Implements T_pump(Of command).receive
+            Dim s As signal_event = started
+            Dim g As signal_event = gate
+            Dim d As signal_event = done
+            Dim r As command = reply
+            Return New event_comb(Function() As Boolean
+                                      If Not s Is Nothing Then
+                                          s.mark()
+                                      End If
+                                      If Not g Is Nothing Then
+                                          Return waitfor(g) AndAlso goto_next()
+                                      End If
+                                      Return goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      o.set(r)
+                                      If Not d Is Nothing Then
+                                          d.mark()
+                                      End If
+                                      Return goto_end()
+                                  End Function)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub pool_questioner_releases_device_and_stages_response_on_cancel_and_failure()
+        Dim h As New pool_test_herald()
+        Dim pool As delay_generate_device_pool(Of herald) =
+            delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As herald
+                                                                               Return h
+                                                                           End Function),
+                                             1UI,
+                                             guid_str())
+        Dim q As New pool_questioner(Of _false)(pool, seconds_to_milliseconds(5))
+        Dim sentinel As command = command.[New](constants.response.failure)
+        Dim ok_cmd As command = command.[New](constants.response.success)
+        Dim resp As New ref(Of command)()
+        Try
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                Dim s As New signal_event()
+                Dim g As New signal_event()
+                Dim d As New signal_event()
+                h.started = s
+                h.gate = g
+                h.done = d
+                h.reply = ok_cmd
+                resp.set(sentinel)
+                Dim ec As event_comb = q(New command(), resp)
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(s.wait(seconds_to_milliseconds(5)))
+                    assertion.equal(pool.free_count(), 0UI)
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5)))
+                    assertion.is_false(ec.end_result())
+                    assertion.equal(pool.free_count(), 0UI)
+                    assertion.reference_equal(+resp, sentinel)
+                Finally
+                    g.mark()
+                    assertion.is_true(d.wait(seconds_to_milliseconds(5)))
+                End Try
+                assertion.is_true(sleep_wait_until(Function() pool.free_count() = 1UI, 1, seconds_to_milliseconds(5)))
+                assertion.reference_equal(+resp, sentinel)
+            Next
+
+            h.started = Nothing
+            h.gate = Nothing
+            h.done = Nothing
+            h.fail_send = True
+            resp.set(sentinel)
+            assertion.is_false(async_sync(q(New command(), resp)))
+            assertion.equal(pool.free_count(), 1UI)
+            assertion.reference_equal(+resp, sentinel)
+
+            h.fail_send = False
+            h.return_null_send = True
+            resp.set(sentinel)
+            assertion.is_false(async_sync(q(New command(), resp)))
+            assertion.equal(pool.free_count(), 1UI)
+            assertion.reference_equal(+resp, sentinel)
+
+            h.return_null_send = False
+            h.throw_send = True
+            resp.set(sentinel)
+            assertion.is_false(async_sync(q(New command(), resp)))
+            assertion.equal(pool.free_count(), 1UI)
+            assertion.reference_equal(+resp, sentinel)
+
+            h.throw_send = False
+            h.reply = ok_cmd
+            resp.set(sentinel)
+            assertion.is_true(async_sync(q(New command(), resp)))
+            assertion.equal(pool.free_count(), 1UI)
+            assertion.reference_equal(+resp, ok_cmd)
+            assertion.is_true(async_sync(q(New command(), DirectCast(Nothing, ref(Of command)))))
+            assertion.equal(pool.free_count(), 1UI)
+        Finally
+            pool.close()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

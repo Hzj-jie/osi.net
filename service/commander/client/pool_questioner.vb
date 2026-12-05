@@ -1,8 +1,13 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.template
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.connector
+Imports osi.root.utils
 Imports osi.service.device
 
 Public NotInheritable Class pool_questioner
@@ -26,20 +31,39 @@ Public Class pool_questioner(Of _ENABLE_AUTO_PING As _boolean)
 
     Protected NotOverridable Overrides Function communicate(ByVal request As command,
                                                             ByVal response As ref(Of command)) As event_comb
-        Dim ec As event_comb = Nothing
-        Dim d As idevice(Of herald) = Nothing
+        Dim inner As event_comb = Nothing
+        Dim local_response As ref(Of command) = Nothing
         Return New event_comb(Function() As Boolean
-                                  If p.get(d) Then
-                                      ec = create(d)(request, response)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
+                                  Dim d As idevice(Of herald) = Nothing
+                                  Dim ec As event_comb = Nothing
+                                  local_response = New ref(Of command)()
+                                  inner = New event_comb(Function() As Boolean
+                                                             If Not p.get(d) Then
+                                                                 Return False
+                                                             End If
+                                                             Try
+                                                                 ec = create(d)(request, local_response)
+                                                             Catch
+                                                                 p.release(d)
+                                                                 Throw
+                                                             End Try
+                                                             If waitfor(ec) Then
+                                                                 Return goto_next()
+                                                             End If
+                                                             p.release(d)
+                                                             Return False
+                                                         End Function,
+                                                         Function() As Boolean
+                                                             p.release(d)
+                                                             Return ec.end_result() AndAlso
+                                                                    goto_end()
+                                                         End Function)
+                                  Return waitfor(inner) AndAlso
+                                         goto_next()
                               End Function,
                               Function() As Boolean
-                                  p.release(d)
-                                  Return ec.end_result() AndAlso
+                                  Return inner.end_result() AndAlso
+                                         eva(response, +local_response) AndAlso
                                          goto_end()
                               End Function)
     End Function
