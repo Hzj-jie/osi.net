@@ -228,6 +228,70 @@ Public NotInheritable Class scope_struct_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub struct_define_rejects_duplicate_members_type_id_and_redefinition_before_define_type()
+        Using s As New bstyle.scope()
+            Dim define_count As Int32 = 0
+            Dim cb As Action(Of String, UInt32) = Sub(ByVal type As String, ByVal size As UInt32)
+                                                      define_count += 1
+                                                  End Sub
+
+            Dim dup_member_err As String = error_event.capture_log(
+                error_type.user,
+                Sub()
+                    assertion.is_false(s.structs().define(
+                        "DupMember",
+                        vector.of(builders.parameter.non_ref("Integer", "x"),
+                                  builders.parameter.non_ref("Integer", "x")),
+                        cb))
+                End Sub)
+            assertions.of(dup_member_err).contains("Duplicate member x in struct DupMember")
+            assertion.equal(define_count, 0)
+            assertion.is_false(s.structs().types().defined("DupMember"))
+
+            Dim reserved_name As String = bstyle.scope.struct_t.create_type_id("Reserved").name
+            Dim type_id_err As String = error_event.capture_log(
+                error_type.user,
+                Sub()
+                    assertion.is_false(s.structs().define(
+                        "Reserved",
+                        vector.of(builders.parameter.non_ref("Integer", reserved_name)),
+                        cb))
+                End Sub)
+            assertions.of(type_id_err).contains(strcat("Duplicate member ", reserved_name, " in struct Reserved"))
+            assertion.equal(define_count, 0)
+            assertion.is_false(s.structs().types().defined("Reserved"))
+
+            assertion.is_true(s.structs().define(
+                "S",
+                vector.of(builders.parameter.non_ref("Integer", "x")),
+                cb))
+            assertion.equal(define_count, 1)
+
+            Dim redef_err As String = error_event.capture_log(
+                error_type.user,
+                Sub()
+                    assertion.is_false(s.structs().define(
+                        "S",
+                        vector.of(builders.parameter.non_ref("Integer", "y")),
+                        cb))
+                End Sub)
+            assertions.of(redef_err).contains("Struct type S has been defined already")
+            assertion.equal(define_count, 1)
+
+            Dim resolved As bstyle.scope.struct_def = Nothing
+            assertion.is_true(s.structs().resolve("S", "v", resolved))
+            If assertion.is_not_null(resolved) Then
+                assertion.equal(resolved.primitives().
+                                         map(Function(ByVal p As builders.parameter) As String
+                                                 Return p.name
+                                             End Function).
+                                         collect_to(Of vector(Of String))(),
+                                vector.of("v.x", "v.S__struct__type__id"))
+            End If
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

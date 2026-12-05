@@ -294,6 +294,20 @@ Public MustInherit Class b2style_compile_error_test_runner
         run(str_bytes(same_types), "has been defined already")
     End Sub
 
+    <test>
+    Private Sub duplicate_struct_member_and_redefinition_fail()
+        Dim dup_member As String = strcat("#include <b2style.h>", character.newline,
+                                          "struct S { int x; int x; };", character.newline,
+                                          "void main() {}", character.newline)
+        run(str_bytes(dup_member), "struct", "x")
+
+        Dim dup_struct As String = strcat("#include <b2style.h>", character.newline,
+                                          "struct S { int x; };", character.newline,
+                                          "struct S { int y; };", character.newline,
+                                          "void main() {}", character.newline)
+        run(str_bytes(dup_struct), "Struct type", "has been defined already")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

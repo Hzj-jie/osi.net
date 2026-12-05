@@ -214,6 +214,20 @@ Public NotInheritable Class bstyle_compile_error_test
         run(str_bytes(same_types), "has been defined already")
     End Sub
 
+    <test>
+    Private Sub duplicate_struct_member_and_redefinition_fail()
+        Dim dup_member As String = strcat("#include <bstyle.h>", character.newline,
+                                          "struct S { int x; int x; };", character.newline,
+                                          "void main() {}", character.newline)
+        run(str_bytes(dup_member), "Duplicate member", "x")
+
+        Dim dup_struct As String = strcat("#include <bstyle.h>", character.newline,
+                                          "struct S { int x; };", character.newline,
+                                          "struct S { int y; };", character.newline,
+                                          "void main() {}", character.newline)
+        run(str_bytes(dup_struct), "Struct type", "has been defined already")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return bstyle.with_default_functions().compile(content, Nothing)
     End Function

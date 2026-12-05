@@ -48,25 +48,31 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             assert(Not define_type Is Nothing)
             Dim full_type As String = current_namespace_t.of(name)
             assert(Not builders.parameter_type.is_ref_type(full_type))
+            If s.find(full_type) <> s.end() Then
+                raise_error(error_type.user, "Struct type ", full_type, " has been defined already as: ", s(full_type))
+                Return False
+            End If
             Dim type_id As builders.parameter = create_type_id(full_type)
-            define_type(type_id.map_type(AddressOf normalized_type.of).non_ref_type(), uint32_1)
             members = members.CloneT().emplace_with(type_id)
+            Dim member_names As New unordered_set(Of String)()
             Dim d As New struct_def()
             Dim i As UInt32 = 0
             While i < members.size()
                 assert(Not members(i) Is Nothing)
                 assert(Not members(i).ref)
+                If Not member_names.emplace(members(i).name).second() Then
+                    raise_error(error_type.user, "Duplicate member ", members(i).name, " in struct ", full_type)
+                    Return False
+                End If
                 If Not resolve_type(members(i).non_ref_type(), members(i).name, d) Then
                     Return False
                 End If
                 i += uint32_1
             End While
-            If s.emplace(full_type, d).second() Then
-                scope(Of T).current().type_alias().remove(full_type)
-                Return True
-            End If
-            raise_error(error_type.user, "Struct type ", full_type, " has been defined already as: ", s(full_type))
-            Return False
+            define_type(type_id.map_type(AddressOf normalized_type.of).non_ref_type(), uint32_1)
+            assert(s.emplace(full_type, d).second())
+            scope(Of T).current().type_alias().remove(full_type)
+            Return True
         End Function
 
         Public Function resolve(ByVal type As String,
