@@ -1028,6 +1028,36 @@ Public NotInheritable Class bstyle_test
         assertion.equal(io.output(), "K")
     End Sub
 
+    <test>
+    Private Sub static_cast_typedef_type_ptr_roundtrip()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "typedef type_ptr my_ptr;", character.newline,
+                                   "struct Pair { int a; int b; };", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Pair s[1];", character.newline,
+                                   "  s.a[0] = 65;", character.newline,
+                                   "  s.b[0] = 66;", character.newline,
+                                   "  static_cast(s, my_ptr);", character.newline,
+                                   "  static_cast(s, Pair);", character.newline,
+                                   "  putchar(s.a[0]);", character.newline,
+                                   "  putchar(s.b[0]);", character.newline,
+                                   "  static_cast(s, my_ptr);", character.newline,
+                                   "  my_ptr p;", character.newline,
+                                   "  p = s;", character.newline,
+                                   "  static_cast(p, Pair);", character.newline,
+                                   "  putchar(p.a[0]);", character.newline,
+                                   "  putchar(p.b[0]);", character.newline,
+                                   "  static_cast(p, my_ptr);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "ABAB")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

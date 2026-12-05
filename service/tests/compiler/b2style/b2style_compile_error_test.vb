@@ -308,6 +308,22 @@ Public MustInherit Class b2style_compile_error_test_runner
         run(str_bytes(dup_struct), "Struct type", "has been defined already")
     End Sub
 
+    <test>
+    Private Sub static_cast_requires_type_ptr_for_struct_conversions()
+        Dim header As String = strcat("#include <b2style.h>", character.newline,
+                                      "struct S { int x; };", character.newline)
+        run(str_bytes(strcat(header, "void main() { int int_var; static_cast(int_var, S); }", character.newline)),
+            "Cannot static_cast", "source must be")
+        run(str_bytes(strcat(header, "void main() { string string_var; static_cast(string_var, S); }", character.newline)),
+            "Cannot static_cast", "source must be")
+        run(str_bytes(strcat(header, "void main() { S struct_var; static_cast(struct_var, int); }", character.newline)),
+            "Cannot static_cast struct", "target must be")
+        run(str_bytes(strcat(header, "void main() { S struct_var; static_cast(struct_var, string); }", character.newline)),
+            "Cannot static_cast struct", "target must be")
+        run(str_bytes(strcat(header, "void main() { S struct_var; static_cast(struct_var, UndefinedType); }", character.newline)),
+            "Cannot static_cast struct", "target must be")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

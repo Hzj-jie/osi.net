@@ -53,7 +53,20 @@ Partial Public NotInheritable Class b3style
                             "to be carefully considered to avoid conflicting with the target type.")
                 Return False
             End If
+            Dim ptr_type As String = scope.namespace_t.fully_qualified_name(compiler.logic.scope.type_t.ptr_type)
             If scope.current().structs().types().defined(type) Then
+                If Not p.full_type().Equals(ptr_type) Then
+                    raise_error(error_type.user,
+                                "Cannot static_cast ",
+                                name,
+                                " of type ",
+                                p.full_type(),
+                                " to struct type ",
+                                type,
+                                ", source must be ",
+                                ptr_type)
+                    Return False
+                End If
                 ' Convert from type_ptr to struct ptr.
                 Dim sdef As scope.struct_def = Nothing
                 assert(scope.current().structs().resolve(type, name, sdef))
@@ -88,6 +101,16 @@ Partial Public NotInheritable Class b3style
                        scope.current().variables().redefine(type, name)
             End If
             If scope.current().structs().variables().defined(name) Then
+                If Not type.Equals(ptr_type) Then
+                    raise_error(error_type.user,
+                                "Cannot static_cast struct ",
+                                name,
+                                " to ",
+                                type,
+                                ", target must be ",
+                                ptr_type)
+                    Return False
+                End If
                 ' Convert from struct ptr to type_ptr.
                 Dim sdef As scope.struct_def = Nothing
                 assert(scope.current().structs().variables().resolve(name, sdef))

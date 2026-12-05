@@ -712,6 +712,47 @@ Public NotInheritable Class b3style_test
         End If
     End Sub
 
+    <test>
+    Private Shared Sub static_cast_typedef_type_ptr_roundtrip()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "typedef type_ptr my_ptr;", character.newline,
+                                   "struct Pair { int a; int b; };", character.newline,
+                                   "namespace ns {", character.newline,
+                                   "  typedef ::type_ptr my_ptr;", character.newline,
+                                   "  struct Pair { ::int a; ::int b; };", character.newline,
+                                   "  ::void check() {", character.newline,
+                                   "    Pair s[1];", character.newline,
+                                   "    s[0].a = 3;", character.newline,
+                                   "    s[0].b = 4;", character.newline,
+                                   "    static_cast(s, my_ptr);", character.newline,
+                                   "    static_cast(s, Pair);", character.newline,
+                                   "    ::b2style::std_out(s[0].a);", character.newline,
+                                   "    ::b2style::std_out(s[0].b);", character.newline,
+                                   "    static_cast(s, my_ptr);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Pair s[1];", character.newline,
+                                   "  s[0].a = 1;", character.newline,
+                                   "  s[0].b = 2;", character.newline,
+                                   "  static_cast(s, my_ptr);", character.newline,
+                                   "  static_cast(s, Pair);", character.newline,
+                                   "  b2style::std_out(s[0].a);", character.newline,
+                                   "  b2style::std_out(s[0].b);", character.newline,
+                                   "  static_cast(s, my_ptr);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  ns::check();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e)) AndAlso
+           assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "12,34")
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
