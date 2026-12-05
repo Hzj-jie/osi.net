@@ -400,21 +400,28 @@ Public NotInheritable Class receive_end_result_test
             Dim g As signal_event = gate
             Dim d As signal_event = done
             Dim f As Boolean = fail_receive
+            Dim nested As event_comb = Nothing
             Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not g Is Nothing Then
-                                          Return waitfor(g) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
+                                      nested = New event_comb(Function() As Boolean
+                                                                  If Not s Is Nothing Then
+                                                                      s.mark()
+                                                                  End If
+                                                                  If Not g Is Nothing Then
+                                                                      Return waitfor(g) AndAlso goto_next()
+                                                                  End If
+                                                                  Return goto_next()
+                                                              End Function,
+                                                              Function() As Boolean
+                                                                  eva(r, v)
+                                                                  If Not d Is Nothing Then
+                                                                      d.mark()
+                                                                  End If
+                                                                  Return Not f AndAlso goto_end()
+                                                              End Function)
+                                      Return waitfor(nested) AndAlso goto_next()
                                   End Function,
                                   Function() As Boolean
-                                      eva(r, v)
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      Return Not f AndAlso goto_end()
+                                      Return nested.end_result() AndAlso goto_end()
                                   End Function)
         End Function
 
@@ -594,6 +601,135 @@ Public NotInheritable Class sensor_sense_cancel_test
                     sleep_wait_until(Function() (+s_inf.inner_ec).end(), 1, 2000)
                 End If
             End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class wait_and_receive_cancel_test
+    Private NotInheritable Class blocking_receivers
+        Implements T_receiver(Of Int32), block_receiver, flow_receiver, text_receiver
+
+        Private ReadOnly block_in_receive As Boolean
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Sub New(ByVal block_in_receive As Boolean)
+            Me.block_in_receive = block_in_receive
+        End Sub
+
+        Private Function make_block(Of RT)(ByVal r As ref(Of RT), ByVal v As RT) As event_comb
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         eva(r, v)
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            If block_in_receive Then
+                Return sync_async(Sub() eva(pending, True))
+            End If
+            Return make_block(pending, True)
+        End Function
+
+        Public Function receive_int(ByVal o As ref(Of Int32)) As event_comb Implements T_pump(Of Int32).receive
+            Return make_block(o, 42)
+        End Function
+
+        Public Function receive_block(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
+            Return make_block(result, New Byte() {7, 8})
+        End Function
+
+        Public Function receive_flow(ByVal buff() As Byte,
+                                     ByVal offset As UInt32,
+                                     ByVal count As UInt32,
+                                     ByVal result As ref(Of UInt32)) As event_comb Implements flow_pump.receive
+            Return make_block(result, 3UI)
+        End Function
+
+        Public Function receive_text(ByVal r As ref(Of String)) As event_comb Implements text_pump.receive
+            Return make_block(r, "hello")
+        End Function
+    End Class
+
+    Private Shared Sub verify_cancel(ByVal block_in_receive As Boolean,
+                                     ByVal use_timeout As Boolean,
+                                     ByVal invoke As Func(Of blocking_receivers, event_comb),
+                                     ByVal assert_sentinel As Action)
+        Dim recv As New blocking_receivers(block_in_receive)
+        Dim ec As event_comb = invoke(recv)
+        Try
+            assert_begin(ec)
+            assertion.is_true(recv.started.wait(2000))
+            assertion.is_true(sleep_wait_until(Function() (+recv.inner_ec).pending(), 1, 2000))
+            If use_timeout Then
+                ec.cancellation_control.timeout(30)
+            Else
+                ec.cancel()
+            End If
+            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+            assertion.is_false(ec.end_result())
+            assertion.is_true(sleep_wait_until(Function() (+recv.inner_ec).end(), 1, 2000))
+            assertion.is_false((+recv.inner_ec).end_result())
+            assert_sentinel()
+        Finally
+            recv.gate.mark()
+            If Not (+recv.inner_ec) Is Nothing Then
+                sleep_wait_until(Function() (+recv.inner_ec).end(), 1, 2000)
+            End If
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub all_wait_and_receive_helpers_forward_cancel_and_timeout_in_sense_and_receive()
+        For Each block_in_receive As Boolean In New Boolean() {False, True}
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                Dim ir As New ref(Of Int32)(99)
+                verify_cancel(block_in_receive,
+                              use_timeout,
+                              Function(ByVal r As blocking_receivers) As event_comb
+                                  Return _dev_T.wait_and_receive(Of Int32, blocking_receivers)(r, 60000, ir)
+                              End Function,
+                              Sub() assertion.equal(+ir, 99))
+
+                Dim sentinel_bytes() As Byte = {1, 2}
+                Dim br As New ref(Of Byte())(sentinel_bytes)
+                verify_cancel(block_in_receive,
+                              use_timeout,
+                              Function(ByVal r As blocking_receivers) As event_comb
+                                  Return _block.wait_and_receive(r, 60000, br)
+                              End Function,
+                              Sub() assertion.reference_equal(+br, sentinel_bytes))
+
+                Dim buf(3) As Byte
+                Dim fr As New ref(Of UInt32)(88UI)
+                verify_cancel(block_in_receive,
+                              use_timeout,
+                              Function(ByVal r As blocking_receivers) As event_comb
+                                  Return _flow.wait_and_receive(r, 60000, buf, 0UI, 4UI, fr)
+                              End Function,
+                              Sub() assertion.equal(+fr, 88UI))
+
+                Dim tr As New ref(Of String)("keep")
+                verify_cancel(block_in_receive,
+                              use_timeout,
+                              Function(ByVal r As blocking_receivers) As event_comb
+                                  Return _text.wait_and_receive(r, 60000, tr)
+                              End Function,
+                              Sub() assertion.equal(+tr, "keep"))
+            Next
         Next
         sleep_wait_until(Function() queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
     End Sub

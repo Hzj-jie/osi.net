@@ -34,26 +34,33 @@ Public Module _block
         assert(Not this Is Nothing)
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of Byte()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = sense(this, timeout_ms)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      local_r = New ref(Of Byte())()
-                                      ec = this.receive(local_r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(r, +local_r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = sense(this, timeout_ms)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        local_r = New ref(Of Byte())()
+                        ec = this.receive(local_r)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(r, +local_r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     <Extension()> Public Function wait_and_receive(Of T As {block_pump, sensor}) _

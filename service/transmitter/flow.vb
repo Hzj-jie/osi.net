@@ -37,26 +37,33 @@ Public Module _flow
         assert(Not this Is Nothing)
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of UInt32) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = sense(this, timeout_ms)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      local_r = New ref(Of UInt32)()
-                                      ec = this.receive(buff, offset, count, local_r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(result, +local_r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = sense(this, timeout_ms)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        local_r = New ref(Of UInt32)()
+                        ec = this.receive(buff, offset, count, local_r)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(result, +local_r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     <Extension()> Public Function wait_and_receive(Of T As {flow_pump, sensor}) _
