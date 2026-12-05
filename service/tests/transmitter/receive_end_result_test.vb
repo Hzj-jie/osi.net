@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.IO
 Imports osi.root.connector
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utils
@@ -384,6 +385,139 @@ Public NotInheritable Class receive_end_result_test
         assertion.is_true(async_sync(adapter.send(New block_bytes_payload({3, 4, 5}, True))))
         assertion.equal(b.send_calls, 1)
         assertion.array_equal(b.last_bytes, New Byte() {3, 4, 5})
+    End Sub
+
+    Private NotInheritable Class controllable_receivers
+        Implements T_receiver(Of Int32), block_receiver, flow_receiver, text_receiver
+
+        Public started As signal_event
+        Public gate As signal_event
+        Public done As signal_event
+        Public fail_receive As Boolean
+
+        Private Function run_receive(Of RT)(ByVal r As ref(Of RT), ByVal v As RT) As event_comb
+            Dim s As signal_event = started
+            Dim g As signal_event = gate
+            Dim d As signal_event = done
+            Dim f As Boolean = fail_receive
+            Return New event_comb(Function() As Boolean
+                                      If Not s Is Nothing Then
+                                          s.mark()
+                                      End If
+                                      If Not g Is Nothing Then
+                                          Return waitfor(g) AndAlso goto_next()
+                                      End If
+                                      Return goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      eva(r, v)
+                                      If Not d Is Nothing Then
+                                          d.mark()
+                                      End If
+                                      Return Not f AndAlso goto_end()
+                                  End Function)
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return sync_async(Sub()
+                                  eva(pending, True)
+                              End Sub)
+        End Function
+
+        Public Function receive_int(ByVal o As ref(Of Int32)) As event_comb Implements T_pump(Of Int32).receive
+            Return run_receive(o, 42)
+        End Function
+
+        Public Function receive_block(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
+            Return run_receive(result, New Byte() {7, 8})
+        End Function
+
+        Public Function receive_flow(ByVal buff() As Byte,
+                                     ByVal offset As UInt32,
+                                     ByVal count As UInt32,
+                                     ByVal result As ref(Of UInt32)) As event_comb Implements flow_pump.receive
+            Return run_receive(result, 3UI)
+        End Function
+
+        Public Function receive_text(ByVal r As ref(Of String)) As event_comb Implements text_pump.receive
+            Return run_receive(r, "hello")
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub wait_and_receive_helpers_stage_output_refs_on_failure_and_cancel()
+        Dim ctrl As New controllable_receivers()
+        Dim check As Action(Of Func(Of event_comb), Action, Action, Action) =
+            Sub(ByVal invoke As Func(Of event_comb),
+                ByVal reset_sentinel As Action,
+                ByVal assert_sentinel As Action,
+                ByVal assert_committed As Action)
+                ctrl.started = Nothing
+                ctrl.gate = Nothing
+                ctrl.done = Nothing
+                ctrl.fail_receive = True
+                reset_sentinel()
+                assertion.is_false(async_sync(invoke()))
+                assert_sentinel()
+
+                Dim s As New signal_event()
+                Dim g As New signal_event()
+                Dim d As New signal_event()
+                ctrl.started = s
+                ctrl.gate = g
+                ctrl.done = d
+                ctrl.fail_receive = False
+                reset_sentinel()
+                Dim ec As event_comb = invoke()
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(s.wait(seconds_to_milliseconds(5)))
+                    ec.cancel()
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5)))
+                    assertion.is_false(ec.end_result())
+                    assert_sentinel()
+                Finally
+                    g.mark()
+                    assertion.is_true(d.wait(seconds_to_milliseconds(5)))
+                End Try
+                sleep(20)
+                assert_sentinel()
+
+                ctrl.started = Nothing
+                ctrl.gate = Nothing
+                ctrl.done = Nothing
+                ctrl.fail_receive = False
+                reset_sentinel()
+                assertion.is_true(async_sync(invoke()))
+                assert_committed()
+            End Sub
+
+        Dim ir As New ref(Of Int32)()
+        check(Function() _dev_T.wait_and_receive(Of Int32, controllable_receivers)(ctrl, 1000, ir),
+              Sub() ir.set(99),
+              Sub() assertion.equal(+ir, 99),
+              Sub() assertion.equal(+ir, 42))
+
+        Dim sentinel_bytes() As Byte = {1, 2}
+        Dim br As New ref(Of Byte())()
+        check(Function() _block.wait_and_receive(ctrl, 1000, br),
+              Sub() br.set(sentinel_bytes),
+              Sub() assertion.reference_equal(+br, sentinel_bytes),
+              Sub() assertion.array_equal(+br, New Byte() {7, 8}))
+
+        Dim buf(3) As Byte
+        Dim fr As New ref(Of UInt32)()
+        check(Function() _flow.wait_and_receive(ctrl, 1000, buf, 0UI, 4UI, fr),
+              Sub() fr.set(88UI),
+              Sub() assertion.equal(+fr, 88UI),
+              Sub() assertion.equal(+fr, 3UI))
+
+        Dim tr As New ref(Of String)()
+        check(Function() _text.wait_and_receive(ctrl, 1000, tr),
+              Sub() tr.set("keep"),
+              Sub() assertion.equal(+tr, "keep"),
+              Sub() assertion.equal(+tr, "hello"))
     End Sub
 
     Private Sub New()

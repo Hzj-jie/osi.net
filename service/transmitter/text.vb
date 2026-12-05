@@ -1,9 +1,14 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Runtime.CompilerServices
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
+Imports osi.root.utils
 
 Public Interface text_receiver
     Inherits text_pump, sensor
@@ -36,6 +41,7 @@ Public Module _text
                                                    ByVal r As ref(Of String)) As event_comb
         assert(Not this Is Nothing)
         Dim ec As event_comb = Nothing
+        Dim local_r As ref(Of String) = Nothing
         Return New event_comb(Function() As Boolean
                                   ec = sense(this, timeout_ms)
                                   Return waitfor(ec) AndAlso
@@ -43,7 +49,8 @@ Public Module _text
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      ec = this.receive(r)
+                                      local_r = New ref(Of String)()
+                                      ec = this.receive(local_r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -52,6 +59,7 @@ Public Module _text
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(r, +local_r) AndAlso
                                          goto_end()
                               End Function)
     End Function
