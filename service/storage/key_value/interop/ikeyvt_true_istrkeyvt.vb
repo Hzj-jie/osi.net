@@ -55,26 +55,33 @@ Friend Class ikeyvt_true_istrkeyvt
     Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
         Dim ec As event_comb = Nothing
         Dim r As ref(Of vector(Of Byte())) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = New ref(Of vector(Of Byte()))()
-                                  ec = impl.list(r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      Dim rs As New vector(Of String)()
-                                      If Not r.empty() AndAlso Not (+r).empty() Then
-                                          For i As UInt32 = 0 To (+r).size() - uint32_1
-                                              rs.emplace_back(bytes_str((+r)(i)))
-                                          Next
-                                      End If
-                                      Return eva(result, rs) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = New ref(Of vector(Of Byte()))()
+                    ec = impl.list(r)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        Dim rs As New vector(Of String)()
+                        If Not r.empty() AndAlso Not (+r).empty() Then
+                            For i As UInt32 = 0 To (+r).size() - uint32_1
+                                rs.emplace_back(bytes_str((+r)(i)))
+                            Next
+                        End If
+                        Return eva(result, rs) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function modify(ByVal key As String,

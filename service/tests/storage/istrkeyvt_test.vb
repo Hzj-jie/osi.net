@@ -3801,3 +3801,175 @@ Public NotInheritable Class ikeyvalue2_ikeyvt2_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class ikeyvt_true_istrkeyvt_cancel_test
+    Private NotInheritable Class blocking_list_ikeyvt_true
+        Implements ikeyvt(Of _true)
+
+        Public started As signal_event
+        Public gate As signal_event
+        Public done As signal_event
+        Public wrap_nested As Boolean
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).append
+            Return event_comb.failed()
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).capacity
+            Return event_comb.failed()
+        End Function
+
+        Public Function delete(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).delete
+            Return event_comb.failed()
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).empty
+            Return event_comb.failed()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).full
+            Return event_comb.failed()
+        End Function
+
+        Public Function heartbeat() As event_comb Implements ikeyvt(Of _true).heartbeat
+            Return event_comb.failed()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).keycount
+            Return event_comb.failed()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvt(Of _true).list
+            Dim s As signal_event = started
+            Dim g As signal_event = gate
+            Dim d As signal_event = done
+            Dim leaf As New event_comb(Function() As Boolean
+                                           If Not s Is Nothing Then
+                                               s.mark()
+                                           End If
+                                           If Not g Is Nothing Then
+                                               Return waitfor(g) AndAlso goto_next()
+                                           End If
+                                           Return goto_next()
+                                       End Function,
+                                       Function() As Boolean
+                                           eva(result, vector.of(Of Byte())(str_bytes("alpha")))
+                                           If Not d Is Nothing Then
+                                               d.mark()
+                                           End If
+                                           Return goto_end()
+                                       End Function)
+            inner_ec.set(leaf)
+            If wrap_nested Then
+                Return New event_comb(Function() As Boolean
+                                          Return waitfor(leaf) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return leaf.end_result() AndAlso goto_end()
+                                      End Function)
+            End If
+            Return leaf
+        End Function
+
+        Public Function modify(ByVal key() As Byte, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).modify
+            Return event_comb.failed()
+        End Function
+
+        Public Function read(ByVal key() As Byte, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).read
+            Return event_comb.failed()
+        End Function
+
+        Public Function retire() As event_comb Implements ikeyvt(Of _true).retire
+            Return event_comb.failed()
+        End Function
+
+        Public Function seek(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).seek
+            Return event_comb.failed()
+        End Function
+
+        Public Function sizeof(ByVal key() As Byte, ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).sizeof
+            Return event_comb.failed()
+        End Function
+
+        Public Function [stop]() As event_comb Implements ikeyvt(Of _true).stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function unique_write(ByVal key() As Byte, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).unique_write
+            Return event_comb.failed()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).valuesize
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub list_forwards_cancel_and_timeout_and_preserves_sentinel()
+        Dim mock As New blocking_list_ikeyvt_true()
+        Dim kv As istrkeyvt = DirectCast(
+            Activator.CreateInstance(GetType(istrkeyvt).Assembly.GetType("osi.service.storage.ikeyvt_true_istrkeyvt", True),
+                                     New Object() {DirectCast(mock, ikeyvt(Of _true))}),
+            istrkeyvt)
+        Dim sentinel As vector(Of String) = vector.of("keep")
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each nested As Boolean In New Boolean() {False, True}
+                Dim s As New signal_event()
+                Dim g As New signal_event()
+                Dim d As New signal_event()
+                mock.started = s
+                mock.gate = g
+                mock.done = d
+                mock.wrap_nested = nested
+                mock.inner_ec.clear()
+                Dim out_ref As New ref(Of vector(Of String))(sentinel)
+                Dim ec As event_comb = kv.list(out_ref)
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(s.wait(2000))
+                    If Not nested Then
+                        assertion.is_true(sleep_wait_until(Function() (+mock.inner_ec).pending(), 1, 2000))
+                    End If
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                        assertion.is_false(ec.end_result())
+                    End If
+                    If Not nested Then
+                        If assertion.is_true(sleep_wait_until(Function() (+mock.inner_ec).end(), 1, 2000)) Then
+                            assertion.is_false((+mock.inner_ec).end_result())
+                        End If
+                    End If
+                Finally
+                    g.mark()
+                    If nested Then
+                        assertion.is_true(d.wait(5000))
+                        sleep(20)
+                    ElseIf Not (+mock.inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+mock.inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+                assertion.reference_equal(+out_ref, sentinel)
+            Next
+        Next
+
+        mock.started = Nothing
+        mock.gate = Nothing
+        mock.done = Nothing
+        mock.wrap_nested = False
+        Dim ok_ref As New ref(Of vector(Of String))(sentinel)
+        assertion.is_true(async_sync(kv.list(ok_ref)))
+        assertion.equal((+ok_ref).size(), uint32_1)
+        assertion.equal((+ok_ref)(uint32_0), "alpha")
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
