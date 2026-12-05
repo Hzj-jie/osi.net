@@ -392,3 +392,69 @@ Public NotInheritable Class async_thread_safe_lazier_throw_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class async_lazier_cancel_test
+    Private Shared Sub verify_lazier_cancel(Of THREAD_SAFE As osi.root.template._boolean)(ByVal use_timeout As Boolean)
+        Dim gate As New signal_event()
+        Dim started As New signal_event()
+        Dim l As New async_lazier(Of String, THREAD_SAFE)(
+            Function(ByVal r As ref(Of String)) As event_comb
+                Return New event_comb(Function() As Boolean
+                                          started.mark()
+                                          Return waitfor(gate) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          eva(r, "initialized")
+                                          Return goto_end()
+                                      End Function)
+            End Function)
+        Dim r1 As New ref(Of String)("sentinel1")
+        Dim r2 As New ref(Of String)("sentinel2")
+        Dim ec1 As event_comb = l.get(r1)
+        Dim ec2 As event_comb = l.get(r2)
+        Try
+            assert_begin(ec1)
+            assertion.is_true(started.wait(2000))
+            assert_begin(ec2)
+            assertion.is_true(sleep_wait_until(Function() ec2.pending(), 1, 2000))
+            If use_timeout Then
+                ec1.cancellation_control.timeout(30)
+                ec2.cancellation_control.timeout(30)
+            Else
+                ec1.cancel()
+                ec2.cancel()
+            End If
+            assertion.is_true(sleep_wait_until(Function() ec1.end() AndAlso ec2.end(), 1, 2000))
+            assertion.is_false(ec1.end_result())
+            assertion.is_false(ec2.end_result())
+            assertion.equal(+r1, "sentinel1")
+            assertion.equal(+r2, "sentinel2")
+        Finally
+            gate.mark()
+        End Try
+        l.wait_until_initialized()
+        assertion.equal(l.alive(), ternary.true)
+        sleep(20)
+        assertion.equal(+r1, "sentinel1")
+        assertion.equal(+r2, "sentinel2")
+
+        Dim r3 As New ref(Of String)()
+        assertion.is_true(async_sync(l.get(r3)))
+        assertion.equal(+r3, "initialized")
+        assertion.equal(+r1, "sentinel1")
+        assertion.equal(+r2, "sentinel2")
+    End Sub
+
+    <test>
+    Private Shared Sub thread_safe_and_unsafe_wrappers_preserve_sentinels_on_cancel_and_timeout()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            verify_lazier_cancel(Of osi.root.template._true)(use_timeout)
+            verify_lazier_cancel(Of osi.root.template._false)(use_timeout)
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

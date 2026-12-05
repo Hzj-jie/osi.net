@@ -62,23 +62,13 @@ Public Class async_lazier(Of T, THREAD_SAFE As _boolean)
     End Function
 
     Public Function [get](ByVal r As ref(Of T)) As event_comb Implements async_getter(Of T).get
-        Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If threadsafe Then
-                                      assert(Not ts Is Nothing)
-                                      ec = ts.get(r)
-                                  Else
-                                      assert(Not tus Is Nothing)
-                                      ec = tus.get(r)
-                                  End If
-                                  assert(Not ec Is Nothing)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        If threadsafe Then
+            assert(Not ts Is Nothing)
+            Return ts.get(r)
+        Else
+            assert(Not tus Is Nothing)
+            Return tus.get(r)
+        End If
     End Function
 End Class
 
