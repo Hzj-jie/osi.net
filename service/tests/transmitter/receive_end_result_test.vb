@@ -1507,3 +1507,62 @@ Public NotInheritable Class text_dev_T_adapter_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class text_pump_receive_cancel_test
+    Private NotInheritable Class blocking_text_pump
+        Implements text_pump
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function receive(ByVal r As ref(Of String)) As event_comb Implements text_pump.receive
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         eva(r, "42")
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub receive_T_forwards_cancel_and_timeout_and_preserves_sentinel()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim tp As New blocking_text_pump()
+            Dim out_val As New ref(Of Int32)(99)
+            Dim ec As event_comb = _pump.receive(Of Int32)(tp, out_val)
+            Try
+                assert_begin(ec)
+                assertion.is_true(tp.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+tp.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+tp.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+tp.inner_ec).end_result())
+                End If
+                assertion.equal(+out_val, 99)
+            Finally
+                tp.gate.mark()
+                If Not (+tp.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+tp.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

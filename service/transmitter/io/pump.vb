@@ -78,18 +78,25 @@ Public Module _pump
         assert(Not i Is Nothing)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of String) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of String)()
-                                  ec = i.receive(p)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Dim r As T = Nothing
-                                  Return ec.end_result() AndAlso
-                                         string_serializer.from_str(+p, r) AndAlso
-                                         eva(o, r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of String)()
+                    ec = i.receive(p)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Dim r As T = Nothing
+                    Return ec.end_result() AndAlso
+                           string_serializer.from_str(+p, r) AndAlso
+                           eva(o, r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Module
