@@ -59,6 +59,8 @@ Partial Public Class client_flow_adapter
                                       End If
                                       timeout.update_send(CUInt(s))
                                       Return eva(sent, CUInt(s))
+                                  ElseIf c.Client().poll_error() Then
+                                      Return False
                                   Else
                                       Return Not timeout.send_timeout() AndAlso eva(sent, uint32_0)
                                   End If
@@ -81,26 +83,35 @@ Partial Public Class client_flow_adapter
                                       Dim b As Int32 = c.buffered_bytes()
                                       If b < 0 Then
                                           Return False
-                                      ElseIf b > 0 Then
-                                          Dim size As UInt32 = min(count, CUInt(b))
-                                          assert(size > 0)
-                                          Dim r As Int32 = 0
-                                          Try
-                                              r = c.Client().Receive(buff,
-                                                                     CInt(offset),
-                                                                     CInt(size),
-                                                                     SocketFlags.None)
-                                          Catch
-                                              Return False
-                                          End Try
-                                          If r <= 0 Then
+                                      End If
+                                      If b = 0 Then
+                                          If c.Client().poll_error() Then
                                               Return False
                                           End If
-                                          timeout.update_receive(CUInt(r))
-                                          Return eva(result, CUInt(r))
-                                      Else
-                                          Return Not timeout.receive_timeout() AndAlso eva(result, uint32_0)
+                                          If Not c.Client().poll_read() Then
+                                              Return Not timeout.receive_timeout() AndAlso eva(result, uint32_0)
+                                          End If
+                                          b = c.buffered_bytes()
+                                          If b < 0 Then
+                                              Return False
+                                          End If
                                       End If
+                                      Dim size As UInt32 = min(count, If(b > 0, CUInt(b), uint32_1))
+                                      assert(size > 0)
+                                      Dim r As Int32 = 0
+                                      Try
+                                          r = c.Client().Receive(buff,
+                                                                 CInt(offset),
+                                                                 CInt(size),
+                                                                 SocketFlags.None)
+                                      Catch
+                                          Return False
+                                      End Try
+                                      If r <= 0 Then
+                                          Return False
+                                      End If
+                                      timeout.update_receive(CUInt(r))
+                                      Return eva(result, CUInt(r))
                                   End If
                               End Function)
         End Function

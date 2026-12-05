@@ -242,6 +242,73 @@ Public NotInheritable Class client_flow_adapter_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub receive_reads_buffered_bytes_then_fails_promptly_on_peer_fin_and_close()
+        Dim listener As New TcpListener(IPAddress.Loopback, 0)
+        Dim client As TcpClient = Nothing
+        Dim server As TcpClient = Nothing
+        Dim client2 As TcpClient = Nothing
+        Dim server2 As TcpClient = Nothing
+        Dim p As powerpoint = Nothing
+        Try
+            listener.Start()
+            Dim port As Int32 = DirectCast(listener.LocalEndpoint, IPEndPoint).Port
+            assertion.is_true(powerpoint.create(New var(strcat("--port=", rnd_port())), p))
+
+            client = New TcpClient()
+            client.Connect(IPAddress.Loopback, port)
+            server = listener.AcceptTcpClient()
+            Dim c_flow As New client_flow_adapter(client, p)
+
+            Dim payload() As Byte = {10, 20, 30, 40}
+            server.GetStream().Write(payload, 0, payload.Length)
+            server.Client.Shutdown(SocketShutdown.Send)
+
+            Dim recv_buf(3) As Byte
+            assertion.is_true(receive_exact(c_flow, recv_buf, 4UI))
+            assertion.array_equal(recv_buf, payload)
+
+            Using assertion.timelimited_operation(0, 2000)
+                assertion.is_true(client.Client.Poll(2000000, SelectMode.SelectRead))
+                Dim sentinel As New ref(Of UInt32)(88UI)
+                assertion.is_false(async_sync(c_flow.receive(recv_buf, 0UI, 4UI, sentinel)))
+                assertion.equal(+sentinel, 88UI)
+            End Using
+
+            client2 = New TcpClient()
+            client2.Connect(IPAddress.Loopback, port)
+            server2 = listener.AcceptTcpClient()
+            Dim c_flow2 As New client_flow_adapter(client2, p)
+
+            server2.Close()
+            server2 = Nothing
+
+            Using assertion.timelimited_operation(0, 2000)
+                assertion.is_true(client2.Client.Poll(2000000, SelectMode.SelectRead))
+                Dim sentinel2 As New ref(Of UInt32)(99UI)
+                assertion.is_false(async_sync(c_flow2.receive(recv_buf, 0UI, 4UI, sentinel2)))
+                assertion.equal(+sentinel2, 99UI)
+            End Using
+        Finally
+            If Not p Is Nothing Then
+                p.close()
+            End If
+            If Not client Is Nothing Then
+                client.Close()
+            End If
+            If Not server Is Nothing Then
+                server.Close()
+            End If
+            If Not client2 Is Nothing Then
+                client2.Close()
+            End If
+            If Not server2 Is Nothing Then
+                server2.Close()
+            End If
+            listener.Stop()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
