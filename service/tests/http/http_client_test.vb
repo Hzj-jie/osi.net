@@ -346,6 +346,151 @@ Public NotInheritable Class http_client_cancel_test
         sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 3000)
     End Sub
 
+    <test>
+    Private Shared Sub cancel_and_timeout_abort_memory_stream_and_string_responses()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim ms_resp As New client.memory_stream_response()
+            Try
+                verify_stalled_headers_cancel(
+                    Function(ByVal url As String, ByVal ls As link_status) As event_comb
+                        Return client.request(url,
+                                              request_method.GET,
+                                              Nothing,
+                                              Nothing,
+                                              0UL,
+                                              ms_resp,
+                                              ls,
+                                              ls)
+                    End Function,
+                    use_timeout)
+                assertion.equal(ms_resp.ms.Length(), 0L)
+                assertion.is_null(ms_resp.headers())
+            Finally
+                ms_resp.close()
+            End Try
+
+            Dim sentinel_headers As New WebHeaderCollection()
+            Dim sentinel_ms As New MemoryStream()
+            Try
+                Dim status_ref As New ref(Of HttpStatusCode)(HttpStatusCode.Accepted)
+                Dim headers_ref As New ref(Of WebHeaderCollection)(sentinel_headers)
+                Dim ms_ref As New ref(Of MemoryStream)(sentinel_ms)
+                verify_stalled_headers_cancel(
+                    Function(ByVal url As String, ByVal ls As link_status) As event_comb
+                        Return client.request(url,
+                                              request_method.GET,
+                                              Nothing,
+                                              Nothing,
+                                              0UL,
+                                              status_ref,
+                                              headers_ref,
+                                              ms_ref,
+                                              ls,
+                                              ls)
+                    End Function,
+                    use_timeout)
+                assertion.equal(+status_ref, HttpStatusCode.Accepted)
+                assertion.reference_equal(+headers_ref, sentinel_headers)
+                assertion.reference_equal(+ms_ref, sentinel_ms)
+
+                verify_stalled_headers_cancel(
+                    Function(ByVal url As String, ByVal ls As link_status) As event_comb
+                        Return client.request(url,
+                                              request_method.GET,
+                                              Nothing,
+                                              Nothing,
+                                              0UL,
+                                              status_ref,
+                                              headers_ref,
+                                              DirectCast(Nothing, ref(Of MemoryStream)),
+                                              ls,
+                                              ls)
+                    End Function,
+                    use_timeout)
+                assertion.equal(+status_ref, HttpStatusCode.Accepted)
+                assertion.reference_equal(+headers_ref, sentinel_headers)
+            Finally
+                sentinel_ms.Dispose()
+            End Try
+
+            Dim str_resp As New client.string_response()
+            verify_stalled_headers_cancel(
+                Function(ByVal url As String, ByVal ls As link_status) As event_comb
+                    Return client.request(url,
+                                          request_method.GET,
+                                          Nothing,
+                                          Nothing,
+                                          0UL,
+                                          str_resp,
+                                          ls,
+                                          ls)
+                End Function,
+                use_timeout)
+            assertion.is_null(str_resp.result())
+            assertion.is_null(str_resp.headers())
+        Next
+
+        For Each test_string As Boolean In New Boolean() {False, True}
+            Dim listener As New TcpListener(IPAddress.Loopback, 0)
+            listener.Start()
+            Dim port As Int32 = DirectCast(listener.LocalEndpoint, IPEndPoint).Port
+            Using partial_sent As New ManualResetEvent(False)
+                Dim server_task As Tasks.Task(Of Boolean) = Tasks.Task.Run(
+                    Function() As Boolean
+                        Using c As TcpClient = listener.AcceptTcpClient()
+                            c.ReceiveTimeout = 5000
+                            Dim ns As NetworkStream = c.GetStream()
+                            read_headers(ns)
+                            Dim partial_resp() As Byte = Encoding.ASCII.GetBytes(
+                                strcat("HTTP/1.1 200 OK", vbCrLf,
+                                       "Content-Length: 100", vbCrLf,
+                                       vbCrLf,
+                                       "hello"))
+                            ns.Write(partial_resp, 0, partial_resp.Length)
+                            ns.Flush()
+                            partial_sent.Set()
+                            Return wait_peer_close(ns)
+                        End Using
+                    End Function)
+                Dim sentinel_ms As New MemoryStream()
+                Try
+                    Dim ls As New link_status(2500)
+                    Dim url As String = strcat("http://127.0.0.1:", port, "/")
+                    Dim status_ref As New ref(Of HttpStatusCode)(HttpStatusCode.Created)
+                    Dim ms_ref As New ref(Of MemoryStream)(sentinel_ms)
+                    Dim str_resp As New client.string_response()
+                    Dim ec As event_comb =
+                        If(test_string,
+                           client.request(url, request_method.GET, Nothing, Nothing, 0UL, str_resp, ls, ls),
+                           client.request(url, request_method.GET, Nothing, Nothing, 0UL, status_ref, Nothing, ms_ref, ls, ls))
+                    Using assertion.timelimited_operation(0, 5000)
+                        assert_begin(ec)
+                        assertion.is_true(partial_sent.WaitOne(5000))
+                        sleep(30)
+                        ec.cancel()
+                        assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                        assertion.is_false(ec.end_result())
+                        assertion.is_true(server_task.GetAwaiter().GetResult())
+                    End Using
+                    If test_string Then
+                        assertion.is_null(str_resp.result())
+                    Else
+                        assertion.equal(+status_ref, HttpStatusCode.Created)
+                        assertion.reference_equal(+ms_ref, sentinel_ms)
+                    End If
+                Finally
+                    sentinel_ms.Dispose()
+                    listener.Stop()
+                    Try
+                        server_task.Wait(5000)
+                    Catch
+                    End Try
+                End Try
+            End Using
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 3000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

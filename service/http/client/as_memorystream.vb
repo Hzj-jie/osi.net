@@ -7,6 +7,7 @@ Imports System.IO
 Imports System.Net
 Imports osi.root.connector
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.service.http.constants
@@ -50,24 +51,31 @@ Partial Public NotInheritable Class client
                                    Optional ByVal response_comm As link_status = Nothing) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As stream_response = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = If(result Is Nothing, Nothing, New stream_response(result.ms))
-                                  ec = request(url,
-                                               request_method,
-                                               request_headers,
-                                               request_body,
-                                               request_length,
-                                               r,
-                                               request_comm,
-                                               response_comm)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                      Function() As Boolean
-                          Return ec.end_result() AndAlso
-                                 memory_stream_response.from(result, r) AndAlso
-                                 goto_end()
-                      End Function)
+        Return New suspending_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = If(result Is Nothing, Nothing, New stream_response(result.ms))
+                    ec = request(url,
+                                 request_method,
+                                 request_headers,
+                                 request_body,
+                                 request_length,
+                                 r,
+                                 request_comm,
+                                 response_comm)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           memory_stream_response.from(result, r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Shared Function request(ByVal url As String,
@@ -82,24 +90,46 @@ Partial Public NotInheritable Class client
                                    Optional ByVal response_comm As link_status = Nothing) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As memory_stream_response = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = New memory_stream_response()
-                                  ec = request(url,
-                                               request_method,
-                                               request_headers,
-                                               request_body,
-                                               request_length,
-                                               r,
-                                               request_comm,
-                                               response_comm)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         r.eva(status, headers, result) AndAlso
-                                         goto_end()
-                              End Function)
+        Dim r_closed As New ref(Of singleentry)()
+        Dim close_r As Action = Sub()
+                                    If Not r Is Nothing AndAlso r_closed.p.mark_in_use() Then
+                                        r.close()
+                                    End If
+                                End Sub
+        Return New suspending_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = New memory_stream_response()
+                    ec = request(url,
+                                 request_method,
+                                 request_headers,
+                                 request_body,
+                                 request_length,
+                                 r,
+                                 request_comm,
+                                 response_comm)
+                    If Not waitfor(ec) Then
+                        close_r()
+                        Return False
+                    End If
+                    Return goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() AndAlso r.eva(status, headers, result) Then
+                        If result Is Nothing Then
+                            close_r()
+                        End If
+                        Return goto_end()
+                    End If
+                    close_r()
+                    Return False
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                close_r()
+            End Sub)
     End Function
 
     Public Shared Function request(ByVal url As String,
