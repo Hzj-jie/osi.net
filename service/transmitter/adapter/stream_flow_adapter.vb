@@ -1,14 +1,30 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.IO
 Imports System.Net.Sockets
 Imports System.Runtime.CompilerServices
 Imports osi.root.connector
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.formation
 Imports osi.root.utils
 Imports osi.root.constants
 
 Public Module _stream_flow_adapter
+    Private NotInheritable Class adapter_io_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     <Extension()> Public Function copy_to(ByVal this As Stream,
                                           ByVal that As Stream,
                                           ByVal count As UInt64,
@@ -22,29 +38,43 @@ Public Module _stream_flow_adapter
         Dim i As stream_flow_adapter = Nothing
         Dim o As stream_flow_adapter = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  i = New stream_flow_adapter(this,
-                                                              send_rate_sec,
-                                                              receive_rate_sec,
-                                                              close_input_stream)
-                                  o = New stream_flow_adapter(that,
-                                                              send_rate_sec,
-                                                              receive_rate_sec,
-                                                              close_output_stream)
-                                  ec = i.copy_to(o, count, buff_size)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If close_input_stream Then
-                                      i.Dispose()
-                                  End If
-                                  If close_output_stream Then
-                                      o.Dispose()
-                                  End If
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Dim disposed As New ref(Of singleentry)()
+        Dim dispose_once As Action = Sub()
+                                         If disposed.p.mark_in_use() Then
+                                             If close_input_stream AndAlso Not i Is Nothing Then
+                                                 i.Dispose()
+                                             End If
+                                             If close_output_stream AndAlso Not o Is Nothing Then
+                                                 o.Dispose()
+                                             End If
+                                         End If
+                                     End Sub
+        Return New adapter_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    i = New stream_flow_adapter(this,
+                                                send_rate_sec,
+                                                receive_rate_sec,
+                                                close_input_stream)
+                    o = New stream_flow_adapter(that,
+                                                send_rate_sec,
+                                                receive_rate_sec,
+                                                close_output_stream)
+                    ec = i.copy_to(o, count, buff_size)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    dispose_once()
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                dispose_once()
+            End Sub)
     End Function
 
     <Extension()> Public Function copy_to(ByVal this As Stream,
@@ -61,29 +91,43 @@ Public Module _stream_flow_adapter
         Dim i As stream_flow_adapter = Nothing
         Dim o As stream_flow_adapter = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  i = New stream_flow_adapter(this,
-                                                              send_rate_sec,
-                                                              receive_rate_sec,
-                                                              close_input_stream)
-                                  o = New stream_flow_adapter(that,
-                                                              send_rate_sec,
-                                                              receive_rate_sec,
-                                                              close_output_stream)
-                                  ec = i.copy_to(o, buff_size, result, max_count)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If close_input_stream Then
-                                      i.Dispose()
-                                  End If
-                                  If close_output_stream Then
-                                      o.Dispose()
-                                  End If
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Dim disposed As New ref(Of singleentry)()
+        Dim dispose_once As Action = Sub()
+                                         If disposed.p.mark_in_use() Then
+                                             If close_input_stream AndAlso Not i Is Nothing Then
+                                                 i.Dispose()
+                                             End If
+                                             If close_output_stream AndAlso Not o Is Nothing Then
+                                                 o.Dispose()
+                                             End If
+                                         End If
+                                     End Sub
+        Return New adapter_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    i = New stream_flow_adapter(this,
+                                                send_rate_sec,
+                                                receive_rate_sec,
+                                                close_input_stream)
+                    o = New stream_flow_adapter(that,
+                                                send_rate_sec,
+                                                receive_rate_sec,
+                                                close_output_stream)
+                    ec = i.copy_to(o, buff_size, result, max_count)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    dispose_once()
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                dispose_once()
+            End Sub)
     End Function
 
     <Extension()> Public Function send(ByVal this As Stream,
@@ -94,20 +138,34 @@ Public Module _stream_flow_adapter
                                        Optional ByVal close_stream As Boolean = False) As event_comb
         Dim ec As event_comb = Nothing
         Dim o As stream_flow_adapter = Nothing
-        Return New event_comb(Function() As Boolean
-                                  o = New stream_flow_adapter(this,
-                                                              rate_sec,
-                                                              rate_sec,
-                                                              close_stream)
-                                  ec = o.send(buff, offset, count)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  o.Dispose()
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Dim disposed As New ref(Of singleentry)()
+        Dim dispose_once As Action = Sub()
+                                         If disposed.p.mark_in_use() AndAlso Not o Is Nothing Then
+                                             o.Dispose()
+                                         End If
+                                     End Sub
+        Return New adapter_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    o = New stream_flow_adapter(this,
+                                                rate_sec,
+                                                rate_sec,
+                                                close_stream)
+                    ec = o.send(buff, offset, count)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    dispose_once()
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                dispose_once()
+            End Sub)
     End Function
 
     <Extension()> Public Function receive(ByVal this As Stream,
@@ -118,20 +176,34 @@ Public Module _stream_flow_adapter
                                           Optional ByVal close_stream As Boolean = False) As event_comb
         Dim ec As event_comb = Nothing
         Dim o As stream_flow_adapter = Nothing
-        Return New event_comb(Function() As Boolean
-                                  o = New stream_flow_adapter(this,
-                                                              rate_sec,
-                                                              rate_sec,
-                                                              close_stream)
-                                  ec = o.receive(buff, offset, count)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  o.Dispose()
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Dim disposed As New ref(Of singleentry)()
+        Dim dispose_once As Action = Sub()
+                                         If disposed.p.mark_in_use() AndAlso Not o Is Nothing Then
+                                             o.Dispose()
+                                         End If
+                                     End Sub
+        Return New adapter_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    o = New stream_flow_adapter(this,
+                                                rate_sec,
+                                                rate_sec,
+                                                close_stream)
+                    ec = o.receive(buff, offset, count)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    dispose_once()
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                dispose_once()
+            End Sub)
     End Function
 
     <Extension()> Public Function receive(ByVal this As Stream,
@@ -143,20 +215,37 @@ Public Module _stream_flow_adapter
                                           Optional ByVal close_stream As Boolean = False) As event_comb
         Dim ec As event_comb = Nothing
         Dim o As stream_flow_adapter = Nothing
-        Return New event_comb(Function() As Boolean
-                                  o = New stream_flow_adapter(this,
-                                                              rate_sec,
-                                                              rate_sec,
-                                                              close_stream)
-                                  ec = o.receive(buff, offset, count, result)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  o.Dispose()
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Dim local_result As ref(Of UInt32) = Nothing
+        Dim disposed As New ref(Of singleentry)()
+        Dim dispose_once As Action = Sub()
+                                         If disposed.p.mark_in_use() AndAlso Not o Is Nothing Then
+                                             o.Dispose()
+                                         End If
+                                     End Sub
+        Return New adapter_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    o = New stream_flow_adapter(this,
+                                                rate_sec,
+                                                rate_sec,
+                                                close_stream)
+                    local_result = New ref(Of UInt32)()
+                    ec = o.receive(buff, offset, count, local_result)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    dispose_once()
+                    Return ec.end_result() AndAlso
+                           eva(result, +local_result) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                dispose_once()
+            End Sub)
     End Function
 End Module
 

@@ -4,8 +4,10 @@ Option Infer Off
 Option Strict On
 
 Imports System.IO
+Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -353,6 +355,306 @@ Public NotInheritable Class stream_flow_adapter_test
         assertion.is_true(recv_close.closed)
         assertion.is_true(recv_close.disposed)
         recv_close_adapter.Dispose()
+    End Sub
+
+    Private NotInheritable Class blocking_trackable_stream
+        Inherits Stream
+
+        Private ReadOnly can_read_flag As Boolean
+        Private ReadOnly can_write_flag As Boolean
+        Private ReadOnly payload() As Byte
+        Public ReadOnly started As New ManualResetEvent(False)
+        Public ReadOnly gate As New ManualResetEvent(False)
+        Public ReadOnly done As New ManualResetEvent(False)
+        Public ReadOnly flush_count As New atomic_int()
+        Public ReadOnly close_count As New atomic_int()
+        Public ReadOnly dispose_count As New atomic_int()
+
+        Public Sub New(ByVal can_read_flag As Boolean,
+                       ByVal can_write_flag As Boolean,
+                       Optional ByVal payload() As Byte = Nothing)
+            Me.can_read_flag = can_read_flag
+            Me.can_write_flag = can_write_flag
+            Me.payload = payload
+        End Sub
+
+        Public Overrides ReadOnly Property CanRead() As Boolean
+            Get
+                Return can_read_flag
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property CanSeek() As Boolean
+            Get
+                Return False
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property CanWrite() As Boolean
+            Get
+                Return can_write_flag
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property Length() As Int64
+            Get
+                Throw New NotSupportedException()
+            End Get
+        End Property
+
+        Public Overrides Property Position() As Int64
+            Get
+                Throw New NotSupportedException()
+            End Get
+            Set(ByVal value As Int64)
+                Throw New NotSupportedException()
+            End Set
+        End Property
+
+        Public Overrides Sub Flush()
+            flush_count.increment()
+        End Sub
+
+        Public Overrides Function Read(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32) As Int32
+            started.Set()
+            gate.WaitOne(10000)
+            Dim n As Int32 = 0
+            If Not payload Is Nothing Then
+                n = Math.Min(count, payload.Length)
+                Array.Copy(payload, 0, buffer, offset, n)
+            End If
+            done.Set()
+            Return n
+        End Function
+
+        Public Overrides Function Seek(ByVal offset As Int64, ByVal origin As SeekOrigin) As Int64
+            Throw New NotSupportedException()
+        End Function
+
+        Public Overrides Sub SetLength(ByVal value As Int64)
+            Throw New NotSupportedException()
+        End Sub
+
+        Public Overrides Sub Write(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32)
+            started.Set()
+            gate.WaitOne(10000)
+            done.Set()
+        End Sub
+
+        Public Overrides Sub Close()
+            close_count.increment()
+            MyBase.Close()
+        End Sub
+
+        Protected Overrides Sub Dispose(ByVal disposing As Boolean)
+            dispose_count.increment()
+            MyBase.Dispose(disposing)
+        End Sub
+
+        Public Sub release_events()
+            started.Close()
+            gate.Close()
+            done.Close()
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub extension_methods_dispose_on_cancel_and_stage_receive_result()
+        For Each close_flag As Boolean In New Boolean() {False, True}
+            ' 1. copy_to with explicit count.
+            Dim src1 As New blocking_trackable_stream(True, False, New Byte() {1, 2, 3, 4})
+            Dim dst1 As New blocking_trackable_stream(False, True)
+            Try
+                Dim ec As event_comb = _stream_flow_adapter.copy_to(src1,
+                                                                    dst1,
+                                                                    CULng(4),
+                                                                    close_input_stream:=close_flag,
+                                                                    close_output_stream:=close_flag)
+                assert_begin(ec)
+                assertion.is_true(src1.started.WaitOne(5000))
+                ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                assertion.is_false(ec.end_result())
+                If close_flag Then
+                    assertion.more(+src1.close_count, 0)
+                    assertion.more(+src1.dispose_count, 0)
+                    assertion.equal(+dst1.flush_count, 1)
+                    assertion.more(+dst1.close_count, 0)
+                    assertion.more(+dst1.dispose_count, 0)
+                Else
+                    assertion.equal(+src1.close_count, 0)
+                    assertion.equal(+src1.dispose_count, 0)
+                    assertion.equal(+dst1.flush_count, 0)
+                    assertion.equal(+dst1.close_count, 0)
+                    assertion.equal(+dst1.dispose_count, 0)
+                End If
+            Finally
+                src1.gate.Set()
+                dst1.gate.Set()
+                If src1.started.WaitOne(0) Then
+                    assertion.is_true(src1.done.WaitOne(5000))
+                End If
+                sleep(30)
+                If Not close_flag Then
+                    assertion.equal(+src1.close_count, 0)
+                    assertion.equal(+dst1.close_count, 0)
+                Else
+                    assertion.equal(+dst1.flush_count, 1)
+                End If
+                src1.release_events()
+                dst1.release_events()
+            End Try
+
+            ' 2. copy_to without explicit count (timeout).
+            Dim src2 As New blocking_trackable_stream(True, False, New Byte() {1, 2, 3, 4})
+            Dim dst2 As New blocking_trackable_stream(False, True)
+            Try
+                Dim ec As event_comb = _stream_flow_adapter.copy_to(src2,
+                                                                    dst2,
+                                                                    buff_size:=CUInt(16),
+                                                                    close_input_stream:=close_flag,
+                                                                    close_output_stream:=close_flag)
+                assert_begin(ec)
+                assertion.is_true(src2.started.WaitOne(5000))
+                ec.cancellation_control.timeout(30)
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                assertion.is_false(ec.end_result())
+                If close_flag Then
+                    assertion.more(+src2.close_count, 0)
+                    assertion.equal(+dst2.flush_count, 1)
+                    assertion.more(+dst2.close_count, 0)
+                Else
+                    assertion.equal(+src2.close_count, 0)
+                    assertion.equal(+dst2.flush_count, 0)
+                    assertion.equal(+dst2.close_count, 0)
+                End If
+            Finally
+                src2.gate.Set()
+                dst2.gate.Set()
+                If src2.started.WaitOne(0) Then
+                    assertion.is_true(src2.done.WaitOne(5000))
+                End If
+                sleep(30)
+                If Not close_flag Then
+                    assertion.equal(+src2.close_count, 0)
+                    assertion.equal(+dst2.close_count, 0)
+                End If
+                src2.release_events()
+                dst2.release_events()
+            End Try
+
+            ' 3. send extension.
+            Dim dst3 As New blocking_trackable_stream(False, True)
+            Try
+                Dim ec As event_comb = _stream_flow_adapter.send(dst3,
+                                                                 New Byte() {1, 2, 3, 4},
+                                                                 uint32_0,
+                                                                 CUInt(4),
+                                                                 close_stream:=close_flag)
+                assert_begin(ec)
+                assertion.is_true(dst3.started.WaitOne(5000))
+                ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                assertion.is_false(ec.end_result())
+                If close_flag Then
+                    assertion.equal(+dst3.flush_count, 1)
+                    assertion.more(+dst3.close_count, 0)
+                    assertion.more(+dst3.dispose_count, 0)
+                Else
+                    assertion.equal(+dst3.flush_count, 0)
+                    assertion.equal(+dst3.close_count, 0)
+                    assertion.equal(+dst3.dispose_count, 0)
+                End If
+            Finally
+                dst3.gate.Set()
+                If dst3.started.WaitOne(0) Then
+                    assertion.is_true(dst3.done.WaitOne(5000))
+                End If
+                sleep(30)
+                If Not close_flag Then
+                    assertion.equal(+dst3.flush_count, 0)
+                    assertion.equal(+dst3.close_count, 0)
+                End If
+                dst3.release_events()
+            End Try
+
+            ' 4. 5-arg receive extension.
+            Dim src4 As New blocking_trackable_stream(True, False, New Byte() {1, 2, 3, 4})
+            Try
+                Dim ec As event_comb = _stream_flow_adapter.receive(src4,
+                                                                    New Byte(3) {},
+                                                                    uint32_0,
+                                                                    CUInt(4),
+                                                                    close_stream:=close_flag)
+                assert_begin(ec)
+                assertion.is_true(src4.started.WaitOne(5000))
+                ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                assertion.is_false(ec.end_result())
+                If close_flag Then
+                    assertion.more(+src4.close_count, 0)
+                    assertion.more(+src4.dispose_count, 0)
+                Else
+                    assertion.equal(+src4.close_count, 0)
+                    assertion.equal(+src4.dispose_count, 0)
+                End If
+            Finally
+                src4.gate.Set()
+                If src4.started.WaitOne(0) Then
+                    assertion.is_true(src4.done.WaitOne(5000))
+                End If
+                sleep(30)
+                If Not close_flag Then
+                    assertion.equal(+src4.close_count, 0)
+                End If
+                src4.release_events()
+            End Try
+
+            ' 5. 6-arg receive extension preserves caller result sentinel on cancel.
+            Dim src5 As New blocking_trackable_stream(True, False, New Byte() {1, 2, 3, 4})
+            Dim res5 As New ref(Of UInt32)(77UI)
+            Try
+                Dim ec As event_comb = _stream_flow_adapter.receive(src5,
+                                                                    New Byte(3) {},
+                                                                    uint32_0,
+                                                                    CUInt(4),
+                                                                    res5,
+                                                                    close_stream:=close_flag)
+                assert_begin(ec)
+                assertion.is_true(src5.started.WaitOne(5000))
+                ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                assertion.is_false(ec.end_result())
+                assertion.equal(+res5, 77UI)
+                If close_flag Then
+                    assertion.more(+src5.close_count, 0)
+                    assertion.more(+src5.dispose_count, 0)
+                Else
+                    assertion.equal(+src5.close_count, 0)
+                    assertion.equal(+src5.dispose_count, 0)
+                End If
+            Finally
+                src5.gate.Set()
+                If src5.started.WaitOne(0) Then
+                    assertion.is_true(src5.done.WaitOne(5000))
+                End If
+                sleep(30)
+                assertion.equal(+res5, 77UI)
+                If Not close_flag Then
+                    assertion.equal(+src5.close_count, 0)
+                End If
+                src5.release_events()
+            End Try
+        Next
+
+        ' Normal 6-arg receive commits byte count.
+        Using ms As New MemoryStream(New Byte() {10, 20, 30, 40})
+            Dim out_buf(3) As Byte
+            Dim got As New ref(Of UInt32)(77UI)
+            assertion.is_true(async_sync(_stream_flow_adapter.receive(ms, out_buf, uint32_0, CUInt(4), got)))
+            assertion.equal(+got, CUInt(4))
+            assertion.array_equal(out_buf, New Byte() {10, 20, 30, 40})
+        End Using
     End Sub
 
     Private Sub New()
