@@ -16,6 +16,15 @@ Public MustInherit Class invocable(Of delegate_t)
     Public MustOverride Function invoke(ByVal obj As Object, ByVal ParamArray params() As Object) As Object
     Public MustOverride Function method_info() As MethodInfo
 
+    Public Overridable Function instance_invocable() As Boolean
+        Return False
+    End Function
+
+    Public Overridable Function instance_invoke(ByVal ParamArray params() As Object) As Object
+        assert(False)
+        Return Nothing
+    End Function
+
     Public Function instance() As Boolean
         Return Not [static]()
     End Function

@@ -327,6 +327,53 @@ Public NotInheritable Class invoker_test2
         assertion.is_false(fs_pre.post_alloc_raw_bind(bound_str))
     End Sub
 
+    <test>
+    Private Shared Sub typed_invoke_only_with_bound_object_uses_instance_invoke()
+        Dim r As Object = Nothing
+        Dim rs As String = Nothing
+        Dim bound_obj As Func(Of Object(), Object) = Nothing
+        Dim bound_str As Func(Of Object(), String) = Nothing
+        Dim bound_int As Func(Of Object(), Int32) = Nothing
+
+        Dim f As invoker(Of Func(Of Boolean)) = Nothing
+        assertion.is_true(invoker.of(f).
+                          with_object(New stateful_instance("bound")).
+                          with_binding_flags(binding_flags.instance_public_method).
+                          with_name("echo").
+                          build(f))
+        assertion.is_true(f.invoke_only())
+        assertion.is_false(f.pre_binding())
+        assertion.is_false(f.post_binding())
+        assertion.is_true(f.instance_invocable())
+
+        assertion.is_false(f.post_alloc_invoke(r, 41))
+        assertion.is_false(f.post_alloc_invoke(rs, 41))
+        assertion.is_false(f.post_alloc_raw_bind(bound_obj))
+        assertion.is_false(f.post_alloc_raw_bind(bound_str))
+
+        assertion.is_true(f.pre_or_post_alloc_invoke(r, 41))
+        assertion.equal(direct_cast(Of String)(r), "bound:41")
+        assertion.is_true(f.pre_or_post_alloc_invoke(rs, 42))
+        assertion.equal(rs, "bound:42")
+        assertion.is_true(f.pre_or_post_alloc_raw_bind(bound_obj))
+        assertion.equal(direct_cast(Of String)(bound_obj({43})), "bound:43")
+        assertion.is_true(f.pre_or_post_alloc_raw_bind(bound_str))
+        assertion.equal(bound_str({44}), "bound:44")
+        assertion.is_false(f.pre_or_post_alloc_raw_bind(bound_int))
+
+        Dim f_default_ctor As invoker(Of Func(Of Int32)) = Nothing
+        assertion.is_true(invoker.of(f_default_ctor).
+                          with_object(New return_types()).
+                          with_binding_flags(binding_flags.instance_public_method).
+                          with_name("get_str").
+                          build(f_default_ctor))
+        assertion.is_true(f_default_ctor.instance_invocable())
+        assertion.is_false(f_default_ctor.post_alloc_invoke(r))
+        assertion.is_false(f_default_ctor.post_alloc_raw_bind(bound_obj))
+        assertion.is_true(f_default_ctor.pre_or_post_alloc_invoke(rs))
+        assertion.equal(rs, "hello")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

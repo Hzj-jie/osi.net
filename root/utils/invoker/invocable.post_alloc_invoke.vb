@@ -14,7 +14,7 @@ Public Module _invocable_post_alloc_invoke
         If invoker Is Nothing Then
             Return False
         End If
-        If invoker.pre_binding() OrElse invoker.static() Then
+        If invoker.pre_binding() OrElse invoker.instance_invocable() OrElse invoker.static() Then
             Return False
         End If
         result = invoker.invoke(invoker.target_type().allocate(), parameters)
@@ -38,6 +38,10 @@ Public Module _invocable_post_alloc_invoke
         End If
         If invoker.pre_binding() Then
             result = invoker.pre_invoke(parameters)
+            Return True
+        End If
+        If invoker.instance_invocable() Then
+            result = invoker.instance_invoke(parameters)
             Return True
         End If
         If invoker.static() Then

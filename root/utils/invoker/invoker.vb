@@ -192,7 +192,7 @@ Partial Public NotInheritable Class invoker(Of delegate_t)
         Return Not match_signature()
     End Function
 
-    Public Function instance_invocable() As Boolean
+    Public Overrides Function instance_invocable() As Boolean
         Return Not [static]() AndAlso Not pre_binding() AndAlso Not obj Is Nothing
     End Function
 
@@ -234,7 +234,7 @@ Partial Public NotInheritable Class invoker(Of delegate_t)
         Return mi.Invoke(obj, params)
     End Function
 
-    Public Function instance_invoke(ByVal ParamArray params() As Object) As Object
+    Public Overrides Function instance_invoke(ByVal ParamArray params() As Object) As Object
         assert(Not obj Is Nothing)
         Return invoke(obj, params)
     End Function
