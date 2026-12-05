@@ -27,7 +27,6 @@ Namespace primitive
 
     Public Module _exportable
         Private Const comment_start As String = "##"
-        Private Const comment_end As String = character.newline
         Private ReadOnly separators() As String
         Private ReadOnly surround_strs() As String
 
@@ -56,7 +55,28 @@ Namespace primitive
         End Function
 
         <Extension()> Public Function import(ByVal e As exportable, ByVal s As String) As Boolean
-            s.kick_between(comment_start, comment_end, recursive:=False)
+            If s.null_or_empty() Then
+                Return False
+            End If
+            Dim start As Int32 = s.IndexOf(comment_start, StringComparison.Ordinal)
+            If start >= 0 Then
+                Dim sb As New System.Text.StringBuilder(s.Length())
+                Dim pos As Int32 = 0
+                While start >= 0
+                    sb.Append(s, pos, start - pos)
+                    Dim [end] As Int32 = s.IndexOf(character.newline, start + comment_start.Length())
+                    If [end] < 0 Then
+                        pos = s.Length()
+                        Exit While
+                    End If
+                    pos = [end]
+                    start = s.IndexOf(comment_start, pos + 1, StringComparison.Ordinal)
+                End While
+                If pos < s.Length() Then
+                    sb.Append(s, pos, s.Length() - pos)
+                End If
+                s = sb.ToString()
+            End If
             Dim v As vector(Of String) = Nothing
             Return strsplit(s, separators, surround_strs, v) AndAlso
                    e.import(v)

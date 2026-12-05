@@ -54,6 +54,26 @@ Namespace primitive
             assertion.is_true(e.import("## comment" & vbLf & "push"))
         End Sub
 
+        <test>
+        Private Shared Sub import_preserves_line_breaks_when_stripping_inline_comments()
+            Dim push_inst As exportable = New osi.service.interpreter.primitive.instructions.[push]()
+            assertion.is_true(push_inst.import("push## eof"))
+
+            For Each code As String In {
+                "push## comment" & vbLf & "stop",
+                "push## comment" & vbCrLf & "stop",
+                "push## eof",
+                "push## c1" & vbLf & "## c2" & vbLf & "stop",
+                "push## c1" & vbCrLf & "## c2" & vbCrLf & "stop## eof"
+            }
+                Dim sim As New simulator()
+                If assertion.is_true(DirectCast(sim, exportable).import(code), code) Then
+                    sim.execute()
+                    assertion.is_false(sim.halt(), code)
+                End If
+            Next
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
