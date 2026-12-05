@@ -282,36 +282,63 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         Public fail_write_new_with_mutation As Boolean = False
         Public reject_write_new_once As Boolean = False
         Public restore_called As Boolean = False
+        Public wrap_nested As Boolean = False
+        Public gate_target As Int32 = 0
+        Public read_existing_calls As Int32 = 0
+        Public read_ts_calls As Int32 = 0
+        Public sizeof_calls As Int32 = 0
+        Public inner_ec As event_comb
         Public started As signal_event
         Public allow As signal_event
         Public done As signal_event
 
-        Private Function run_op(ByVal mutate As Action) As event_comb
+        Private Function make_gated(ByVal mutate As Action, ByVal should_fail As Boolean) As event_comb
             Dim s As signal_event = started
             Dim a As signal_event = allow
             Dim d As signal_event = done
-            Dim should_fail As Boolean = fail_op
+            Dim nested As Boolean = wrap_nested
+            Dim inner As New event_comb(Function() As Boolean
+                                            If Not s Is Nothing Then
+                                                s.mark()
+                                            End If
+                                            If Not a Is Nothing Then
+                                                Return waitfor(a) AndAlso goto_next()
+                                            End If
+                                            Return goto_next()
+                                        End Function,
+                                        Function() As Boolean
+                                            If Not mutate Is Nothing Then
+                                                mutate()
+                                            End If
+                                            If Not d Is Nothing Then
+                                                d.mark()
+                                            End If
+                                            If should_fail Then
+                                                Return False
+                                            End If
+                                            Return goto_end()
+                                        End Function)
+            inner_ec = inner
+            If Not nested Then
+                Return inner
+            End If
             Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not a Is Nothing Then
-                                          Return waitfor(a) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
+                                      Return waitfor(inner) AndAlso goto_next()
                                   End Function,
                                   Function() As Boolean
+                                      Return inner.end_result() AndAlso goto_end()
+                                  End Function)
+        End Function
+
+        Private Function run_op(ByVal mutate As Action) As event_comb
+            If gate_target <> 0 Then
+                Return sync_async(Sub()
                                       If Not mutate Is Nothing Then
                                           mutate()
                                       End If
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      If should_fail Then
-                                          Return False
-                                      End If
-                                      Return goto_end()
-                                  End Function)
+                                  End Sub)
+            End If
+            Return make_gated(mutate, fail_op)
         End Function
 
         Public Function append_existing(ByVal key As Int32, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of Int32).append_existing
@@ -351,10 +378,15 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         End Function
 
         Public Function read_existing(ByVal key As Int32, ByVal result As ref(Of Byte())) As event_comb Implements ikeyvt2(Of Int32).read_existing
+            System.Threading.Interlocked.Increment(read_existing_calls)
             Return run_op(Sub() eva(result, New Byte() {3, 4}))
         End Function
 
         Public Function read_existing_timestamp(ByVal key As Int32, ByVal ts As ref(Of Int64)) As event_comb Implements ikeyvt2(Of Int32).read_existing_timestamp
+            System.Threading.Interlocked.Increment(read_ts_calls)
+            If gate_target = 2 Then
+                Return make_gated(Sub() eva(ts, 555L), False)
+            End If
             Return sync_async(Sub() eva(ts, 555L))
         End Function
 
@@ -364,6 +396,13 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
 
         Public Function seek(ByVal key() As Byte, ByVal r As ref(Of Int32), ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of Int32).seek
             Dim ex As Boolean = key_exists
+            If gate_target = 1 Then
+                Return make_gated(Sub()
+                                      eva(r, 1)
+                                      eva(result, ex)
+                                  End Sub,
+                                  False)
+            End If
             Return sync_async(Sub()
                                   eva(r, 1)
                                   eva(result, ex)
@@ -371,6 +410,7 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         End Function
 
         Public Function sizeof_existing(ByVal key As Int32, ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt2(Of Int32).sizeof_existing
+            System.Threading.Interlocked.Increment(sizeof_calls)
             Return run_op(Sub() eva(result, 64L))
         End Function
 
@@ -407,11 +447,14 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
 
     Private Shared Sub verify_staged(ByVal backend As delayed_mutating_ikeyvt2,
                                      ByVal key_exists As Boolean,
+                                     ByVal expect_cancellable As Boolean,
                                      ByVal invoke As Func(Of event_comb),
                                      ByVal reset_sentinel As Action,
                                      ByVal assert_sentinel As Action,
                                      ByVal assert_committed As Action)
         backend.key_exists = key_exists
+        backend.gate_target = 0
+        backend.wrap_nested = False
         backend.started = Nothing
         backend.allow = Nothing
         backend.done = Nothing
@@ -421,27 +464,52 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         assert_sentinel()
 
         backend.fail_op = False
-        Dim s As New signal_event()
-        Dim a As New signal_event()
-        Dim d As New signal_event()
-        backend.started = s
-        backend.allow = a
-        backend.done = d
-        reset_sentinel()
-        Dim ec As event_comb = invoke()
-        Try
-            assert_begin(ec)
-            assertion.is_true(s.wait(5000))
-            ec.cancel()
-            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
-            assertion.is_false(ec.end_result())
-        Finally
-            a.mark()
-            assertion.is_true(d.wait(5000))
-            sleep(20)
-        End Try
-        assert_sentinel()
+        For Each use_timeout As Boolean In {False, True}
+            Dim modes() As Boolean = If(expect_cancellable, New Boolean() {False, True}, New Boolean() {False})
+            For Each nested As Boolean In modes
+                Dim s As New signal_event()
+                Dim a As New signal_event()
+                Dim d As New signal_event()
+                backend.wrap_nested = nested
+                backend.inner_ec = Nothing
+                backend.read_ts_calls = 0
+                backend.started = s
+                backend.allow = a
+                backend.done = d
+                reset_sentinel()
+                Dim ec As event_comb = invoke()
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(s.wait(5000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                    assertion.is_false(ec.end_result())
+                    If expect_cancellable AndAlso Not nested Then
+                        assertion.is_true(sleep_wait_until(Function() backend.inner_ec.end(), 1, 5000))
+                        assertion.is_false(backend.inner_ec.end_result())
+                        assertion.is_false(d.wait(50))
+                        assertion.equal(osi.root.lock.atomic.read(backend.read_ts_calls), 0)
+                    ElseIf Not expect_cancellable Then
+                        assertion.is_false(backend.inner_ec.end())
+                    End If
+                Finally
+                    a.mark()
+                    If Not expect_cancellable OrElse nested Then
+                        assertion.is_true(d.wait(5000))
+                        assertion.is_true(sleep_wait_until(Function() backend.inner_ec.end(), 1, 5000))
+                        assertion.is_true(backend.inner_ec.end_result())
+                        sleep(20)
+                    End If
+                End Try
+                assert_sentinel()
+            Next
+        Next
 
+        backend.wrap_nested = False
         backend.started = Nothing
         backend.allow = Nothing
         backend.done = Nothing
@@ -461,17 +529,17 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         Dim tr As New ref(Of Int64)()
         Dim sr As New ref(Of Int64)()
 
-        verify_staged(backend, True, Function() kv.append(k, k, 10L, br),
+        verify_staged(backend, True, False, Function() kv.append(k, k, 10L, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
-        verify_staged(backend, False, Function() kv.append(k, k, 10L, br),
+        verify_staged(backend, False, False, Function() kv.append(k, k, 10L, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
-        verify_staged(backend, True, Function() kv.delete(k, br),
+        verify_staged(backend, True, False, Function() kv.delete(k, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
-        verify_staged(backend, True, Function() kv.modify(k, k, 10L, br),
+        verify_staged(backend, True, False, Function() kv.modify(k, k, 10L, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
-        verify_staged(backend, False, Function() kv.modify(k, k, 10L, br),
+        verify_staged(backend, False, False, Function() kv.modify(k, k, 10L, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
-        verify_staged(backend, True, Function() kv.read(k, vr, tr),
+        verify_staged(backend, True, True, Function() kv.read(k, vr, tr),
                       Sub()
                           vr.set(sentinel_bytes)
                           tr.set(-12L)
@@ -484,10 +552,78 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
                           assertion.array_equal(+vr, New Byte() {3, 4})
                           assertion.equal(+tr, 555L)
                       End Sub)
-        verify_staged(backend, True, Function() kv.sizeof(k, sr),
+        verify_staged(backend, True, True, Function() kv.sizeof(k, sr),
                       Sub() sr.set(-88L), Sub() assertion.equal(+sr, -88L), Sub() assertion.equal(+sr, 64L))
-        verify_staged(backend, False, Function() kv.unique_write(k, k, 10L, br),
+        verify_staged(backend, False, False, Function() kv.unique_write(k, k, 10L, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+
+        ' Verify cancel/timeout forwarding in read step 0 (seek), read step 2 (read_existing_timestamp),
+        ' and sizeof step 0 (seek).
+        backend.key_exists = True
+        backend.fail_op = False
+        For Each use_timeout As Boolean In {False, True}
+            For Each nested As Boolean In {False, True}
+                For Each mode As Int32 In {0, 1, 2}
+                    Dim s As New signal_event()
+                    Dim a As New signal_event()
+                    Dim d As New signal_event()
+                    backend.gate_target = If(mode = 1, 2, 1)
+                    backend.wrap_nested = nested
+                    backend.inner_ec = Nothing
+                    backend.read_existing_calls = 0
+                    backend.read_ts_calls = 0
+                    backend.sizeof_calls = 0
+                    backend.started = s
+                    backend.allow = a
+                    backend.done = d
+                    vr.set(sentinel_bytes)
+                    tr.set(-12L)
+                    sr.set(-88L)
+                    Dim ec As event_comb = If(mode = 2, kv.sizeof(k, sr), kv.read(k, vr, tr))
+                    Try
+                        assert_begin(ec)
+                        assertion.is_true(s.wait(5000))
+                        If use_timeout Then
+                            ec.cancellation_control.timeout(30)
+                        Else
+                            ec.cancel()
+                        End If
+                        assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                        assertion.is_false(ec.end_result())
+                        If Not nested Then
+                            assertion.is_true(sleep_wait_until(Function() backend.inner_ec.end(), 1, 5000))
+                            assertion.is_false(backend.inner_ec.end_result())
+                            assertion.is_false(d.wait(50))
+                        End If
+                    Finally
+                        a.mark()
+                        If nested Then
+                            assertion.is_true(d.wait(5000))
+                            sleep(20)
+                        End If
+                    End Try
+                    If mode = 0 Then
+                        assertion.equal(osi.root.lock.atomic.read(backend.read_existing_calls), 0)
+                        assertion.equal(osi.root.lock.atomic.read(backend.read_ts_calls), 0)
+                        assertion.reference_equal(+vr, sentinel_bytes)
+                        assertion.equal(+tr, -12L)
+                    ElseIf mode = 1 Then
+                        assertion.equal(osi.root.lock.atomic.read(backend.read_existing_calls), 1)
+                        assertion.equal(osi.root.lock.atomic.read(backend.read_ts_calls), 1)
+                        assertion.reference_equal(+vr, sentinel_bytes)
+                        assertion.equal(+tr, -12L)
+                    Else
+                        assertion.equal(osi.root.lock.atomic.read(backend.sizeof_calls), 0)
+                        assertion.equal(+sr, -88L)
+                    End If
+                Next
+            Next
+        Next
+        backend.gate_target = 0
+        backend.wrap_nested = False
+        backend.started = Nothing
+        backend.allow = Nothing
+        backend.done = Nothing
 
         backend.key_exists = True
         backend.restore_called = False
@@ -504,6 +640,7 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         assertion.is_false(+br)
         assertion.is_true(backend.restore_called)
         assertion.is_true(async_sync(kv.stop()))
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()

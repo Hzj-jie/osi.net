@@ -23,42 +23,53 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
     Private Function if_existing(ByVal key() As Byte,
                                  ByVal existing_do As Func(Of SEEK_RESULT, event_comb),
                                  ByVal not_existing_do As Func(Of event_comb),
-                                 Optional ByVal on_success As Action = Nothing) As event_comb
+                                 Optional ByVal on_success As Action = Nothing,
+                                 Optional ByVal cancellable As Boolean = False) As event_comb
         assert(Not existing_do Is Nothing)
         assert(Not not_existing_do Is Nothing)
         Dim ec As event_comb = Nothing
         Dim sr As ref(Of SEEK_RESULT) = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  sr = New ref(Of SEEK_RESULT)()
-                                  r = New ref(Of Boolean)()
-                                  ec = impl.seek(key, sr, r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If (+r) Then
-                                          ec = existing_do(+sr)
-                                      Else
-                                          ec = not_existing_do()
-                                      End If
-                                      Return If(ec Is Nothing,
-                                                goto_end(),
-                                                waitfor(ec) AndAlso goto_next())
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      Return False
-                                  End If
-                                  If Not on_success Is Nothing Then
-                                      on_success()
-                                  End If
-                                  Return goto_end()
-                              End Function)
+        Dim steps() As Func(Of Boolean) = {
+            Function() As Boolean
+                sr = New ref(Of SEEK_RESULT)()
+                r = New ref(Of Boolean)()
+                ec = impl.seek(key, sr, r)
+                Return waitfor(ec) AndAlso
+                       goto_next()
+            End Function,
+            Function() As Boolean
+                If ec.end_result() Then
+                    If (+r) Then
+                        ec = existing_do(+sr)
+                    Else
+                        ec = not_existing_do()
+                    End If
+                    Return If(ec Is Nothing,
+                              goto_end(),
+                              waitfor(ec) AndAlso goto_next())
+                Else
+                    Return False
+                End If
+            End Function,
+            Function() As Boolean
+                If Not ec.end_result() Then
+                    Return False
+                End If
+                If Not on_success Is Nothing Then
+                    on_success()
+                End If
+                Return goto_end()
+            End Function}
+        If cancellable Then
+            Return New storage_event_comb(steps,
+                                          Sub()
+                                              If Not ec Is Nothing Then
+                                                  ec.cancel()
+                                              End If
+                                          End Sub)
+        End If
+        Return New event_comb(steps)
     End Function
 
     Private Shared Function delete_then_write(Of VT)(ByVal sr As SEEK_RESULT,
@@ -340,28 +351,35 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
         Dim ec As event_comb = Nothing
         Dim v As ref(Of Byte()) = Nothing
         Dim t As ref(Of Int64) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  v = New ref(Of Byte())()
-                                  ec = impl.read_existing(sr, v)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      t = New ref(Of Int64)()
-                                      ec = impl.read_existing_timestamp(sr, t)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(result, +v) AndAlso
-                                         eva(ts, +t) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    v = New ref(Of Byte())()
+                    ec = impl.read_existing(sr, v)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        t = New ref(Of Int64)()
+                        ec = impl.read_existing_timestamp(sr, t)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(result, +v) AndAlso
+                           eva(ts, +t) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function read(ByVal key() As Byte,
@@ -381,7 +399,8 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                            Sub()
                                eva(result, +local_r)
                                eva(ts, +local_ts)
-                           End Sub)
+                           End Sub,
+                           cancellable:=True)
     End Function
 
     Public Function retire() As event_comb Implements ikeyvt(Of _false).retire
@@ -404,7 +423,8 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                assert(eva(result, npos))
                                Return Nothing
                            End Function,
-                           Sub() eva(result, +local_r))
+                           Sub() eva(result, +local_r),
+                           cancellable:=True)
     End Function
 
     Public Function [stop]() As event_comb Implements ikeyvt(Of _false).stop
