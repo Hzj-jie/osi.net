@@ -83,56 +83,74 @@ Public Class client_sensor
             Me.checker = New client_checker(c, p)
         End Sub
 
+        Private NotInheritable Class sensor_event_comb
+            Inherits event_comb
+
+            Public Sub New(ByVal steps() As Func(Of Boolean),
+                           ByVal on_suspend As Action)
+                MyBase.New(steps)
+                assert(Not on_suspend Is Nothing)
+                attach_suspending(Sub() on_suspend())
+            End Sub
+        End Class
+
         Public Function sense(ByVal pending As ref(Of Boolean),
                               ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
             Dim ec As event_comb = Nothing
             Dim result As ref(Of Int32) = Nothing
             Dim io_failed As atomic_bool = Nothing
-            Return New event_comb(Function() As Boolean
-                                      If checker.check() Then
-                                          result = New ref(Of Int32)()
-                                          io_failed = New atomic_bool()
-                                          ec = event_comb_async_operation.ctor(
-                                                   Function(ac As AsyncCallback) As IAsyncResult
-                                                       Try
-                                                           Return c.Client().BeginReceive(buff,
-                                                                                          0,
-                                                                                          buff_size,
-                                                                                          SocketFlags.Peek,
-                                                                                          ac,
-                                                                                          Nothing)
-                                                       Catch
-                                                           io_failed.set(True)
-                                                           Throw
-                                                       End Try
-                                                   End Function,
-                                                   Function(ar As IAsyncResult) As Int32
-                                                       Try
-                                                           Return c.Client().EndReceive(ar)
-                                                       Catch
-                                                           io_failed.set(True)
-                                                           Throw
-                                                       End Try
-                                                   End Function,
-                                                   result)
-                                          Return waitfor(ec, timeout_ms) AndAlso
-                                                 goto_next()
-                                      Else
-                                          Return False
-                                      End If
-                                  End Function,
-                                  Function() As Boolean
-                                      If ec.end_result() Then
-                                          Return ((+result) = buff_size) AndAlso
-                                                 eva(pending, True) AndAlso
-                                                 goto_end()
-                                      Else
-                                          Return timeout_ms >= 0 AndAlso
-                                                 Not (+io_failed) AndAlso
-                                                 eva(pending, False) AndAlso
-                                                 goto_end()
-                                      End If
-                                  End Function)
+            Return New sensor_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        If checker.check() Then
+                            result = New ref(Of Int32)()
+                            io_failed = New atomic_bool()
+                            ec = event_comb_async_operation.ctor(
+                                     Function(ac As AsyncCallback) As IAsyncResult
+                                         Try
+                                             Return c.Client().BeginReceive(buff,
+                                                                            0,
+                                                                            buff_size,
+                                                                            SocketFlags.Peek,
+                                                                            ac,
+                                                                            Nothing)
+                                         Catch
+                                             io_failed.set(True)
+                                             Throw
+                                         End Try
+                                     End Function,
+                                     Function(ar As IAsyncResult) As Int32
+                                         Try
+                                             Return c.Client().EndReceive(ar)
+                                         Catch
+                                             io_failed.set(True)
+                                             Throw
+                                         End Try
+                                     End Function,
+                                     result)
+                            Return waitfor(ec, timeout_ms) AndAlso
+                                   goto_next()
+                        Else
+                            Return False
+                        End If
+                    End Function,
+                    Function() As Boolean
+                        If ec.end_result() Then
+                            Return ((+result) = buff_size) AndAlso
+                                   eva(pending, True) AndAlso
+                                   goto_end()
+                        Else
+                            Return timeout_ms >= 0 AndAlso
+                                   Not (+io_failed) AndAlso
+                                   eva(pending, False) AndAlso
+                                   goto_end()
+                        End If
+                    End Function},
+                Sub()
+                    If Not ec Is Nothing Then
+                        ec.cancel()
+                    End If
+                End Sub)
         End Function
     End Class
 

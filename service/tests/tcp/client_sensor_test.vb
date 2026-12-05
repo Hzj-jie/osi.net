@@ -150,3 +150,55 @@ Public NotInheritable Class socket_sensor_fin_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class stream_sensor_cancel_test
+    <test>
+    Private Shared Sub stream_sensor_forwards_external_cancel_and_timeout()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim listener As New TcpListener(IPAddress.Loopback, 0)
+            Dim client As TcpClient = Nothing
+            Dim server As TcpClient = Nothing
+            Dim p As powerpoint = Nothing
+            Try
+                listener.Start()
+                Dim port As Int32 = DirectCast(listener.LocalEndpoint, IPEndPoint).Port
+                client = New TcpClient()
+                client.Connect(IPAddress.Loopback, port)
+                server = listener.AcceptTcpClient()
+
+                assertion.is_true(powerpoint.create(New var(strcat("--port=", rnd_port())), p))
+                Dim s As sensor = client_sensor.stream_sensor(client, p)
+                Dim pending As New ref(Of Boolean)(True)
+                Dim ec As event_comb = s.sense(pending, npos)
+                Using assertion.timelimited_operation(0, 2000)
+                    assert_begin(ec)
+                    assertion.is_true(sleep_wait_until(Function() ec.pending(), 1, 2000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                    assertion.is_false(ec.end_result())
+                End Using
+                assertion.is_true(+pending)
+            Finally
+                If Not p Is Nothing Then
+                    p.close()
+                End If
+                If Not client Is Nothing Then
+                    client.Close()
+                End If
+                If Not server Is Nothing Then
+                    server.Close()
+                End If
+                listener.Stop()
+            End Try
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
