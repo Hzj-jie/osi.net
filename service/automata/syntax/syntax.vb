@@ -94,11 +94,13 @@ Partial Public NotInheritable Class syntaxer
                                              Function() As result
                                                  Dim nodes As New vector(Of typed_node)()
                                                  Dim op As UInt32 = p
+                                                 Dim fal As New result.fal_t(uint32_0)
                                                  For i As Int32 = 0 To array_size_i(ms) - 1
                                                      Dim r As result = ms(i).match(v, p)
+                                                     fal = fal Or r.fal
                                                      If r.failed() Then
                                                          log_unmatched(v, p, ms(i))
-                                                         Return r
+                                                         Return result.failure(fal.pos)
                                                      End If
                                                      p = r.suc.pos
                                                      nodes.emplace_back(r.suc.nodes)
@@ -106,7 +108,7 @@ Partial Public NotInheritable Class syntaxer
                                                  Dim root As typed_node = create_node(v, type, op, p)
                                                  root.attach(nodes)
                                                  log_matching(v, op, p, Me)
-                                                 Return result.success(p, root)
+                                                 Return result.success(p, root) Or result.failure(fal.pos)
                                              End Function)
         End Function
 

@@ -279,8 +279,44 @@ Namespace syntaxer
             Return True
         End Function
 
+        Private Shared Function preserves_deepest_failure_pos_case() As Boolean
+            Dim sc As New syntax_collection()
+            Dim s_long As New syntax(sc, 10, New single_matching(sc, 0), New single_matching(sc, 1), New single_matching(sc, 2))
+            Dim v As vector(Of typed_word) = typed_word.fakes(0, 1, 9)
+
+            Dim fail_after_opt As New syntax(sc, 11, New optional_matching_group(sc, s_long), New single_matching(sc, 8))
+            Dim r_opt As matching.result = fail_after_opt.match(v, uint32_0)
+            assertion.is_true(r_opt.failed())
+            assertion.equal(r_opt.fal.pos, CUInt(2))
+
+            Dim fail_after_any As New syntax(sc, 12, New any_matching_group(sc, s_long), New single_matching(sc, 8))
+            Dim r_any As matching.result = fail_after_any.match(v, uint32_0)
+            assertion.is_true(r_any.failed())
+            assertion.equal(r_any.fal.pos, CUInt(2))
+
+            Dim inner_ok As New syntax(sc, 13, New optional_matching_group(sc, s_long), New single_matching(sc, 0))
+            Dim r_ok As matching.result = inner_ok.match(v, uint32_0)
+            assertion.is_true(r_ok.succeeded())
+            assertion.equal(r_ok.suc.pos, uint32_1)
+            assertion.equal(r_ok.fal.pos, CUInt(2))
+
+            Dim outer_syntax As New syntax(sc, 14, inner_ok, New single_matching(sc, 8))
+            Dim r_outer As matching.result = outer_syntax.match(v, uint32_0)
+            assertion.is_true(r_outer.failed())
+            assertion.equal(r_outer.fal.pos, CUInt(2))
+
+            Dim outer_group As New matching_group(sc, outer_syntax, New single_matching(sc, 7))
+            Dim r_group As matching.result = outer_group.match(v, uint32_0)
+            assertion.is_true(r_group.failed())
+            assertion.equal(r_group.fal.pos, CUInt(2))
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
-            Return successful_case() AndAlso failed_case() AndAlso empty_or_null_tokens_case()
+            Return successful_case() AndAlso
+                   failed_case() AndAlso
+                   empty_or_null_tokens_case() AndAlso
+                   preserves_deepest_failure_pos_case()
         End Function
     End Class
 End Namespace
