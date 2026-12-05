@@ -211,6 +211,106 @@ Public NotInheritable Class accepter_adapter_test
         sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
+    <test>
+    Private Shared Sub connector_cancel_and_timeout_shut_down_socket_without_leaking()
+        Dim connect_ip_m As MethodInfo =
+            GetType(connector).GetMethod("connect",
+                                         BindingFlags.Instance Or BindingFlags.NonPublic,
+                                         Nothing,
+                                         New Type() {GetType(IPAddress), GetType(ref(Of TcpClient))},
+                                         Nothing)
+        Dim connect_tcp_m As MethodInfo =
+            GetType(connector).GetMethod("connect",
+                                         BindingFlags.Instance Or BindingFlags.NonPublic,
+                                         Nothing,
+                                         New Type() {GetType(ref(Of TcpClient))},
+                                         Nothing)
+        Dim connect_rc_m As MethodInfo =
+            GetType(connector).GetMethod("connect",
+                                         BindingFlags.Instance Or BindingFlags.NonPublic,
+                                         Nothing,
+                                         New Type() {GetType(ref(Of ref_client))},
+                                         Nothing)
+        assert(Not connect_ip_m Is Nothing AndAlso Not connect_tcp_m Is Nothing AndAlso Not connect_rc_m Is Nothing)
+
+        Dim listener As New TcpListener(IPAddress.Loopback, 0)
+        listener.Start()
+        Dim port As UInt16 = CUShort(DirectCast(listener.LocalEndpoint, IPEndPoint).Port)
+        Dim p As powerpoint = Nothing
+        Try
+            assertion.is_true(powerpoint.creator.[New]().
+                                  with_host_or_ip("127.0.0.1").
+                                  with_port(port).
+                                  with_connecting_timeout_ms(5000).
+                                  with_response_timeout_ms(5000).
+                                  create(p))
+            Dim conn As New connector(p)
+            For mode As Int32 = 0 To 2
+                For Each use_timeout As Boolean In New Boolean() {False, True}
+                    Dim accepted_client As TcpClient = Nothing
+                    Dim accept_task As Tasks.Task(Of TcpClient) = listener.AcceptTcpClientAsync()
+                    Dim sentinel_tcp As New TcpClient()
+                    Dim tcp_ref As New ref(Of TcpClient)(sentinel_tcp)
+                    Dim rc_ref As New ref(Of ref_client)()
+                    Dim ec As event_comb = Nothing
+                    Try
+                        If mode = 0 Then
+                            ec = DirectCast(connect_ip_m.Invoke(conn, New Object() {IPAddress.Loopback, tcp_ref}), event_comb)
+                        ElseIf mode = 1 Then
+                            ec = DirectCast(connect_tcp_m.Invoke(conn, New Object() {tcp_ref}), event_comb)
+                        Else
+                            ec = DirectCast(connect_rc_m.Invoke(conn, New Object() {rc_ref}), event_comb)
+                        End If
+                        Using assertion.timelimited_operation(0, 3000)
+                            assert_begin(ec)
+                            assertion.is_true(accept_task.Wait(2000))
+                            accepted_client = accept_task.GetAwaiter().GetResult()
+                            assertion.is_true(sleep_wait_until(Function() ec.pending(), 1, 2000))
+                            If use_timeout Then
+                                ec.cancellation_control.timeout(30)
+                            Else
+                                ec.cancel()
+                            End If
+                            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                            assertion.is_false(ec.end_result())
+                            Dim closed As Boolean = sleep_wait_until(
+                                Function() As Boolean
+                                    Try
+                                        If Not accepted_client.Client.Poll(0, SelectMode.SelectRead) Then
+                                            Return False
+                                        End If
+                                        Dim buf(63) As Byte
+                                        Return accepted_client.Client.Receive(buf, 0, buf.Length, SocketFlags.None) <= 0
+                                    Catch
+                                        Return True
+                                    End Try
+                                End Function,
+                                5,
+                                2000)
+                            assertion.is_true(closed)
+                        End Using
+                        If mode < 2 Then
+                            assertion.reference_equal(+tcp_ref, sentinel_tcp)
+                        Else
+                            assertion.is_true(rc_ref.empty())
+                        End If
+                    Finally
+                        sentinel_tcp.Close()
+                        If Not accepted_client Is Nothing Then
+                            accepted_client.Close()
+                        End If
+                    End Try
+                Next
+            Next
+        Finally
+            If Not p Is Nothing Then
+                p.close()
+            End If
+            listener.Stop()
+        End Try
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
