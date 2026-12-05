@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.constants
@@ -17,7 +21,8 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
 
     Private Function if_existing(ByVal key() As Byte,
                                  ByVal existing_do As Func(Of SEEK_RESULT, event_comb),
-                                 ByVal not_existing_do As Func(Of event_comb)) As event_comb
+                                 ByVal not_existing_do As Func(Of event_comb),
+                                 Optional ByVal on_success As Action = Nothing) As event_comb
         assert(Not existing_do Is Nothing)
         assert(Not not_existing_do Is Nothing)
         Dim ec As event_comb = Nothing
@@ -45,21 +50,28 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
+                                  If Not on_success Is Nothing Then
+                                      on_success()
+                                  End If
+                                  Return goto_end()
                               End Function)
     End Function
 
     Public Function append(ByVal key() As Byte,
                            ByVal value() As Byte,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
+        Dim local_r As New ref(Of Boolean)()
         Return if_existing(key,
                            Function(sr As SEEK_RESULT) As event_comb
-                               Return impl.append_existing(sr, value, result)
+                               Return impl.append_existing(sr, value, local_r)
                            End Function,
                            Function() As event_comb
-                               Return impl.write_new(key, value, result)
-                           End Function)
+                               Return impl.write_new(key, value, local_r)
+                           End Function,
+                           Sub() eva(result, +local_r))
     End Function
 
     Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.capacity
@@ -68,14 +80,16 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
 
     Public Function delete(ByVal key() As Byte,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.delete
+        Dim local_r As New ref(Of Boolean)()
         Return if_existing(key,
                            Function(sr As SEEK_RESULT) As event_comb
-                               Return impl.delete_existing(sr, result)
+                               Return impl.delete_existing(sr, local_r)
                            End Function,
                            Function() As event_comb
                                assert(eva(result, False))
                                Return Nothing
-                           End Function)
+                           End Function,
+                           Sub() eva(result, +local_r))
     End Function
 
     Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.empty
@@ -155,25 +169,29 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
     Public Function modify(ByVal key() As Byte,
                            ByVal value() As Byte,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.modify
+        Dim local_r As New ref(Of Boolean)()
         Return if_existing(key,
                            Function(sr As SEEK_RESULT) As event_comb
-                               Return delete_then_write(sr, key, value, result)
+                               Return delete_then_write(sr, key, value, local_r)
                            End Function,
                            Function() As event_comb
-                               Return impl.write_new(key, value, result)
-                           End Function)
+                               Return impl.write_new(key, value, local_r)
+                           End Function,
+                           Sub() eva(result, +local_r))
     End Function
 
     Public Function read(ByVal key() As Byte,
                          ByVal value As ref(Of Byte())) As event_comb Implements ikeyvalue.read
+        Dim local_v As New ref(Of Byte())()
         Return if_existing(key,
                            Function(sr As SEEK_RESULT) As event_comb
-                               Return impl.read_existing(sr, value)
+                               Return impl.read_existing(sr, local_v)
                            End Function,
                            Function() As event_comb
                                assert(eva(value, DirectCast(Nothing, Byte())))
                                Return Nothing
-                           End Function)
+                           End Function,
+                           Sub() eva(value, +local_v))
     End Function
 
     Public Function retire() As event_comb Implements ikeyvalue.retire
@@ -187,14 +205,16 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
 
     Public Function sizeof(ByVal key() As Byte,
                            ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.sizeof
+        Dim local_r As New ref(Of Int64)()
         Return if_existing(key,
                            Function(sr As SEEK_RESULT) As event_comb
-                               Return impl.sizeof_existing(sr, result)
+                               Return impl.sizeof_existing(sr, local_r)
                            End Function,
                            Function() As event_comb
                                assert(eva(result, npos))
                                Return Nothing
-                           End Function)
+                           End Function,
+                           Sub() eva(result, +local_r))
     End Function
 
     Public Function [stop]() As event_comb Implements ikeyvalue.stop
