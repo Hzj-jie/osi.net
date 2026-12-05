@@ -1,8 +1,10 @@
 
 Imports osi.root.constants
 Imports osi.root.connector
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.convertor
@@ -115,4 +117,79 @@ Public Class block_flow_adapter_test
     Protected Overrides Function send_consistent(ByVal flow_dev As block_flow_adapter, ByVal buff() As Byte) As Boolean
         Return cast(Of mock_block)(flow_dev.underlying_device).send_pump_equal(buff)
     End Function
+End Class
+
+<test>
+Public NotInheritable Class block_flow_adapter_cancel_test
+    <type_attribute()>
+    Private NotInheritable Class blocking_block
+        Implements block
+
+        Shared Sub New()
+            type_attribute.of(Of blocking_block)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function send(ByVal buff() As Byte,
+                             ByVal offset As UInt32,
+                             ByVal count As UInt32) As event_comb Implements block_injector.send
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
+            Return event_comb.failed()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub send_forwards_cancel_and_timeout_and_preserves_sentinel()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim b As New blocking_block()
+            Dim adapter As New block_flow_adapter(b)
+            Dim sent As New ref(Of UInt32)(77UI)
+            Dim ec As event_comb = adapter.send(New Byte() {1, 2, 3, 4}, 0UI, 4UI, sent)
+            Try
+                assert_begin(ec)
+                assertion.is_true(b.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+b.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+b.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+b.inner_ec).end_result())
+                End If
+                assertion.equal(+sent, 77UI)
+            Finally
+                b.gate.mark()
+                If Not (+b.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+b.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class
