@@ -1975,3 +1975,306 @@ Public NotInheritable Class ikeyvt_false_ikeyvt_true_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class auto_heartbeat_ikeyvt_false_test
+    Private NotInheritable Class controllable_ikeyvt_false
+        Implements ikeyvt(Of _false)
+
+        Public reported_capacity As Int64 = npos
+        Public reported_full As Boolean = False
+        Public fail_remaining As Int32 = 0
+        Public mutate_on_fail As Boolean = False
+        Public skip_write_on_success As Boolean = False
+        Public started As signal_event
+        Public allow As signal_event
+        Public done As signal_event
+        Public ReadOnly heartbeat_calls As New atomic_int()
+        Public ReadOnly op_calls As New atomic_int()
+        Public fail_capacity_mode As Boolean = False
+        Public fail_full_mode As Boolean = False
+
+        Private Function run_op(ByVal mutate As Action) As event_comb
+            op_calls.increment()
+            Dim should_fail As Boolean = False
+            If fail_remaining > 0 Then
+                fail_remaining -= 1
+                should_fail = True
+            End If
+            Dim s As signal_event = started
+            Dim a As signal_event = allow
+            Dim d As signal_event = done
+            Dim mut_fail As Boolean = mutate_on_fail
+            Dim skip_ok As Boolean = skip_write_on_success
+            Return New event_comb(Function() As Boolean
+                                      If Not s Is Nothing Then
+                                          s.mark()
+                                      End If
+                                      If Not a Is Nothing Then
+                                          Return waitfor(a) AndAlso goto_next()
+                                      End If
+                                      Return goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      If should_fail Then
+                                          If mut_fail AndAlso Not mutate Is Nothing Then
+                                              mutate()
+                                          End If
+                                      ElseIf Not skip_ok AndAlso Not mutate Is Nothing Then
+                                          mutate()
+                                      End If
+                                      If Not d Is Nothing Then
+                                          d.mark()
+                                      End If
+                                      If should_fail Then
+                                          Return False
+                                      End If
+                                      Return goto_end()
+                                  End Function)
+        End Function
+
+        Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).append
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).capacity
+            If fail_capacity_mode Then
+                Return run_op(Sub() eva(result, 777L))
+            End If
+            Dim cap As Int64 = reported_capacity
+            Return sync_async(Sub() eva(result, cap))
+        End Function
+
+        Public Function delete(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).delete
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).empty
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).full
+            If fail_full_mode Then
+                Return run_op(Sub() eva(result, True))
+            End If
+            Dim f As Boolean = reported_full
+            Return sync_async(Sub() eva(result, f))
+        End Function
+
+        Public Function heartbeat() As event_comb Implements ikeyvt(Of _false).heartbeat
+            heartbeat_calls.increment()
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).keycount
+            Return run_op(Sub() eva(result, 22L))
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvt(Of _false).list
+            Return run_op(Sub() eva(result, vector.of(Of Byte())(New Byte() {1})))
+        End Function
+
+        Public Function modify(ByVal key() As Byte, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).modify
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function read(ByVal key() As Byte, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).read
+            Return run_op(Sub()
+                              eva(result, New Byte() {4, 5})
+                              eva(ts, 88L)
+                          End Sub)
+        End Function
+
+        Public Function retire() As event_comb Implements ikeyvt(Of _false).retire
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function seek(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).seek
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function sizeof(ByVal key() As Byte, ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).sizeof
+            Return run_op(Sub() eva(result, 99L))
+        End Function
+
+        Public Function [stop]() As event_comb Implements ikeyvt(Of _false).stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function unique_write(ByVal key() As Byte, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).unique_write
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).valuesize
+            Return run_op(Sub() eva(result, 66L))
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub not_full_retry_treats_npos_capacity_as_unlimited_and_retries_after_heartbeat()
+        Dim backend As New controllable_ikeyvt_false()
+        Dim kv As ikeyvt(Of _false) = adapter.auto_heartbeat(backend)
+        Dim k() As Byte = {1}
+        Dim r As New ref(Of Boolean)()
+
+        backend.reported_capacity = npos
+        backend.reported_full = False
+        For Each invoke As Func(Of event_comb) In {
+            Function() kv.append(k, k, 1L, r),
+            Function() kv.modify(k, k, 1L, r),
+            Function() kv.unique_write(k, k, 1L, r)
+        }
+            backend.heartbeat_calls.exchange(0)
+            backend.op_calls.exchange(0)
+            backend.fail_remaining = 1
+            r.set(False)
+            assertion.is_true(async_sync(invoke()))
+            assertion.is_true(+r)
+            assertion.equal(+backend.heartbeat_calls, 1)
+            assertion.equal(+backend.op_calls, 2)
+        Next
+
+        backend.reported_capacity = 0
+        backend.heartbeat_calls.exchange(0)
+        backend.op_calls.exchange(0)
+        backend.fail_remaining = 2
+        backend.mutate_on_fail = True
+        r.set(False)
+        assertion.is_false(async_sync(kv.append(k, k, 1L, r)))
+        assertion.is_false(+r)
+        assertion.equal(+backend.heartbeat_calls, 0)
+        assertion.equal(+backend.op_calls, 1)
+    End Sub
+
+    Private Shared Sub verify_op(ByVal backend As controllable_ikeyvt_false,
+                                 ByVal invoke As Func(Of event_comb),
+                                 ByVal reset_sentinel As Action,
+                                 ByVal assert_sentinel As Action,
+                                 ByVal assert_default_after_retry As Action,
+                                 ByVal assert_committed As Action)
+        backend.started = Nothing
+        backend.allow = Nothing
+        backend.done = Nothing
+        backend.skip_write_on_success = False
+        backend.mutate_on_fail = True
+        backend.fail_remaining = 2
+        reset_sentinel()
+        assertion.is_false(async_sync(invoke()))
+        assert_sentinel()
+
+        backend.fail_remaining = 1
+        backend.mutate_on_fail = True
+        backend.skip_write_on_success = True
+        reset_sentinel()
+        assertion.is_true(async_sync(invoke()))
+        assert_default_after_retry()
+
+        backend.fail_remaining = 0
+        backend.mutate_on_fail = False
+        backend.skip_write_on_success = False
+        Dim s As New signal_event()
+        Dim a As New signal_event()
+        Dim d As New signal_event()
+        backend.started = s
+        backend.allow = a
+        backend.done = d
+        reset_sentinel()
+        Dim ec As event_comb = invoke()
+        Try
+            assert_begin(ec)
+            assertion.is_true(s.wait(5000))
+            ec.cancel()
+            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+            assertion.is_false(ec.end_result())
+        Finally
+            a.mark()
+            assertion.is_true(d.wait(5000))
+            sleep(20)
+        End Try
+        assert_sentinel()
+
+        backend.started = Nothing
+        backend.allow = Nothing
+        backend.done = Nothing
+        reset_sentinel()
+        assertion.is_true(async_sync(invoke()))
+        assert_committed()
+    End Sub
+
+    <test>
+    Private Shared Sub retry_and_not_full_retry_stage_fresh_refs_on_failure_retry_and_cancel()
+        Dim backend As New controllable_ikeyvt_false()
+        backend.reported_capacity = npos
+        Dim kv As ikeyvt(Of _false) = adapter.auto_heartbeat(backend)
+        Dim k() As Byte = {1}
+        Dim br As New ref(Of Boolean)()
+        Dim ir As New ref(Of Int64)()
+        Dim sentinel_vec As vector(Of Byte()) = vector.of(Of Byte())(New Byte() {9})
+        Dim lr As New ref(Of vector(Of Byte()))()
+        Dim sentinel_bytes() As Byte = {8}
+        Dim vr As New ref(Of Byte())()
+        Dim tr As New ref(Of Int64)()
+
+        verify_op(backend, Function() kv.append(k, k, 1L, br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br),
+                  Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        backend.fail_capacity_mode = True
+        verify_op(backend, Function() kv.capacity(ir),
+                  Sub() ir.set(-1L), Sub() assertion.equal(+ir, -1L),
+                  Sub() assertion.equal(+ir, 0L), Sub() assertion.equal(+ir, 777L))
+        backend.fail_capacity_mode = False
+        verify_op(backend, Function() kv.delete(k, br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br),
+                  Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.empty(br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br),
+                  Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        backend.fail_full_mode = True
+        verify_op(backend, Function() kv.full(br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br),
+                  Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        backend.fail_full_mode = False
+        verify_op(backend, Function() kv.keycount(ir),
+                  Sub() ir.set(-2L), Sub() assertion.equal(+ir, -2L),
+                  Sub() assertion.equal(+ir, 0L), Sub() assertion.equal(+ir, 22L))
+        verify_op(backend, Function() kv.list(lr),
+                  Sub() lr.set(sentinel_vec), Sub() assertion.reference_equal(+lr, sentinel_vec),
+                  Sub() assertion.is_null(+lr), Sub() assertion.equal((+lr).size(), uint32_1))
+        verify_op(backend, Function() kv.modify(k, k, 1L, br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br),
+                  Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.read(k, vr, tr),
+                  Sub()
+                      vr.set(sentinel_bytes)
+                      tr.set(-3L)
+                  End Sub,
+                  Sub()
+                      assertion.reference_equal(+vr, sentinel_bytes)
+                      assertion.equal(+tr, -3L)
+                  End Sub,
+                  Sub()
+                      assertion.is_null(+vr)
+                      assertion.equal(+tr, 0L)
+                  End Sub,
+                  Sub()
+                      assertion.array_equal(+vr, New Byte() {4, 5})
+                      assertion.equal(+tr, 88L)
+                  End Sub)
+        verify_op(backend, Function() kv.seek(k, br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br),
+                  Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.sizeof(k, ir),
+                  Sub() ir.set(-4L), Sub() assertion.equal(+ir, -4L),
+                  Sub() assertion.equal(+ir, 0L), Sub() assertion.equal(+ir, 99L))
+        verify_op(backend, Function() kv.unique_write(k, k, 1L, br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br),
+                  Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.valuesize(ir),
+                  Sub() ir.set(-5L), Sub() assertion.equal(+ir, -5L),
+                  Sub() assertion.equal(+ir, 0L), Sub() assertion.equal(+ir, 66L))
+        assertion.is_true(async_sync(kv.stop()))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
