@@ -5,6 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
@@ -438,6 +439,64 @@ Public NotInheritable Class responder_create_test
             stopping.mark_in_use()
             async_sync(client_h.send(command.[New](osi.service.commander.constants.action.ping)))
             assertion.is_true(sleep_wait_until(Function() r_ec.end(), 1, seconds_to_milliseconds(5)))
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub pool_responder_respond_one_of_releases_device_after_cancel_or_timeout()
+        Dim client_h As New mock_herald()
+        Dim server_h As mock_herald = client_h.the_other_end()
+        Dim pool As idevice_pool(Of herald) =
+            delay_generate_device_pool.[New](
+                delegate_device_creator.[New](Of herald)(
+                    Function() As idevice(Of herald)
+                        Return DirectCast(server_h, herald).make_device()
+                    End Function),
+                uint32_1)
+        Dim started As New signal_event()
+        Dim gate As New signal_event()
+        Dim exec As New dispatcher()
+        Dim action() As Byte = {21, 22, 23}
+        assertion.is_true(exec.register(action,
+                                        Function(ByVal i As command, ByVal o As command) As event_comb
+                                            Return New event_comb(Function() As Boolean
+                                                                      started.mark()
+                                                                      Return waitfor(gate) AndAlso goto_end()
+                                                                  End Function)
+                                        End Function))
+        Dim r As New pool_responder(Of _false)(pool, seconds_to_milliseconds(5), exec)
+        Try
+            Dim ec As event_comb = r.respond_one_of()
+            assert_begin(ec)
+            assertion.is_true(async_sync(client_h.send(command.[New]().attach(action))))
+            assertion.is_true(started.wait(seconds_to_milliseconds(10)))
+            assertion.equal(pool.free_count(), uint32_0)
+            assertion.equal(pool.total_count(), uint32_1)
+
+            ec.cancellation_control.timeout(50)
+            If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(10))) Then
+                assertion.is_false(ec.end_result())
+            End If
+
+            gate.mark()
+            Dim resp As New ref(Of command)()
+            assertion.is_true(async_sync(client_h.receive(resp)))
+            assertion.is_not_null(+resp)
+            assertion.is_true((+resp).action_is(osi.service.commander.constants.response.success))
+            assertion.is_true(sleep_wait_until(Function() pool.free_count() = uint32_1,
+                                               1,
+                                               seconds_to_milliseconds(5)))
+            assertion.equal(pool.total_count(), uint32_1)
+            Using assertion.timelimited_operation(0, 5000)
+                pool.close()
+            End Using
+            assertion.is_true(pool.expired())
+        Finally
+            gate.mark()
+            If Not pool.expired() Then
+                sleep_wait_until(Function() pool.free_count() = pool.total_count(), 1, seconds_to_milliseconds(5))
+                pool.close()
+            End If
         End Try
     End Sub
 

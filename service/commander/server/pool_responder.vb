@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.template
 Imports osi.root.formation
 Imports osi.root.procedure
@@ -42,20 +46,31 @@ Public Class pool_responder(Of CONTINUOUS As _boolean)
     End Function
 
     Public NotOverridable Overrides Function respond_one_of() As event_comb
-        Dim ec As event_comb = Nothing
-        Dim d As idevice(Of herald) = Nothing
+        Dim inner As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  If p.get(d) Then
-                                      ec = create(d).respond()
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
+                                  Dim d As idevice(Of herald) = Nothing
+                                  Dim ec As event_comb = Nothing
+                                  inner = New event_comb(Function() As Boolean
+                                                             If Not p.get(d) Then
+                                                                 Return False
+                                                             End If
+                                                             ec = create(d).respond()
+                                                             If waitfor(ec) Then
+                                                                 Return goto_next()
+                                                             End If
+                                                             p.release(d)
+                                                             Return False
+                                                         End Function,
+                                                         Function() As Boolean
+                                                             p.release(d)
+                                                             Return ec.end_result() AndAlso
+                                                                    goto_end()
+                                                         End Function)
+                                  Return waitfor(inner) AndAlso
+                                         goto_next()
                               End Function,
                               Function() As Boolean
-                                  p.release(d)
-                                  Return ec.end_result() AndAlso
+                                  Return inner.end_result() AndAlso
                                          goto_end()
                               End Function)
     End Function
