@@ -24,13 +24,15 @@ Partial Public NotInheritable Class logic
         End Sub
 
         Public Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
-            Dim t As variable = Nothing
-            If variable.of(target, o, t) AndAlso
-               t.is_assignable_from(data.value_bytes_size()) Then
-                o.emplace_back(instruction_builder.str(command.cpc, t, data))
-                Return True
-            End If
-            Return False
+            Using scope.current().start_scope()
+                Dim t As variable = Nothing
+                If variable.of(target, o, t) AndAlso
+                   t.is_assignable_from(data.value_bytes_size()) Then
+                    o.emplace_back(instruction_builder.str(command.cpc, t, data))
+                    Return True
+                End If
+                Return False
+            End Using
         End Function
     End Class
 End Class

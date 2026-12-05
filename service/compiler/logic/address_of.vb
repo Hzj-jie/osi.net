@@ -23,20 +23,22 @@ Partial Public NotInheritable Class logic
 
         ' TODO: Check the consistency of both signatures.
         Private Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
-            Dim t As variable = Nothing
-            If Not variable.of(target, o, t) OrElse
-               Not t.is_assignable_from_uint32() Then
-                Return False
-            End If
-            Dim a As scope.anchor = Nothing
-            If Not scope.current().anchors().of(name, a) Then
-                errors.anchor_undefined(name)
-                Return False
-            End If
-            assert((+a.begin).on_stack())
-            assert((+a.begin).absolute())
-            o.emplace_back(instruction_builder.str(command.cpc, t, New data_block((+a.begin).offset())))
-            Return True
+            Using scope.current().start_scope()
+                Dim t As variable = Nothing
+                If Not variable.of(target, o, t) OrElse
+                   Not t.is_assignable_from_uint32() Then
+                    Return False
+                End If
+                Dim a As scope.anchor = Nothing
+                If Not scope.current().anchors().of(name, a) Then
+                    errors.anchor_undefined(name)
+                    Return False
+                End If
+                assert((+a.begin).on_stack())
+                assert((+a.begin).absolute())
+                o.emplace_back(instruction_builder.str(command.cpc, t, New data_block((+a.begin).offset())))
+                Return True
+            End Using
         End Function
     End Class
 End Class

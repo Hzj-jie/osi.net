@@ -40,11 +40,13 @@ Partial Public NotInheritable Class logic
         End Function
 
         Private Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
-            Dim t As variable = Nothing
-            Dim s As variable = Nothing
-            Return variable.of(target, o, t) AndAlso
-                   variable.of(source, o, s) AndAlso
-                   export(cmd, t, s, o)
+            Using scope.current().start_scope()
+                Dim t As variable = Nothing
+                Dim s As variable = Nothing
+                Return variable.of(target, o, t) AndAlso
+                       variable.of(source, o, s) AndAlso
+                       export(cmd, t, s, o)
+            End Using
         End Function
     End Class
 End Class

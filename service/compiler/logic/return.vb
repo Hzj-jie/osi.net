@@ -34,15 +34,17 @@ Partial Public NotInheritable Class logic
                 Return False
             End If
             If return_value Then
-                Dim var As variable = Nothing
-                If Not variable.of(+return_value, o, var) Then
-                    Return False
-                End If
-                ' TODO: Check if +return_value is a temporary variable or a reference to decide whether move can be
-                ' used.
-                If Not _copy.export(r, var, o) Then
-                    Return False
-                End If
+                Using scope.current().start_scope()
+                    Dim var As variable = Nothing
+                    If Not variable.of(+return_value, o, var) Then
+                        Return False
+                    End If
+                    ' TODO: Check if +return_value is a temporary variable or a reference to decide whether move can be
+                    ' used.
+                    If Not _copy.export(r, var, o) Then
+                        Return False
+                    End If
+                End Using
             Else
                 If Not scope.type_t.is_zero_size(r.size) Then
                     errors.no_return_value_provided(r)

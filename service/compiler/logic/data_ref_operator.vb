@@ -22,16 +22,18 @@ Partial Public NotInheritable Class logic
         Protected MustOverride Function instruction() As command
 
         Public Function build(ByVal o As vector(Of String)) As Boolean Implements instruction_gen.build
-            Dim vars(array_size_i(vs) - 1) As variable
-            For i As Int32 = 0 To array_size_i(vs) - 1
-                If Not variable.of(vs(i), o, vars(i)) OrElse
-                   Not variable_restrict(CUInt(i), vars(i)) Then
-                    Return False
-                End If
-            Next
+            Using scope.current().start_scope()
+                Dim vars(array_size_i(vs) - 1) As variable
+                For i As Int32 = 0 To array_size_i(vs) - 1
+                    If Not variable.of(vs(i), o, vars(i)) OrElse
+                       Not variable_restrict(CUInt(i), vars(i)) Then
+                        Return False
+                    End If
+                Next
 
-            o.emplace_back(instruction_builder.str(instruction(), vars))
-            Return True
+                o.emplace_back(instruction_builder.str(instruction(), vars))
+                Return True
+            End Using
         End Function
     End Class
 End Class

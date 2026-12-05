@@ -392,4 +392,85 @@ Namespace logic
         Private Sub New()
         End Sub
     End Class
+
+    <test>
+    Public NotInheritable Class heap_indexed_temp_scope_test
+        <test>
+        Private Shared Sub heap_indexed_ops_do_not_leak_stack_slots()
+            Dim code As String = String.Join(Environment.NewLine, New String() {
+                "type int 4",
+                "type bool 1",
+                "callee target_fn int ( ) {",
+                "define z int",
+                "copy_const z i7",
+                "return target_fn z",
+                "}",
+                "callee ret_heap int ( ) {",
+                "define rlen int",
+                "copy_const rlen i1",
+                "define_heap rarr int rlen",
+                "define ridx int",
+                "copy_const ridx i0",
+                "copy_const rarr[ridx] i77",
+                "return ret_heap rarr[ridx]",
+                "}",
+                "callee_ref fn_t int ( )",
+                "define len int",
+                "copy_const len i2",
+                "define_heap arr int len",
+                "define_heap fn_arr fn_t len",
+                "define i0 int",
+                "copy_const i0 i0",
+                "define i1 int",
+                "copy_const i1 i1",
+                "define tmp int",
+                "define out_add int",
+                "define out_ret int",
+                "define fn_var fn_t",
+                "define out_fn int",
+                "define iter int",
+                "copy_const iter i0",
+                "define one int",
+                "copy_const one i1",
+                "define limit int",
+                "copy_const limit i4",
+                "define keep bool",
+                "copy_const keep a01",
+                "copy_const arr[i0] i3",
+                "copy arr[i1] arr[i0]",
+                "move tmp arr[i1]",
+                "copy arr[i1] tmp",
+                "add arr[i1] arr[i0] arr[i1]",
+                "address_of fn_arr[i0] target_fn",
+                "while_then keep {",
+                "copy_const arr[i0] i5",
+                "copy arr[i1] arr[i0]",
+                "move tmp arr[i1]",
+                "copy arr[i1] tmp",
+                "add out_add arr[i0] arr[i1]",
+                "address_of fn_arr[i0] target_fn",
+                "copy fn_var fn_arr[i0]",
+                "caller ret_heap out_ret ( )",
+                "caller_ref fn_var out_fn ( )",
+                "add iter iter one",
+                "less keep iter limit",
+                "}",
+                "stop"})
+            Dim e As executor = Nothing
+            If assertion.is_true(New importer().import(code, e)) AndAlso
+               assertion.is_not_null(e) Then
+                e.execute()
+                assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+                Dim sim As simulator = direct_cast(Of simulator)(e)
+                assertion.equal(sim.access_as_uint32(data_ref.abs(6)), CUInt(10))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(7)), CUInt(77))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(9)), CUInt(7))
+                ' len, arr, fn_arr, i0, i1, tmp, out_add, out_ret, fn_var, out_fn, iter, one, limit, keep = 14 root vars.
+                assertion.equal(sim.stack_size(), CULng(14))
+            End If
+        End Sub
+
+        Private Sub New()
+        End Sub
+    End Class
 End Namespace
