@@ -76,19 +76,30 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         Default Public ReadOnly Property _D(ByVal [alias] As String) As String
             Get
                 assert(Not builders.parameter_type.is_ref_type([alias]))
-                Dim s As T = current()
-                If Not s.features().with_type_alias() Then
+                Dim root As T = current()
+                If Not root.features().with_type_alias() Then
                     Return [alias]
                 End If
-                While Not s Is Nothing
-                    Dim canonical As String = Nothing
-                    If s.myself().type_alias().resolve([alias], canonical) Then
-                        assert(Not canonical.null_or_whitespace())
-                        Return canonical
-                    End If
-                    s = s.parent
-                End While
-                Return [alias]
+                Dim cur As String = [alias]
+                Dim resolved As Boolean = False
+                Do
+                    resolved = False
+                    Dim s As T = root
+                    While Not s Is Nothing
+                        Dim canonical As String = Nothing
+                        If s.myself().type_alias().resolve(cur, canonical) Then
+                            assert(Not canonical.null_or_whitespace())
+                            If canonical.Equals(cur) Then
+                                Return cur
+                            End If
+                            cur = canonical
+                            resolved = True
+                            Exit While
+                        End If
+                        s = s.parent
+                    End While
+                Loop While resolved
+                Return cur
             End Get
         End Property
 

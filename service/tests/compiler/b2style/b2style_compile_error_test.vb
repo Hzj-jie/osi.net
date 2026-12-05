@@ -246,6 +246,16 @@ Public MustInherit Class b2style_compile_error_test_runner
             "Cannot reinterpret_cast heap element")
     End Sub
 
+    <test>
+    Private Sub out_of_order_typedef_cycle_fails()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "typedef B C;", character.newline,
+                                   "typedef A B;", character.newline,
+                                   "typedef C A;", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "Cycle typedefs detected")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

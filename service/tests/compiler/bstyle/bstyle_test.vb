@@ -982,6 +982,25 @@ Public NotInheritable Class bstyle_test
         assertion.equal(io.output(), "BAB")
     End Sub
 
+    <test>
+    Private Sub bottom_up_typedef_chain_resolves()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "typedef B C;", character.newline,
+                                   "typedef int B;", character.newline,
+                                   "void main() {", character.newline,
+                                   "  C x;", character.newline,
+                                   "  x = 65;", character.newline,
+                                   "  putchar(x);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "A")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

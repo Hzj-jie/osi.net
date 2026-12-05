@@ -164,6 +164,16 @@ Public NotInheritable Class b3style_compile_error_test
         Next
     End Sub
 
+    <test>
+    Private Sub out_of_order_typedef_cycle_fails()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "typedef B C;", character.newline,
+                                   "typedef A B;", character.newline,
+                                   "typedef C A;", character.newline,
+                                   "void main() {}", character.newline)
+        run(str_bytes(src), "Cycle typedefs detected")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return b3style.with_default_functions().compile(content, Nothing)
     End Function

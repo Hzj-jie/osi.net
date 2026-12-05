@@ -1800,6 +1800,24 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         End If
     End Sub
 
+    <test>
+    Private Sub bottom_up_typedef_chain_resolves()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "typedef B C;", character.newline,
+                                   "typedef int B;", character.newline,
+                                   "void main() {", character.newline,
+                                   "  C x = 42;", character.newline,
+                                   "  b2style::std_out(x);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "42")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

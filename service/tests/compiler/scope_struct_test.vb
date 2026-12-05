@@ -178,6 +178,56 @@ Public NotInheritable Class scope_struct_test
         assertion.equal(dumped, vector.of("first", "second"))
     End Sub
 
+    <test>
+    Private Shared Sub type_alias_resolves_transitively_rejects_cycles_and_respects_remove()
+        Using outer As New bstyle.scope()
+            assertion.is_true(outer.type_alias().define("C", "B"))
+            assertion.is_true(outer.type_alias().define("B", "A"))
+            Dim cycle_err As String = error_event.capture_log(
+                error_type.user,
+                Sub()
+                    assertion.is_false(outer.type_alias().define("A", "C"))
+                End Sub)
+            assertions.of(cycle_err).contains("Cycle typedefs detected")
+            assertion.equal(outer.type_alias()("C"), "A")
+            assertion.equal(outer.type_alias()("B"), "A")
+            assertion.equal(outer.type_alias()("A"), "A")
+
+            assertion.is_true(outer.type_alias().define("Z", "Y"))
+            assertion.is_true(outer.type_alias().define("Y", "Integer"))
+            assertion.equal(outer.type_alias()("Z"), "Integer")
+            assertion.equal(outer.type_alias()("Y"), "Integer")
+
+            Using inner As bstyle.scope = outer.start_scope()
+                inner.type_alias().remove("Y")
+                assertion.equal(inner.type_alias()("Y"), "Y")
+                assertion.equal(inner.type_alias()("Z"), "Y")
+
+                assertion.is_true(outer.type_alias()("Z").Equals("Y"))
+                Dim cross_err As String = error_event.capture_log(
+                    error_type.user,
+                    Sub()
+                        assertion.is_false(inner.type_alias().define("A", "C"))
+                    End Sub)
+                assertions.of(cross_err).contains("Cycle typedefs detected")
+
+                assertion.is_true(inner.type_alias().define("P", "Q"))
+                Using deeper As bstyle.scope = inner.start_scope()
+                    assertion.is_true(deeper.type_alias().define("Q", "R"))
+                    Dim nested_err As String = error_event.capture_log(
+                        error_type.user,
+                        Sub()
+                            assertion.is_false(deeper.type_alias().define("R", "P"))
+                        End Sub)
+                    assertions.of(nested_err).contains("Cycle typedefs detected")
+                End Using
+            End Using
+
+            assertion.equal(outer.type_alias()("Y"), "Integer")
+            assertion.equal(outer.type_alias()("Z"), "Integer")
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
