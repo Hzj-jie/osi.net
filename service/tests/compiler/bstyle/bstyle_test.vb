@@ -847,6 +847,52 @@ Public MustInherit Class bstyle_test_runner
         End If
     End Sub
 
+    <test>
+    Private Sub struct_copy_heap_index_self_aliasing()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "struct Pair { int x; int y; };", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Pair a[3];", character.newline,
+                                   "  a.x[0] = 1;", character.newline,
+                                   "  a.y[0] = 65;", character.newline,
+                                   "  a.x[1] = 2;", character.newline,
+                                   "  a.y[1] = 66;", character.newline,
+                                   "  a.x[2] = 0;", character.newline,
+                                   "  a.y[2] = 67;", character.newline,
+                                   "  Pair s;", character.newline,
+                                   "  s.x = 0;", character.newline,
+                                   "  s.y = 88;", character.newline,
+                                   "  int i;", character.newline,
+                                   "  i = 0;", character.newline,
+                                   "  int limit;", character.newline,
+                                   "  limit = 6;", character.newline,
+                                   "  bool cond;", character.newline,
+                                   "  logic ""less cond i limit"";", character.newline,
+                                   "  while (cond) {", character.newline,
+                                   "    s = a[s.x];", character.newline,
+                                   "    putchar(s.y);", character.newline,
+                                   "    logic ""add i i @@prefixes@constants@int_1"";", character.newline,
+                                   "    logic ""less cond i limit"";", character.newline,
+                                   "  }", character.newline,
+                                   "  a.x[0] = 0;", character.newline,
+                                   "  a.y[0] = 88;", character.newline,
+                                   "  a.x[1] = 2;", character.newline,
+                                   "  a.y[1] = 68;", character.newline,
+                                   "  a.x[2] = 1;", character.newline,
+                                   "  a.y[2] = 69;", character.newline,
+                                   "  a[a.x[0]] = a[1];", character.newline,
+                                   "  putchar(a.y[0]);", character.newline,
+                                   "  putchar(a.y[2]);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "ABCABCDE")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

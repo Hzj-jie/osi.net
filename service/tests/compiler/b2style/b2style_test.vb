@@ -1726,6 +1726,41 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         End If
     End Sub
 
+    <test>
+    Private Sub struct_copy_heap_index_self_aliasing()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "struct Pair { int x; int y; };", character.newline,
+                                   "void main() {", character.newline,
+                                   "  Pair a[3];", character.newline,
+                                   "  a[0].x = 1; a[0].y = 10;", character.newline,
+                                   "  a[1].x = 2; a[1].y = 20;", character.newline,
+                                   "  a[2].x = 0; a[2].y = 30;", character.newline,
+                                   "  Pair s;", character.newline,
+                                   "  s.x = 0; s.y = 99;", character.newline,
+                                   "  for (int i = 0; i < 4; i++) {", character.newline,
+                                   "    s = a[s.x];", character.newline,
+                                   "    b2style::std_out(s.y);", character.newline,
+                                   "    b2style::std_out("","");", character.newline,
+                                   "  }", character.newline,
+                                   "  a[0].x = 0; a[0].y = 99;", character.newline,
+                                   "  a[1].x = 2; a[1].y = 40;", character.newline,
+                                   "  a[2].x = 1; a[2].y = 50;", character.newline,
+                                   "  a[a[0].x] = a[1];", character.newline,
+                                   "  b2style::std_out(a[0].x);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(a[0].y);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(a[2].y);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "10,20,30,10,2,40,50")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

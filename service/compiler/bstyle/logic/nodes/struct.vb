@@ -15,13 +15,13 @@ Partial Public NotInheritable Class bstyle
     Public NotInheritable Class struct
         Implements code_gen(Of logic_writer)
 
-        Private Shared Function copy(ByVal sources As vector(Of String),
-                                     ByVal target As String,
-                                     ByVal target_naming As Func(Of String, String),
-                                     ByVal o As logic_writer) As Boolean
+        Private Shared Function copy_fields(ByVal sources As vector(Of String),
+                                            ByVal target As String,
+                                            ByVal indexstr As String,
+                                            ByVal o As logic_writer) As Boolean
             assert(Not sources Is Nothing)
             assert(Not target.null_or_whitespace())
-            assert(Not target_naming Is Nothing)
+            assert(Not o Is Nothing)
             Dim vs As scope.struct_def = Nothing
             If Not scope.current().structs().variables().resolve(target, vs) Then
                 Return False
@@ -37,35 +37,95 @@ Partial Public NotInheritable Class bstyle
                             vs)
                 Return False
             End If
-            Return vs.primitives().
-                      with_index().
-                      map(Function(ByVal t As tuple(Of UInt32, builders.parameter)) As Boolean
-                              Return builders.of_copy(target_naming(t.second().name), sources(t.first())).to(o)
-                          End Function).
-                      aggregate(bool_stream.aggregators.all_true)
+            Dim has_heap_target As Boolean = Not indexstr.null_or_whitespace()
+            Dim has_heap_source As Boolean = False
+            If vs.primitive_count() > 1 AndAlso Not has_heap_target Then
+                Dim i As UInt32 = 0
+                While i < sources.size()
+                    If variable.is_heap_name(sources(i)) Then
+                        has_heap_source = True
+                        Exit While
+                    End If
+                    i += uint32_1
+                End While
+            End If
+            If vs.primitive_count() <= 1 OrElse (Not has_heap_target AndAlso Not has_heap_source) Then
+                Return vs.primitives().
+                          with_index().
+                          map(Function(ByVal t As tuple(Of UInt32, builders.parameter)) As Boolean
+                                  Dim dst As String = If(has_heap_target,
+                                                         variable.name_of(t.second().name, indexstr),
+                                                         t.second().name)
+                                  Return builders.of_copy(dst, sources(t.first())).to(o)
+                              End Function).
+                          aggregate(bool_stream.aggregators.all_true)
+            End If
+            Return builders.start_scope(o).of(
+                       Function() As Boolean
+                           Dim temps As New unordered_map(Of String, String)()
+                           Dim snapshot_index As Func(Of String, String) =
+                               Function(ByVal expr As String) As String
+                                   Dim it As unordered_map(Of String, String).iterator = temps.find(expr)
+                                   If it <> temps.end() Then
+                                       Return (+it).second
+                                   End If
+                                   Dim tmp As String = scope.current().temp_logic_name().variable()
+                                   If Not builders.of_define(tmp, compiler.logic.scope.type_t.variable_type).to(o) OrElse
+                                      Not builders.of_copy(tmp, expr).to(o) Then
+                                       Return Nothing
+                                   End If
+                                   temps(expr) = tmp
+                                   Return tmp
+                               End Function
+                           Dim target_idx As String = Nothing
+                           If has_heap_target Then
+                               target_idx = snapshot_index(indexstr)
+                               If target_idx Is Nothing Then
+                                   Return False
+                               End If
+                           End If
+                           Dim rewritten As New vector(Of String)(sources.size())
+                           Dim i As UInt32 = 0
+                           While i < sources.size()
+                               Dim src As String = sources(i)
+                               If variable.is_heap_name(src) Then
+                                   Dim lbracket As Int32 = src.IndexOf(character.left_mid_bracket)
+                                   assert(lbracket > 0 AndAlso src.EndsWith(character.right_mid_bracket))
+                                   Dim tmp_idx As String =
+                                       snapshot_index(src.Substring(lbracket + 1, src.Length() - lbracket - 2))
+                                   If tmp_idx Is Nothing Then
+                                       Return False
+                                   End If
+                                   rewritten.emplace_back(variable.name_of(src.Substring(0, lbracket), tmp_idx))
+                               Else
+                                   rewritten.emplace_back(src)
+                               End If
+                               i += uint32_1
+                           End While
+                           Return vs.primitives().
+                                     with_index().
+                                     map(Function(ByVal t As tuple(Of UInt32, builders.parameter)) As Boolean
+                                             Dim dst As String = If(has_heap_target,
+                                                                    variable.name_of(t.second().name, target_idx),
+                                                                    t.second().name)
+                                             Return builders.of_copy(dst, rewritten(t.first())).to(o)
+                                         End Function).
+                                     aggregate(bool_stream.aggregators.all_true)
+                       End Function)
         End Function
 
         Public Shared Function copy(ByVal sources As vector(Of String),
                                     ByVal target As String,
                                     ByVal o As logic_writer) As Boolean
-            Return copy(sources,
-                        target,
-                        Function(ByVal n As String) As String
-                            Return n
-                        End Function,
-                        o)
+            Return copy_fields(sources, target, Nothing, o)
         End Function
 
         Public Shared Function copy(ByVal sources As vector(Of String),
                                     ByVal target As String,
                                     ByVal indexstr As String,
                                     ByVal o As logic_writer) As Boolean
-            Return copy(sources,
-                        target,
-                        Function(ByVal n As String) As String
-                            Return variable.name_of(n, indexstr)
-                        End Function,
-                        o)
+            assert(Not indexstr.null_or_whitespace())
+            Return copy_fields(sources, target, indexstr, o)
         End Function
 
         Public Shared Function pack(ByVal sources As vector(Of String),
