@@ -355,11 +355,13 @@ Public Class balance_distributor
                          ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
         Return select_by_key(key,
                              Function(x As istrkeyvt) As event_comb
-                                 eva(result, True)
                                  Return event_comb.succeeded()
                              End Function,
                              Sub()
                                  eva(result, False)
+                             End Sub,
+                             Sub()
+                                 eva(result, True)
                              End Sub)
     End Function
 

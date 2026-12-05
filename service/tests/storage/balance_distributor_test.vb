@@ -590,6 +590,176 @@ Public NotInheritable Class balance_distributor_behavior_test
         End Try
     End Sub
 
+    Private NotInheritable Class seek_controllable_istrkeyvt
+        Implements istrkeyvt
+
+        Public started As signal_event
+        Public allow As signal_event
+        Public done As signal_event
+        Public fail_seek As Boolean
+        Public seek_value As Boolean
+        Public ReadOnly capacity_completed As New atomic_int()
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return event_comb.failed()
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return sync_async(Sub()
+                                  eva(result, 1024L)
+                                  capacity_completed.increment()
+                              End Sub)
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return event_comb.failed()
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return event_comb.failed()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return event_comb.failed()
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return event_comb.failed()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return event_comb.failed()
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return event_comb.failed()
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Return event_comb.failed()
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Dim s As signal_event = started
+            Dim a As signal_event = allow
+            Dim d As signal_event = done
+            Dim f As Boolean = fail_seek
+            Dim v As Boolean = seek_value
+            Return New event_comb(Function() As Boolean
+                                      If Not s Is Nothing Then
+                                          s.mark()
+                                      End If
+                                      If Not a Is Nothing Then
+                                          Return waitfor(a) AndAlso goto_next()
+                                      End If
+                                      Return goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      eva(result, v)
+                                      If Not d Is Nothing Then
+                                          d.mark()
+                                      End If
+                                      Return Not f AndAlso goto_end()
+                                  End Function)
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return event_comb.failed()
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return event_comb.failed()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub seek_preserves_sentinel_on_failure_and_cancel_and_reports_hit_and_miss()
+        Dim backend As New seek_controllable_istrkeyvt()
+        Dim bd As New balance_distributor(
+            New istrkeyvt_container(vector.emplace_of(pair.emplace_of(DirectCast(backend, istrkeyvt), "s0"))),
+            CInt(minutes_to_milliseconds(60)))
+        Try
+            assertion.is_true(sleep_wait_until(Function() +backend.capacity_completed >= 1, 1, 5000))
+            Dim br As New ref(Of Boolean)()
+
+            For Each sentinel As Boolean In New Boolean() {False, True}
+                backend.started = Nothing
+                backend.allow = Nothing
+                backend.done = Nothing
+                backend.fail_seek = True
+                backend.seek_value = Not sentinel
+                br.set(sentinel)
+                assertion.is_false(async_sync(bd.seek("k", br)))
+                assertion.equal(+br, sentinel)
+
+                For Each use_timeout As Boolean In New Boolean() {False, True}
+                    Dim s As New signal_event()
+                    Dim a As New signal_event()
+                    Dim d As New signal_event()
+                    backend.started = s
+                    backend.allow = a
+                    backend.done = d
+                    backend.fail_seek = False
+                    backend.seek_value = Not sentinel
+                    br.set(sentinel)
+                    Dim ec As event_comb = bd.seek("k", br)
+                    Try
+                        assert_begin(ec)
+                        assertion.is_true(s.wait(5000))
+                        If use_timeout Then
+                            ec.cancellation_control.timeout(30)
+                        Else
+                            ec.cancel()
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000)) Then
+                            assertion.is_false(ec.end_result())
+                        End If
+                    Finally
+                        a.mark()
+                        assertion.is_true(d.wait(5000))
+                        sleep(20)
+                    End Try
+                    assertion.equal(+br, sentinel)
+                Next
+            Next
+
+            backend.started = Nothing
+            backend.allow = Nothing
+            backend.done = Nothing
+            backend.fail_seek = False
+            backend.seek_value = True
+            br.set(False)
+            assertion.is_true(async_sync(bd.seek("k", br)))
+            assertion.is_true(+br)
+            assertion.is_true(async_sync(bd.seek("k", Nothing)))
+
+            backend.seek_value = False
+            br.set(True)
+            assertion.is_true(async_sync(bd.seek("k", br)))
+            assertion.is_false(+br)
+            assertion.is_true(async_sync(bd.seek("k", Nothing)))
+        Finally
+            assertion.is_true(async_sync(bd.stop()))
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
