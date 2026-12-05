@@ -74,11 +74,12 @@ Public NotInheritable Class chunk
         Dim offset As UInt32 = 0
         Dim len As UInt32 = 0
         ms.get_buffer(b, offset, len)
+        Dim start_offset As UInt32 = offset
         Dim l As UInt32 = 0
         If Not parse_head_length(b, offset, len, l) OrElse l > len - offset Then
             Return False
         End If
-        ms.Position() = offset
+        ms.Position() = saved_pos + CLng(offset - start_offset)
         If l = 0 Then
             o = Nothing
             Return True

@@ -278,6 +278,126 @@ Public NotInheritable Class chunk_test
         assertion.equal(um(b), "found")
     End Sub
 
+    Private NotInheritable Class chunked_read_stream
+        Inherits IO.Stream
+
+        Private ReadOnly inner As IO.Stream
+        Private ReadOnly max_chunk As Int32
+
+        Public Sub New(ByVal inner As IO.Stream, ByVal max_chunk As Int32)
+            Me.inner = inner
+            Me.max_chunk = max_chunk
+        End Sub
+
+        Public Overrides ReadOnly Property CanRead As Boolean
+            Get
+                Return inner.CanRead
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property CanSeek As Boolean
+            Get
+                Return inner.CanSeek
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property CanWrite As Boolean
+            Get
+                Return False
+            End Get
+        End Property
+
+        Public Overrides ReadOnly Property Length As Long
+            Get
+                Return inner.Length
+            End Get
+        End Property
+
+        Public Overrides Property Position As Long
+            Get
+                Return inner.Position
+            End Get
+            Set(ByVal value As Long)
+                inner.Position = value
+            End Set
+        End Property
+
+        Public Overrides Sub Flush()
+            inner.Flush()
+        End Sub
+
+        Public Overrides Function Read(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32) As Int32
+            Return inner.Read(buffer, offset, Math.Min(count, max_chunk))
+        End Function
+
+        Public Overrides Function Seek(ByVal offset As Long, ByVal origin As IO.SeekOrigin) As Long
+            Return inner.Seek(offset, origin)
+        End Function
+
+        Public Overrides Sub SetLength(ByVal value As Long)
+            Throw New NotSupportedException()
+        End Sub
+
+        Public Overrides Sub Write(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32)
+            Throw New NotSupportedException()
+        End Sub
+    End Class
+
+    Private Shared Sub verify_chunk_and_piece(ByVal ms As IO.MemoryStream,
+                                              ByVal first() As Byte,
+                                              ByVal second() As Byte,
+                                              ByVal raw() As Byte)
+        ms.Position() = 0
+        Dim full_piece As piece = Nothing
+        assertion.is_true(piece.create(ms, full_piece))
+        assertion.array_equal(full_piece.export(), raw)
+
+        ms.Position() = 2
+        Dim sub_piece As piece = Nothing
+        assertion.is_true(piece.create(ms, 4UI, sub_piece))
+        assertion.array_equal(sub_piece.export(), New Byte() {raw(2), raw(3), raw(4), raw(5)})
+
+        ms.Position() = 0
+        Dim got1() As Byte = Nothing
+        Dim got2() As Byte = Nothing
+        assertion.is_true(chunk.consume_from(ms, got1))
+        assertion.array_equal(got1, first)
+        assertion.is_true(chunk.consume_from(ms, got2))
+        assertion.array_equal(got2, second)
+        assertion.equal(ms.Position(), CLng(raw.Length))
+    End Sub
+
+    <test>
+    Private Shared Sub consume_from_and_piece_create_support_sliced_non_exposable_and_wrapped_streams()
+        Dim first() As Byte = {10, 20, 30, 40}
+        Dim second() As Byte = {50, 60, 70}
+        Dim raw() As Byte = Nothing
+        Using builder As New IO.MemoryStream()
+            assertion.is_true(chunk.append_to(first, builder))
+            assertion.is_true(chunk.append_to(second, builder))
+            raw = builder.ToArray()
+        End Using
+
+        Dim backing(raw.Length + 4) As Byte
+        backing(0) = &HFF
+        backing(1) = &HFE
+        backing(2) = &HFD
+        System.Array.Copy(raw, 0, backing, 3, raw.Length)
+        Using sliced As New IO.MemoryStream(backing, 3, raw.Length, True, True)
+            verify_chunk_and_piece(sliced, first, second, raw)
+        End Using
+
+        Using non_exposable As New IO.MemoryStream(raw)
+            verify_chunk_and_piece(non_exposable, first, second, raw)
+        End Using
+
+        Using inner As New IO.MemoryStream(raw),
+              chunked As New chunked_read_stream(inner, 2),
+              wrapped As IO.MemoryStream = memory_stream.wrap(chunked)
+            verify_chunk_and_piece(wrapped, first, second, raw)
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

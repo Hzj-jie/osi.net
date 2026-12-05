@@ -16,8 +16,21 @@ Public Module _memory_stream
         assert(this.Position() >= 0, "Position of a MemoryStream instance is less than 0.")
         assert(this.Position() <= max_int32, "Position of a MemoryStream instance is over max_int32.")
         assert(this.Position() <= this.Length(), "Position of a MemoryStream instance is over its Length().")
-        assert(array_size_i(this.GetBuffer()) >= this.Length(),
-               "Length of a MemoryStream instance is over the capability of its buffer.")
+        If Not memory_stream.is_wrapper(this) Then
+#If NET8_0_OR_GREATER Then
+            Dim seg As ArraySegment(Of Byte) = Nothing
+            If this.TryGetBuffer(seg) Then
+                assert(array_size_i(seg.Array()) >= CLng(seg.Offset()) + this.Length(),
+                       "Length of a MemoryStream instance is over the capability of its buffer.")
+            End If
+#Else
+            Try
+                assert(array_size_i(this.GetBuffer()) >= this.Length(),
+                       "Length of a MemoryStream instance is over the capability of its buffer.")
+            Catch ex As UnauthorizedAccessException
+            End Try
+#End If
+        End If
     End Sub
 
     <Extension()> Public Sub shrink_to_fit(ByVal i As MemoryStream)
@@ -40,7 +53,26 @@ Public Module _memory_stream
                                         ByRef offset As UInt32,
                                         Optional ByRef len As UInt32 = 0)
         this.assert_valid()
-        o = this.GetBuffer()
+        If Not memory_stream.is_wrapper(this) Then
+#If NET8_0_OR_GREATER Then
+            Dim seg As ArraySegment(Of Byte) = Nothing
+            If this.TryGetBuffer(seg) Then
+                o = seg.Array()
+                offset = CUInt(seg.Offset()) + CUInt(this.Position())
+                len = CUInt(seg.Offset()) + CUInt(this.Length())
+                Return
+            End If
+#Else
+            Try
+                o = this.GetBuffer()
+                offset = CUInt(this.Position())
+                len = CUInt(this.Length())
+                Return
+            Catch ex As UnauthorizedAccessException
+            End Try
+#End If
+        End If
+        o = this.ToArray()
         offset = CUInt(this.Position())
         len = CUInt(this.Length())
     End Sub
@@ -87,7 +119,16 @@ Public Module _memory_stream
             Return True
         End If
         Dim p As Int64 = this.Position()
-        If this.Read(o, 0, array_size_i(o)) = array_size_i(o) Then
+        Dim target As Int32 = array_size_i(o)
+        Dim read_total As Int32 = 0
+        While read_total < target
+            Dim n As Int32 = this.Read(o, read_total, target - read_total)
+            If n <= 0 Then
+                Exit While
+            End If
+            read_total += n
+        End While
+        If read_total = target Then
             Return True
         End If
         this.Position() = p
@@ -234,11 +275,13 @@ Public Module _memory_stream
         assert(this.Position() <= max_uint32)
         assert(that.Position() >= 0)
         assert(that.Position() <= max_uint32)
-        Return memcmp(this.GetBuffer(),
-                      CUInt(this.Position()),
-                      that.GetBuffer(),
-                      CUInt(that.Position()),
-                      this.unread_length())
+        Dim b1() As Byte = Nothing
+        Dim o1 As UInt32 = 0
+        this.get_buffer(b1, o1)
+        Dim b2() As Byte = Nothing
+        Dim o2 As UInt32 = 0
+        that.get_buffer(b2, o2)
+        Return memcmp(b1, o1, b2, o2, this.unread_length())
     End Function
 
     <Extension()> Public Function content_compare_to(ByVal this As MemoryStream, ByVal that As MemoryStream) As Int32
@@ -547,9 +590,10 @@ Public NotInheritable Class memory_stream
 
         Public Overrides Function ToArray() As Byte()
             assert(o.Length() <= max_int32)
-            Dim m As New MemoryStream(CInt(o.Length()))
-            WriteTo(m)
-            Return m.ToArray()
+            Using m As New MemoryStream(CInt(o.Length()))
+                WriteTo(m)
+                Return m.ToArray()
+            End Using
         End Function
 
         Public Overrides Sub Write(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32)
@@ -562,9 +606,12 @@ Public NotInheritable Class memory_stream
 
         Public Overrides Sub WriteTo(ByVal stream As Stream)
             Dim p As Int64 = Position()
-            o.Position() = 0
-            o.CopyTo(stream)
-            o.Position() = p
+            Try
+                o.Position() = 0
+                o.CopyTo(stream)
+            Finally
+                o.Position() = p
+            End Try
         End Sub
     End Class
 End Class
