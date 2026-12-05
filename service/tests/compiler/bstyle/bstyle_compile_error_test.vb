@@ -198,6 +198,22 @@ Public NotInheritable Class bstyle_compile_error_test
             "Index or length of a heap declaration cannot be a struct.")
     End Sub
 
+    <test>
+    Private Sub duplicate_struct_parameter_names_fail()
+        Dim diff_types As String = strcat("#include <bstyle.h>", character.newline,
+                                          "struct A { int x; };", character.newline,
+                                          "struct B { int y; };", character.newline,
+                                          "void f(A a, B a) {}", character.newline,
+                                          "void main() {}", character.newline)
+        run(str_bytes(diff_types), "has been defined already")
+
+        Dim same_types As String = strcat("#include <bstyle.h>", character.newline,
+                                          "struct A { int x; };", character.newline,
+                                          "void f(A a, A a) {}", character.newline,
+                                          "void main() {}", character.newline)
+        run(str_bytes(same_types), "has been defined already")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return bstyle.with_default_functions().compile(content, Nothing)
     End Function

@@ -25,7 +25,9 @@ Partial Public NotInheritable Class b3style
             assert(Not n Is Nothing)
             assert(n.child_count() = 2)
             Dim type_node As typed_node = n.child(0)
-            struct.forward_in_stack(type_node.child(0), n.last_child())
+            If Not struct.forward_in_stack(type_node.child(0), n.last_child()) Then
+                Return False
+            End If
             Dim params As scope.struct_def = Nothing
             If Not scope.current().structs().resolve(scope.type_name.of(type_node.child(0)),
                                                      scope.variable_name.of(n.last_child()),

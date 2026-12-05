@@ -189,16 +189,17 @@ Partial Public NotInheritable Class b3style
         End Function
 
         ' Forward the definition of, or declare the {type, name} pair in the scope.variable in stack.
-        Public Shared Sub forward_in_stack(ByVal type_node As typed_node, ByVal name_node As typed_node)
+        Public Shared Function forward_in_stack(ByVal type_node As typed_node, ByVal name_node As typed_node) As Boolean
             assert(Not type_node Is Nothing)
             assert(Not name_node Is Nothing)
             Dim type As String = scope.type_name.of(type_node)
             Dim name As String = scope.variable_name.of(name_node)
             Dim v As scope.struct_def = Nothing
             If scope.current().structs().resolve(type, name, v) Then
-                define(type, name, v)
+                Return define(type, name, v)
             End If
-        End Sub
+            Return True
+        End Function
 
         Public Shared Function define_in_stack(ByVal type_node As typed_node,
                                                ByVal name_node As typed_node,

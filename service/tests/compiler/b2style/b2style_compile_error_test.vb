@@ -278,6 +278,22 @@ Public MustInherit Class b2style_compile_error_test_runner
             "Index or length of a heap declaration cannot be a struct.")
     End Sub
 
+    <test>
+    Private Sub duplicate_struct_parameter_names_fail()
+        Dim diff_types As String = strcat("#include <b2style.h>", character.newline,
+                                          "struct A { int x; };", character.newline,
+                                          "struct B { int y; };", character.newline,
+                                          "void f(A a, B a) {}", character.newline,
+                                          "void main() { A x; B y; f(x, y); }", character.newline)
+        run(str_bytes(diff_types), "has been defined already")
+
+        Dim same_types As String = strcat("#include <b2style.h>", character.newline,
+                                          "struct A { int x; };", character.newline,
+                                          "void f(A a, A a) {}", character.newline,
+                                          "void main() { A x; A y; f(x, y); }", character.newline)
+        run(str_bytes(same_types), "has been defined already")
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
