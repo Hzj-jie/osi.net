@@ -590,3 +590,83 @@ Public Class wrapper_test
         Return MyBase.finish()
     End Function
 End Class
+
+<attributes.test>
+Public NotInheritable Class bytes_transformer_block_wrapper_cancel_test
+    Private NotInheritable Class blocking_block
+        Implements block
+
+        Public ReadOnly started As New osi.root.event.signal_event()
+        Public ReadOnly gate As New osi.root.event.signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Private Function make_block(Optional ByVal on_done As Action = Nothing) As event_comb
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         If Not on_done Is Nothing Then
+                                             on_done()
+                                         End If
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function send(ByVal buff() As Byte,
+                             ByVal offset As UInt32,
+                             ByVal count As UInt32) As event_comb Implements block_injector.send
+            Return make_block()
+        End Function
+
+        Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
+            Return make_block(Sub() eva(result, New Byte() {4, 5, 6}))
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return event_comb.succeeded()
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub send_and_receive_forward_cancel_and_timeout_and_preserve_sentinel()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each is_receive As Boolean In New Boolean() {False, True}
+                Dim b As New blocking_block()
+                Dim w As New bytes_transformer_block_wrapper(b)
+                Dim sentinel() As Byte = {9, 8}
+                Dim out_ref As New ref(Of Byte())(sentinel)
+                Dim ec As event_comb = If(is_receive,
+                                          w.receive(out_ref),
+                                          w.send(New Byte() {1, 2, 3}, uint32_0, 3UI))
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(b.started.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() (+b.inner_ec).pending(), 1, 2000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                    assertion.is_false(ec.end_result())
+                    assertion.is_true(sleep_wait_until(Function() (+b.inner_ec).end(), 1, 2000))
+                    assertion.is_false((+b.inner_ec).end_result())
+                    assertion.reference_equal(+out_ref, sentinel)
+                Finally
+                    b.gate.mark()
+                    If Not (+b.inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+b.inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+            Next
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

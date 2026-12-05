@@ -97,44 +97,69 @@ Public Class bytes_transformer_block_wrapper
         Return rt
     End Function
 
+    Private NotInheritable Class wrapper_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Public Function send(ByVal buff() As Byte,
                          ByVal offset As UInt32,
                          ByVal count As UInt32) As event_comb Implements block.send
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If Not st.transform_forward(buff, offset, count) Then
-                                      Return False
-                                  Else
-                                      ec = block_dev.send(buff, offset, count)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New wrapper_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If Not st.transform_forward(buff, offset, count) Then
+                        Return False
+                    Else
+                        ec = block_dev.send(buff, offset, count)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block.receive
         Dim ec As event_comb = Nothing
         Dim raw As ref(Of Byte()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  raw = New ref(Of Byte())()
-                                  ec = block_dev.receive(raw)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      Dim o() As Byte = Nothing
-                                      Return rt.transform_backward(+raw, o) AndAlso
-                                             eva(result, o) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New wrapper_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    raw = New ref(Of Byte())()
+                    ec = block_dev.receive(raw)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        Dim o() As Byte = Nothing
+                        Return rt.transform_backward(+raw, o) AndAlso
+                               eva(result, o) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function sense(ByVal pending As ref(Of Boolean),
