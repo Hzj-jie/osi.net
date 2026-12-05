@@ -45,7 +45,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         Public Function primitive_type() As read_scoped(Of target).ref(Of String)
             Return value(Function(ByVal x As value_target_t.target, ByRef o As String) As Boolean
                              assert(Not x Is Nothing)
-                             If x.names.size() <> 1 Then
+                             If x.is_struct OrElse x.names.size() <> 1 Then
                                  Return False
                              End If
                              o = x.names(0)
@@ -102,13 +102,15 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
 
             Public ReadOnly type As String
             Public ReadOnly names As vector(Of String)
+            Public ReadOnly is_struct As Boolean
 
             Public Sub New(ByVal type As String, ByVal names As vector(Of String))
                 assert(Not type.null_or_whitespace())
                 ' Allow empty struct, so the names can be empty.
                 assert(Not names Is Nothing)
                 type = normalized_type.parameter_type_of(type).full_type()
-                If Not current().structs().types().defined(type) Then
+                Me.is_struct = current().structs().types().defined(type)
+                If Not Me.is_struct Then
                     assert(names.size() = 1)
                 End If
 

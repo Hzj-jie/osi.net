@@ -1001,6 +1001,33 @@ Public NotInheritable Class bstyle_test
         assertion.equal(io.output(), "A")
     End Sub
 
+    <test>
+    Private Sub empty_struct_copy_return_and_param_still_work()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "struct E {};", character.newline,
+                                   "E make_e() {", character.newline,
+                                   "  E e;", character.newline,
+                                   "  return e;", character.newline,
+                                   "}", character.newline,
+                                   "void take_e(E x) {", character.newline,
+                                   "  putchar(75);", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  E e;", character.newline,
+                                   "  E e2;", character.newline,
+                                   "  e2 = e;", character.newline,
+                                   "  e2 = make_e();", character.newline,
+                                   "  take_e(e2);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        assertion.is_true(parse(io, src, e))
+        assertion.is_not_null(e)
+        e.assert_execute_without_errors()
+        assertion.equal(io.output(), "K")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

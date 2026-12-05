@@ -176,6 +176,28 @@ Public NotInheritable Class bstyle_compile_error_test
         run(str_bytes(src), "Cycle typedefs detected")
     End Sub
 
+    <test>
+    Private Sub empty_struct_rejected_as_primitive_target()
+        Dim header As String = strcat("#include <bstyle.h>", character.newline,
+                                      "struct E {};", character.newline)
+        run(str_bytes(strcat(header, "void main() { E e; int x; x = e; }", character.newline)),
+            "Failed to retrieve a primitive-type target from the r-value, received a struct?")
+        run(str_bytes(strcat(header, "void main() { E e; bool b; b = e; }", character.newline)),
+            "Failed to retrieve a primitive-type target from the r-value, received a struct?")
+        run(str_bytes(strcat(header, "int f() { E e; return e; }", character.newline, "void main() {}", character.newline)),
+            "do not expect a struct to be returned")
+        run(str_bytes(strcat(header, "void main() { E e; if (e) {} }", character.newline)),
+            "Condition of if cannot be a struct.")
+        run(str_bytes(strcat(header, "void main() { E e; while (e) {} }", character.newline)),
+            "Condition of while cannot be a struct.")
+        run(str_bytes(strcat(header, "void main() { E e; for (; e; ) {} }", character.newline)),
+            "Condition of for-loop cannot be a struct.")
+        run(str_bytes(strcat(header, "void main() { E e; int a[e]; }", character.newline)),
+            "Index or length of a heap declaration cannot be a struct.")
+        run(str_bytes(strcat(header, "void main() { E e; int a[1]; int x; x = a[e]; }", character.newline)),
+            "Index or length of a heap declaration cannot be a struct.")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return bstyle.with_default_functions().compile(content, Nothing)
     End Function

@@ -23,7 +23,7 @@ Partial Public NotInheritable Class bstyle
                     scope.current().value_target().value()
                 Dim t As scope.value_target_t.target = Nothing
                 ' TODO: May want to restrict the type of condition.
-                If Not value_target.retrieve(t) OrElse t.names.size() <> 1 Then
+                If Not value_target.retrieve(t) OrElse t.is_struct OrElse t.names.size() <> 1 Then
                     raise_error(error_type.user, "Condition of while cannot be a struct.")
                     Return False
                 End If

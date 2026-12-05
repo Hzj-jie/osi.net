@@ -1818,6 +1818,32 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         End If
     End Sub
 
+    <test>
+    Private Sub empty_struct_copy_return_and_param_still_work()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "struct E {};", character.newline,
+                                   "E make_e() {", character.newline,
+                                   "  E e;", character.newline,
+                                   "  return e;", character.newline,
+                                   "}", character.newline,
+                                   "void take_e(E x) {", character.newline,
+                                   "  b2style::std_out(""ok"");", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  E e;", character.newline,
+                                   "  E e2 = e;", character.newline,
+                                   "  e2 = make_e();", character.newline,
+                                   "  take_e(e2);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "ok")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

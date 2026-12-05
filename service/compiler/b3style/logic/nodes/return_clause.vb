@@ -76,7 +76,7 @@ Partial Public NotInheritable Class b3style
                     Return struct.pack((+r).names, return_value, o) AndAlso
                            builders.of_return(+scope.current().current_function().name(), return_value).to(o)
                 End If
-                If (+r).names.size() <> 1 Then
+                If (+r).is_struct OrElse (+r).names.size() <> 1 Then
                     raise_error(error_type.user,
                                 "Unexpected return value, do not expect a struct to be returned by ",
                                 scope.current().current_function().name())
