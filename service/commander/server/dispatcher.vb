@@ -66,33 +66,50 @@ Public NotInheritable Class dispatcher
         Return register(bytes_serializer.to_bytes(action), act, replace)
     End Function
 
+    Private NotInheritable Class dispatcher_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Public Function execute(ByVal i As command, ByVal o As command) As event_comb Implements executor.execute
         Dim a As Func(Of command, command, event_comb) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If i Is Nothing OrElse
-                                     o Is Nothing OrElse
-                                     Not l.reader_locked(Function() As Boolean
-                                                             Dim action As array_ref(Of Byte) = Nothing
-                                                             action = array_ref.of(i.action())
-                                                             Dim it As action_map.iterator = m.find(action)
-                                                             If it = m.end() Then
-                                                                 Return False
-                                                             End If
-                                                             a = (+it).second
-                                                             Return True
-                                                         End Function) Then
-                                      Return False
-                                  End If
-                                  assert(Not a Is Nothing)
-                                  ec = a(i, o)
-                                  Return waitfor(ec) AndAlso
-                                             goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
-
+        Return New dispatcher_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If i Is Nothing OrElse
+                       o Is Nothing OrElse
+                       Not l.reader_locked(Function() As Boolean
+                                               Dim action As array_ref(Of Byte) = Nothing
+                                               action = array_ref.of(i.action())
+                                               Dim it As action_map.iterator = m.find(action)
+                                               If it = m.end() Then
+                                                   Return False
+                                               End If
+                                               a = (+it).second
+                                               Return True
+                                           End Function) Then
+                        Return False
+                    End If
+                    assert(Not a Is Nothing)
+                    ec = a(i, o)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Class

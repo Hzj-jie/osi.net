@@ -186,3 +186,91 @@ Public NotInheritable Class dispatcher_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class dispatcher_cancel_test
+    <osi.root.utils.type_attribute()>
+    Private NotInheritable Class single_request_herald
+        Implements herald
+
+        Shared Sub New()
+            osi.root.utils.type_attribute.of(Of single_request_herald)().set(
+                osi.service.transmitter.trait.[New]().with_transmit_mode(osi.service.transmitter.trait.mode_t.duplex))
+        End Sub
+
+        Private ReadOnly req As command
+
+        Public Sub New(ByVal req As command)
+            Me.req = req
+        End Sub
+
+        Public Function send(ByVal i As command) As event_comb Implements osi.service.transmitter.T_injector(Of command).send
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function receive(ByVal o As ref(Of command)) As event_comb Implements osi.service.transmitter.T_pump(Of command).receive
+            Return sync_async(Sub() osi.root.utils.eva(o, req))
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements osi.service.transmitter.sensor.sense
+            Return sync_async(Sub() osi.root.utils.eva(pending, True))
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub execute_forwards_cancel_and_timeout_directly_and_via_herald_responder()
+        Dim action() As Byte = {4, 5, 6}
+        For Each via_responder As Boolean In New Boolean() {False, True}
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                Dim started As New signal_event()
+                Dim gate As New signal_event()
+                Dim inner_ec As New ref(Of event_comb)()
+                Dim d As New dispatcher()
+                assertion.is_true(d.register(action,
+                                             Function(ByVal i As command, ByVal o As command) As event_comb
+                                                 Dim ie As New event_comb(
+                                                     Function() As Boolean
+                                                         started.mark()
+                                                         Return waitfor(gate) AndAlso goto_next()
+                                                     End Function,
+                                                     Function() As Boolean
+                                                         o.attach(commander_constants.response.invalid_request)
+                                                         Return goto_end()
+                                                     End Function)
+                                                 inner_ec.set(ie)
+                                                 Return ie
+                                             End Function))
+                Dim req As command = command.[New]().attach(action)
+                Dim resp As command = command.[New]()
+                Dim ec As event_comb =
+                    If(via_responder,
+                       New herald_responder(Of osi.root.template._false)(New single_request_herald(req), 5000, d).respond(),
+                       d.execute(req, resp))
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(started.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() (+inner_ec).pending(), 1, 2000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                    assertion.is_false(ec.end_result())
+                    assertion.is_true(sleep_wait_until(Function() (+inner_ec).end(), 1, 2000))
+                    assertion.is_false((+inner_ec).end_result())
+                Finally
+                    gate.mark()
+                    If Not (+inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+            Next
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
