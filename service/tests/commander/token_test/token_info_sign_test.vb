@@ -409,3 +409,203 @@ Public NotInheritable Class token2_challenger_failure_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class itoken_defender_cancel_test
+    Private NotInheritable Class mock_ppt
+    End Class
+
+    Private NotInheritable Class tracking_token_info
+        Inherits token_info(Of mock_ppt, String)
+
+        Private ReadOnly k() As Byte = {1, 2, 3, 4}
+        Public ReadOnly c1_shutdowns As New osi.root.lock.atomic_int()
+        Public ReadOnly c2_shutdowns As New osi.root.lock.atomic_int()
+        Public ReadOnly c3_shutdowns As New osi.root.lock.atomic_int()
+        Public ReadOnly c4_shutdowns As New osi.root.lock.atomic_int()
+        Public ReadOnly c5_shutdowns As New osi.root.lock.atomic_int()
+        Public ReadOnly c6_shutdowns As New osi.root.lock.atomic_int()
+
+        Public Overrides Function identity(ByVal p As mock_ppt) As String
+            Return "p"
+        End Function
+
+        Public Overrides Function identity(ByVal c As String) As String
+            Return c
+        End Function
+
+        Public Overrides Function response_timeout_ms(ByVal p As mock_ppt) As Int64
+            Return 1000
+        End Function
+
+        Public Overrides Sub shutdown(ByVal c As String)
+            Select Case c
+                Case "c1"
+                    c1_shutdowns.increment()
+                Case "c2"
+                    c2_shutdowns.increment()
+                Case "c3"
+                    c3_shutdowns.increment()
+                Case "c4"
+                    c4_shutdowns.increment()
+                Case "c5"
+                    c5_shutdowns.increment()
+                Case "c6"
+                    c6_shutdowns.increment()
+            End Select
+        End Sub
+
+        Public Overrides Function token(ByVal p As mock_ppt) As Byte()
+            Return k
+        End Function
+
+        Protected Overrides Function create_herald(ByVal p As mock_ppt, ByVal c As String) As herald
+            Return Nothing
+        End Function
+    End Class
+
+    Private NotInheritable Class stub_defender
+        Inherits itoken_defender(Of mock_ppt, String)
+
+        Private ReadOnly handler As Func(Of String, mock_ppt, ref(Of mock_ppt), event_comb)
+
+        Public Sub New(ByVal info As token_info(Of mock_ppt, String),
+                       ByVal max_connecting As UInt32,
+                       ByVal wait_ms As Int64,
+                       ByVal handler As Func(Of String, mock_ppt, ref(Of mock_ppt), event_comb))
+            MyBase.New(info, max_connecting, wait_ms)
+            Me.handler = handler
+        End Sub
+
+        Protected Overrides Function verify_token(ByVal c As String,
+                                                  ByVal p As mock_ppt,
+                                                  ByVal r As ref(Of mock_ppt)) As event_comb
+            Return handler(c, p, r)
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub cancel_and_timeout_release_connecting_and_shutdown_once()
+        Dim ti As New tracking_token_info()
+        Dim matched As New mock_ppt()
+        Dim sentinel As New mock_ppt()
+        Dim verify_calls As New osi.root.lock.atomic_int()
+        Dim s1 As New osi.root.event.signal_event()
+        Dim g1 As New osi.root.event.signal_event()
+        Dim d1 As New osi.root.event.signal_event()
+        Dim s4 As New osi.root.event.signal_event()
+        Dim g4 As New osi.root.event.signal_event()
+        Dim d4 As New osi.root.event.signal_event()
+        Dim d As New stub_defender(ti,
+                                   uint32_1,
+                                   1000,
+                                   Function(ByVal c As String,
+                                            ByVal p As mock_ppt,
+                                            ByVal r As ref(Of mock_ppt)) As event_comb
+                                       verify_calls.increment()
+                                       Select Case c
+                                           Case "c1"
+                                               Return New event_comb(Function() As Boolean
+                                                                         s1.mark()
+                                                                         Return waitfor(g1) AndAlso goto_next()
+                                                                     End Function,
+                                                                     Function() As Boolean
+                                                                         r.set(matched)
+                                                                         d1.mark()
+                                                                         Return goto_end()
+                                                                     End Function)
+                                           Case "c3"
+                                               Return sync_async(Sub()
+                                                                     r.set(matched)
+                                                                 End Sub)
+                                           Case "c4"
+                                               Return New event_comb(Function() As Boolean
+                                                                         s4.mark()
+                                                                         Return waitfor(g4) AndAlso goto_next()
+                                                                     End Function,
+                                                                     Function() As Boolean
+                                                                         r.set(matched)
+                                                                         d4.mark()
+                                                                         Return goto_end()
+                                                                     End Function)
+                                           Case "c5"
+                                               Return Nothing
+                                           Case "c6"
+                                               Return event_comb.succeeded()
+                                           Case Else
+                                               Return event_comb.failed()
+                                       End Select
+                                   End Function)
+        d.attach(matched)
+
+        Dim r1 As New ref(Of mock_ppt)(sentinel)
+        Dim r2 As New ref(Of mock_ppt)(sentinel)
+        Dim ec1 As event_comb = d("c1", r1)
+        Try
+            assert_begin(ec1)
+            assertion.is_true(s1.wait(seconds_to_milliseconds(5)))
+
+            Dim ec2 As event_comb = d("c2", r2)
+            assert_begin(ec2)
+            assertion.is_true(sleep_wait_until(Function() ec2.pending(), 1, seconds_to_milliseconds(5)))
+            assertion.equal(+verify_calls, 1)
+            ec2.cancel()
+            assertion.is_true(sleep_wait_until(Function() ec2.end(), 1, seconds_to_milliseconds(5)))
+            assertion.is_false(ec2.end_result())
+            assertion.equal(+ti.c2_shutdowns, 1)
+            assertion.reference_equal(+r2, sentinel)
+            assertion.equal(+verify_calls, 1)
+
+            ec1.cancel()
+            assertion.is_true(sleep_wait_until(Function() ec1.end(), 1, seconds_to_milliseconds(5)))
+            assertion.is_false(ec1.end_result())
+            assertion.equal(+ti.c1_shutdowns, 1)
+            assertion.reference_equal(+r1, sentinel)
+        Finally
+            g1.mark()
+            assertion.is_true(d1.wait(seconds_to_milliseconds(5)))
+        End Try
+        sleep(20)
+        assertion.equal(+ti.c1_shutdowns, 1)
+        assertion.reference_equal(+r1, sentinel)
+
+        Dim r3 As New ref(Of mock_ppt)(sentinel)
+        Using assertion.timelimited_operation(0, 800)
+            assertion.is_true(async_sync(d("c3", r3)))
+        End Using
+        assertion.reference_equal(+r3, matched)
+        assertion.equal(+ti.c3_shutdowns, 0)
+
+        Dim r4 As New ref(Of mock_ppt)(sentinel)
+        Dim ec4 As event_comb = d("c4", r4)
+        Try
+            assert_begin(ec4)
+            assertion.is_true(s4.wait(seconds_to_milliseconds(5)))
+            ec4.cancellation_control.timeout(30)
+            assertion.is_true(sleep_wait_until(Function() ec4.end(), 1, seconds_to_milliseconds(5)))
+            assertion.is_false(ec4.end_result())
+            assertion.equal(+ti.c4_shutdowns, 1)
+            assertion.reference_equal(+r4, sentinel)
+        Finally
+            g4.mark()
+            assertion.is_true(d4.wait(seconds_to_milliseconds(5)))
+        End Try
+        sleep(20)
+        assertion.equal(+ti.c4_shutdowns, 1)
+        assertion.reference_equal(+r4, sentinel)
+
+        Dim r5 As New ref(Of mock_ppt)(sentinel)
+        assertion.is_false(async_sync(d("c5", r5)))
+        assertion.equal(+ti.c5_shutdowns, 1)
+        assertion.reference_equal(+r5, sentinel)
+
+        Dim r6 As New ref(Of mock_ppt)(sentinel)
+        assertion.is_true(async_sync(d("c6", r6)))
+        assertion.equal(+ti.c6_shutdowns, 1)
+        assertion.is_null(+r6)
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 1500)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
