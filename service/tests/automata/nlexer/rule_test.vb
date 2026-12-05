@@ -238,6 +238,31 @@ Namespace nlexer
             assertion.equal(o(0).name, "keep")
         End Sub
 
+        <test>
+        Private Shared Sub duplicate_rule_names_return_false_and_preserve_outputs()
+            Dim o As osi.service.automata.nlexer = Nothing
+            assertion.is_false(osi.service.automata.nlexer.of("word a" & vbLf & "word b", o))
+            assertion.is_null(o)
+
+            Dim sentinel As osi.service.automata.nlexer = Nothing
+            assertion.is_true(osi.service.automata.nlexer.of("word1 a" & vbLf & "word2 b", sentinel))
+            assertion.is_not_null(sentinel)
+            o = sentinel
+            assertion.is_false(osi.service.automata.nlexer.of("word a" & vbLf & "word b", o))
+            assertion.reference_equal(o, sentinel)
+
+            Dim p As nlp = Nothing
+            assertion.is_false(nlp.of("word a" & vbLf & "word b", "ROOT_TYPES s" & vbLf & "s word", p))
+            assertion.is_null(p)
+
+            Dim sentinel_nlp As nlp = Nothing
+            assertion.is_true(nlp.of("word1 a" & vbLf & "word2 b", "ROOT_TYPES s" & vbLf & "s word1", sentinel_nlp))
+            assertion.is_not_null(sentinel_nlp)
+            p = sentinel_nlp
+            assertion.is_false(nlp.of("word a" & vbLf & "word b", "ROOT_TYPES s" & vbLf & "s word", p))
+            assertion.reference_equal(p, sentinel_nlp)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
