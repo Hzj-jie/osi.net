@@ -29,6 +29,7 @@ Public MustInherit Class compiler_self_test_runner
         Return name.match_pattern(pattern) OrElse name.match_pattern(pattern + ".txt")
     End Function
 
+    <reserved_processors(max_int16)>
     <test>
     Private Sub run()
         Dim a As New vector(Of Action)()
@@ -109,6 +110,28 @@ Public NotInheritable Class compiler_self_test_runner_filter_test
         assertion.is_true(compiler_self_test_runner.matches_filter("bar_baz.txt", wild))
         assertion.is_true(compiler_self_test_runner.matches_filter("bar_baz", wild))
         assertion.is_false(compiler_self_test_runner.matches_filter("qux.txt", wild))
+    End Sub
+
+    <test>
+    Private Shared Sub all_compiler_self_tests_reserve_all_processors()
+        For Each t As Type In {
+            GetType(b2style_self_test),
+            GetType(b2style_self_compile_error_test),
+            GetType(b3style_b2style_self_test),
+            GetType(b3style_b2style_b3style_self_test),
+            GetType(b3style_runnable_test),
+            GetType(b3style_nlp_tests.b2style_self),
+            GetType(b3style_nlp_tests.b2style_self_compile)
+        }
+            Dim cases As vector(Of [case]) = osi.root.utt.case2.create(t)
+            If assertion.is_false(cases.null_or_empty(), t.FullName()) Then
+                Dim i As UInt32 = 0
+                While i < cases.size()
+                    assertion.equal(cases(i).reserved_processors(), max_int16, t.FullName())
+                    i += uint32_1
+                End While
+            End If
+        Next
     End Sub
 
     Private Sub New()
