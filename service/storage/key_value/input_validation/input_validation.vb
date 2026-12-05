@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
@@ -33,7 +37,7 @@ Friend Module input_validation
                            ByVal value() As Byte,
                            ByVal ts As Int64,
                            ByVal result As ref(Of Boolean)) As Boolean
-        Return append(key, value, result) AndAlso ts >= 0
+        Return ts >= 0 AndAlso append(key, value, result)
     End Function
 
     Public Function append(ByVal key As String,
@@ -134,7 +138,7 @@ Friend Module input_validation
                            ByVal value() As Byte,
                            ByVal ts As Int64,
                            ByVal result As ref(Of Boolean)) As Boolean
-        Return modify(key, value, result) AndAlso ts >= 0
+        Return ts >= 0 AndAlso modify(key, value, result)
     End Function
 
     Public Function modify(ByVal key As String,
@@ -161,8 +165,8 @@ Friend Module input_validation
     Public Function read(ByVal key() As Byte,
                          ByVal result As ref(Of Byte()),
                          ByVal ts As ref(Of Int64)) As Boolean
-        Return read(key, result) AndAlso
-               Not ts Is Nothing AndAlso
+        Return Not ts Is Nothing AndAlso
+               read(key, result) AndAlso
                eva(ts, npos)
     End Function
 

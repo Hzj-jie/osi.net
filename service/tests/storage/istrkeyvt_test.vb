@@ -2521,3 +2521,77 @@ Public NotInheritable Class synchronize_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class input_validation_sentinel_test
+    <test>
+    Private Shared Sub rejects_invalid_ts_before_mutating_caller_refs()
+        Dim kv As istrkeyvt = adapt(New memory())
+        Try
+            Dim r As New ref(Of Boolean)(True)
+            assertion.is_false(async_sync(kv.append("k", New Byte() {1, 2}, -1L, r)))
+            assertion.is_true(+r)
+
+            r.set(True)
+            assertion.is_false(async_sync(kv.modify("k", New Byte() {1, 2}, -1L, r)))
+            assertion.is_true(+r)
+
+            r.set(True)
+            assertion.is_false(async_sync(kv.unique_write("k", New Byte() {1, 2}, -1L, r)))
+            assertion.is_true(+r)
+
+            Dim sentinel() As Byte = {9, 8, 7}
+            Dim v As New ref(Of Byte())(sentinel)
+            assertion.is_false(async_sync(kv.read("k", v, Nothing)))
+            assertion.reference_equal(+v, sentinel)
+
+            Dim ts As New ref(Of Int64)(42L)
+            assertion.is_false(async_sync(kv.read("k", Nothing, ts)))
+            assertion.equal(+ts, 42L)
+        Finally
+            assertion.is_true(async_sync(kv.stop()))
+        End Try
+
+        Dim iv_type As Type = GetType(adapter).Assembly.GetType("osi.service.storage.input_validation", True)
+        Dim write_sig() As Type = {GetType(Byte()), GetType(Byte()), GetType(Int64), GetType(ref(Of Boolean))}
+        For Each name As String In New String() {"append", "modify", "unique_write"}
+            Dim m As Reflection.MethodInfo = iv_type.GetMethod(name,
+                                                               Reflection.BindingFlags.Public Or
+                                                               Reflection.BindingFlags.Static,
+                                                               Nothing,
+                                                               write_sig,
+                                                               Nothing)
+            assertion.is_not_null(m)
+            Dim r As New ref(Of Boolean)(True)
+            assertion.is_false(CBool(m.Invoke(Nothing, New Object() {New Byte() {1}, New Byte() {2}, -1L, r})))
+            assertion.is_true(+r)
+            assertion.is_true(CBool(m.Invoke(Nothing, New Object() {New Byte() {1}, New Byte() {2}, 0L, r})))
+            assertion.is_false(+r)
+        Next
+
+        Dim read_m As Reflection.MethodInfo = iv_type.GetMethod("read",
+                                                                Reflection.BindingFlags.Public Or
+                                                                Reflection.BindingFlags.Static,
+                                                                Nothing,
+                                                                New Type() {GetType(Byte()),
+                                                                            GetType(ref(Of Byte())),
+                                                                            GetType(ref(Of Int64))},
+                                                                Nothing)
+        assertion.is_not_null(read_m)
+        Dim raw_sentinel() As Byte = {3, 4, 5}
+        Dim raw_v As New ref(Of Byte())(raw_sentinel)
+        assertion.is_false(CBool(read_m.Invoke(Nothing, New Object() {New Byte() {1}, raw_v, Nothing})))
+        assertion.reference_equal(+raw_v, raw_sentinel)
+
+        Dim raw_ts As New ref(Of Int64)(77L)
+        assertion.is_false(CBool(read_m.Invoke(Nothing, New Object() {New Byte() {1}, Nothing, raw_ts})))
+        assertion.equal(+raw_ts, 77L)
+
+        assertion.is_true(CBool(read_m.Invoke(Nothing, New Object() {New Byte() {1}, raw_v, raw_ts})))
+        assertion.is_null(+raw_v)
+        assertion.equal(+raw_ts, npos)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
