@@ -942,3 +942,152 @@ Public NotInheritable Class cluster_rollback_on_write_failure_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class cluster_free_cluster_read_cancel_test
+    Private NotInheritable Class counting_stream
+        Inherits MemoryStream
+
+        Public position_sets As Int32
+
+        Public Overrides Property Position() As Int64
+            Get
+                Return MyBase.Position
+            End Get
+            Set(ByVal value As Int64)
+                System.Threading.Interlocked.Increment(position_sets)
+                MyBase.Position = value
+            End Set
+        End Property
+    End Class
+
+    Private Shared Function create_virtdisk(ByVal ms As MemoryStream) As virtdisk
+        Return DirectCast(
+            GetType(virtdisk).GetConstructor(
+                System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic,
+                Nothing,
+                New Type() {GetType(MemoryStream)},
+                Nothing).Invoke(New Object() {ms}),
+            virtdisk)
+    End Function
+
+    Private Shared Function hold_lock(ByVal vd As virtdisk,
+                                      ByRef release_hold As osi.root.event.signal_event) As event_comb
+        Dim l As ref(Of event_comb_lock) =
+            DirectCast(GetType(virtdisk).GetField(
+                           "l",
+                           System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic).GetValue(vd),
+                       ref(Of event_comb_lock))
+        Dim entered As New osi.root.event.signal_event()
+        Dim rel As New osi.root.event.signal_event()
+        release_hold = rel
+        Dim hold_ec As event_comb = l.locked(Function() As event_comb
+                                                 entered.mark()
+                                                 Return New event_comb(Function() As Boolean
+                                                                           Return waitfor(rel) AndAlso goto_end()
+                                                                       End Function)
+                                             End Function)
+        assert_begin(hold_ec)
+        assertion.is_true(entered.wait(5000))
+        Return hold_ec
+    End Function
+
+    Private Shared Sub cancel_while_locked(ByVal vd As virtdisk,
+                                           ByVal ms As counting_stream,
+                                           ByVal use_timeout As Boolean,
+                                           ByVal invoke As Func(Of event_comb),
+                                           ByVal assert_untouched As Action)
+        Dim rel As osi.root.event.signal_event = Nothing
+        Dim hold_ec As event_comb = hold_lock(vd, rel)
+        Dim before_pos As Int32 = 0
+        Try
+            before_pos = osi.root.lock.atomic.read(ms.position_sets)
+            Dim ec As event_comb = invoke()
+            assert_begin(ec)
+            assertion.is_true(sleep_wait_until(Function() ec.pending(), 1, 5000))
+            If use_timeout Then
+                ec.cancellation_control.timeout(30)
+            Else
+                ec.cancel()
+            End If
+            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+            assertion.is_false(ec.end_result())
+        Finally
+            rel.mark()
+            assertion.is_true(sleep_wait_until(Function() hold_ec.end(), 1, 5000))
+        End Try
+        sleep(20)
+        assertion.equal(osi.root.lock.atomic.read(ms.position_sets), before_pos)
+        assert_untouched()
+    End Sub
+
+    <test>
+    Private Shared Sub cluster_and_free_cluster_reads_forward_cancel_and_timeout()
+        Dim ms As New counting_stream()
+        Dim vd As virtdisk = create_virtdisk(ms)
+        Try
+            Dim fc As New ref(Of free_cluster)()
+            assertion.is_true(async_sync(free_cluster.ctor(fc, vd)))
+            Dim id As New ref(Of Int64)()
+            assertion.is_true(async_sync((+fc).alloc(64UL, id)))
+            Dim h As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd, 0UL, h)))
+            Dim payload(CInt((+h).data_length()) + 31) As Byte
+            For i As Int32 = 0 To payload.Length - 1
+                payload(i) = CByte((i * 7 + 3) And &HFF)
+            Next
+            Dim ok As New ref(Of Boolean)()
+            assertion.is_true(async_sync((+fc).append(+id, payload, ok)))
+            assertion.is_true(+ok)
+            h.clear()
+            assertion.is_true(async_sync(cluster.ctor(vd, 0UL, h)))
+            assertion.is_true((+h).has_next_id())
+
+            Dim sentinel_bytes() As Byte = {&H5A, &HA5}
+            Dim sentinel_cluster As cluster = +h
+            For Each use_timeout As Boolean In {False, True}
+                Dim buff(CInt((+h).used_bytes()) - 1) As Byte
+                For i As Int32 = 0 To buff.Length - 1
+                    buff(i) = &H5A
+                Next
+                cancel_while_locked(vd, ms, use_timeout,
+                                    Function() (+h).read(buff, 0UI),
+                                    Sub()
+                                        assertion.equal(buff(0), CByte(&H5A))
+                                        assertion.equal(buff(buff.Length - 1), CByte(&H5A))
+                                    End Sub)
+
+                Dim cr As New ref(Of Byte())(sentinel_bytes)
+                cancel_while_locked(vd, ms, use_timeout,
+                                    Function() (+h).read(cr),
+                                    Sub() assertion.reference_equal(+cr, sentinel_bytes))
+
+                Dim loaded As New ref(Of cluster)(sentinel_cluster)
+                cancel_while_locked(vd, ms, use_timeout,
+                                    Function() cluster.ctor(vd, 0UL, loaded),
+                                    Sub() assertion.reference_equal(+loaded, sentinel_cluster))
+
+                Dim fcr As New ref(Of Byte())(sentinel_bytes)
+                cancel_while_locked(vd, ms, use_timeout,
+                                    Function() (+fc).read(+id, fcr),
+                                    Sub() assertion.reference_equal(+fcr, sentinel_bytes))
+            Next
+
+            Dim final_data As New ref(Of Byte())()
+            assertion.is_true(async_sync((+fc).read(+id, final_data)))
+            assertion.array_equal(+final_data, payload)
+            Dim final_h As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd, 0UL, final_h)))
+            assertion.equal((+final_h).id(), (+h).id())
+            Dim final_h_data As New ref(Of Byte())()
+            assertion.is_true(async_sync((+final_h).read(final_h_data)))
+            assertion.equal(array_size(+final_h_data), CUInt((+final_h).used_bytes()))
+        Finally
+            vd.close()
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

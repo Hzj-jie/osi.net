@@ -899,3 +899,157 @@ Public NotInheritable Class fces_ctor_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class fces_read_cancel_test
+    Private NotInheritable Class counting_stream
+        Inherits MemoryStream
+
+        Public position_sets As Int32
+
+        Public Overrides Property Position() As Int64
+            Get
+                Return MyBase.Position
+            End Get
+            Set(ByVal value As Int64)
+                System.Threading.Interlocked.Increment(position_sets)
+                MyBase.Position = value
+            End Set
+        End Property
+    End Class
+
+    Private Shared Function create_virtdisk(ByVal ms As MemoryStream) As virtdisk
+        Return DirectCast(
+            GetType(virtdisk).GetConstructor(
+                System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic,
+                Nothing,
+                New Type() {GetType(MemoryStream)},
+                Nothing).Invoke(New Object() {ms}),
+            virtdisk)
+    End Function
+
+    <test>
+    Private Shared Sub read_existing_sizeof_existing_and_valuesize_handle_cancel_and_timeout()
+        Dim idx_vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim cnt_ms As New counting_stream()
+        Dim cnt_vd As virtdisk = create_virtdisk(cnt_ms)
+        Try
+            Dim f_ref As New ref(Of fces)()
+            assertion.is_true(async_sync(fces.ctor(f_ref, idx_vd, cnt_vd)))
+            Dim f As fces = +f_ref
+            Dim key() As Byte = str_bytes("k_cancel")
+            Dim payload(2047) As Byte
+            For i As Int32 = 0 To payload.Length - 1
+                payload(i) = CByte((i * 13 + 5) And &HFF)
+            Next
+            Dim ok As New ref(Of Boolean)()
+            assertion.is_true(async_sync(f.write_new(key, payload, ok)))
+            assertion.is_true(+ok)
+
+            Dim it_ref As New ref(Of store_t.iterator)()
+            Dim found As New ref(Of Boolean)()
+            assertion.is_true(async_sync(f.seek(key, it_ref, found)))
+            assertion.is_true(+found)
+
+            Dim cnt_lock As ref(Of event_comb_lock) =
+                DirectCast(GetType(virtdisk).GetField(
+                               "l",
+                               System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic).GetValue(cnt_vd),
+                           ref(Of event_comb_lock))
+            Dim sentinel_bytes() As Byte = {&H7F}
+            For Each use_timeout As Boolean In {False, True}
+                Dim entered As New osi.root.event.signal_event()
+                Dim rel As New osi.root.event.signal_event()
+                Dim hold_ec As event_comb = cnt_lock.locked(
+                    Function() As event_comb
+                        entered.mark()
+                        Return New event_comb(Function() As Boolean
+                                                  Return waitfor(rel) AndAlso goto_end()
+                                              End Function)
+                    End Function)
+                Dim val_ref As New ref(Of Byte())(sentinel_bytes)
+                Dim before_pos As Int32 = 0
+                Try
+                    assert_begin(hold_ec)
+                    assertion.is_true(entered.wait(5000))
+                    before_pos = osi.root.lock.atomic.read(cnt_ms.position_sets)
+                    Dim ec As event_comb = f.read_existing(+it_ref, val_ref)
+                    assert_begin(ec)
+                    assertion.is_true(sleep_wait_until(Function() ec.pending(), 1, 5000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                    assertion.is_false(ec.end_result())
+                Finally
+                    rel.mark()
+                    assertion.is_true(sleep_wait_until(Function() hold_ec.end(), 1, 5000))
+                End Try
+                sleep(20)
+                assertion.equal(osi.root.lock.atomic.read(cnt_ms.position_sets), before_pos)
+                assertion.reference_equal(+val_ref, sentinel_bytes)
+            Next
+
+            For i As Int32 = 0 To 11
+                Dim sz_ref As New ref(Of Int64)(-19L)
+                Dim sz_ec As event_comb = f.sizeof_existing(+it_ref, sz_ref)
+                If i < 4 Then
+                    sz_ec.cancel()
+                    assert_begin(sz_ec)
+                Else
+                    assert_begin(sz_ec)
+                    If (i And 1) = 0 Then
+                        sz_ec.cancel()
+                    Else
+                        sz_ec.cancellation_control.timeout(1)
+                    End If
+                End If
+                assertion.is_true(sleep_wait_until(Function() sz_ec.end(), 1, 5000))
+                If Not sz_ec.end_result() Then
+                    assertion.equal(+sz_ref, -19L)
+                Else
+                    assertion.equal(+sz_ref, CLng(payload.Length))
+                End If
+
+                Dim vs_ref As New ref(Of Int64)(-23L)
+                Dim vs_ec As event_comb = f.valuesize(vs_ref)
+                If i < 4 Then
+                    vs_ec.cancel()
+                    assert_begin(vs_ec)
+                Else
+                    assert_begin(vs_ec)
+                    If (i And 1) = 0 Then
+                        vs_ec.cancel()
+                    Else
+                        vs_ec.cancellation_control.timeout(1)
+                    End If
+                End If
+                assertion.is_true(sleep_wait_until(Function() vs_ec.end(), 1, 5000))
+                If Not vs_ec.end_result() Then
+                    assertion.equal(+vs_ref, -23L)
+                Else
+                    assertion.equal(+vs_ref, CLng(cnt_vd.size()))
+                End If
+            Next
+
+            Dim read_out As New ref(Of Byte())()
+            Dim sz_out As New ref(Of Int64)()
+            Dim vs_out As New ref(Of Int64)()
+            assertion.is_true(async_sync(f.read_existing(+it_ref, read_out)))
+            assertion.array_equal(+read_out, payload)
+            assertion.is_true(async_sync(f.sizeof_existing(+it_ref, sz_out)))
+            assertion.equal(+sz_out, CLng(payload.Length))
+            assertion.is_true(async_sync(f.valuesize(vs_out)))
+            assertion.equal(+vs_out, CLng(cnt_vd.size()))
+        Finally
+            idx_vd.close()
+            cnt_vd.close()
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

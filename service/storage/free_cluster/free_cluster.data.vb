@@ -14,42 +14,53 @@ Partial Public NotInheritable Class free_cluster
     Public Function read(ByVal id As Int64, ByVal r As ref(Of Byte())) As event_comb
         Dim buff() As Byte = Nothing
         Dim ecs() As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim h As cluster = Nothing
-                                  If head_cluster(id, h) Then
-                                      Dim cs As New vector(Of cluster)()
-                                      chained_clusters(h, cs)
-                                      assert(Not cs.empty())
-                                      Dim offset As UInt64 = 0
-                                      For i As UInt32 = 0 To cs.size() - uint32_1
-                                          offset += cs(i).used_bytes()
-                                          If offset > max_int32 Then
-                                              Return False
-                                          End If
-                                      Next
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim h As cluster = Nothing
+                    If head_cluster(id, h) Then
+                        Dim cs As New vector(Of cluster)()
+                        chained_clusters(h, cs)
+                        assert(Not cs.empty())
+                        Dim offset As UInt64 = 0
+                        For i As UInt32 = 0 To cs.size() - uint32_1
+                            offset += cs(i).used_bytes()
+                            If offset > max_int32 Then
+                                Return False
+                            End If
+                        Next
 
-                                      ReDim buff(CInt(offset) - 1)
-                                      offset = 0
-                                      ReDim ecs(CInt(cs.size()) - 1)
-                                      For i As UInt32 = 0 To cs.size() - uint32_1
-                                          ecs(CInt(i)) = cs(i).read(buff, CUInt(offset))
-                                          offset += cs(i).used_bytes()
-                                      Next
-                                      Return waitfor(ecs) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return eva(r, DirectCast(Nothing, Byte())) AndAlso
-                                             goto_end()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ecs.end_result() Then
-                                      Return eva(r, buff) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+                        ReDim buff(CInt(offset) - 1)
+                        offset = 0
+                        ReDim ecs(CInt(cs.size()) - 1)
+                        For i As UInt32 = 0 To cs.size() - uint32_1
+                            ecs(CInt(i)) = cs(i).read(buff, CUInt(offset))
+                            offset += cs(i).used_bytes()
+                        Next
+                        Return waitfor(ecs) AndAlso
+                               goto_next()
+                    Else
+                        Return eva(r, DirectCast(Nothing, Byte())) AndAlso
+                               goto_end()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ecs.end_result() Then
+                        Return eva(r, buff) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ecs Is Nothing Then
+                    For i As Int32 = 0 To array_size_i(ecs) - 1
+                        If Not ecs(i) Is Nothing Then
+                            ecs(i).cancel()
+                        End If
+                    Next
+                End If
+            End Sub)
     End Function
 
     Private Function reclaim_clusters(ByVal cs As vector(Of cluster)) As event_comb

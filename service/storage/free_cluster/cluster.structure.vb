@@ -87,23 +87,32 @@ Partial Public Class cluster
                                            ByVal prev_id As ref(Of Int64)) As event_comb
         Dim r() As Byte = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If valid_virtdisk(vd) AndAlso
-                                     valid_offset(offset) Then
-                                      r.resize(STRUCTURE_SIZE)
-                                      ec = vd.read(offset, STRUCTURE_SIZE, r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  length.renew()
-                                  Return ec.end_result() AndAlso
-                                         parse_structure(r, id, used, length, next_id, prev_id) AndAlso
-                                         virtdisk_is_fitting(vd, offset, +length) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If valid_virtdisk(vd) AndAlso
+                       valid_offset(offset) Then
+                        r.resize(STRUCTURE_SIZE)
+                        ec = vd.read(offset, STRUCTURE_SIZE, r)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        Return False
+                    End If
+                    length.renew()
+                    Return parse_structure(r, id, used, length, next_id, prev_id) AndAlso
+                           virtdisk_is_fitting(vd, offset, +length) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Class

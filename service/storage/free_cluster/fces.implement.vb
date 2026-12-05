@@ -136,22 +136,29 @@ Partial Public NotInheritable Class fces
                                  Implements ikeyvalue2(Of store_t.iterator).read_existing
         Dim ec As event_comb = Nothing
         Dim local_v As ref(Of Byte()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim cid As Int64 = 0
-                                  If find_cluster_id(it, Nothing, cid) Then
-                                      local_v = New ref(Of Byte())()
-                                      ec = content.read(cid, local_v)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(value, +local_v) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim cid As Int64 = 0
+                    If find_cluster_id(it, Nothing, cid) Then
+                        local_v = New ref(Of Byte())()
+                        ec = content.read(cid, local_v)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(value, +local_v) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function retire() As event_comb Implements ikeyvalue2(Of store_t.iterator).retire
@@ -194,22 +201,29 @@ Partial Public NotInheritable Class fces
                                    Implements ikeyvalue2(Of store_t.iterator).sizeof_existing
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of Int64) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim cid As Int64 = 0
-                                  If find_cluster_id(it, Nothing, cid) Then
-                                      local_r = New ref(Of Int64)()
-                                      ec = content.sizeof(cid, local_r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(result, +local_r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim cid As Int64 = 0
+                    If find_cluster_id(it, Nothing, cid) Then
+                        local_r = New ref(Of Int64)()
+                        ec = content.sizeof(cid, local_r)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(result, +local_r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Friend Sub close()
@@ -225,17 +239,24 @@ Partial Public NotInheritable Class fces
                              Implements ikeyvalue2(Of store_t.iterator).valuesize
         Dim ec As event_comb = Nothing
         Dim p As New ref(Of UInt64)()
-        Return New event_comb(Function() As Boolean
-                                  ec = content.valuesize(p)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         +p <= max_int64 AndAlso
-                                         eva(result, CLng(+p)) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = content.valuesize(p)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           +p <= max_int64 AndAlso
+                           eva(result, CLng(+p)) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function write_new(ByVal key() As Byte,

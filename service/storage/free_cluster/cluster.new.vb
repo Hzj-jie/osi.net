@@ -108,30 +108,37 @@ Partial Public Class cluster
         Dim next_id As ref(Of Int64) = Nothing
         Dim prev_id As ref(Of Int64) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If vd Is Nothing Then
-                                      Return False
-                                  Else
-                                      id = New ref(Of Int64)()
-                                      used = New ref(Of Int64)()
-                                      length = New ref(Of UInt64)()
-                                      next_id = New ref(Of Int64)()
-                                      prev_id = New ref(Of Int64)()
-                                      ec = read_structure(vd, offset, id, used, length, next_id, prev_id)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(r, New cluster(+id,
-                                                            +offset,
-                                                            +length,
-                                                            vd,
-                                                            +used,
-                                                            +prev_id,
-                                                            +next_id)) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If vd Is Nothing Then
+                        Return False
+                    Else
+                        id = New ref(Of Int64)()
+                        used = New ref(Of Int64)()
+                        length = New ref(Of UInt64)()
+                        next_id = New ref(Of Int64)()
+                        prev_id = New ref(Of Int64)()
+                        ec = read_structure(vd, offset, id, used, length, next_id, prev_id)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(r, New cluster(+id,
+                                              +offset,
+                                              +length,
+                                              vd,
+                                              +used,
+                                              +prev_id,
+                                              +next_id)) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Class

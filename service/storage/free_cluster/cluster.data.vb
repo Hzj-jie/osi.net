@@ -12,42 +12,56 @@ Imports osi.root.utils
 Partial Public Class cluster
     Public Function read(ByVal buff() As Byte, Optional ByVal offset As UInt32 = 0) As event_comb
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If free() OrElse empty() Then
-                                      Return goto_end()
-                                  Else
-                                      If used_bytes() > max_uint32 Then
-                                          Return False
-                                      Else
-                                          ec = virtdisk().read(data_disk_offset(), CUInt(used_bytes()), buff, offset)
-                                          Return waitfor(ec) AndAlso
-                                             goto_next()
-                                      End If
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If free() OrElse empty() Then
+                        Return goto_end()
+                    Else
+                        If used_bytes() > max_uint32 Then
+                            Return False
+                        Else
+                            ec = virtdisk().read(data_disk_offset(), CUInt(used_bytes()), buff, offset)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        End If
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function read(ByVal r As ref(Of Byte())) As event_comb
         Dim ec As event_comb = Nothing
         Dim buff() As Byte = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If Not buff.resize(used_bytes()) Then
-                                      Return False
-                                  Else
-                                      ec = read(buff)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(r, buff) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If Not buff.resize(used_bytes()) Then
+                        Return False
+                    Else
+                        ec = read(buff)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(r, buff) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function delete() As event_comb
