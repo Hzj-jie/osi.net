@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.procedure
@@ -55,7 +59,7 @@ Partial Public Class redundance_distributor
                           Function(ecs() As event_comb,
                                    rs() As ref(Of Boolean),
                                    ByRef r As Boolean) As Boolean
-                              For i As Int32 = 1 To container.size() - 1
+                              For i As Int32 = 1 To CInt(container.size()) - 1
                                   If ecs(0).end_result() <> ecs(i).end_result() OrElse
                                      (+(rs(0))) <> (+(rs(i))) Then
                                       sq.push_to_prepare_sync_queue(key)
@@ -64,7 +68,7 @@ Partial Public Class redundance_distributor
                               Next
                               Dim suc As Boolean = False
                               r = False
-                              For i As Int32 = 0 To container.size() - 1
+                              For i As Int32 = 0 To CInt(container.size()) - 1
                                   If ecs(i).end_result() Then
                                       suc = True
                                       If +(rs(i)) Then
@@ -94,7 +98,7 @@ Partial Public Class redundance_distributor
                           Function(ecs() As event_comb, rs() As ref(Of Int64), ByRef r As Int64) As Boolean
                               Dim has_value As Boolean = False
                               Dim m As Int64 = npos
-                              For i As Int32 = 0 To container.size() - 1
+                              For i As Int32 = 0 To CInt(container.size()) - 1
                                   If ecs(i).end_result() AndAlso (+(rs(i))) >= npos Then
                                       If Not has_value OrElse
                                          choose(+(rs(i)), m) Then
@@ -133,7 +137,7 @@ Partial Public Class redundance_distributor
     Private Shared Function delete_result(ByVal ecs() As event_comb,
                                      ByVal r() As ref(Of Boolean)) As Boolean
         assert(array_size(ecs) = array_size(r))
-        For i As Int32 = 0 To array_size(ecs) - 1
+        For i As Int32 = 0 To array_size_i(ecs) - 1
             If ecs(i).end_result() AndAlso +(r(i)) Then
                 Return True
             End If
@@ -144,7 +148,7 @@ Partial Public Class redundance_distributor
     Public Function delete(ByVal key As String,
                            ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
         Return distribute(container,
-                          Function(x, y) x.delete(key, y),
+                          Function(ByVal x As istrkeyvt, ByVal y As ref(Of Boolean)) x.delete(key, y),
                           result,
                           Function(ecs() As event_comb,
                                    i() As ref(Of Boolean),
@@ -157,7 +161,7 @@ Partial Public Class redundance_distributor
     Private Shared Function empty_result(ByVal ecs() As event_comb,
                                          ByVal r() As ref(Of Boolean)) As Boolean
         assert(array_size(ecs) = array_size(r))
-        For i As Int32 = 0 To array_size(ecs) - 1
+        For i As Int32 = 0 To array_size_i(ecs) - 1
             If ecs(i).end_result() AndAlso Not (+(r(i))) Then
                 Return False
             End If
@@ -168,7 +172,7 @@ Partial Public Class redundance_distributor
     Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
         If need_verify() Then
             Return distribute(container,
-                              Function(x, y) x.empty(y),
+                              Function(ByVal x As istrkeyvt, ByVal y As ref(Of Boolean)) x.empty(y),
                               result,
                               Function(ecs() As event_comb,
                                        i() As ref(Of Boolean),
@@ -184,7 +188,7 @@ Partial Public Class redundance_distributor
     Private Shared Function full_result(ByVal ecs() As event_comb,
                                         ByVal r() As ref(Of Boolean)) As Boolean
         assert(array_size(ecs) = array_size(r))
-        For i As Int32 = 0 To array_size(ecs) - 1
+        For i As Int32 = 0 To array_size_i(ecs) - 1
             If Not ecs(i).end_result() OrElse +(r(i)) Then
                 Return True
             End If
@@ -195,7 +199,7 @@ Partial Public Class redundance_distributor
     Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
         If need_verify() Then
             Return distribute(container,
-                              Function(x, y) x.full(y),
+                              Function(ByVal x As istrkeyvt, ByVal y As ref(Of Boolean)) x.full(y),
                               result,
                               Function(ecs() As event_comb,
                                        i() As ref(Of Boolean),
@@ -232,7 +236,8 @@ Partial Public Class redundance_distributor
 
     Private Shared Function list_merge(ByVal ss As vector(Of stringtrie(Of Boolean))) As stringtrie(Of Boolean)
         Dim all As New stringtrie(Of Boolean)()
-        For i As Int32 = 0 To ss.size() - 1
+        Dim i As UInt32 = uint32_0
+        While i < ss.size()
             Dim it As stringtrie(Of Boolean).iterator = ss(i).begin()
             While it <> ss(i).end()
                 If list_has_value(it, ss(i)) Then
@@ -240,7 +245,8 @@ Partial Public Class redundance_distributor
                 End If
                 it += 1
             End While
-        Next
+            i += uint32_1
+        End While
         Return all
     End Function
 
@@ -261,58 +267,80 @@ Partial Public Class redundance_distributor
                                  ByVal result As ref(Of vector(Of String))) As event_comb
         assert(array_size(ecs) = array_size(nr))
         Dim ss As vector(Of stringtrie(Of Boolean)) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim tecs As New vector(Of event_comb)()
-                                  ss = New vector(Of stringtrie(Of Boolean))()
-                                  For i As Int32 = 0 To array_size(ecs) - 1
-                                      If ecs(i).end_result() AndAlso Not (+(nr(i))) Is Nothing Then
-                                          Dim t As New stringtrie(Of Boolean)()
-                                          Dim keys As vector(Of String) = +(nr(i))
-                                          ss.emplace_back(t)
-                                          tecs.emplace_back(sync_async(
-                                                Sub()
-                                                    For k As Int32 = 0 To keys.size() - 1
-                                                        assert(t.insert(keys(k), True) <> t.end())
-                                                    Next
-                                                End Sub))
-                                      End If
-                                  Next
-                                  If tecs.empty() Then
-                                      Return False
-                                  Else
-                                      Return waitfor(+tecs) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Dim all As stringtrie(Of Boolean) = list_merge(ss)
+        Dim tecs As vector(Of event_comb) = Nothing
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    tecs = New vector(Of event_comb)()
+                    ss = New vector(Of stringtrie(Of Boolean))()
+                    For i As Int32 = 0 To array_size_i(ecs) - 1
+                        If ecs(i).end_result() AndAlso Not (+(nr(i))) Is Nothing Then
+                            Dim t As New stringtrie(Of Boolean)()
+                            Dim keys As vector(Of String) = +(nr(i))
+                            ss.emplace_back(t)
+                            tecs.emplace_back(sync_async(
+                                Sub()
+                                    Dim k As UInt32 = uint32_0
+                                    While k < keys.size()
+                                        assert(t.insert(keys(k), True) <> t.end())
+                                        k += uint32_1
+                                    End While
+                                End Sub))
+                        End If
+                    Next
+                    If tecs.empty() Then
+                        Return False
+                    Else
+                        Return waitfor(+tecs) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Dim all As stringtrie(Of Boolean) = list_merge(ss)
 
-                                  Dim r As vector(Of String) = list_to_vector(all)
-                                  assert(eva(result, r))
+                    Dim r As vector(Of String) = list_to_vector(all)
+                    assert(eva(result, r))
 
-                                  For i As Int32 = 0 To array_size(ecs) - 1
-                                      If Not ecs(i).end_result() OrElse
-                                         (+(nr(i))) Is Nothing OrElse
-                                         (+(nr(i))).empty() Then
-                                          For j As Int32 = 0 To r.size() - 1
-                                              sq.push_to_prepare_sync_queue(r(j))
-                                          Next
-                                          Return goto_end()
-                                      End If
-                                  Next
-                                  all.clear()
-                                  For i As Int32 = 0 To ss.size() - 1
-                                      For j As Int32 = 0 To r.size() - 1
-                                          Dim sit As stringtrie(Of Boolean).iterator = ss(i).find(r(j))
-                                          Dim ait As stringtrie(Of Boolean).iterator = all.find(r(j))
-                                          If Not list_has_value(sit, ss(i)) AndAlso Not list_has_value(ait, all) Then
-                                              sq.push_to_prepare_sync_queue(r(j))
-                                              assert(all.insert(r(j), True) <> all.end())
-                                          End If
-                                      Next
-                                  Next
-                                  Return goto_end()
-                              End Function)
+                    For i As Int32 = 0 To array_size_i(ecs) - 1
+                        If Not ecs(i).end_result() OrElse
+                           (+(nr(i))) Is Nothing OrElse
+                           (+(nr(i))).empty() Then
+                            Dim j As UInt32 = uint32_0
+                            While j < r.size()
+                                sq.push_to_prepare_sync_queue(r(j))
+                                j += uint32_1
+                            End While
+                            Return goto_end()
+                        End If
+                    Next
+                    all.clear()
+                    Dim si As UInt32 = uint32_0
+                    While si < ss.size()
+                        Dim j As UInt32 = uint32_0
+                        While j < r.size()
+                            Dim sit As stringtrie(Of Boolean).iterator = ss(si).find(r(j))
+                            Dim ait As stringtrie(Of Boolean).iterator = all.find(r(j))
+                            If Not list_has_value(sit, ss(si)) AndAlso Not list_has_value(ait, all) Then
+                                sq.push_to_prepare_sync_queue(r(j))
+                                assert(all.insert(r(j), True) <> all.end())
+                            End If
+                            j += uint32_1
+                        End While
+                        si += uint32_1
+                    End While
+                    Return goto_end()
+                End Function},
+            Sub()
+                If Not tecs Is Nothing Then
+                    Dim i As UInt32 = uint32_0
+                    While i < tecs.size()
+                        If Not tecs(i) Is Nothing AndAlso Not tecs(i).end() Then
+                            tecs(i).cancel()
+                        End If
+                        i += uint32_1
+                    End While
+                End If
+            End Sub)
     End Function
 
     Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
@@ -321,34 +349,48 @@ Partial Public Class redundance_distributor
             Dim ecs() As event_comb = Nothing
             Dim ec As event_comb = Nothing
             Dim local_r As ref(Of vector(Of String)) = Nothing
-            Return New event_comb(Function() As Boolean
-                                      ReDim nr(container.size() - 1)
-                                      ReDim ecs(container.size() - 1)
-                                      For i As Int32 = 0 To container.size() - 1
-                                          nr(i) = New ref(Of vector(Of String))()
-                                          ecs(i) = container(i).list(nr(i))
-                                      Next
-                                      Return waitfor(ecs) AndAlso
-                                             goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      Dim has_suc As Boolean = False
-                                      Dim has_fail As Boolean = False
-                                      event_comb_result(ecs, has_suc, has_fail)
-                                      If has_suc Then
-                                          local_r = New ref(Of vector(Of String))()
-                                          ec = list_result(ecs, nr, local_r)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      Else
-                                          Return False
-                                      End If
-                                  End Function,
-                                  Function() As Boolean
-                                      Return ec.end_result() AndAlso
-                                             eva(result, +local_r) AndAlso
-                                             goto_end()
-                                  End Function)
+            Return New storage_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        ReDim nr(CInt(container.size()) - 1)
+                        ReDim ecs(CInt(container.size()) - 1)
+                        For i As Int32 = 0 To CInt(container.size()) - 1
+                            nr(i) = New ref(Of vector(Of String))()
+                            ecs(i) = container(i).list(nr(i))
+                        Next
+                        Return waitfor(ecs) AndAlso
+                               goto_next()
+                    End Function,
+                    Function() As Boolean
+                        Dim has_suc As Boolean = False
+                        Dim has_fail As Boolean = False
+                        event_comb_result(ecs, has_suc, has_fail)
+                        If has_suc Then
+                            local_r = New ref(Of vector(Of String))()
+                            ec = list_result(ecs, nr, local_r)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        Else
+                            Return False
+                        End If
+                    End Function,
+                    Function() As Boolean
+                        Return ec.end_result() AndAlso
+                               eva(result, +local_r) AndAlso
+                               goto_end()
+                    End Function},
+                Sub()
+                    If Not ecs Is Nothing Then
+                        For i As Int32 = 0 To array_size_i(ecs) - 1
+                            If Not ecs(i) Is Nothing AndAlso Not ecs(i).end() Then
+                                ecs(i).cancel()
+                            End If
+                        Next
+                    End If
+                    If Not ec Is Nothing AndAlso Not ec.end() Then
+                        ec.cancel()
+                    End If
+                End Sub)
         Else
             Return container.random_select().list(result)
         End If
@@ -369,46 +411,65 @@ Partial Public Class redundance_distributor
             Dim ec As event_comb = Nothing
             Dim local_r As ref(Of Byte()) = Nothing
             Dim local_ts As ref(Of Int64) = Nothing
-            Return New event_comb(Function() As Boolean
-                                      nr = New ref(Of Boolean())()
-                                      local_r = New ref(Of Byte())()
-                                      local_ts = New ref(Of Int64)()
-                                      ec = read(key, local_r, local_ts, nr)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      If ec.end_result() Then
-                                          For i As Int32 = 0 To container.size() - 1
-                                              If Not ((+nr)(i)) Then
-                                                  sq.push_to_prepare_sync_queue(key)
-                                                  Exit For
-                                              End If
-                                          Next
-                                          Return eva(result, +local_r) AndAlso
-                                                 eva(ts, +local_ts) AndAlso
-                                                 goto_end()
-                                      Else
-                                          'cannot read from any node, do not try to sync
-                                          Return False
-                                      End If
-                                  End Function)
+            Return New storage_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        nr = New ref(Of Boolean())()
+                        local_r = New ref(Of Byte())()
+                        local_ts = New ref(Of Int64)()
+                        ec = read(key, local_r, local_ts, nr)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End Function,
+                    Function() As Boolean
+                        If ec.end_result() Then
+                            For i As Int32 = 0 To CInt(container.size()) - 1
+                                If Not ((+nr)(i)) Then
+                                    sq.push_to_prepare_sync_queue(key)
+                                    Exit For
+                                End If
+                            Next
+                            Return eva(result, +local_r) AndAlso
+                                   eva(ts, +local_ts) AndAlso
+                                   goto_end()
+                        Else
+                            'cannot read from any node, do not try to sync
+                            Return False
+                        End If
+                    End Function},
+                Sub()
+                    If Not ec Is Nothing AndAlso Not ec.end() Then
+                        ec.cancel()
+                    End If
+                End Sub)
         Else
             Return container.random_select().read(key, result, ts)
         End If
     End Function
 
     Public Function retire() As event_comb Implements istrkeyvt.retire
+        Dim sq_ec As event_comb = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = all_retire(container)
-                                  Return waitfor(sq.clear(), ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    sq_ec = sq.clear()
+                    ec = all_retire(container)
+                    Return waitfor(sq_ec, ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not sq_ec Is Nothing AndAlso Not sq_ec.end() Then
+                    sq_ec.cancel()
+                End If
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Shared Sub event_comb_result(ByVal ecs() As event_comb,
@@ -416,7 +477,7 @@ Partial Public Class redundance_distributor
                                          ByRef has_fail As Boolean)
         has_suc = False
         has_fail = False
-        For i As Int32 = 0 To array_size(ecs) - 1
+        For i As Int32 = 0 To array_size_i(ecs) - 1
             If ecs(i).end_result() Then
                 has_suc = True
             ElseIf Not ecs(i).end_result() Then
@@ -430,7 +491,8 @@ Partial Public Class redundance_distributor
 
     Private Shared Function event_comb_result_suc(ByVal ecs() As event_comb) As Boolean
         Dim s As Boolean = False
-        event_comb_result(ecs, s, Nothing)
+        Dim f As Boolean = False
+        event_comb_result(ecs, s, f)
         Return s
     End Function
 
@@ -441,7 +503,7 @@ Partial Public Class redundance_distributor
         assert(array_size(ecs) = array_size(rs))
         has_found = False
         has_not_found = False
-        For i As Int32 = 0 To array_size(ecs) - 1
+        For i As Int32 = 0 To array_size_i(ecs) - 1
             If ecs(i).end_result() Then
                 If +(rs(i)) Then
                     has_found = True
@@ -459,7 +521,7 @@ Partial Public Class redundance_distributor
                          ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
         If need_verify() Then
             Return distribute(container,
-                              Function(x, y) x.seek(key, y),
+                              Function(ByVal x As istrkeyvt, ByVal y As ref(Of Boolean)) x.seek(key, y),
                               result,
                               Function(ecs() As event_comb, i() As ref(Of Boolean), ByRef o As Boolean) As Boolean
                                   Dim has_suc As Boolean = False
@@ -492,7 +554,7 @@ Partial Public Class redundance_distributor
         min = max_int64
         max = min_int64
         assert(array_size(ecs) = array_size(rs))
-        For i As Int32 = 0 To array_size(ecs) - 1
+        For i As Int32 = 0 To array_size_i(ecs) - 1
             If ecs(i).end_result() Then
                 If +(rs(i)) >= npos Then
                     If +(rs(i)) > max Then
@@ -512,7 +574,7 @@ Partial Public Class redundance_distributor
                            ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
         If need_verify() Then
             Return distribute(container,
-                              Function(x, y) x.sizeof(key, y),
+                              Function(ByVal x As istrkeyvt, ByVal y As ref(Of Int64)) x.sizeof(key, y),
                               result,
                               Function(ecs() As event_comb, i() As ref(Of Int64), ByRef o As Int64) As Boolean
                                   Dim has_suc As Boolean = False

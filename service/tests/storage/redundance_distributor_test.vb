@@ -926,16 +926,62 @@ Public NotInheritable Class redundance_distributor_list_test
         Implements istrkeyvt
 
         Private ReadOnly impl As istrkeyvt
+        Public wrap_nested As Boolean
         Public read_started As signal_event
         Public allow_read As signal_event
         Public read_done As signal_event
+        Public ReadOnly read_inner_ec As New ref(Of event_comb)()
         Public list_started As signal_event
         Public allow_list As signal_event
         Public list_done As signal_event
+        Public ReadOnly list_inner_ec As New ref(Of event_comb)()
+        Public modify_started As signal_event
+        Public allow_modify As signal_event
+        Public ReadOnly modify_inner_ec As New ref(Of event_comb)()
+        Public retire_started As signal_event
+        Public allow_retire As signal_event
+        Public ReadOnly retire_inner_ec As New ref(Of event_comb)()
 
         Public Sub New(ByVal impl As istrkeyvt)
             Me.impl = impl
         End Sub
+
+        Private Function delay_op(ByVal started As signal_event,
+                                  ByVal allow As signal_event,
+                                  ByVal done As signal_event,
+                                  ByVal tracker As ref(Of event_comb),
+                                  ByVal run_inner As Func(Of event_comb)) As event_comb
+            If allow Is Nothing Then
+                Return run_inner()
+            End If
+            Dim ec As event_comb = Nothing
+            Dim leaf As New event_comb(Function() As Boolean
+                                           If Not started Is Nothing Then
+                                               started.mark()
+                                           End If
+                                           Return waitfor(allow) AndAlso goto_next()
+                                       End Function,
+                                       Function() As Boolean
+                                           ec = run_inner()
+                                           Return waitfor(ec) AndAlso goto_next()
+                                       End Function,
+                                       Function() As Boolean
+                                           If Not done Is Nothing Then
+                                               done.mark()
+                                           End If
+                                           Return ec.end_result() AndAlso goto_end()
+                                       End Function)
+            tracker.set(leaf)
+            If wrap_nested Then
+                Return New event_comb(Function() As Boolean
+                                          Return waitfor(leaf) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return leaf.end_result() AndAlso goto_end()
+                                      End Function)
+            End If
+            Return leaf
+        End Function
 
         Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
             Return impl.append(key, value, ts, result)
@@ -966,63 +1012,21 @@ Public NotInheritable Class redundance_distributor_list_test
         End Function
 
         Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
-            Dim started As signal_event = list_started
-            Dim allow As signal_event = allow_list
-            Dim done As signal_event = list_done
-            If allow Is Nothing Then
-                Return impl.list(result)
-            End If
-            Dim ec As event_comb = Nothing
-            Return New event_comb(Function() As Boolean
-                                      If Not started Is Nothing Then
-                                          started.mark()
-                                      End If
-                                      Return waitfor(allow) AndAlso goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      ec = impl.list(result)
-                                      Return waitfor(ec) AndAlso goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      If Not done Is Nothing Then
-                                          done.mark()
-                                      End If
-                                      Return ec.end_result() AndAlso goto_end()
-                                  End Function)
+            Return delay_op(list_started, allow_list, list_done, list_inner_ec, Function() impl.list(result))
         End Function
 
         Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
-            Return impl.modify(key, value, ts, result)
+            Return delay_op(modify_started, allow_modify, Nothing, modify_inner_ec,
+                            Function() impl.modify(key, value, ts, result))
         End Function
 
         Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
-            Dim started As signal_event = read_started
-            Dim allow As signal_event = allow_read
-            Dim done As signal_event = read_done
-            If allow Is Nothing Then
-                Return impl.read(key, result, ts)
-            End If
-            Dim ec As event_comb = Nothing
-            Return New event_comb(Function() As Boolean
-                                      If Not started Is Nothing Then
-                                          started.mark()
-                                      End If
-                                      Return waitfor(allow) AndAlso goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      ec = impl.read(key, result, ts)
-                                      Return waitfor(ec) AndAlso goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      If Not done Is Nothing Then
-                                          done.mark()
-                                      End If
-                                      Return ec.end_result() AndAlso goto_end()
-                                  End Function)
+            Return delay_op(read_started, allow_read, read_done, read_inner_ec,
+                            Function() impl.read(key, result, ts))
         End Function
 
         Public Function retire() As event_comb Implements istrkeyvt.retire
-            Return impl.retire()
+            Return delay_op(retire_started, allow_retire, Nothing, retire_inner_ec, Function() impl.retire())
         End Function
 
         Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
@@ -1070,75 +1074,233 @@ Public NotInheritable Class redundance_distributor_list_test
                                                               BindingFlags.Instance Or BindingFlags.NonPublic).GetValue(d),
                        istrkeyvt)
         Try
-            Dim r_started0 As New signal_event()
-            Dim r_started1 As New signal_event()
-            Dim r_allow As New signal_event()
-            Dim r_done0 As New signal_event()
-            Dim r_done1 As New signal_event()
-            b0.read_started = r_started0
-            b0.allow_read = r_allow
-            b0.read_done = r_done0
-            b1.read_started = r_started1
-            b1.allow_read = r_allow
-            b1.read_done = r_done1
-
             Dim sentinel_val() As Byte = {99}
             Dim val_ref As New ref(Of Byte())(sentinel_val)
             Dim ts_ref As New ref(Of Int64)(987654L)
-            Dim read_ec As event_comb = raw_rd.read("k1", val_ref, ts_ref)
-            Try
-                assert_begin(read_ec)
-                assertion.is_true(r_started0.wait(5000))
-                assertion.is_true(r_started1.wait(5000))
-                read_ec.cancel()
-                assertion.is_true(sleep_wait_until(Function() read_ec.end(), 1, 5000))
-                assertion.is_false(read_ec.end_result())
-            Finally
-                r_allow.mark()
-                assertion.is_true(r_done0.wait(5000))
-                assertion.is_true(r_done1.wait(5000))
-                sleep(30)
-            End Try
-            assertion.reference_equal(+val_ref, sentinel_val)
-            assertion.equal(+ts_ref, 987654L)
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                For Each nested As Boolean In New Boolean() {False, True}
+                    Dim r_started0 As New signal_event()
+                    Dim r_started1 As New signal_event()
+                    Dim r_allow As New signal_event()
+                    Dim r_done0 As New signal_event()
+                    Dim r_done1 As New signal_event()
+                    b0.wrap_nested = nested
+                    b1.wrap_nested = nested
+                    b0.read_started = r_started0
+                    b0.allow_read = r_allow
+                    b0.read_done = r_done0
+                    b0.read_inner_ec.clear()
+                    b1.read_started = r_started1
+                    b1.allow_read = r_allow
+                    b1.read_done = r_done1
+                    b1.read_inner_ec.clear()
+                    val_ref.set(sentinel_val)
+                    ts_ref.set(987654L)
+                    Dim read_ec As event_comb = raw_rd.read("k1", val_ref, ts_ref)
+                    Try
+                        assert_begin(read_ec)
+                        assertion.is_true(r_started0.wait(5000))
+                        assertion.is_true(r_started1.wait(5000))
+                        If Not nested Then
+                            assertion.is_true(sleep_wait_until(Function() (+b0.read_inner_ec).pending() AndAlso
+                                                                          (+b1.read_inner_ec).pending(), 1, 2000))
+                        End If
+                        If use_timeout Then
+                            read_ec.cancellation_control.timeout(30)
+                        Else
+                            read_ec.cancel()
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() read_ec.end(), 1, 5000)) Then
+                            assertion.is_false(read_ec.end_result())
+                        End If
+                        If Not nested Then
+                            If assertion.is_true(sleep_wait_until(Function() (+b0.read_inner_ec).end() AndAlso
+                                                                             (+b1.read_inner_ec).end(), 1, 2000)) Then
+                                assertion.is_false((+b0.read_inner_ec).end_result())
+                                assertion.is_false((+b1.read_inner_ec).end_result())
+                            End If
+                        End If
+                    Finally
+                        r_allow.mark()
+                        If nested Then
+                            assertion.is_true(r_done0.wait(5000))
+                            assertion.is_true(r_done1.wait(5000))
+                            sleep(30)
+                        Else
+                            If Not (+b0.read_inner_ec) Is Nothing Then
+                                sleep_wait_until(Function() (+b0.read_inner_ec).end(), 1, 2000)
+                            End If
+                            If Not (+b1.read_inner_ec) Is Nothing Then
+                                sleep_wait_until(Function() (+b1.read_inner_ec).end(), 1, 2000)
+                            End If
+                        End If
+                    End Try
+                    assertion.reference_equal(+val_ref, sentinel_val)
+                    assertion.equal(+ts_ref, 987654L)
+                Next
+            Next
             b0.allow_read = Nothing
             b1.allow_read = Nothing
+            b0.wrap_nested = False
+            b1.wrap_nested = False
 
             assertion.is_true(async_sync(raw_rd.read("k1", val_ref, ts_ref)))
             assertion.array_equal(+val_ref, stored)
             assertion.equal(+ts_ref, 555L)
 
-            Dim l_started0 As New signal_event()
-            Dim l_started1 As New signal_event()
-            Dim l_allow As New signal_event()
-            Dim l_done0 As New signal_event()
-            Dim l_done1 As New signal_event()
-            b0.list_started = l_started0
-            b0.allow_list = l_allow
-            b0.list_done = l_done0
-            b1.list_started = l_started1
-            b1.allow_list = l_allow
-            b1.list_done = l_done1
-
             Dim sentinel_list As vector(Of String) = vector.of("keep")
             Dim list_ref As New ref(Of vector(Of String))(sentinel_list)
-            Dim list_ec As event_comb = d.list(list_ref)
-            Try
-                assert_begin(list_ec)
-                assertion.is_true(l_started0.wait(5000))
-                assertion.is_true(l_started1.wait(5000))
-                list_ec.cancel()
-                assertion.is_true(sleep_wait_until(Function() list_ec.end(), 1, 5000))
-                assertion.is_false(list_ec.end_result())
-            Finally
-                l_allow.mark()
-                assertion.is_true(l_done0.wait(5000))
-                assertion.is_true(l_done1.wait(5000))
-                sleep(30)
-            End Try
-            assertion.reference_equal(+list_ref, sentinel_list)
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                For Each nested As Boolean In New Boolean() {False, True}
+                    Dim l_started0 As New signal_event()
+                    Dim l_started1 As New signal_event()
+                    Dim l_allow As New signal_event()
+                    Dim l_done0 As New signal_event()
+                    Dim l_done1 As New signal_event()
+                    b0.wrap_nested = nested
+                    b1.wrap_nested = nested
+                    b0.list_started = l_started0
+                    b0.allow_list = l_allow
+                    b0.list_done = l_done0
+                    b0.list_inner_ec.clear()
+                    b1.list_started = l_started1
+                    b1.allow_list = l_allow
+                    b1.list_done = l_done1
+                    b1.list_inner_ec.clear()
+                    list_ref.set(sentinel_list)
+                    Dim list_ec As event_comb = d.list(list_ref)
+                    Try
+                        assert_begin(list_ec)
+                        assertion.is_true(l_started0.wait(5000))
+                        assertion.is_true(l_started1.wait(5000))
+                        If Not nested Then
+                            assertion.is_true(sleep_wait_until(Function() (+b0.list_inner_ec).pending() AndAlso
+                                                                          (+b1.list_inner_ec).pending(), 1, 2000))
+                        End If
+                        If use_timeout Then
+                            list_ec.cancellation_control.timeout(30)
+                        Else
+                            list_ec.cancel()
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() list_ec.end(), 1, 5000)) Then
+                            assertion.is_false(list_ec.end_result())
+                        End If
+                        If Not nested Then
+                            If assertion.is_true(sleep_wait_until(Function() (+b0.list_inner_ec).end() AndAlso
+                                                                             (+b1.list_inner_ec).end(), 1, 2000)) Then
+                                assertion.is_false((+b0.list_inner_ec).end_result())
+                                assertion.is_false((+b1.list_inner_ec).end_result())
+                            End If
+                        End If
+                    Finally
+                        l_allow.mark()
+                        If nested Then
+                            assertion.is_true(l_done0.wait(5000))
+                            assertion.is_true(l_done1.wait(5000))
+                            sleep(30)
+                        Else
+                            If Not (+b0.list_inner_ec) Is Nothing Then
+                                sleep_wait_until(Function() (+b0.list_inner_ec).end(), 1, 2000)
+                            End If
+                            If Not (+b1.list_inner_ec) Is Nothing Then
+                                sleep_wait_until(Function() (+b1.list_inner_ec).end(), 1, 2000)
+                            End If
+                        End If
+                    End Try
+                    assertion.reference_equal(+list_ref, sentinel_list)
+                Next
+            Next
             b0.allow_list = Nothing
             b1.allow_list = Nothing
+            b0.wrap_nested = False
+            b1.wrap_nested = False
+
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                Dim m_started0 As New signal_event()
+                Dim m_started1 As New signal_event()
+                Dim m_allow As New signal_event()
+                b0.modify_started = m_started0
+                b0.allow_modify = m_allow
+                b0.modify_inner_ec.clear()
+                b1.modify_started = m_started1
+                b1.allow_modify = m_allow
+                b1.modify_inner_ec.clear()
+                Dim mod_ec As event_comb = DirectCast(raw_rd, iredundance_distributor).modify(
+                    "k1", New Byte() {77}, 999L, New Boolean() {False, False})
+                Try
+                    assert_begin(mod_ec)
+                    assertion.is_true(m_started0.wait(5000))
+                    assertion.is_true(m_started1.wait(5000))
+                    assertion.is_true(sleep_wait_until(Function() (+b0.modify_inner_ec).pending() AndAlso
+                                                                  (+b1.modify_inner_ec).pending(), 1, 2000))
+                    If use_timeout Then
+                        mod_ec.cancellation_control.timeout(30)
+                    Else
+                        mod_ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() mod_ec.end(), 1, 5000)) Then
+                        assertion.is_false(mod_ec.end_result())
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() (+b0.modify_inner_ec).end() AndAlso
+                                                                     (+b1.modify_inner_ec).end(), 1, 2000)) Then
+                        assertion.is_false((+b0.modify_inner_ec).end_result())
+                        assertion.is_false((+b1.modify_inner_ec).end_result())
+                    End If
+                Finally
+                    m_allow.mark()
+                    If Not (+b0.modify_inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+b0.modify_inner_ec).end(), 1, 2000)
+                    End If
+                    If Not (+b1.modify_inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+b1.modify_inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+            Next
+            b0.allow_modify = Nothing
+            b1.allow_modify = Nothing
+
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                Dim t_started0 As New signal_event()
+                Dim t_started1 As New signal_event()
+                Dim t_allow As New signal_event()
+                b0.retire_started = t_started0
+                b0.allow_retire = t_allow
+                b0.retire_inner_ec.clear()
+                b1.retire_started = t_started1
+                b1.allow_retire = t_allow
+                b1.retire_inner_ec.clear()
+                Dim ret_ec As event_comb = d.retire()
+                Try
+                    assert_begin(ret_ec)
+                    assertion.is_true(t_started0.wait(5000))
+                    assertion.is_true(t_started1.wait(5000))
+                    assertion.is_true(sleep_wait_until(Function() (+b0.retire_inner_ec).pending() AndAlso
+                                                                  (+b1.retire_inner_ec).pending(), 1, 2000))
+                    If use_timeout Then
+                        ret_ec.cancellation_control.timeout(30)
+                    Else
+                        ret_ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ret_ec.end(), 1, 5000)) Then
+                        assertion.is_false(ret_ec.end_result())
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() (+b0.retire_inner_ec).end() AndAlso
+                                                                     (+b1.retire_inner_ec).end(), 1, 2000)) Then
+                        assertion.is_false((+b0.retire_inner_ec).end_result())
+                        assertion.is_false((+b1.retire_inner_ec).end_result())
+                    End If
+                Finally
+                    t_allow.mark()
+                    If Not (+b0.retire_inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+b0.retire_inner_ec).end(), 1, 2000)
+                    End If
+                    If Not (+b1.retire_inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+b1.retire_inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+            Next
+            b0.allow_retire = Nothing
+            b1.allow_retire = Nothing
 
             Dim cancelled_lists As New vector(Of ref(Of vector(Of String)))()
             For i As Int32 = 0 To 15
@@ -1162,6 +1324,7 @@ Public NotInheritable Class redundance_distributor_list_test
         Finally
             assertion.is_true(async_sync(d.stop()))
         End Try
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()
