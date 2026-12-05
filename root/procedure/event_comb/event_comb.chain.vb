@@ -41,17 +41,23 @@ Partial Public Class event_comb
         assert(Not d Is Nothing)
         assert(Not c Is Nothing)
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If d() Then
-                                      ec = c()
-                                      Return chain_waitfor(ec, accept_null_ec)
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                             Function() As Boolean
-                                 Return end_result(ec, accept_null_ec)
-                             End Function)
+        Dim r As New event_comb(Function() As Boolean
+                                    If d() Then
+                                        ec = c()
+                                        Return chain_waitfor(ec, accept_null_ec)
+                                    Else
+                                        Return False
+                                    End If
+                                End Function,
+                                Function() As Boolean
+                                    Return end_result(ec, accept_null_ec)
+                                End Function)
+        r.attach_suspending(Sub()
+                                If Not ec Is Nothing Then
+                                    ec.cancel()
+                                End If
+                            End Sub)
+        Return r
     End Function
 
     Public Shared Function chain_before(ByVal d As Func(Of Boolean),
@@ -71,21 +77,27 @@ Partial Public Class event_comb
         assert(Not c Is Nothing)
         assert(Not before Is Nothing OrElse Not after Is Nothing)
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = c()
-                                  Return chain_waitfor(ec, accept_null_ec)
-                              End Function,
-                             Function() As Boolean
-                                 Dim rtn As Boolean = True
-                                 If Not before Is Nothing Then
-                                     rtn = before()
-                                 End If
-                                 rtn = rtn AndAlso end_result(ec, accept_null_ec)
-                                 If Not after Is Nothing Then
-                                     rtn = rtn AndAlso after()
-                                 End If
-                                 Return rtn
-                             End Function)
+        Dim r As New event_comb(Function() As Boolean
+                                    ec = c()
+                                    Return chain_waitfor(ec, accept_null_ec)
+                                End Function,
+                                Function() As Boolean
+                                    Dim rtn As Boolean = True
+                                    If Not before Is Nothing Then
+                                        rtn = before()
+                                    End If
+                                    rtn = rtn AndAlso end_result(ec, accept_null_ec)
+                                    If Not after Is Nothing Then
+                                        rtn = rtn AndAlso after()
+                                    End If
+                                    Return rtn
+                                End Function)
+        r.attach_suspending(Sub()
+                                If Not ec Is Nothing Then
+                                    ec.cancel()
+                                End If
+                            End Sub)
+        Return r
     End Function
 
     Public Shared Function chain_after(ByVal c As Func(Of event_comb),
@@ -131,19 +143,25 @@ Partial Public Class event_comb
         Dim accept_null_ec As Boolean = False
         Dim predict As Boolean = False
         Dim asPredict As Boolean = False
-        Return New event_comb(Function() As Boolean
-                                  cs(i)(ec, accept_null_ec, predict, asPredict)
-                                  i += 1
-                                  If asPredict Then
-                                      Return predict AndAlso (i < cs.Length() OrElse goto_end())
-                                  Else
-                                      Return chain_waitfor(ec, accept_null_ec)
-                                  End If
-                              End Function,
-                             Function() As Boolean
-                                 Return (i = cs.Length() AndAlso end_result(ec, accept_null_ec)) OrElse
-                                        (i < cs.Length() AndAlso chain_result(ec, accept_null_ec))
-                             End Function)
+        Dim r As New event_comb(Function() As Boolean
+                                    cs(i)(ec, accept_null_ec, predict, asPredict)
+                                    i += 1
+                                    If asPredict Then
+                                        Return predict AndAlso (i < cs.Length() OrElse goto_end())
+                                    Else
+                                        Return chain_waitfor(ec, accept_null_ec)
+                                    End If
+                                End Function,
+                                Function() As Boolean
+                                    Return (i = cs.Length() AndAlso end_result(ec, accept_null_ec)) OrElse
+                                           (i < cs.Length() AndAlso chain_result(ec, accept_null_ec))
+                                End Function)
+        r.attach_suspending(Sub()
+                                If Not ec Is Nothing Then
+                                    ec.cancel()
+                                End If
+                            End Sub)
+        Return r
     End Function
 
     Public Shared Function as_predict(ByVal d As Func(Of Boolean)) As void(Of event_comb, Boolean, Boolean, Boolean)
@@ -188,25 +206,31 @@ Partial Public Class event_comb
         Dim i As Int32 = 0
         Dim ec As event_comb = Nothing
         Dim accept_null_ec As Boolean = False
-        Return New event_comb(Function() As Boolean
-                                  If before() Then
-                                      Return goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                             Function() As Boolean
-                                 If cs(i, ec, accept_null_ec) Then
-                                     i += 1
-                                     Return chain_waitfor(ec, accept_null_ec)
-                                 Else
-                                     assert(i > 0)
-                                     Return end_result(ec, accept_null_ec) AndAlso after()
-                                 End If
-                             End Function,
-                             Function() As Boolean
-                                 Return chain_result(ec, accept_null_ec)
-                             End Function)
+        Dim r As New event_comb(Function() As Boolean
+                                    If before() Then
+                                        Return goto_next()
+                                    Else
+                                        Return False
+                                    End If
+                                End Function,
+                                Function() As Boolean
+                                    If cs(i, ec, accept_null_ec) Then
+                                        i += 1
+                                        Return chain_waitfor(ec, accept_null_ec)
+                                    Else
+                                        assert(i > 0)
+                                        Return end_result(ec, accept_null_ec) AndAlso after()
+                                    End If
+                                End Function,
+                                Function() As Boolean
+                                    Return chain_result(ec, accept_null_ec)
+                                End Function)
+        r.attach_suspending(Sub()
+                                If Not ec Is Nothing Then
+                                    ec.cancel()
+                                End If
+                            End Sub)
+        Return r
     End Function
 
     Private Shared ReadOnly t As Func(Of Boolean) =
