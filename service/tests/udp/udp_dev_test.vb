@@ -1,7 +1,9 @@
 
 Imports System.Net
+Imports System.Reflection
 Imports osi.root.connector
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -178,6 +180,78 @@ Public NotInheritable Class udp_dev_receive_buffer_accounting_test
         Finally
             p.udp_dev_device().close()
             assertion.is_true(listeners.[New](p).wait_for_stop(seconds_to_milliseconds(1)))
+            sleep(osi.service.selector.constants.default_sense_timeout_ms)
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub cancelled_receive_and_sense_preserve_packets_buff_size_and_sentinels()
+        Dim p1 As powerpoint = powerpoint.creator.[New]().
+            with_host_or_ip(Convert.ToString(IPAddress.Loopback)).
+            with_local_port(rnd_port()).
+            with_remote_port(rnd_port()).
+            with_accept_new_connection(False).create()
+        Dim p2 As powerpoint = powerpoint.creator.[New]().
+            with_host_or_ip(Convert.ToString(IPAddress.Loopback)).
+            with_local_port(p1.remote_port).
+            with_remote_port(p1.local_port).
+            with_accept_new_connection(False).create()
+        Try
+            Dim u1 As New ref(Of udp_dev)()
+            Dim u2 As New ref(Of udp_dev)()
+            assertion.is_true(async_sync(p1.udp_dev_device().get().get(u1)))
+            assertion.is_true(async_sync(p2.udp_dev_device().get().get(u2)))
+            assertion.is_false(u1.empty())
+            assertion.is_false(u2.empty())
+
+            Dim buff_size As atomic_int32 =
+                DirectCast(GetType(udp_dev).GetField("buff_size",
+                                                     BindingFlags.Instance Or BindingFlags.NonPublic).GetValue(+u2),
+                           atomic_int32)
+            Dim sentinel() As Byte = {99}
+            Dim cancelled_recv_ref As New ref(Of Byte())(sentinel)
+            Dim cancelled_recv As event_comb = (+u2).receive(cancelled_recv_ref)
+            assert_begin(cancelled_recv)
+            assertion.is_true(sleep_wait_until(Function() cancelled_recv.pending(), 1, 5000))
+            cancelled_recv.cancel()
+            assertion.is_true(sleep_wait_until(Function() cancelled_recv.end(), 1, 5000))
+            assertion.is_false(cancelled_recv.end_result())
+            assertion.reference_equal(+cancelled_recv_ref, sentinel)
+
+            Dim pkt() As Byte = rnd_bytes(256UI)
+            Dim sent_count As New ref(Of UInt32)()
+            assertion.is_true(async_sync((+u1).send(pkt, 0UI, 256UI, sent_count)))
+            assertion.equal(+sent_count, 256UI)
+
+            Dim received As New ref(Of Byte())()
+            Dim next_recv As event_comb = (+u2).receive(received)
+            assertion.is_true(async_sync(next_recv, seconds_to_milliseconds(2)))
+            assertion.array_equal(+received, pkt)
+            assertion.reference_equal(+cancelled_recv_ref, sentinel)
+            assertion.equal(+buff_size, 0)
+
+            Dim pending_sentinel As New ref(Of Boolean)(True)
+            Dim cancelled_sense As event_comb = (+u2).sense(pending_sentinel, 200)
+            assert_begin(cancelled_sense)
+            assertion.is_true(sleep_wait_until(Function() cancelled_sense.pending(), 1, 5000))
+            cancelled_sense.cancel()
+            assertion.is_true(sleep_wait_until(Function() cancelled_sense.end(), 1, 5000))
+            assertion.is_false(cancelled_sense.end_result())
+            assertion.is_true(+pending_sentinel)
+            sleep(300)
+            assertion.is_true(+pending_sentinel)
+
+            Dim pkt2() As Byte = rnd_bytes(64UI)
+            assertion.is_true(async_sync((+u1).send(pkt2, 0UI, 64UI, Nothing)))
+            Dim received2 As New ref(Of Byte())()
+            assertion.is_true(async_sync((+u2).receive(received2), seconds_to_milliseconds(2)))
+            assertion.array_equal(+received2, pkt2)
+            assertion.equal(+buff_size, 0)
+        Finally
+            p1.udp_dev_device().close()
+            p2.udp_dev_device().close()
+            assertion.is_true(listeners.[New](p1).wait_for_stop(seconds_to_milliseconds(1)))
+            assertion.is_true(listeners.[New](p2).wait_for_stop(seconds_to_milliseconds(1)))
             sleep(osi.service.selector.constants.default_sense_timeout_ms)
         End Try
     End Sub

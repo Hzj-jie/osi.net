@@ -93,26 +93,16 @@ Public Class udp_dev
     End Sub
 
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
-        Dim ec As event_comb = Nothing
-        Dim r As ref(Of Byte()) = Nothing
         Return New event_comb(Function() As Boolean
-                                  If valid() Then
-                                      r = New ref(Of Byte())()
-                                      ec = receiver.receive(r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
+                                  If Not valid() Then
                                       Return False
                                   End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      assert(Me.buff_size.add(-array_size_i(+r)) >= 0)
-                                      Return eva(result, +r) AndAlso
+                                  Dim r() As Byte = Nothing
+                                  If pop_queue(r) Then
+                                      Return eva(result, r) AndAlso
                                              goto_end()
-                                  Else
-                                      Return False
                                   End If
+                                  Return waitfor(receiver.sense())
                               End Function)
     End Function
 
@@ -121,11 +111,13 @@ Public Class udp_dev
                          ByVal count As UInt32,
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
         Dim ec As event_comb = Nothing
+        Dim local_sent As ref(Of UInt32) = Nothing
         Return New event_comb(Function() As Boolean
                                   If valid() Then
                                       Dim remote As IPEndPoint = Nothing
                                       If accepter.first_source(remote) Then
-                                          ec = s.send(remote, buff, offset, count, sent)
+                                          local_sent = New ref(Of UInt32)()
+                                          ec = s.send(remote, buff, offset, count, local_sent)
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
@@ -137,6 +129,7 @@ Public Class udp_dev
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(sent, +local_sent) AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -144,9 +137,11 @@ Public Class udp_dev
     Public Function sense(ByVal pending As ref(Of Boolean),
                           ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
         Dim ec As event_comb = Nothing
+        Dim local_pending As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
                                   If valid() Then
-                                      ec = receiver.sense(pending, timeout_ms)
+                                      local_pending = New ref(Of Boolean)()
+                                      ec = receiver.sense(local_pending, timeout_ms)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -155,6 +150,7 @@ Public Class udp_dev
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(pending, +local_pending) AndAlso
                                          goto_end()
                               End Function)
     End Function
