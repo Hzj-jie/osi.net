@@ -15,22 +15,40 @@ Partial Public Class istrkeyvt_dispatcher
         Return assert_which.of(strkeyvt).is_not_null()
     End Function
 
+    Private NotInheritable Class handle_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As System.Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Private Shared Function handle(ByVal i As command,
                                    ByVal o As command,
                                    ByVal d As Func(Of event_comb)) As event_comb
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = d()
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      o.attach(response.failure)
-                                  End If
-                                  Return goto_end()
-                              End Function)
+        Return New handle_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = d()
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        o.attach(response.failure)
+                    End If
+                    Return goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Shared Function handle(ByVal i As command,
@@ -43,24 +61,31 @@ Partial Public Class istrkeyvt_dispatcher
                       Function() As event_comb
                           assert(Not d Is Nothing)
                           Dim ec As event_comb = Nothing
-                          Return New event_comb(Function() As Boolean
-                                                    If p Is Nothing OrElse p() Then
-                                                        ec = d()
-                                                        Return waitfor(ec) AndAlso
-                                                               goto_next()
-                                                    Else
-                                                        o.attach(response.invalid_request)
-                                                        Return goto_end()
-                                                    End If
-                                                End Function,
-                                                Function() As Boolean
-                                                    If ec.end_result() AndAlso (r Is Nothing OrElse r()) Then
-                                                        o.attach(response.success)
-                                                        Return goto_end()
-                                                    Else
-                                                        Return False
-                                                    End If
-                                                End Function)
+                          Return New handle_event_comb(
+                              New Func(Of Boolean)() {
+                                  Function() As Boolean
+                                      If p Is Nothing OrElse p() Then
+                                          ec = d()
+                                          Return waitfor(ec) AndAlso
+                                                 goto_next()
+                                      Else
+                                          o.attach(response.invalid_request)
+                                          Return goto_end()
+                                      End If
+                                  End Function,
+                                  Function() As Boolean
+                                      If ec.end_result() AndAlso (r Is Nothing OrElse r()) Then
+                                          o.attach(response.success)
+                                          Return goto_end()
+                                      Else
+                                          Return False
+                                      End If
+                                  End Function},
+                              Sub()
+                                  If Not ec Is Nothing Then
+                                      ec.cancel()
+                                  End If
+                              End Sub)
                       End Function)
     End Function
 
@@ -115,7 +140,6 @@ Partial Public Class istrkeyvt_dispatcher
                                           ByVal d As Func(Of ref(Of Boolean),
                                                              event_comb)) As event_comb
         assert(Not d Is Nothing)
-        assert(Not d Is Nothing)
         Dim r As ref(Of Boolean) = Nothing
         Return handle(i,
                       o,
@@ -135,7 +159,6 @@ Partial Public Class istrkeyvt_dispatcher
                                         ByVal p As Func(Of Boolean),
                                         ByVal d As Func(Of ref(Of Int64),
                                                            event_comb)) As event_comb
-        assert(Not d Is Nothing)
         assert(Not d Is Nothing)
         Dim r As ref(Of Int64) = Nothing
         Return handle(i,

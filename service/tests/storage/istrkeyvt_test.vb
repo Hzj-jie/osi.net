@@ -2595,3 +2595,173 @@ Public NotInheritable Class input_validation_sentinel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class istrkeyvt_dispatcher_cancel_test
+    Private NotInheritable Class blocking_istrkeyvt
+        Implements istrkeyvt
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Private Function make_block() As event_comb
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return event_comb.failed()
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return make_block()
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return event_comb.failed()
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return make_block()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return event_comb.failed()
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return make_block()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return event_comb.failed()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return event_comb.failed()
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return event_comb.failed()
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Return event_comb.failed()
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return event_comb.failed()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Return event_comb.failed()
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return event_comb.failed()
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return event_comb.failed()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub handle_overloads_forward_cancel_and_timeout_to_backing_istrkeyvt()
+        Dim sig() As Type = {GetType(istrkeyvt),
+                             GetType(osi.service.commander.command),
+                             GetType(osi.service.commander.command)}
+        For Each method_name As String In New String() {"heartbeat", "capacity", "empty"}
+            Dim m As Reflection.MethodInfo =
+                GetType(istrkeyvt_dispatcher).GetMethod(method_name,
+                                                        Reflection.BindingFlags.Static Or Reflection.BindingFlags.NonPublic,
+                                                        Nothing,
+                                                        sig,
+                                                        Nothing)
+            assert(Not m Is Nothing)
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                Dim kv As New blocking_istrkeyvt()
+                Dim req As osi.service.commander.command = osi.service.commander.command.[New]()
+                Dim resp As osi.service.commander.command = osi.service.commander.command.[New]()
+                Dim ec As event_comb = DirectCast(m.Invoke(Nothing, New Object() {kv, req, resp}), event_comb)
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(kv.started.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() (+kv.inner_ec).pending(), 1, 2000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                    assertion.is_false(ec.end_result())
+                    assertion.is_true(sleep_wait_until(Function() (+kv.inner_ec).end(), 1, 2000))
+                    assertion.is_false((+kv.inner_ec).end_result())
+                    assertion.is_true(isemptyarray(resp.action()))
+                Finally
+                    kv.gate.mark()
+                    If Not (+kv.inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+kv.inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+            Next
+        Next
+
+        ' Also exercise end-to-end dispatcher.execute cancellation (target_dispatcher releases pool device on drain).
+        Dim pool_name As String = guid_str()
+        Dim pooled_kv As New blocking_istrkeyvt()
+        Dim pool As osi.service.device.delay_generate_device_pool(Of istrkeyvt) =
+            osi.service.device.delay_generate_device_pool.[New](
+                osi.service.device.delegate_device_creator.[New](Function() As istrkeyvt
+                                                                     Return pooled_kv
+                                                                 End Function),
+                uint32_1,
+                pool_name)
+        assertion.is_true(osi.service.device.device_pool_manager(Of istrkeyvt).register(pool_name, pool))
+        Dim d As New osi.service.commander.dispatcher()
+        Dim kd As New istrkeyvt_dispatcher(d)
+        Try
+            Dim req As osi.service.commander.command =
+                osi.service.commander._command_extensions.attach(
+                    osi.service.commander._command_extensions.attach(
+                        osi.service.commander.command.[New](),
+                        osi.service.storage.constants.remote.action.istrkeyvt_capacity),
+                    osi.service.commander.constants.parameter.name,
+                    pool_name)
+            Dim ec As event_comb = d.execute(req, osi.service.commander.command.[New]())
+            assert_begin(ec)
+            assertion.is_true(pooled_kv.started.wait(2000))
+            ec.cancel()
+            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+            assertion.is_false(ec.end_result())
+        Finally
+            pooled_kv.gate.mark()
+            If Not (+pooled_kv.inner_ec) Is Nothing Then
+                sleep_wait_until(Function() (+pooled_kv.inner_ec).end(), 1, 2000)
+            End If
+            sleep_wait_until(Function() pool.free_count() = uint32_1, 1, 2000)
+            kd.ignore()
+            osi.service.device.device_pool_manager(Of istrkeyvt).retire(pool_name)
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
