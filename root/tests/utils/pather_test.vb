@@ -208,6 +208,23 @@ Public NotInheritable Class pather_test
         r("c:", "c:\a\b/c.txt", "a/b/c.txt")
         r("c:/a\", "c:\a\b/c.txt", "b/c.txt")
         r("c:\", "d:\a\b\c.txt", "d:/a/b/c.txt")
+        r("/", "/", "")
+        r("/a", "/a", "")
+        r("/a/", "/a", "")
+        r("/a/b/..", "/a/.", "")
+        r("c:/a\", "c:\a", "")
+        r("c:", "c:\", "")
+        r("/a", "/ab/c", "/ab/c")
+
+        Dim kept As String = "keep"
+        assertion.is_false(p.relative_path("", "/a", kept))
+        assertion.equal(kept, "keep")
+        assertion.is_false(p.relative_path("/a", "", kept))
+        assertion.equal(kept, "keep")
+        assertion.is_false(p.relative_path(Nothing, "/a", kept))
+        assertion.equal(kept, "keep")
+        assertion.is_false(p.relative_path("/a", Nothing, kept))
+        assertion.equal(kept, "keep")
 
         Dim soft_hyphen As Char = ChrW(&HAD)
         r("/a" + soft_hyphen + soft_hyphen + "b", "/ab/c", "/ab/c")
