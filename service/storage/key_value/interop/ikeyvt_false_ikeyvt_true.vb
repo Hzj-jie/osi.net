@@ -7,6 +7,7 @@ Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.template
+Imports osi.root.utils
 
 Friend Class ikeyvt_false_ikeyvt_true
     Implements ikeyvt(Of _true)
@@ -24,24 +25,34 @@ Friend Class ikeyvt_false_ikeyvt_true
                            ByVal value() As Byte,
                            ByVal ts As Int64,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).append
-        Return l.locked(Function() impl.append(key, value, ts, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return l.locked(Function() impl.append(key, value, ts, local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).capacity
-        Return l.locked(Function() impl.capacity(result))
+        Dim local_r As New ref(Of Int64)()
+        Return l.locked(Function() impl.capacity(local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function delete(ByVal key() As Byte,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).delete
-        Return l.locked(Function() impl.delete(key, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return l.locked(Function() impl.delete(key, local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).empty
-        Return l.locked(Function() impl.empty(result))
+        Dim local_r As New ref(Of Boolean)()
+        Return l.locked(Function() impl.empty(local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).full
-        Return l.locked(Function() impl.full(result))
+        Dim local_r As New ref(Of Boolean)()
+        Return l.locked(Function() impl.full(local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function heartbeat() As event_comb Implements ikeyvt(Of _true).heartbeat
@@ -49,24 +60,36 @@ Friend Class ikeyvt_false_ikeyvt_true
     End Function
 
     Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).keycount
-        Return l.locked(Function() impl.keycount(result))
+        Dim local_r As New ref(Of Int64)()
+        Return l.locked(Function() impl.keycount(local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvt(Of _true).list
-        Return l.locked(Function() impl.list(result))
+        Dim local_r As New ref(Of vector(Of Byte()))()
+        Return l.locked(Function() impl.list(local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function modify(ByVal key() As Byte,
                            ByVal value() As Byte,
                            ByVal ts As Int64,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).modify
-        Return l.locked(Function() impl.modify(key, value, ts, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return l.locked(Function() impl.modify(key, value, ts, local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function read(ByVal key() As Byte,
                          ByVal result As ref(Of Byte()),
                          ByVal ts As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).read
-        Return l.locked(Function() impl.read(key, result, ts))
+        Dim local_r As New ref(Of Byte())()
+        Dim local_ts As New ref(Of Int64)()
+        Return l.locked(Function() impl.read(key, local_r, local_ts),
+                        Sub()
+                            eva(result, +local_r)
+                            eva(ts, +local_ts)
+                        End Sub)
     End Function
 
     Public Function retire() As event_comb Implements ikeyvt(Of _true).retire
@@ -75,12 +98,16 @@ Friend Class ikeyvt_false_ikeyvt_true
 
     Public Function seek(ByVal key() As Byte,
                          ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _true).seek
-        Return l.locked(Function() impl.seek(key, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return l.locked(Function() impl.seek(key, local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function sizeof(ByVal key() As Byte,
                            ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).sizeof
-        Return l.locked(Function() impl.sizeof(key, result))
+        Dim local_r As New ref(Of Int64)()
+        Return l.locked(Function() impl.sizeof(key, local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function [stop]() As event_comb Implements ikeyvt(Of _true).stop
@@ -92,10 +119,14 @@ Friend Class ikeyvt_false_ikeyvt_true
                                  ByVal ts As Int64,
                                  ByVal result As ref(Of Boolean)) As event_comb _
                                 Implements ikeyvt(Of _true).unique_write
-        Return l.locked(Function() impl.unique_write(key, value, ts, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return l.locked(Function() impl.unique_write(key, value, ts, local_r),
+                        Sub() eva(result, +local_r))
     End Function
 
     Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _true).valuesize
-        Return l.locked(Function() impl.valuesize(result))
+        Dim local_r As New ref(Of Int64)()
+        Return l.locked(Function() impl.valuesize(local_r),
+                        Sub() eva(result, +local_r))
     End Function
 End Class

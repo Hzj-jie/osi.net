@@ -109,7 +109,8 @@ Public Module _event_comb_lock
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     <Extension()> Public Function locked(ByVal i As ref(Of event_comb_lock),
-                                         ByVal d As Func(Of event_comb)) As event_comb
+                                         ByVal d As Func(Of event_comb),
+                                         Optional ByVal commit As Action = Nothing) As event_comb
         assert(Not i Is Nothing)
         Return locked(Function() As Boolean
                           Return waitfor(i)
@@ -117,7 +118,8 @@ Public Module _event_comb_lock
                       Sub()
                           i.release()
                       End Sub,
-                      d)
+                      d,
+                      commit)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
