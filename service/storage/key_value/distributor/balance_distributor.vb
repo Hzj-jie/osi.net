@@ -148,7 +148,8 @@ Public Class balance_distributor
 
     Private Function select_by_key(ByVal key As String,
                                    ByVal d As Func(Of istrkeyvt, event_comb),
-                                   Optional ByVal ud As Action = Nothing) As event_comb
+                                   Optional ByVal ud As Action = Nothing,
+                                   Optional ByVal on_success As Action = Nothing) As event_comb
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim i As ref(Of istrkeyvt) = Nothing
@@ -174,8 +175,13 @@ Public Class balance_distributor
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
+                                  If Not on_success Is Nothing Then
+                                      on_success()
+                                  End If
+                                  Return goto_end()
                               End Function)
     End Function
 
@@ -233,7 +239,8 @@ Public Class balance_distributor
     End Function
 
     Private Function [select](ByVal key As String,
-                              ByVal d As Func(Of istrkeyvt, event_comb)) As event_comb
+                              ByVal d As Func(Of istrkeyvt, event_comb),
+                              Optional ByVal on_success As Action = Nothing) As event_comb
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim i As ref(Of istrkeyvt) = Nothing
@@ -254,8 +261,13 @@ Public Class balance_distributor
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
+                                  If Not on_success Is Nothing Then
+                                      on_success()
+                                  End If
+                                  Return goto_end()
                               End Function)
     End Function
 
@@ -263,7 +275,14 @@ Public Class balance_distributor
                            ByVal value() As Byte,
                            ByVal ts As Int64,
                            ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
-        Return [select](key, Function(i) i.append(key, value, ts, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return [select](key,
+                        Function(ByVal i As istrkeyvt) As event_comb
+                            Return i.append(key, value, ts, local_r)
+                        End Function,
+                        Sub()
+                            eva(result, +local_r)
+                        End Sub)
     End Function
 
     Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
@@ -299,19 +318,32 @@ Public Class balance_distributor
                            ByVal value() As Byte,
                            ByVal ts As Int64,
                            ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
-        Return [select](key, Function(i) i.modify(key, value, ts, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return [select](key,
+                        Function(ByVal i As istrkeyvt) As event_comb
+                            Return i.modify(key, value, ts, local_r)
+                        End Function,
+                        Sub()
+                            eva(result, +local_r)
+                        End Sub)
     End Function
 
     Public Function read(ByVal key As String,
                          ByVal result As ref(Of Byte()),
                          ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+        Dim local_r As New ref(Of Byte())()
+        Dim local_ts As New ref(Of Int64)()
         Return select_by_key(key,
-                             Function(x As istrkeyvt) As event_comb
-                                 Return x.read(key, result, ts)
+                             Function(ByVal x As istrkeyvt) As event_comb
+                                 Return x.read(key, local_r, local_ts)
                              End Function,
                              Sub()
                                  eva(result, direct_cast(Of Byte())(Nothing))
                                  eva(ts, npos)
+                             End Sub,
+                             Sub()
+                                 eva(result, +local_r)
+                                 eva(ts, +local_ts)
                              End Sub)
     End Function
 
@@ -333,12 +365,16 @@ Public Class balance_distributor
 
     Public Function sizeof(ByVal key As String,
                            ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+        Dim local_r As New ref(Of Int64)()
         Return select_by_key(key,
-                             Function(x As istrkeyvt) As event_comb
-                                 Return x.sizeof(key, result)
+                             Function(ByVal x As istrkeyvt) As event_comb
+                                 Return x.sizeof(key, local_r)
                              End Function,
                              Sub()
                                  eva(result, npos)
+                             End Sub,
+                             Sub()
+                                 eva(result, +local_r)
                              End Sub)
     End Function
 
@@ -364,7 +400,14 @@ Public Class balance_distributor
                                  ByVal value() As Byte,
                                  ByVal ts As Int64,
                                  ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
-        Return [select](key, Function(x) x.unique_write(key, value, ts, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return [select](key,
+                        Function(ByVal x As istrkeyvt) As event_comb
+                            Return x.unique_write(key, value, ts, local_r)
+                        End Function,
+                        Sub()
+                            eva(result, +local_r)
+                        End Sub)
     End Function
 
     Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
