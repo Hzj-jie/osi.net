@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.template
@@ -69,16 +73,23 @@ Public NotInheritable Class token_defender(Of COLLECTION As Class, CONNECTION)
                                               ByVal p As COLLECTION,
                                               ByVal r As ref(Of COLLECTION)) As event_comb
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = +(New responder(Of _false)(h,
-                                                                  info.response_timeout_ms(p),
-                                                                  verify_token(r)))
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New token_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = +(New responder(Of _false)(h,
+                                                    info.response_timeout_ms(p),
+                                                    verify_token(r)))
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Class

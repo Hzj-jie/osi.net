@@ -848,3 +848,227 @@ Public NotInheritable Class itoken_challenger_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class concrete_token_cancel_test
+    Private NotInheritable Class mock_ppt
+    End Class
+
+    <osi.root.utils.type_attribute()>
+    Private NotInheritable Class blocking_token_herald
+        Implements herald
+
+        Shared Sub New()
+            osi.root.utils.type_attribute.of(Of blocking_token_herald)().set(
+                trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Private ReadOnly block_stage As String
+        Private ReadOnly challenge_cmd As command
+        Public ReadOnly started As New osi.root.event.signal_event()
+        Public ReadOnly gate As New osi.root.event.signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Sub New(ByVal block_stage As String, Optional ByVal challenge_cmd As command = Nothing)
+            Me.block_stage = block_stage
+            Me.challenge_cmd = challenge_cmd
+        End Sub
+
+        Private Function make_block() As event_comb
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function send(ByVal i As command) As event_comb Implements T_injector(Of command).send
+            If block_stage = "send" Then
+                Return make_block()
+            End If
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            If block_stage = "sense" Then
+                Return make_block()
+            End If
+            Return sync_async(Sub() pending.set(True))
+        End Function
+
+        Public Function receive(ByVal o As ref(Of command)) As event_comb Implements T_pump(Of command).receive
+            If block_stage = "receive" Then
+                Return make_block()
+            End If
+            If Not challenge_cmd Is Nothing Then
+                Return sync_async(Sub() o.set(challenge_cmd))
+            End If
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    Private NotInheritable Class test_info
+        Inherits token_info(Of mock_ppt, String)
+
+        Private ReadOnly k() As Byte = {1, 2, 3, 4, 5, 6, 7, 8}
+        Public h As herald
+        Public ReadOnly shutdown_count As New osi.root.lock.atomic_int()
+
+        Public Overrides Function identity(ByVal p As mock_ppt) As String
+            Return "p"
+        End Function
+
+        Public Overrides Function identity(ByVal c As String) As String
+            Return c
+        End Function
+
+        Public Overrides Function response_timeout_ms(ByVal p As mock_ppt) As Int64
+            Return 5000
+        End Function
+
+        Public Overrides Sub shutdown(ByVal c As String)
+            shutdown_count.increment()
+        End Sub
+
+        Public Overrides Function token(ByVal p As mock_ppt) As Byte()
+            Return k
+        End Function
+
+        Protected Overrides Function create_herald(ByVal p As mock_ppt, ByVal c As String) As herald
+            Return h
+        End Function
+    End Class
+
+    Private Shared Sub trigger_and_assert(ByVal outer As event_comb,
+                                          ByVal h As blocking_token_herald,
+                                          ByVal use_timeout As Boolean,
+                                          ByVal expect_inner_cancelled As Boolean)
+        assert_begin(outer)
+        assertion.is_true(h.started.wait(2000))
+        assertion.is_true(sleep_wait_until(Function() (+h.inner_ec).pending(), 1, 2000))
+        If use_timeout Then
+            outer.cancellation_control.timeout(30)
+        Else
+            outer.cancel()
+        End If
+        assertion.is_true(sleep_wait_until(Function() outer.end(), 1, 2000))
+        assertion.is_false(outer.end_result())
+        If expect_inner_cancelled Then
+            assertion.is_true(sleep_wait_until(Function() (+h.inner_ec).end(), 1, 2000))
+            assertion.is_false((+h.inner_ec).end_result())
+        End If
+    End Sub
+
+    Private Shared Sub release_and_wait(ByVal h As blocking_token_herald)
+        h.gate.mark()
+        If Not (+h.inner_ec) Is Nothing Then
+            assertion.is_true(sleep_wait_until(Function() (+h.inner_ec).end(), 1, 2000))
+        End If
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub v1_and_v2_challengers_and_defenders_forward_cancel_and_timeout()
+        Dim v1_verify As System.Reflection.MethodInfo =
+            GetType(token_defender(Of mock_ppt, String)).GetMethod(
+                "verify_token",
+                System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic,
+                Nothing,
+                New Type() {GetType(herald), GetType(mock_ppt), GetType(ref(Of mock_ppt))},
+                Nothing)
+        Dim v2_verify As System.Reflection.MethodInfo =
+            GetType(token2_defender(Of mock_ppt, String)).GetMethod(
+                "verify_token",
+                System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic,
+                Nothing,
+                New Type() {GetType(String), GetType(herald), GetType(mock_ppt), GetType(ref(Of mock_ppt))},
+                Nothing)
+        assertion.is_not_null(v1_verify)
+        assertion.is_not_null(v2_verify)
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim ppt As New mock_ppt()
+            Dim sentinel_ppt As New mock_ppt()
+
+            ' 1. token_challenger (v1): outer ends, sentinel preserved, shutdown called once.
+            Dim h_v1c As New blocking_token_herald("send")
+            Dim ti_v1c As New test_info() With {.h = h_v1c}
+            Try
+                Dim accepted As New ref(Of Boolean)(True)
+                Dim ch As token_challenger(Of mock_ppt, String) = token_challenger.[New](ti_v1c, ppt, "c1")
+                trigger_and_assert(ch(accepted), h_v1c, use_timeout, False)
+                assertion.is_true(+accepted)
+                assertion.equal(+ti_v1c.shutdown_count, 1)
+            Finally
+                release_and_wait(h_v1c)
+            End Try
+
+            ' 2. token_defender (v1): direct verify_token cancels h.receive via responder -> herald_responder.
+            Dim h_v1d As New blocking_token_herald("receive")
+            Dim ti_v1d As New test_info() With {.h = h_v1d}
+            Dim ppts_v1d As New object_unique_set(Of mock_ppt)()
+            assertion.is_true(ppts_v1d.insert(ppt))
+            Try
+                Dim out_ppt As New ref(Of mock_ppt)(sentinel_ppt)
+                Dim df As token_defender(Of mock_ppt, String) = token_defender.[New](ppts_v1d, ti_v1d)
+                Dim ec As event_comb = DirectCast(v1_verify.Invoke(df, New Object() {h_v1d, ppt, out_ppt}), event_comb)
+                trigger_and_assert(ec, h_v1d, use_timeout, True)
+                assertion.reference_equal(+out_ppt, sentinel_ppt)
+            Finally
+                release_and_wait(h_v1d)
+            End Try
+
+            ' 3. token2_challenger (v2): send after valid challenge is cancelled directly; initial wait_and_receive ends outer cleanly.
+            Dim challenge_payload() As Byte = array_concat(osi.service.commander.constants.token2_prefix,
+                                                           New Byte() {10, 20, 30, 40})
+            Dim h_v2cs As New blocking_token_herald("send", command.[New]().attach(challenge_payload))
+            Dim ti_v2cs As New test_info() With {.h = h_v2cs}
+            Try
+                Dim accepted As New ref(Of Boolean)(True)
+                Dim ch As token2_challenger(Of mock_ppt, String) = token2_challenger.[New](ti_v2cs, ppt, "c2s")
+                trigger_and_assert(ch(accepted), h_v2cs, use_timeout, True)
+                assertion.is_true(+accepted)
+                assertion.equal(+ti_v2cs.shutdown_count, 1)
+            Finally
+                release_and_wait(h_v2cs)
+            End Try
+
+            Dim h_v2cr As New blocking_token_herald("receive")
+            Dim ti_v2cr As New test_info() With {.h = h_v2cr}
+            Try
+                Dim accepted As New ref(Of Boolean)(True)
+                Dim ch As token2_challenger(Of mock_ppt, String) = token2_challenger.[New](ti_v2cr, ppt, "c2r")
+                trigger_and_assert(ch(accepted), h_v2cr, use_timeout, False)
+                assertion.is_true(+accepted)
+                assertion.equal(+ti_v2cr.shutdown_count, 1)
+            Finally
+                release_and_wait(h_v2cr)
+            End Try
+
+            ' 4. token2_defender (v2): direct verify_token cancels initial send; wait_and_receive ends outer cleanly.
+            For Each stage As String In New String() {"send", "receive"}
+                Dim h As New blocking_token_herald(stage)
+                Dim ti As New test_info() With {.h = h}
+                Dim ppts As New object_unique_set(Of mock_ppt)()
+                assertion.is_true(ppts.insert(ppt))
+                Try
+                    Dim out_ppt As New ref(Of mock_ppt)()
+                    Dim df As token2_defender(Of mock_ppt, String) = token2_defender.[New](ppts, ti)
+                    Dim ec As event_comb = DirectCast(v2_verify.Invoke(df, New Object() {"d2", h, ppt, out_ppt}), event_comb)
+                    trigger_and_assert(ec, h, use_timeout, stage = "send")
+                    assertion.is_true(out_ppt.empty())
+                Finally
+                    release_and_wait(h)
+                End Try
+            Next
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
