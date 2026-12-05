@@ -1695,6 +1695,37 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         End If
     End Sub
 
+    <test>
+    Private Sub aliased_self_method_call_and_ref_arg()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "void add_into(int& a, int b) {", character.newline,
+                                   "  a = a + b;", character.newline,
+                                   "}", character.newline,
+                                   "class Box {", character.newline,
+                                   "  int v;", character.newline,
+                                   "  void merge(Box other) {", character.newline,
+                                   "    this.v = this.v + other.v;", character.newline,
+                                   "  }", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int x = 21;", character.newline,
+                                   "  add_into(x, x);", character.newline,
+                                   "  Box b;", character.newline,
+                                   "  b.v = 15;", character.newline,
+                                   "  b.merge(b);", character.newline,
+                                   "  b2style::std_out(x);", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  b2style::std_out(b.v);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "42,30")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

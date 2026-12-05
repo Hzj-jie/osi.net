@@ -785,6 +785,27 @@ Public MustInherit Class bstyle_test_runner
         End If
     End Sub
 
+    <test>
+    Private Sub aliased_ref_and_value_argument_preserves_value()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "void add_into(int& a, int b) {", character.newline,
+                                   "  logic ""add a a b"";", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int x;", character.newline,
+                                   "  x = 33;", character.newline,
+                                   "  add_into(x, x);", character.newline,
+                                   "  putchar(x);", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "B")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

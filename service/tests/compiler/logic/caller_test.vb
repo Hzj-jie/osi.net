@@ -320,6 +320,79 @@ Namespace logic
             End If
         End Sub
 
+        <test>
+        Private Shared Sub aliased_ref_params_and_caller_ref_self_param()
+            Dim code As String = make_case(
+                "type int 4",
+                "define out_ref_val int",
+                "define out_ref_ref int",
+                "define out_heap_same int",
+                "define out_heap_diff int",
+                "define out_fn1 int",
+                "define out_fn2 int",
+                "callee add_into type0 ( a int& b int ) {",
+                "add a a b",
+                "}",
+                "callee sum_refs int ( a int& b int& ) {",
+                "define r int",
+                "add r a b",
+                "return sum_refs r",
+                "}",
+                "callee_ref self_fn int ( self_fn& )",
+                "callee second_fn int ( p self_fn& ) {",
+                "define r int",
+                "copy_const r i202",
+                "return second_fn r",
+                "}",
+                "callee first_fn int ( p self_fn& ) {",
+                "address_of p second_fn",
+                "define r int",
+                "copy_const r i101",
+                "return first_fn r",
+                "}",
+                "define x int",
+                "copy_const x i17",
+                "caller add_into ( x x )",
+                "copy out_ref_val x",
+                "define y int",
+                "copy_const y i11",
+                "caller sum_refs out_ref_ref ( y y )",
+                "define len int",
+                "copy_const len i3",
+                "define_heap arr int len",
+                "define i int",
+                "define j int",
+                "copy_const i i0",
+                "copy_const arr[i] i3",
+                "copy_const i i1",
+                "copy_const arr[i] i19",
+                "copy_const i i2",
+                "copy_const arr[i] i7",
+                "copy_const i i1",
+                "copy_const j i1",
+                "caller sum_refs out_heap_same ( arr[i] arr[j] )",
+                "copy_const i i0",
+                "copy_const j i2",
+                "caller sum_refs out_heap_diff ( arr[i] arr[j] )",
+                "define fn self_fn",
+                "address_of fn first_fn",
+                "caller_ref fn out_fn1 ( fn )",
+                "caller_ref fn out_fn2 ( fn )")
+            Dim e As executor = Nothing
+            If assertion.is_true(New importer().import(code, e)) AndAlso
+               assertion.is_not_null(e) Then
+                e.execute()
+                assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+                Dim sim As simulator = direct_cast(Of simulator)(e)
+                assertion.equal(sim.access_as_uint32(data_ref.abs(0)), CUInt(34))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(1)), CUInt(22))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(2)), CUInt(38))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(3)), CUInt(10))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(4)), CUInt(101))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(5)), CUInt(202))
+            End If
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

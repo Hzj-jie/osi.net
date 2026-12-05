@@ -32,6 +32,10 @@ Partial Public NotInheritable Class logic
             Me.New(name, Nothing, +parameters)
         End Sub
 
+        Protected Overrides Function preserve_var_on_call() As String
+            Return name
+        End Function
+
         Protected Overrides Function retrieve_anchor(ByRef anchor As scope.anchor) As Boolean
             Dim f As Func(Of scope.exported_ref) =
                 Function() As scope.exported_ref

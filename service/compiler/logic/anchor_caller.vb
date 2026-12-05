@@ -32,6 +32,10 @@ Partial Public NotInheritable Class logic
 
         Protected MustOverride Function retrieve_anchor(ByRef a As scope.anchor) As Boolean
 
+        Protected Overridable Function preserve_var_on_call() As String
+            Return Nothing
+        End Function
+
         ' Forward return-value to scope_wrapper.
         Private Shared Function define_return_value(ByVal anchor As scope.anchor,
                                                     ByVal o As vector(Of String)) As Boolean
@@ -57,23 +61,44 @@ Partial Public NotInheritable Class logic
             assert(Not o Is Nothing)
             assert(array_size(parameters) = anchor.parameters.size())
             assert(array_size(vars) = array_size(parameters))
+            Dim targets(parameters.Length() - 1) As variable
             For i As Int32 = 0 To parameters.Length() - 1
                 Dim parameter_place_holder As String = parameter_place_holder_of(anchor, i)
                 If Not _define.export(parameter_place_holder, anchor.parameters(CUInt(i)).unrefed_type(), o) Then
                     Return False
                 End If
-
-                Dim target As variable = Nothing
-                If Not variable.of(parameter_place_holder, o, target) Then
+                If Not variable.of(parameter_place_holder, o, targets(i)) Then
                     Return False
                 End If
-
-                If anchor.parameters(CUInt(i)).ref Then
-                    If Not _move.export(target, vars(i), o) Then
+            Next
+            For i As Int32 = 0 To parameters.Length() - 1
+                If Not anchor.parameters(CUInt(i)).ref AndAlso
+                   Not _copy.export(targets(i), vars(i), o) Then
+                    Return False
+                End If
+            Next
+            Dim preserved As String = preserve_var_on_call()
+            For i As Int32 = 0 To parameters.Length() - 1
+                If Not anchor.parameters(CUInt(i)).ref Then
+                    Continue For
+                End If
+                Dim must_copy As Boolean = parameters(i).Equals(preserved)
+                If Not must_copy Then
+                    For j As Int32 = i + 1 To parameters.Length() - 1
+                        If anchor.parameters(CUInt(j)).ref AndAlso
+                           (parameters(j).Equals(parameters(i)) OrElse
+                            (Not vars(i).index.empty() AndAlso Not vars(j).index.empty())) Then
+                            must_copy = True
+                            Exit For
+                        End If
+                    Next
+                End If
+                If must_copy Then
+                    If Not _copy.export(targets(i), vars(i), o) Then
                         Return False
                     End If
                 Else
-                    If Not _copy.export(target, vars(i), o) Then
+                    If Not _move.export(targets(i), vars(i), o) Then
                         Return False
                     End If
                 End If
