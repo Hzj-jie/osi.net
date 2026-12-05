@@ -59,7 +59,10 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
         Public Shared Function of_namespace_and_name(ByVal i As String) As tuple(Of String, String)
             assert(current().features().with_namespace())
             Dim f As String = [of](i)
-            Dim index As Int32 = f.LastIndexOf(namespace_separator)
+            Dim generic_start As Int32 = f.IndexOf(character.left_angle_bracket)
+            Dim index As Int32 = If(generic_start = npos,
+                                    f.LastIndexOf(namespace_separator),
+                                    f.Substring(0, generic_start).LastIndexOf(namespace_separator))
             If index = npos Then
                 Return tuple.of("", f)
             End If

@@ -2336,6 +2336,98 @@ Public MustInherit Class b2style_test_runner
             End Sub)).contains("T, T")
     End Sub
 
+    <test>
+    Private Sub cross_namespace_inheritance_normalizes_template_type_args()
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(
+               io,
+               strcat("#include <b2style.h>", character.newline,
+                      "#include <b2style/stdio.h>", character.newline,
+                      "template <T> class Box {", character.newline,
+                      "  T item;", character.newline,
+                      "};", character.newline,
+                      "template <T, U> class Pair {", character.newline,
+                      "  T first;", character.newline,
+                      "  U second;", character.newline,
+                      "};", character.newline,
+                      "namespace A {", character.newline,
+                      "  struct Inner {", character.newline,
+                      "    ::int v;", character.newline,
+                      "  };", character.newline,
+                      "  class Base {", character.newline,
+                      "    ::Box<Inner> b;", character.newline,
+                      "    ::Pair<Inner, ::Box<Inner>> p;", character.newline,
+                      "    ::Box<Inner> get_box() { return this.b; }", character.newline,
+                      "    ::void set_box(::Box<Inner>& x) { this.b = x; }", character.newline,
+                      "    overridable ::int score(::Box<Inner> x) { return x.item.v + this.b.item.v; }", character.newline,
+                      "  };", character.newline,
+                      "}", character.newline,
+                      "class GlobalDerived : A::Base {", character.newline,
+                      "};", character.newline,
+                      "namespace B {", character.newline,
+                      "  struct Inner {", character.newline,
+                      "    ::string wrong;", character.newline,
+                      "  };", character.newline,
+                      "  class NsDerived : ::A::Base {", character.newline,
+                      "    override ::int score(::Box<::A::Inner> x) { return (x.item.v * 10) + this.b.item.v; }", character.newline,
+                      "  };", character.newline,
+                      "}", character.newline,
+                      "void main() {", character.newline,
+                      "  Box<A::Inner> arg;", character.newline,
+                      "  arg.item.v = 3;", character.newline,
+                      "  GlobalDerived gd;", character.newline,
+                      "  gd.set_box(arg);", character.newline,
+                      "  gd.p.first.v = 4;", character.newline,
+                      "  gd.p.second.item.v = 5;", character.newline,
+                      "  Box<A::Inner> gb = gd.get_box();", character.newline,
+                      "  B::NsDerived nd;", character.newline,
+                      "  nd.set_box(arg);", character.newline,
+                      "  nd.p.first.v = 6;", character.newline,
+                      "  nd.p.second.item.v = 7;", character.newline,
+                      "  Box<A::Inner> nb = nd.get_box();", character.newline,
+                      "  arg.item.v = 2;", character.newline,
+                      "  b2style::std_out(gb.item.v);", character.newline,
+                      "  b2style::std_out("","");", character.newline,
+                      "  b2style::std_out(gd.p.first.v);", character.newline,
+                      "  b2style::std_out("","");", character.newline,
+                      "  b2style::std_out(gd.p.second.item.v);", character.newline,
+                      "  b2style::std_out("","");", character.newline,
+                      "  b2style::std_out(gd.score(arg));", character.newline,
+                      "  b2style::std_out("";"");", character.newline,
+                      "  b2style::std_out(nb.item.v);", character.newline,
+                      "  b2style::std_out("","");", character.newline,
+                      "  b2style::std_out(nd.p.first.v);", character.newline,
+                      "  b2style::std_out("","");", character.newline,
+                      "  b2style::std_out(nd.p.second.item.v);", character.newline,
+                      "  b2style::std_out("","");", character.newline,
+                      "  b2style::std_out(nd.score(arg));", character.newline,
+                      "}", character.newline),
+               e)) AndAlso
+           assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "3,4,5,5;3,6,7,23")
+        End If
+
+        Dim tpl_node As typed_node = Nothing
+        assertion.is_true(b2style.nlp().parse(
+            strcat("class TplBase {", character.newline,
+                   "  template <T> ::Pair<Inner, T> wrap(::Box<T>& x, T y) { ::Pair<Inner, T> r; return r; }", character.newline,
+                   "};", character.newline),
+            root:=tpl_node))
+        Using s As New b2style.scope()
+            Using s.current_namespace().define("::A")
+                Dim temps As vector(Of tuple(Of String, b2style.scope.class_def.function_def)) =
+                    (New b2style.scope.class_def("TplBase")).
+                        with_funcs(tpl_node.child().child()).
+                        temps().
+                        collect_to(Of vector(Of tuple(Of String, b2style.scope.class_def.function_def)))()
+                assertion.equal(temps.size(), uint32_1)
+                assertions.of(temps(0).second().content).contains("::Pair<::A::Inner,T>", "::Box<T>&", "T y")
+            End Using
+        End Using
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

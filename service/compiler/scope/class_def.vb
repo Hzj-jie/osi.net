@@ -150,7 +150,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                template_type_set.find(builders.parameter_type.remove_ref(type)) <> template_type_set.end() Then
                 Return name_with_namespace.of_global_namespace(type)
             End If
-            Return name_with_namespace.of(normalized_type.parameter_type_of(type).full_type())
+            Return name_with_namespace.of(normalized_type.parameter_type_of(type, template_type_set).full_type())
         End Function
 
         Private Function parse_function(ByVal node As typed_node,
