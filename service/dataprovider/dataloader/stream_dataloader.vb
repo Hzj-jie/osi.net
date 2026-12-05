@@ -1,9 +1,14 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.IO
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.utils
 
 Public MustInherit Class stream_dataloader(Of T)
     Implements idataloader(Of T)
@@ -23,11 +28,11 @@ Public MustInherit Class stream_dataloader(Of T)
 
     Public Function load(ByVal localfile As String,
                          ByVal result As ref(Of T)) As event_comb Implements idataloader(Of T).load
-        Dim s As Stream = Nothing
-        Dim ec As event_comb = Nothing
-        Dim create_retry As Int32 = 0
-        create_retry = constants.stream_dataloader.create_retry
+        Dim inner As event_comb = Nothing
+        Dim local_result As ref(Of T) = Nothing
+        Dim create_retry As Int32 = constants.stream_dataloader.create_retry
         Return New event_comb(Function() As Boolean
+                                  Dim s As Stream = Nothing
                                   Try
                                       s = create(localfile)
                                   Catch ex As Exception
@@ -44,8 +49,30 @@ Public MustInherit Class stream_dataloader(Of T)
                                       End If
                                   End Try
                                   assert(Not s Is Nothing)
-                                  ec = load(s, result)
-                                  If Not waitfor(ec) Then
+                                  local_result = New ref(Of T)()
+                                  Dim ec As event_comb = Nothing
+                                  inner = New event_comb(Function() As Boolean
+                                                             Try
+                                                                 ec = load(s, local_result)
+                                                             Catch
+                                                                 s.Close()
+                                                                 s.Dispose()
+                                                                 Throw
+                                                             End Try
+                                                             If Not waitfor(ec) Then
+                                                                 s.Close()
+                                                                 s.Dispose()
+                                                                 Return False
+                                                             End If
+                                                             Return goto_next()
+                                                         End Function,
+                                                         Function() As Boolean
+                                                             s.Close()
+                                                             s.Dispose()
+                                                             Return ec.end_result() AndAlso
+                                                                    goto_end()
+                                                         End Function)
+                                  If Not waitfor(inner) Then
                                       s.Close()
                                       s.Dispose()
                                       Return False
@@ -53,9 +80,8 @@ Public MustInherit Class stream_dataloader(Of T)
                                   Return goto_next()
                               End Function,
                               Function() As Boolean
-                                  s.Close()
-                                  s.Dispose()
-                                  Return ec.end_result() AndAlso
+                                  Return inner.end_result() AndAlso
+                                         eva(result, +local_result) AndAlso
                                          goto_end()
                               End Function)
     End Function
