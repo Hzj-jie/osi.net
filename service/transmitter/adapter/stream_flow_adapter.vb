@@ -13,17 +13,18 @@ Imports osi.root.formation
 Imports osi.root.utils
 Imports osi.root.constants
 
-Public Module _stream_flow_adapter
-    Private NotInheritable Class adapter_io_event_comb
-        Inherits event_comb
+Friend NotInheritable Class adapter_io_event_comb
+    Inherits event_comb
 
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
+    Public Sub New(ByVal steps() As Func(Of Boolean),
+                   ByVal on_suspend As Action)
+        MyBase.New(steps)
+        assert(Not on_suspend Is Nothing)
+        attach_suspending(Sub() on_suspend())
+    End Sub
+End Class
+
+Public Module _stream_flow_adapter
 
     <Extension()> Public Function copy_to(ByVal this As Stream,
                                           ByVal that As Stream,
@@ -113,7 +114,15 @@ Public Module _stream_flow_adapter
                                                 send_rate_sec,
                                                 receive_rate_sec,
                                                 close_output_stream)
-                    ec = i.copy_to(o, buff_size, result, max_count)
+                    ec = until_pending(AddressOf i.read,
+                                       Function(ByVal buff() As Byte,
+                                                ByVal offset As UInt32,
+                                                ByVal count As UInt32) As event_comb
+                                           Return o.send(buff, offset, count)
+                                       End Function,
+                                       buff_size,
+                                       result,
+                                       max_count)
                     Return waitfor(ec) AndAlso
                            goto_next()
                 End Function,
@@ -230,7 +239,7 @@ Public Module _stream_flow_adapter
                                                 rate_sec,
                                                 close_stream)
                     local_result = New ref(Of UInt32)()
-                    ec = o.receive(buff, offset, count, local_result)
+                    ec = o.read(buff, offset, count, local_result)
                     Return waitfor(ec) AndAlso
                            goto_next()
                 End Function,
@@ -331,23 +340,72 @@ Public Class stream_flow_adapter
                          ByVal count As UInt32,
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow.send
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = stream().send(buff, offset, count, send_rate_sec, False, close_stream_when_finish)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(sent, count) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New adapter_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = stream().send(buff, offset, count, send_rate_sec, False, False)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        If close_stream_when_finish Then
+                            Dispose()
+                        End If
+                        Return False
+                    End If
+                    Return eva(sent, count) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                If close_stream_when_finish Then
+                    Dispose()
+                End If
+            End Sub)
+    End Function
+
+    Friend Function read(ByVal buff() As Byte,
+                         ByVal offset As UInt32,
+                         ByVal count As UInt32,
+                         ByVal result As ref(Of UInt32)) As event_comb
+        Return stream().receive(buff, offset, count, result, receive_rate_sec, False, False)
     End Function
 
     Public Function receive(ByVal buff() As Byte,
                             ByVal offset As UInt32,
                             ByVal count As UInt32,
                             ByVal result As ref(Of UInt32)) As event_comb Implements flow.receive
-        Return stream().receive(buff, offset, count, result, receive_rate_sec, False, close_stream_when_finish)
+        Dim ec As event_comb = Nothing
+        Dim local_result As ref(Of UInt32) = Nothing
+        Return New adapter_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    local_result = New ref(Of UInt32)()
+                    ec = read(buff, offset, count, local_result)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() OrElse (count > uint32_0 AndAlso (+local_result) = uint32_0) Then
+                        If close_stream_when_finish Then
+                            Dispose()
+                        End If
+                        Return False
+                    End If
+                    Return eva(result, +local_result) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                If close_stream_when_finish Then
+                    Dispose()
+                End If
+            End Sub)
     End Function
 
     Public Function sense(ByVal pending As ref(Of Boolean),

@@ -1513,3 +1513,66 @@ Public NotInheritable Class rr_cancel_test
     End Sub
 End Class
 
+<test>
+Public NotInheritable Class rr_truncated_eof_test
+    <test>
+    Private Shared Sub fixed_content_length_premature_eof_fails_promptly_while_chunked_succeeds()
+        Using assertion.timelimited_operation(0, 2000)
+            For Each payload As Byte() In New Byte()() {New Byte() {1, 2, 3}, New Byte() {}}
+                Using src As New MemoryStream(payload)
+                    Using dst As New MemoryStream()
+                        Dim res As New ref(Of UInt64)(99UL)
+                        assertion.is_false(async_sync(write_to_stream(
+                            New Object(),
+                            dst,
+                            16UI,
+                            0UI,
+                            0UI,
+                            0UL,
+                            res,
+                            Function(ByVal x As Object) As WebHeaderCollection
+                                Return New WebHeaderCollection()
+                            End Function,
+                            Function(ByVal x As Object) As Stream
+                                Return src
+                            End Function,
+                            Function(ByVal x As Object) As Int64
+                                Return 10
+                            End Function)))
+                        assertion.equal(+res, 99UL)
+                    End Using
+                End Using
+            Next
+
+            Using src As New MemoryStream(New Byte() {1, 2, 3})
+                Using dst As New MemoryStream()
+                    Dim res As New ref(Of UInt64)(99UL)
+                    Dim hdrs As New WebHeaderCollection()
+                    hdrs.Add("Transfer-Encoding", "chunked")
+                    assertion.is_true(async_sync(write_to_stream(
+                        New Object(),
+                        dst,
+                        16UI,
+                        0UI,
+                        0UI,
+                        0UL,
+                        res,
+                        Function(ByVal x As Object) As WebHeaderCollection
+                            Return hdrs
+                        End Function,
+                        Function(ByVal x As Object) As Stream
+                            Return src
+                        End Function,
+                        Function(ByVal x As Object) As Int64
+                            Return -1
+                        End Function)))
+                    assertion.equal(+res, 3UL)
+                    assertion.array_equal(dst.ToArray(), New Byte() {1, 2, 3})
+                End Using
+            End Using
+        End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

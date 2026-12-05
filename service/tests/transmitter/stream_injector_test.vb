@@ -657,6 +657,177 @@ Public NotInheritable Class stream_flow_adapter_test
         End Using
     End Sub
 
+    Private NotInheritable Class tracking_memory_stream
+        Inherits MemoryStream
+
+        Public ReadOnly close_count As New atomic_int()
+
+        Public Sub New(ByVal data() As Byte)
+            MyBase.New(data)
+        End Sub
+
+        Public Overrides Sub Close()
+            close_count.increment()
+            MyBase.Close()
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub premature_eof_fails_flow_and_counted_operations_while_uncounted_succeeds()
+        Using assertion.timelimited_operation(0, 2000)
+            For Each close_flag As Boolean In New Boolean() {False, True}
+                Using ms As New tracking_memory_stream(New Byte() {1, 2})
+                    Using adapter As New stream_flow_adapter(ms, close_stream_when_finish:=close_flag)
+                        Dim buf(3) As Byte
+                        Dim got As New ref(Of UInt32)(77UI)
+                        assertion.is_true(async_sync(adapter.receive(buf, uint32_0, 4UI, got)))
+                        assertion.equal(+got, 2UI)
+                        assertion.equal(buf(0), CByte(1))
+                        assertion.equal(buf(1), CByte(2))
+
+                        got.set(77UI)
+                        assertion.is_false(async_sync(adapter.receive(buf, uint32_0, 4UI, got)))
+                        assertion.equal(+got, 77UI)
+                        If close_flag Then
+                            assertion.more(+ms.close_count, 0)
+                        Else
+                            assertion.equal(+ms.close_count, 0)
+                        End If
+                    End Using
+                End Using
+
+                Using empty_ms As New tracking_memory_stream(New Byte() {})
+                    Using adapter As New stream_flow_adapter(empty_ms, close_stream_when_finish:=close_flag)
+                        Dim got As New ref(Of UInt32)(77UI)
+                        assertion.is_true(async_sync(adapter.receive(New Byte(0) {}, uint32_0, uint32_0, got)))
+                        assertion.equal(+got, uint32_0)
+                        assertion.equal(+empty_ms.close_count, 0)
+                    End Using
+                End Using
+
+                Using src As New tracking_memory_stream(New Byte() {1, 2})
+                    Using dst As New MemoryStream()
+                        assertion.is_false(async_sync(_stream_flow_adapter.copy_to(src,
+                                                                                   dst,
+                                                                                   5UL,
+                                                                                   close_input_stream:=close_flag)))
+                        If close_flag Then
+                            assertion.more(+src.close_count, 0)
+                        Else
+                            assertion.equal(+src.close_count, 0)
+                        End If
+                    End Using
+                End Using
+
+                Using src As New tracking_memory_stream(New Byte() {1, 2})
+                    assertion.is_false(async_sync(_stream_flow_adapter.receive(src,
+                                                                               New Byte(4) {},
+                                                                               uint32_0,
+                                                                               5UI,
+                                                                               close_stream:=close_flag)))
+                    If close_flag Then
+                        assertion.more(+src.close_count, 0)
+                    Else
+                        assertion.equal(+src.close_count, 0)
+                    End If
+                End Using
+            Next
+
+            For Each payload As Byte() In New Byte()() {New Byte() {5, 6}, New Byte() {}}
+                Using src As New MemoryStream(payload)
+                    Using dst As New MemoryStream()
+                        Dim copied As New ref(Of UInt64)(uint64_0)
+                        assertion.is_true(async_sync(_stream_flow_adapter.copy_to(src, dst, result:=copied)))
+                        assertion.equal(+copied, CULng(payload.Length))
+                        assertion.array_equal(dst.ToArray(), payload)
+                    End Using
+                End Using
+            Next
+
+            Using empty_src As New MemoryStream(New Byte() {})
+                Dim got As New ref(Of UInt32)(77UI)
+                assertion.is_true(async_sync(_stream_flow_adapter.receive(empty_src, New Byte(3) {}, uint32_0, 4UI, got)))
+                assertion.equal(+got, uint32_0)
+            End Using
+        End Using
+    End Sub
+
+    <test>
+    Private Shared Sub adapter_send_and_receive_forward_cancel_and_timeout()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each close_flag As Boolean In New Boolean() {False, True}
+                Dim dst As New blocking_trackable_stream(False, True)
+                Dim sent As New ref(Of UInt32)(88UI)
+                Try
+                    Using adapter As New stream_flow_adapter(dst, close_stream_when_finish:=close_flag)
+                        Dim ec As event_comb = adapter.send(New Byte() {1, 2, 3, 4}, uint32_0, 4UI, sent)
+                        assert_begin(ec)
+                        assertion.is_true(dst.started.WaitOne(2000))
+                        If use_timeout Then
+                            ec.cancellation_control.timeout(30)
+                        Else
+                            ec.cancel()
+                        End If
+                        assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                        assertion.is_false(ec.end_result())
+                        assertion.equal(+sent, 88UI)
+                        If close_flag Then
+                            assertion.more(+dst.close_count, 0)
+                        Else
+                            assertion.equal(+dst.close_count, 0)
+                        End If
+                    End Using
+                Finally
+                    dst.gate.Set()
+                    If dst.started.WaitOne(0) Then
+                        assertion.is_true(dst.done.WaitOne(5000))
+                    End If
+                    sleep(30)
+                    assertion.equal(+sent, 88UI)
+                    If Not close_flag Then
+                        assertion.equal(+dst.close_count, 0)
+                    End If
+                    dst.release_events()
+                End Try
+
+                Dim src As New blocking_trackable_stream(True, False, New Byte() {1, 2, 3, 4})
+                Dim got As New ref(Of UInt32)(99UI)
+                Try
+                    Using adapter As New stream_flow_adapter(src, close_stream_when_finish:=close_flag)
+                        Dim ec As event_comb = adapter.receive(New Byte(3) {}, uint32_0, 4UI, got)
+                        assert_begin(ec)
+                        assertion.is_true(src.started.WaitOne(2000))
+                        If use_timeout Then
+                            ec.cancellation_control.timeout(30)
+                        Else
+                            ec.cancel()
+                        End If
+                        assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                        assertion.is_false(ec.end_result())
+                        assertion.equal(+got, 99UI)
+                        If close_flag Then
+                            assertion.more(+src.close_count, 0)
+                        Else
+                            assertion.equal(+src.close_count, 0)
+                        End If
+                    End Using
+                Finally
+                    src.gate.Set()
+                    If src.started.WaitOne(0) Then
+                        assertion.is_true(src.done.WaitOne(5000))
+                    End If
+                    sleep(30)
+                    assertion.equal(+got, 99UI)
+                    If Not close_flag Then
+                        assertion.equal(+src.close_count, 0)
+                    End If
+                    src.release_events()
+                End Try
+            Next
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
