@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.lock
 
 Public NotInheritable Class lazier
     Public Shared Function [of](Of T)(ByVal d As Func(Of T)) As lazier(Of T)
@@ -19,7 +20,7 @@ Public NotInheritable Class lazier
 End Class
 
 Public NotInheritable Class lazier(Of T)
-    Private Shared ReadOnly default_value As T = Nothing
+    Private ReadOnly l As New Object()
     Private d As Func(Of T)
     Private v As T
 
@@ -54,10 +55,14 @@ Public NotInheritable Class lazier(Of T)
 
     ' Using structure will cause this.d to be copied.
     Public Shared Operator +(ByVal this As lazier(Of T)) As T
-        Dim x As Func(Of T) = this.d
-        If Not x Is Nothing Then
-            this.v = x()
-            this.d = Nothing
+        If Not atomic.read(this.d) Is Nothing Then
+            SyncLock this.l
+                Dim x As Func(Of T) = this.d
+                If Not x Is Nothing Then
+                    this.v = x()
+                    atomic.eva(this.d, CType(Nothing, Func(Of T)))
+                End If
+            End SyncLock
         End If
         Return this.v
     End Operator

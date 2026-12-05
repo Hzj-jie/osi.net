@@ -65,6 +65,7 @@
     <Compile Include="getter_test.vb" />
     <Compile Include="hasharray_test2.vb" />
     <Compile Include="hasharray_test.vb" />
+    <Compile Include="lazier_test.vb" />
     <Compile Include="lifetime_control\ref_instance_test2.vb" />
     <Compile Include="lifetime_control\ref_ptr_test2.vb" />
     <Compile Include="map_unordered_map_perf_test.vb" />
