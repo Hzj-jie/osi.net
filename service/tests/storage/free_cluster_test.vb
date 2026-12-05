@@ -734,3 +734,211 @@ Public NotInheritable Class cluster_data_test
         sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class cluster_rollback_on_write_failure_test
+    Private NotInheritable Class failing_offset_stream
+        Inherits MemoryStream
+
+        Public fail_offset As Int64 = -1
+
+        Public Overrides Property Position() As Int64
+            Get
+                Return MyBase.Position
+            End Get
+            Set(ByVal value As Int64)
+                If fail_offset >= 0 AndAlso value = fail_offset Then
+                    Throw New IOException("injected offset failure")
+                End If
+                MyBase.Position = value
+            End Set
+        End Property
+    End Class
+
+    Private Shared Function create_virtdisk(ByVal ms As MemoryStream) As virtdisk
+        Return DirectCast(
+            GetType(virtdisk).GetConstructor(
+                System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic,
+                Nothing,
+                New Type() {GetType(MemoryStream)},
+                Nothing).Invoke(New Object() {ms}),
+            virtdisk)
+    End Function
+
+    <test>
+    Private Shared Sub append_rolls_back_used_when_write_structure_fails()
+        Dim ms As New failing_offset_stream()
+        Dim vd As virtdisk = create_virtdisk(ms)
+        Try
+            Dim c As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd, 1, 64UL, c)))
+            assertion.is_true((+c).free())
+
+            ms.fail_offset = CLng((+c).disk_offset())
+            assertion.is_false(async_sync((+c).append(New Byte() {1, 2, 3})))
+            assertion.is_true((+c).free())
+            assertion.equal((+c).used_bytes(), uint64_0)
+
+            ms.fail_offset = -1
+            Dim reloaded As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd, (+c).disk_offset(), reloaded)))
+            assertion.is_true((+reloaded).free())
+
+            assertion.is_true(async_sync((+c).append(New Byte() {1, 2, 3})))
+            assertion.equal((+c).used_bytes(), 3UL)
+
+            ms.fail_offset = CLng((+c).disk_offset())
+            assertion.is_false(async_sync((+c).append(New Byte() {4, 5})))
+            assertion.is_false((+c).free())
+            assertion.equal((+c).used_bytes(), 3UL)
+
+            ms.fail_offset = -1
+            Dim data As New ref(Of Byte())()
+            assertion.is_true(async_sync((+c).read(data)))
+            assertion.array_equal(+data, New Byte() {1, 2, 3})
+        Finally
+            vd.close()
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub delete_rolls_back_status_and_links_when_write_structure_fails()
+        Dim ms As New failing_offset_stream()
+        Dim vd As virtdisk = create_virtdisk(ms)
+        Try
+            Dim h As New ref(Of cluster)()
+            Dim c1 As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd, 1, 64UL, h)))
+            assertion.is_true(async_sync(cluster.ctor(vd, 2, 64UL, c1)))
+            assertion.is_true(async_sync((+h).append(New Byte() {10, 20})))
+            assertion.is_true(async_sync((+c1).append(New Byte() {30, 40, 50})))
+            assertion.is_true(async_sync(cluster.chain(+h, New cluster() {+c1})))
+
+            ms.fail_offset = CLng((+c1).disk_offset())
+            assertion.is_false(async_sync((+c1).delete()))
+            assertion.is_false((+c1).free())
+            assertion.equal((+c1).used_bytes(), 3UL)
+            assertion.equal((+c1).prev_id(), (+h).id())
+            assertion.is_false((+c1).has_next_id())
+
+            ms.fail_offset = CLng((+h).disk_offset())
+            assertion.is_false(async_sync((+h).delete()))
+            assertion.is_false((+h).free())
+            assertion.equal((+h).used_bytes(), 2UL)
+            assertion.is_false((+h).has_prev_id())
+            assertion.equal((+h).next_id(), (+c1).id())
+
+            ms.fail_offset = -1
+            Dim rh As New ref(Of cluster)()
+            Dim rc1 As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd, (+h).disk_offset(), rh)))
+            assertion.is_true(async_sync(cluster.ctor(vd, (+c1).disk_offset(), rc1)))
+            assertion.equal((+rh).next_id(), (+c1).id())
+            assertion.equal((+rc1).prev_id(), (+h).id())
+        Finally
+            vd.close()
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub chain_writes_others_first_and_rolls_back_failed_headers()
+        ' (a) Failure on a tail cluster leaves head untouched and rolls back failed tail.
+        Dim ms1 As New failing_offset_stream()
+        Dim vd1 As virtdisk = create_virtdisk(ms1)
+        Try
+            Dim h As New ref(Of cluster)()
+            Dim c1 As New ref(Of cluster)()
+            Dim c2 As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd1, 1, 64UL, h)))
+            assertion.is_true(async_sync(cluster.ctor(vd1, 2, 64UL, c1)))
+            assertion.is_true(async_sync(cluster.ctor(vd1, 3, 64UL, c2)))
+
+            ms1.fail_offset = CLng((+c2).disk_offset())
+            assertion.is_false(async_sync(cluster.chain(+h, New cluster() {+c1, +c2})))
+            assertion.is_true((+h).free())
+            assertion.is_false((+h).has_next_id())
+            assertion.is_false((+c1).free())
+            assertion.equal((+c1).prev_id(), (+h).id())
+            assertion.equal((+c1).next_id(), (+c2).id())
+            assertion.is_true((+c2).free())
+            assertion.is_false((+c2).has_prev_id())
+            assertion.is_false((+c2).has_next_id())
+        Finally
+            vd1.close()
+        End Try
+
+        ' (b) Failure on head write after others succeed rolls back head.
+        Dim ms2 As New failing_offset_stream()
+        Dim vd2 As virtdisk = create_virtdisk(ms2)
+        Try
+            Dim h As New ref(Of cluster)()
+            Dim c1 As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd2, 1, 64UL, h)))
+            assertion.is_true(async_sync(cluster.ctor(vd2, 2, 64UL, c1)))
+            assertion.is_true(async_sync((+h).append(New Byte() {7, 8})))
+
+            ms2.fail_offset = CLng((+h).disk_offset())
+            assertion.is_false(async_sync(cluster.chain(+h, New cluster() {+c1})))
+            assertion.is_false((+h).has_next_id())
+            assertion.equal((+h).used_bytes(), 2UL)
+
+            ms2.fail_offset = -1
+            Dim rh As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd2, (+h).disk_offset(), rh)))
+            assertion.is_false((+rh).has_next_id())
+            assertion.equal((+rh).used_bytes(), 2UL)
+        Finally
+            vd2.close()
+        End Try
+
+        ' (c) free_cluster.append chain failure on head reclaims new cluster without dangling pointers or cycles.
+        Dim ms3 As New failing_offset_stream()
+        Dim vd3 As virtdisk = create_virtdisk(ms3)
+        Try
+            Dim fc As New ref(Of free_cluster)()
+            assertion.is_true(async_sync(free_cluster.ctor(fc, vd3)))
+            Dim id1 As New ref(Of Int64)()
+            assertion.is_true(async_sync((+fc).alloc(64UL, id1)))
+            Dim h_info As New ref(Of cluster)()
+            assertion.is_true(async_sync(cluster.ctor(vd3, 0UL, h_info)))
+            Dim initial(CInt((+h_info).data_length()) - 1) As Byte
+            For i As Int32 = 0 To initial.Length - 1
+                initial(i) = CByte(i And &HFF)
+            Next
+            Dim ok As New ref(Of Boolean)()
+            assertion.is_true(async_sync((+fc).append(+id1, initial, ok)))
+            assertion.is_true(+ok)
+
+            ms3.fail_offset = 0
+            assertion.is_false(async_sync((+fc).append(+id1, New Byte() {99, 100, 101}, ok)))
+
+            ms3.fail_offset = -1
+            Dim read1 As New ref(Of Byte())()
+            assertion.is_true(async_sync((+fc).read(+id1, read1)))
+            assertion.array_equal(+read1, initial)
+
+            Dim id2 As New ref(Of Int64)()
+            assertion.is_true(async_sync((+fc).alloc(64UL, id2)))
+            assertion.not_equal(+id2, +id1)
+            assertion.is_true(async_sync((+fc).append(+id2, New Byte() {5, 6, 7}, ok)))
+            assertion.is_true(+ok)
+            Dim read2 As New ref(Of Byte())()
+            assertion.is_true(async_sync((+fc).read(+id2, read2)))
+            assertion.array_equal(+read2, New Byte() {5, 6, 7})
+            assertion.is_true(async_sync((+fc).read(+id1, read1)))
+            assertion.array_equal(+read1, initial)
+
+            Dim reopened As New ref(Of free_cluster)()
+            assertion.is_true(async_sync(free_cluster.ctor(reopened, vd3)))
+            assertion.is_true(async_sync((+reopened).read(+id1, read1)))
+            assertion.array_equal(+read1, initial)
+            assertion.is_true(async_sync((+reopened).read(+id2, read2)))
+            assertion.array_equal(+read2, New Byte() {5, 6, 7})
+        Finally
+            vd3.close()
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

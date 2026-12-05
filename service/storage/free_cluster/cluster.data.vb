@@ -52,7 +52,13 @@ Partial Public Class cluster
 
     Public Function delete() As event_comb
         Dim ec As event_comb = Nothing
+        Dim old_used As Int64 = 0
+        Dim old_next_id As Int64 = INVALID_ID
+        Dim old_prev_id As Int64 = INVALID_ID
         Return New event_comb(Function() As Boolean
+                                  old_used = _used
+                                  old_next_id = _next_id
+                                  old_prev_id = _prev_id
                                   _used = FREE_USED
                                   _next_id = INVALID_ID
                                   _prev_id = INVALID_ID
@@ -62,8 +68,13 @@ Partial Public Class cluster
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
+                                  If ec.end_result() Then
+                                      Return goto_end()
+                                  End If
+                                  _used = old_used
+                                  _next_id = old_next_id
+                                  _prev_id = old_prev_id
+                                  Return False
                               End Function)
     End Function
 
@@ -85,6 +96,12 @@ Partial Public Class cluster
 
     Public Shared Function chain(ByVal h As cluster, ByVal others() As cluster) As event_comb
         Dim ecs() As event_comb = Nothing
+        Dim h_ec As event_comb = Nothing
+        Dim old_used() As Int64 = Nothing
+        Dim old_prev() As Int64 = Nothing
+        Dim old_next() As Int64 = Nothing
+        Dim h_old_used As Int64 = 0
+        Dim h_old_next As Int64 = INVALID_ID
         Return New event_comb(Function() As Boolean
                                   If h Is Nothing OrElse isemptyarray(others) Then
                                       Return False
@@ -92,16 +109,17 @@ Partial Public Class cluster
                                   If h.has_next_id() Then
                                       Return False
                                   End If
+                                  Dim n As Int32 = array_size_i(others)
                                   Dim ids As New unordered_set(Of Int64)()
                                   assert(ids.emplace(h.id()).second)
-                                  For i As Int32 = 0 To array_size_i(others) - 1
+                                  For i As Int32 = 0 To n - 1
                                       If others(i) Is Nothing Then
                                           Return False
                                       End If
                                       If others(i).has_prev_id() Then
                                           Return False
                                       End If
-                                      If i < array_size_i(others) - 1 AndAlso others(i).has_next_id() Then
+                                      If i < n - 1 AndAlso others(i).has_next_id() Then
                                           Return False
                                       End If
                                       If Not ids.emplace(others(i).id()).second Then
@@ -109,22 +127,50 @@ Partial Public Class cluster
                                       End If
                                   Next
 
-                                  ReDim ecs(array_size_i(others))
-                                  h.mark_free_as_empty()
-                                  For i As Int32 = 0 To array_size_i(others) - 1
-                                      Dim l As cluster = If(i = 0, h, others(i - 1))
+                                  ReDim ecs(n - 1)
+                                  ReDim old_used(n - 1)
+                                  ReDim old_prev(n - 1)
+                                  ReDim old_next(n - 1)
+                                  For i As Int32 = 0 To n - 1
+                                      old_used(i) = others(i)._used
+                                      old_prev(i) = others(i)._prev_id
+                                      old_next(i) = others(i)._next_id
                                       others(i).mark_free_as_empty()
-                                      others(i)._prev_id = l.id()
-                                      l._next_id = others(i).id()
-                                      ecs(i) = l.write_structure()
+                                      others(i)._prev_id = If(i = 0, h.id(), others(i - 1).id())
+                                      If i < n - 1 Then
+                                          others(i)._next_id = others(i + 1).id()
+                                      End If
+                                      ecs(i) = others(i).write_structure()
                                   Next
-                                  ecs(array_size_i(others)) = others(array_size_i(others) - 1).write_structure()
                                   Return waitfor(ecs) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  Return ecs.end_result() AndAlso
-                                         goto_end()
+                                  If Not ecs.end_result() Then
+                                      For i As Int32 = 0 To array_size_i(ecs) - 1
+                                          If Not ecs(i).end_result() Then
+                                              others(i)._used = old_used(i)
+                                              others(i)._prev_id = old_prev(i)
+                                              others(i)._next_id = old_next(i)
+                                          End If
+                                      Next
+                                      Return False
+                                  End If
+                                  h_old_used = h._used
+                                  h_old_next = h._next_id
+                                  h.mark_free_as_empty()
+                                  h._next_id = others(0).id()
+                                  h_ec = h.write_structure()
+                                  Return waitfor(h_ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  If h_ec.end_result() Then
+                                      Return goto_end()
+                                  End If
+                                  h._used = h_old_used
+                                  h._next_id = h_old_next
+                                  Return False
                               End Function)
     End Function
 
@@ -132,6 +178,7 @@ Partial Public Class cluster
                            ByVal offset As UInt32,
                            ByVal count As UInt32) As event_comb
         Dim ec As event_comb = Nothing
+        Dim old_used As Int64 = 0
         Return New event_comb(Function() As Boolean
                                   If offset > array_size(buff) OrElse
                                      count > array_size(buff) - offset OrElse
@@ -150,6 +197,7 @@ Partial Public Class cluster
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
+                                      old_used = _used
                                       mark_free_as_empty()
                                       _used += count
                                       ec = write_structure()
@@ -160,8 +208,11 @@ Partial Public Class cluster
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
+                                  If ec.end_result() Then
+                                      Return goto_end()
+                                  End If
+                                  _used = old_used
+                                  Return False
                               End Function)
     End Function
 

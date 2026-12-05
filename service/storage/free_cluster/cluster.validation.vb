@@ -100,7 +100,7 @@ Partial Public Class cluster
     End Function
 
     Private Shared Sub assert_valid_next_id(ByVal id As Int64, ByVal next_id As Int64)
-        assert(valid_prev_id(id, next_id), "valid_next_id, id = ", id, ", next_id = ", next_id)
+        assert(valid_next_id(id, next_id), "valid_next_id, id = ", id, ", next_id = ", next_id)
     End Sub
 
     Private Function valid_next_id() As Boolean
