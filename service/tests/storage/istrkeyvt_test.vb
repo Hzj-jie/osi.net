@@ -3323,3 +3323,206 @@ Public NotInheritable Class double_keys_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class parallel_cancel_test
+    Private Shared Function make_gated_ec(ByVal s As signal_event,
+                                          ByVal g As signal_event,
+                                          ByVal d As signal_event,
+                                          ByVal tracker As ref(Of event_comb),
+                                          ByVal wrap_nested As Boolean,
+                                          ByVal mutate As Action) As event_comb
+        Dim leaf As New event_comb(Function() As Boolean
+                                       s.mark()
+                                       Return waitfor(g) AndAlso goto_next()
+                                   End Function,
+                                   Function() As Boolean
+                                       If Not mutate Is Nothing Then
+                                           mutate()
+                                       End If
+                                       If Not d Is Nothing Then
+                                           d.mark()
+                                       End If
+                                       Return goto_end()
+                                   End Function)
+        tracker.set(leaf)
+        If wrap_nested Then
+            Return New event_comb(Function() As Boolean
+                                      Return waitfor(leaf) AndAlso goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      Return leaf.end_result() AndAlso goto_end()
+                                  End Function)
+        End If
+        Return leaf
+    End Function
+
+    <test>
+    Private Shared Sub parallel_and_or_forward_cancel_and_timeout_to_both_branches()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            ' Plain parallel overload.
+            Dim s1 As New signal_event()
+            Dim s2 As New signal_event()
+            Dim g As New signal_event()
+            Dim ie1 As New ref(Of event_comb)()
+            Dim ie2 As New ref(Of event_comb)()
+            Dim invoked_merge As New atomic_int()
+            Dim ec_plain As event_comb = _parallel.parallel(
+                Function() make_gated_ec(s1, g, Nothing, ie1, False, Nothing),
+                Function() make_gated_ec(s2, g, Nothing, ie2, False, Nothing),
+                Function() As Boolean
+                    invoked_merge.increment()
+                    Return True
+                End Function)
+            Try
+                assert_begin(ec_plain)
+                assertion.is_true(s1.wait(2000))
+                assertion.is_true(s2.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+ie1).pending() AndAlso (+ie2).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_plain.cancellation_control.timeout(30)
+                Else
+                    ec_plain.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_plain.end(), 1, 2000)) Then
+                    assertion.is_false(ec_plain.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+ie1).end() AndAlso (+ie2).end(), 1, 2000)) Then
+                    assertion.is_false((+ie1).end_result())
+                    assertion.is_false((+ie2).end_result())
+                End If
+                assertion.equal(+invoked_merge, 0)
+            Finally
+                g.mark()
+                If Not (+ie1) Is Nothing Then
+                    sleep_wait_until(Function() (+ie1).end(), 1, 2000)
+                End If
+                If Not (+ie2) Is Nothing Then
+                    sleep_wait_until(Function() (+ie2).end(), 1, 2000)
+                End If
+            End Try
+
+            ' Generic Of String, Boolean, Int64, and [or] overloads (direct + uncancellable nested).
+            For Each nested As Boolean In New Boolean() {False, True}
+                Dim bs1 As New signal_event()
+                Dim bs2 As New signal_event()
+                Dim bg As New signal_event()
+                Dim bd1 As New signal_event()
+                Dim bd2 As New signal_event()
+                Dim bie1 As New ref(Of event_comb)()
+                Dim bie2 As New ref(Of event_comb)()
+                Dim out_str As New ref(Of String)("sentinel")
+                Dim ec_str As event_comb = _parallel.parallel(Of String)(
+                    Function(ByVal r As ref(Of String)) make_gated_ec(bs1, bg, bd1, bie1, nested, Sub() eva(r, "a")),
+                    Function(ByVal r As ref(Of String)) make_gated_ec(bs2, bg, bd2, bie2, nested, Sub() eva(r, "a")),
+                    Function(ByVal x As String, ByVal y As String) String.Equals(x, y),
+                    out_str)
+                Try
+                    assert_begin(ec_str)
+                    assertion.is_true(bs1.wait(2000))
+                    assertion.is_true(bs2.wait(2000))
+                    If Not nested Then
+                        assertion.is_true(sleep_wait_until(Function() (+bie1).pending() AndAlso (+bie2).pending(), 1, 2000))
+                    End If
+                    If use_timeout Then
+                        ec_str.cancellation_control.timeout(30)
+                    Else
+                        ec_str.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec_str.end(), 1, 2000)) Then
+                        assertion.is_false(ec_str.end_result())
+                    End If
+                    If Not nested Then
+                        If assertion.is_true(sleep_wait_until(Function() (+bie1).end() AndAlso (+bie2).end(), 1, 2000)) Then
+                            assertion.is_false((+bie1).end_result())
+                            assertion.is_false((+bie2).end_result())
+                        End If
+                    End If
+                Finally
+                    bg.mark()
+                    If nested Then
+                        assertion.is_true(bd1.wait(5000))
+                        assertion.is_true(bd2.wait(5000))
+                        sleep(20)
+                    Else
+                        If Not (+bie1) Is Nothing Then
+                            sleep_wait_until(Function() (+bie1).end(), 1, 2000)
+                        End If
+                        If Not (+bie2) Is Nothing Then
+                            sleep_wait_until(Function() (+bie2).end(), 1, 2000)
+                        End If
+                    End If
+                End Try
+                assertion.equal(+out_str, "sentinel")
+            Next
+
+            Dim b_out As New ref(Of Boolean)(False)
+            Dim i_out As New ref(Of Int64)(-42L)
+            For kind As Int32 = 0 To 2
+                Dim ks1 As New signal_event()
+                Dim ks2 As New signal_event()
+                Dim kg As New signal_event()
+                Dim kie1 As New ref(Of event_comb)()
+                Dim kie2 As New ref(Of event_comb)()
+                b_out.set(False)
+                i_out.set(-42L)
+                Dim ec_k As event_comb = Nothing
+                If kind = 0 Then
+                    ec_k = _parallel.parallel(
+                        Function(ByVal r As ref(Of Boolean)) make_gated_ec(ks1, kg, Nothing, kie1, False, Sub() eva(r, True)),
+                        Function(ByVal r As ref(Of Boolean)) make_gated_ec(ks2, kg, Nothing, kie2, False, Sub() eva(r, True)),
+                        b_out)
+                ElseIf kind = 1 Then
+                    ec_k = _parallel.parallel(
+                        Function(ByVal r As ref(Of Int64)) make_gated_ec(ks1, kg, Nothing, kie1, False, Sub() eva(r, 99L)),
+                        Function(ByVal r As ref(Of Int64)) make_gated_ec(ks2, kg, Nothing, kie2, False, Sub() eva(r, 99L)),
+                        i_out)
+                Else
+                    ec_k = _parallel.[or](
+                        Function(ByVal r As ref(Of Boolean)) make_gated_ec(ks1, kg, Nothing, kie1, False, Sub() eva(r, True)),
+                        Function(ByVal r As ref(Of Boolean)) make_gated_ec(ks2, kg, Nothing, kie2, False, Sub() eva(r, False)),
+                        b_out)
+                End If
+                Try
+                    assert_begin(ec_k)
+                    assertion.is_true(ks1.wait(2000))
+                    assertion.is_true(ks2.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() (+kie1).pending() AndAlso (+kie2).pending(), 1, 2000))
+                    If use_timeout Then
+                        ec_k.cancellation_control.timeout(30)
+                    Else
+                        ec_k.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec_k.end(), 1, 2000)) Then
+                        assertion.is_false(ec_k.end_result())
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() (+kie1).end() AndAlso (+kie2).end(), 1, 2000)) Then
+                        assertion.is_false((+kie1).end_result())
+                        assertion.is_false((+kie2).end_result())
+                    End If
+                    assertion.is_false(+b_out)
+                    assertion.equal(+i_out, -42L)
+                Finally
+                    kg.mark()
+                    If Not (+kie1) Is Nothing Then
+                        sleep_wait_until(Function() (+kie1).end(), 1, 2000)
+                    End If
+                    If Not (+kie2) Is Nothing Then
+                        sleep_wait_until(Function() (+kie2).end(), 1, 2000)
+                    End If
+                End Try
+            Next
+        Next
+
+        Dim ok_b As New ref(Of Boolean)(False)
+        assertion.is_true(async_sync(_parallel.[or](
+            Function(ByVal r As ref(Of Boolean)) sync_async(Sub() eva(r, False)),
+            Function(ByVal r As ref(Of Boolean)) sync_async(Sub() eva(r, True)),
+            ok_b)))
+        assertion.is_true(+ok_b)
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

@@ -1,8 +1,23 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.root.procedure
 Imports osi.root.formation
 Imports osi.root.utils
+
+Friend NotInheritable Class storage_event_comb
+    Inherits event_comb
+
+    Public Sub New(ByVal steps() As Func(Of Boolean),
+                   ByVal on_suspend As Action)
+        MyBase.New(steps)
+        assert(Not on_suspend Is Nothing)
+        attach_suspending(Sub() on_suspend())
+    End Sub
+End Class
 
 'almost same as distributor, but do not want to merge them, since the difference makes the code even longer
 Public Module _parallel
@@ -13,18 +28,28 @@ Public Module _parallel
         assert(Not t Is Nothing)
         Dim ec1 As event_comb = Nothing
         Dim ec2 As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec1 = d()
-                                  ec2 = t()
-                                  Return waitfor(ec1, ec2) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec1.end_result() AndAlso
-                                         ec2.end_result() AndAlso
-                                         If(e Is Nothing, True, e()) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec1 = d()
+                    ec2 = t()
+                    Return waitfor(ec1, ec2) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec1.end_result() AndAlso
+                           ec2.end_result() AndAlso
+                           If(e Is Nothing, True, e()) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec1 Is Nothing AndAlso Not ec1.end() Then
+                    ec1.cancel()
+                End If
+                If Not ec2 Is Nothing AndAlso Not ec2.end() Then
+                    ec2.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function parallel(Of RT)(ByVal d As Func(Of ref(Of RT), event_comb),
@@ -54,7 +79,7 @@ Public Module _parallel
                              ByVal r As ref(Of Boolean)) As event_comb
         Return parallel(d,
                         t,
-                        Function(i, j) i = j,
+                        Function(ByVal i As Boolean, ByVal j As Boolean) i = j,
                         r)
     End Function
 
@@ -63,7 +88,7 @@ Public Module _parallel
                              ByVal r As ref(Of Int64)) As event_comb
         Return parallel(d,
                         t,
-                        Function(x, y) x = y,
+                        Function(ByVal x As Int64, ByVal y As Int64) x = y,
                         r)
     End Function
 
