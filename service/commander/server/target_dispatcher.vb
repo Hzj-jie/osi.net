@@ -25,15 +25,33 @@ Public NotInheritable Class target_dispatcher(Of T)
         assert(Not i Is Nothing)
         assert(Not o Is Nothing)
         assert(Not act Is Nothing)
-        Dim ec As event_comb = Nothing
-        Dim c As container(Of T) = Nothing
+        Dim inner As event_comb = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim b As String = Nothing
+                                  Dim c As container(Of T) = Nothing
                                   If i.parameter(constants.parameter.name, b) AndAlso
                                      container(Of T).create(b, c) Then
                                       assert(Not c Is Nothing)
-                                      ec = act(+c, i, o)
-                                      If Not waitfor(ec) Then
+                                      Dim ec As event_comb = Nothing
+                                      inner = New event_comb(Function() As Boolean
+                                                                 Try
+                                                                     ec = act(+c, i, o)
+                                                                 Catch
+                                                                     c.release()
+                                                                     Throw
+                                                                 End Try
+                                                                 If waitfor(ec) Then
+                                                                     Return goto_next()
+                                                                 End If
+                                                                 c.release()
+                                                                 Return False
+                                                             End Function,
+                                                             Function() As Boolean
+                                                                 c.release()
+                                                                 Return ec.end_result() AndAlso
+                                                                        goto_end()
+                                                             End Function)
+                                      If Not waitfor(inner) Then
                                           c.release()
                                           Return False
                                       End If
@@ -44,9 +62,7 @@ Public NotInheritable Class target_dispatcher(Of T)
                                   End If
                               End Function,
                               Function() As Boolean
-                                  assert(Not c Is Nothing)
-                                  c.release()
-                                  Return ec.end_result() AndAlso
+                                  Return inner.end_result() AndAlso
                                          goto_end()
                               End Function)
     End Function

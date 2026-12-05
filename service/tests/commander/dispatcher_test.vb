@@ -5,6 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.procedure
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -91,6 +92,92 @@ Public NotInheritable Class dispatcher_test
             assertion.is_true(pool.get(dev))
             assertion.reference_equal(dev.get(), item)
             assertion.is_true(pool.release(dev))
+        Finally
+            device_pool_manager(Of target_item).retire(pool_name)
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub target_dispatcher_releases_device_on_cancel_timeout_and_throw()
+        Dim pool_name As String = guid_str()
+        Dim item As New target_item()
+        Dim pool As delay_generate_device_pool(Of target_item) =
+            delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As target_item
+                                                                               Return item
+                                                                           End Function),
+                                             uint32_1,
+                                             pool_name)
+        assertion.is_true(device_pool_manager(Of target_item).register(pool_name, pool))
+        Try
+            Dim d As New dispatcher()
+            Dim td As New target_dispatcher(Of target_item)(d)
+            Dim action() As Byte = {7, 8, 10}
+            Dim started As signal_event = Nothing
+            Dim gate As signal_event = Nothing
+            Dim done As signal_event = Nothing
+            Dim should_throw As Boolean = False
+            assertion.is_true(td.register(action,
+                                          Function(t As target_item, i As command, o As command) As event_comb
+                                              assertion.reference_equal(t, item)
+                                              If should_throw Then
+                                                  Throw New InvalidOperationException("injected_target_dispatcher_error")
+                                              End If
+                                              Dim s As signal_event = started
+                                              Dim g As signal_event = gate
+                                              Dim dn As signal_event = done
+                                              Return New event_comb(Function() As Boolean
+                                                                        If Not s Is Nothing Then
+                                                                            s.mark()
+                                                                        End If
+                                                                        If Not g Is Nothing Then
+                                                                            Return waitfor(g) AndAlso goto_next()
+                                                                        End If
+                                                                        Return goto_next()
+                                                                    End Function,
+                                                                    Function() As Boolean
+                                                                        If Not dn Is Nothing Then
+                                                                            dn.mark()
+                                                                        End If
+                                                                        Return goto_end()
+                                                                    End Function)
+                                          End Function))
+            Dim req As command = command.[New]().attach(action).attach(commander_constants.parameter.name, pool_name)
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                started = New signal_event()
+                gate = New signal_event()
+                done = New signal_event()
+                Dim ec As event_comb = d.execute(req, command.[New]())
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(started.wait(seconds_to_milliseconds(5)))
+                    assertion.equal(pool.free_count(), uint32_0)
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5)))
+                    assertion.is_false(ec.end_result())
+                    assertion.equal(pool.free_count(), uint32_0)
+                Finally
+                    gate.mark()
+                    assertion.is_true(done.wait(seconds_to_milliseconds(5)))
+                End Try
+                assertion.is_true(sleep_wait_until(Function() pool.free_count() = uint32_1,
+                                                   1,
+                                                   seconds_to_milliseconds(5)))
+            Next
+
+            started = Nothing
+            gate = Nothing
+            done = Nothing
+            should_throw = True
+            assertion.is_false(async_sync(d.execute(req, command.[New]())))
+            assertion.equal(pool.free_count(), uint32_1)
+
+            should_throw = False
+            assertion.is_true(async_sync(d.execute(req, command.[New]())))
+            assertion.equal(pool.free_count(), uint32_1)
         Finally
             device_pool_manager(Of target_item).retire(pool_name)
         End Try
