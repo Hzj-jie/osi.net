@@ -496,3 +496,102 @@ Public NotInheritable Class event_comb_predefined_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class event_comb_of_cancel_test
+    Private Shared Function blocking_ec(ByVal started As osi.root.event.signal_event,
+                                        ByVal gate As osi.root.event.signal_event) As event_comb
+        Return New event_comb(Function() As Boolean
+                                  started.mark()
+                                  Return waitfor(gate) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  Return goto_end()
+                              End Function)
+    End Function
+
+    Private Shared Sub trigger_and_assert(ByVal outer As event_comb,
+                                          ByVal started As osi.root.event.signal_event,
+                                          ByVal inner As ref(Of event_comb),
+                                          ByVal use_timeout As Boolean)
+        assert_begin(outer)
+        assertion.is_true(started.wait(2000))
+        assertion.is_true(sleep_wait_until(Function() Not (+inner) Is Nothing AndAlso (+inner).pending(), 1, 2000))
+        If use_timeout Then
+            outer.cancellation_control.timeout(30)
+        Else
+            outer.cancel()
+        End If
+        assertion.is_true(sleep_wait_until(Function() outer.end(), 1, 2000))
+        assertion.is_false(outer.end_result())
+        assertion.is_true(sleep_wait_until(Function() (+inner).end(), 1, 2000))
+        assertion.is_false((+inner).end_result())
+    End Sub
+
+    <test>
+    Private Shared Sub of_and_renew_propagate_cancel_and_timeout()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim gate1 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim calls As New osi.root.lock.atomic_int()
+                Dim outer As event_comb = event_comb.of(
+                    Function() As event_comb
+                        calls.increment()
+                        Dim ec As event_comb = blocking_ec(started, gate1)
+                        inner.set(ec)
+                        Return ec
+                    End Function)
+                trigger_and_assert(outer, started, inner, use_timeout)
+                assertion.equal(+calls, 1)
+            Finally
+                gate1.mark()
+            End Try
+
+            Dim gate2 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim calls As New osi.root.lock.atomic_int()
+                Dim template_ec As event_comb = event_comb.of(
+                    Function() As event_comb
+                        calls.increment()
+                        Dim ec As event_comb = blocking_ec(started, gate2)
+                        inner.set(ec)
+                        Return ec
+                    End Function)
+                trigger_and_assert(template_ec.renew(), started, inner, use_timeout)
+                assertion.equal(+calls, 1)
+            Finally
+                gate2.mark()
+            End Try
+
+            Dim gate3 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim calls As New osi.root.lock.atomic_int()
+                Dim outer As event_comb = event_comb.of(
+                    Function() As event_comb
+                        If calls.increment() = 1 Then
+                            Return event_comb.succeeded()
+                        End If
+                        Dim ec As event_comb = blocking_ec(started, gate3)
+                        inner.set(ec)
+                        Return ec
+                    End Function).repeat(10UI)
+                trigger_and_assert(outer, started, inner, use_timeout)
+                assertion.equal(+calls, 2)
+            Finally
+                gate3.mark()
+            End Try
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+

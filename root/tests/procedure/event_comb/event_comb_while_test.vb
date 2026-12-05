@@ -356,3 +356,143 @@ Public NotInheritable Class event_comb_while_test
                null_execution_case()
     End Function
 End Class
+
+<attributes.test>
+Public NotInheritable Class event_comb_while_cancel_test
+    Private Shared Sub trigger_and_assert(ByVal outer As event_comb,
+                                          ByVal started As osi.root.event.signal_event,
+                                          ByVal inner As ref(Of event_comb),
+                                          ByVal use_timeout As Boolean)
+        assert_begin(outer)
+        assertion.is_true(started.wait(2000))
+        assertion.is_true(sleep_wait_until(Function() Not (+inner) Is Nothing AndAlso (+inner).pending(), 1, 2000))
+        If use_timeout Then
+            outer.cancellation_control.timeout(30)
+        Else
+            outer.cancel()
+        End If
+        assertion.is_true(sleep_wait_until(Function() outer.end(), 1, 2000))
+        assertion.is_false(outer.end_result())
+        assertion.is_true(sleep_wait_until(Function() (+inner).end(), 1, 2000))
+        assertion.is_false((+inner).end_result())
+    End Sub
+
+    Private Shared Function blocking_ec(ByVal started As osi.root.event.signal_event,
+                                        ByVal gate As osi.root.event.signal_event) As event_comb
+        Return New event_comb(Function() As Boolean
+                                  started.mark()
+                                  Return waitfor(gate) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  Return goto_end()
+                              End Function)
+    End Function
+
+    <attributes.test>
+    Private Shared Sub cancel_and_timeout_propagate_to_active_condition_and_execution()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim gate1 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim cond_calls As New osi.root.lock.atomic_int()
+                Dim exec_calls As New osi.root.lock.atomic_int()
+                Dim outer As event_comb = event_comb.while(
+                    Function(ByVal last_ec As event_comb, ByVal error_break As ref(Of Boolean)) As event_comb
+                        cond_calls.increment()
+                        Dim ec As event_comb = blocking_ec(started, gate1)
+                        inner.set(ec)
+                        Return ec
+                    End Function,
+                    Function() As event_comb
+                        exec_calls.increment()
+                        Return event_comb.succeeded()
+                    End Function)
+                trigger_and_assert(outer, started, inner, use_timeout)
+                assertion.equal(+cond_calls, 1)
+                assertion.equal(+exec_calls, 0)
+            Finally
+                gate1.mark()
+            End Try
+
+            Dim gate2 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim cond_calls As New osi.root.lock.atomic_int()
+                Dim exec_calls As New osi.root.lock.atomic_int()
+                Dim outer As event_comb = event_comb.while(
+                    Function(ByVal last_ec As event_comb, ByVal error_break As ref(Of Boolean)) As event_comb
+                        cond_calls.increment()
+                        Return event_comb.succeeded()
+                    End Function,
+                    Function() As event_comb
+                        If exec_calls.increment() = 1 Then
+                            Return event_comb.succeeded()
+                        End If
+                        Dim ec As event_comb = blocking_ec(started, gate2)
+                        inner.set(ec)
+                        Return ec
+                    End Function)
+                trigger_and_assert(outer, started, inner, use_timeout)
+                assertion.equal(+cond_calls, 2)
+                assertion.equal(+exec_calls, 2)
+            Finally
+                gate2.mark()
+            End Try
+
+            Dim gate3 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim exec_calls As New osi.root.lock.atomic_int()
+                Dim cond_calls As New osi.root.lock.atomic_int()
+                Dim outer As event_comb = event_comb.while(
+                    Function() As event_comb
+                        exec_calls.increment()
+                        Dim ec As event_comb = blocking_ec(started, gate3)
+                        inner.set(ec)
+                        Return ec
+                    End Function,
+                    Function(ByVal last_ec As event_comb, ByVal error_break As ref(Of Boolean)) As event_comb
+                        cond_calls.increment()
+                        Return event_comb.succeeded()
+                    End Function)
+                trigger_and_assert(outer, started, inner, use_timeout)
+                assertion.equal(+exec_calls, 1)
+                assertion.equal(+cond_calls, 0)
+            Finally
+                gate3.mark()
+            End Try
+
+            Dim gate4 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim exec_calls As New osi.root.lock.atomic_int()
+                Dim cond_calls As New osi.root.lock.atomic_int()
+                Dim outer As event_comb = event_comb.while(
+                    Function() As event_comb
+                        exec_calls.increment()
+                        Return event_comb.succeeded()
+                    End Function,
+                    Function(ByVal last_ec As event_comb, ByVal error_break As ref(Of Boolean)) As event_comb
+                        cond_calls.increment()
+                        Dim ec As event_comb = blocking_ec(started, gate4)
+                        inner.set(ec)
+                        Return ec
+                    End Function)
+                trigger_and_assert(outer, started, inner, use_timeout)
+                assertion.equal(+exec_calls, 1)
+                assertion.equal(+cond_calls, 1)
+            Finally
+                gate4.mark()
+            End Try
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

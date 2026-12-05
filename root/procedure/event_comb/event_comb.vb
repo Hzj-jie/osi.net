@@ -77,7 +77,9 @@ Partial Public Class event_comb
 
     ' Creates a new event_comb instance with initial state.
     Public Function renew() As event_comb
-        Return New event_comb(ds, callstack())
+        Dim r As New event_comb(ds, callstack())
+        r.attach_suspending(suspendingEvent)
+        Return r
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
