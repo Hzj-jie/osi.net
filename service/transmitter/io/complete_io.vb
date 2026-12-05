@@ -10,6 +10,17 @@ Imports osi.root.procedure
 Imports osi.root.utils
 
 Public Module _complete_io
+    Private NotInheritable Class complete_io_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Private Function copy_once(ByVal r As Func(Of Byte(),
                                                   UInt32,
                                                   UInt32,
@@ -28,31 +39,38 @@ Public Module _complete_io
         assert(array_size(buff) >= max_copy)
         assert(Not p Is Nothing)
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p.set(uint32_0)
-                                  ec = r(buff, uint32_0, max_copy, p)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If (+p) = uint32_0 Then
-                                          Return goto_end()
-                                      ElseIf (+p) > max_write Then
-                                          Return False
-                                      Else
-                                          ec = w(buff, uint32_0, +p)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      End If
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New complete_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p.set(uint32_0)
+                    ec = r(buff, uint32_0, max_copy, p)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If (+p) = uint32_0 Then
+                            Return goto_end()
+                        ElseIf (+p) > max_write Then
+                            Return False
+                        Else
+                            ec = w(buff, uint32_0, +p)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        End If
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Function prepare_buff(ByRef buff_size As UInt32, Optional ByVal count As UInt64 = max_uint64) As Byte()
@@ -84,48 +102,55 @@ Public Module _complete_io
         Dim ec As event_comb = Nothing
         Dim p As ref(Of UInt32) = Nothing
         Dim total As UInt64 = uint64_0
-        Return New event_comb(Function() As Boolean
-                                  buff = prepare_buff(buff_size)
-                                  p = New ref(Of UInt32)()
-                                  ec = event_comb.while(Function() As event_comb
-                                                            If max_count > uint64_0 Then
-                                                                Dim remaining As UInt64 = max_count - total
-                                                                If remaining < CULng(buff_size) Then
-                                                                    Return copy_once(r,
-                                                                                     w,
-                                                                                     buff,
-                                                                                     CUInt(remaining + uint64_1),
-                                                                                     p,
-                                                                                     CUInt(remaining))
-                                                                End If
-                                                                Return copy_once(r, w, buff, buff_size, p, buff_size)
-                                                            End If
-                                                            Return copy_once(r, w, buff, buff_size, p)
-                                                        End Function,
-                                                        Function(last_ec As event_comb,
-                                                                 ByRef break_error As Boolean) As Boolean
-                                                            assert(Not last_ec Is Nothing)
-                                                            If Not last_ec.end_result() Then
-                                                                break_error = True
-                                                                Return False
-                                                            End If
-                                                            If (+p) > 0 Then
-                                                                total += (+p)
-                                                                If Not result Is Nothing Then
-                                                                    eva(result, (+result) + (+p))
-                                                                End If
-                                                                Return True
-                                                            Else
-                                                                Return False
-                                                            End If
-                                                        End Function)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New complete_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    buff = prepare_buff(buff_size)
+                    p = New ref(Of UInt32)()
+                    ec = event_comb.while(Function() As event_comb
+                                              If max_count > uint64_0 Then
+                                                  Dim remaining As UInt64 = max_count - total
+                                                  If remaining < CULng(buff_size) Then
+                                                      Return copy_once(r,
+                                                                       w,
+                                                                       buff,
+                                                                       CUInt(remaining + uint64_1),
+                                                                       p,
+                                                                       CUInt(remaining))
+                                                  End If
+                                                  Return copy_once(r, w, buff, buff_size, p, buff_size)
+                                              End If
+                                              Return copy_once(r, w, buff, buff_size, p)
+                                          End Function,
+                                          Function(last_ec As event_comb,
+                                                   ByRef break_error As Boolean) As Boolean
+                                              assert(Not last_ec Is Nothing)
+                                              If Not last_ec.end_result() Then
+                                                  break_error = True
+                                                  Return False
+                                              End If
+                                              If (+p) > 0 Then
+                                                  total += (+p)
+                                                  If Not result Is Nothing Then
+                                                      eva(result, (+result) + (+p))
+                                                  End If
+                                                  Return True
+                                              Else
+                                                  Return False
+                                              End If
+                                          End Function)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Function count_condition(ByVal last_ec As event_comb,
@@ -181,33 +206,40 @@ Public Module _complete_io
                                 Optional ByVal buff_size As UInt32 = 0) As event_comb
         Dim ec As event_comb = Nothing
         Dim buff() As Byte = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If count = 0 Then
-                                      Return goto_end()
-                                  Else
-                                      buff = prepare_buff(buff_size, count)
-                                      Dim p As New ref(Of UInt32)()
-                                      Dim pending_counter As New pending_io_punishment()
-                                      ec = event_comb.while(
-                                               Function(last_ec As event_comb,
-                                                        ByRef break_error As Boolean) As Boolean
-                                                   Return count_condition(last_ec,
-                                                                          break_error,
-                                                                          count,
-                                                                          p,
-                                                                          pending_counter)
-                                               End Function,
-                                               Function() As event_comb
-                                                   Return copy_once(r, w, buff, CUInt(min(buff_size, count)), p)
-                                               End Function)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New complete_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If count = 0 Then
+                        Return goto_end()
+                    Else
+                        buff = prepare_buff(buff_size, count)
+                        Dim p As New ref(Of UInt32)()
+                        Dim pending_counter As New pending_io_punishment()
+                        ec = event_comb.while(
+                                 Function(last_ec As event_comb,
+                                          ByRef break_error As Boolean) As Boolean
+                                     Return count_condition(last_ec,
+                                                            break_error,
+                                                            count,
+                                                            p,
+                                                            pending_counter)
+                                 End Function,
+                                 Function() As event_comb
+                                     Return copy_once(r, w, buff, CUInt(min(buff_size, count)), p)
+                                 End Function)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function complete_io(ByVal r As Func(Of ref(Of Byte()),
@@ -219,25 +251,32 @@ Public Module _complete_io
         assert(Not w Is Nothing)
         Dim p As ref(Of Byte()) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p.renew()
-                                  ec = r(p)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      ec = w(+p)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_begin()
-                              End Function)
+        Return New complete_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p.renew()
+                    ec = r(p)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        ec = w(+p)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_begin()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function complete_io_4(ByVal buff() As Byte,
@@ -262,47 +301,60 @@ Public Module _complete_io
                                As event_comb
         assert(Not partial_io Is Nothing)
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
-                                      Return False
-                                  ElseIf count = 0 Then
-                                      Return goto_end()
-                                  Else
-                                      Dim p As New ref(Of UInt32)()
-                                      Dim pending_counter As New pending_io_punishment()
-                                      ec = event_comb.while(
-                                               Function(last_ec As event_comb,
-                                                        ByRef break_error As Boolean) As Boolean
-                                                   Return count_condition(last_ec,
-                                                                          break_error,
-                                                                          count,
-                                                                          p,
-                                                                          pending_counter)
-                                               End Function,
-                                               Function() As event_comb
-                                                   Dim inner_ec As event_comb = Nothing
-                                                   Return New event_comb(
-                                                              Function() As Boolean
-                                                                  assert(array_size(buff) >= offset + count)
-                                                                  p.renew()
-                                                                  inner_ec = partial_io(buff, offset, count, p)
-                                                                  Return waitfor(inner_ec) AndAlso
-                                                                         goto_next()
-                                                              End Function,
-                                                              Function() As Boolean
-                                                                  Return inner_ec.end_result() AndAlso
-                                                                         eva(offset, offset + (+p)) AndAlso
-                                                                         goto_end()
-                                                              End Function)
-                                               End Function)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New complete_io_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
+                        Return False
+                    ElseIf count = 0 Then
+                        Return goto_end()
+                    Else
+                        Dim p As New ref(Of UInt32)()
+                        Dim pending_counter As New pending_io_punishment()
+                        ec = event_comb.while(
+                                 Function(last_ec As event_comb,
+                                          ByRef break_error As Boolean) As Boolean
+                                     Return count_condition(last_ec,
+                                                            break_error,
+                                                            count,
+                                                            p,
+                                                            pending_counter)
+                                 End Function,
+                                 Function() As event_comb
+                                     Dim inner_ec As event_comb = Nothing
+                                     Return New complete_io_event_comb(
+                                         New Func(Of Boolean)() {
+                                             Function() As Boolean
+                                                 assert(array_size(buff) >= offset + count)
+                                                 p.renew()
+                                                 inner_ec = partial_io(buff, offset, count, p)
+                                                 Return waitfor(inner_ec) AndAlso
+                                                        goto_next()
+                                             End Function,
+                                             Function() As Boolean
+                                                 Return inner_ec.end_result() AndAlso
+                                                        eva(offset, offset + (+p)) AndAlso
+                                                        goto_end()
+                                             End Function},
+                                         Sub()
+                                             If Not inner_ec Is Nothing Then
+                                                 inner_ec.cancel()
+                                             End If
+                                         End Sub)
+                                 End Function)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function complete_io_3(ByVal buff() As Byte,
@@ -333,24 +385,31 @@ Public Module _complete_io
                                     ByVal c As UInt32,
                                     ByVal r As ref(Of UInt32)) As event_comb
                                Dim ec As event_comb = Nothing
-                               Return New event_comb(Function() As Boolean
-                                                         Dim p As piece = Nothing
-                                                         If piece.create(b, o, c, p) Then
-                                                             Dim nc As UInt32 = 0
-                                                             Dim nb() As Byte = Nothing
-                                                             nb = p.export(nc)
-                                                             assert(nc = c)
-                                                             ec = partial_io(nb, nc, r)
-                                                             Return waitfor(ec) AndAlso
-                                                                    goto_next()
-                                                         Else
-                                                             Return False
-                                                         End If
-                                                     End Function,
-                                                     Function() As Boolean
-                                                         Return ec.end_result() AndAlso
-                                                                goto_end()
-                                                     End Function)
+                               Return New complete_io_event_comb(
+                                   New Func(Of Boolean)() {
+                                       Function() As Boolean
+                                           Dim p As piece = Nothing
+                                           If piece.create(b, o, c, p) Then
+                                               Dim nc As UInt32 = 0
+                                               Dim nb() As Byte = Nothing
+                                               nb = p.export(nc)
+                                               assert(nc = c)
+                                               ec = partial_io(nb, nc, r)
+                                               Return waitfor(ec) AndAlso
+                                                      goto_next()
+                                           Else
+                                               Return False
+                                           End If
+                                       End Function,
+                                       Function() As Boolean
+                                           Return ec.end_result() AndAlso
+                                                  goto_end()
+                                       End Function},
+                                   Sub()
+                                       If Not ec Is Nothing Then
+                                           ec.cancel()
+                                       End If
+                                   End Sub)
                            End Function)
     End Function
 End Module

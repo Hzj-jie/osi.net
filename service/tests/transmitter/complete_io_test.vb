@@ -133,6 +133,220 @@ Public NotInheritable Class complete_io_bounds_test
         assertion.equal(calls, 2)
     End Sub
 
+    Private Shared Function blocking_ec(ByVal started As osi.root.event.signal_event,
+                                        ByVal gate As osi.root.event.signal_event) As event_comb
+        Return New event_comb(Function() As Boolean
+                                  started.mark()
+                                  Return waitfor(gate) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  Return goto_end()
+                              End Function)
+    End Function
+
+    Private Shared Sub trigger_and_assert(ByVal outer As event_comb,
+                                          ByVal started As osi.root.event.signal_event,
+                                          ByVal inner As ref(Of event_comb),
+                                          ByVal use_timeout As Boolean)
+        assert_begin(outer)
+        assertion.is_true(started.wait(2000))
+        assertion.is_true(sleep_wait_until(Function() Not (+inner) Is Nothing AndAlso (+inner).pending(), 1, 2000))
+        If use_timeout Then
+            outer.cancellation_control.timeout(30)
+        Else
+            outer.cancel()
+        End If
+        assertion.is_true(sleep_wait_until(Function() outer.end(), 1, 2000))
+        assertion.is_false(outer.end_result())
+        assertion.is_true(sleep_wait_until(Function() (+inner).end(), 1, 2000))
+        assertion.is_false((+inner).end_result())
+    End Sub
+
+    <test>
+    Private Shared Sub cancel_and_timeout_propagate_to_active_io()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            ' 1. until_pending cancelled during read preserves accumulated result.
+            Dim g1 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim read_calls As Int32 = 0
+                Dim write_calls As Int32 = 0
+                Dim total As New ref(Of UInt64)(10UL)
+                Dim outer As event_comb = until_pending(
+                    Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                        read_calls += 1
+                        If read_calls = 1 Then
+                            Return sync_async(Sub()
+                                                  eva(p, 2UI)
+                                              End Sub)
+                        End If
+                        Dim ec As event_comb = blocking_ec(started, g1)
+                        inner.set(ec)
+                        Return ec
+                    End Function,
+                    Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32) As event_comb
+                        write_calls += 1
+                        Return event_comb.succeeded()
+                    End Function,
+                    4UI,
+                    total)
+                trigger_and_assert(outer, started, inner, use_timeout)
+                assertion.equal(+total, 12UL)
+                assertion.equal(write_calls, 1)
+            Finally
+                g1.mark()
+            End Try
+
+            ' 2. until_pending cancelled during write leaves result unchanged.
+            Dim g2 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim total As New ref(Of UInt64)(10UL)
+                Dim outer As event_comb = until_pending(
+                    Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                        Return sync_async(Sub()
+                                              eva(p, 2UI)
+                                          End Sub)
+                    End Function,
+                    Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32) As event_comb
+                        Dim ec As event_comb = blocking_ec(started, g2)
+                        inner.set(ec)
+                        Return ec
+                    End Function,
+                    4UI,
+                    total)
+                trigger_and_assert(outer, started, inner, use_timeout)
+                assertion.equal(+total, 10UL)
+            Finally
+                g2.mark()
+            End Try
+
+            ' 3. complete_io(r, w, count, buff_size) cancelled during read and during write.
+            Dim g3 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim outer As event_comb = complete_io(
+                    Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                        Dim ec As event_comb = blocking_ec(started, g3)
+                        inner.set(ec)
+                        Return ec
+                    End Function,
+                    Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32) As event_comb
+                        Return event_comb.succeeded()
+                    End Function,
+                    8UL,
+                    4UI)
+                trigger_and_assert(outer, started, inner, use_timeout)
+            Finally
+                g3.mark()
+            End Try
+
+            Dim g4 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim outer As event_comb = complete_io(
+                    Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                        Return sync_async(Sub()
+                                              eva(p, 2UI)
+                                          End Sub)
+                    End Function,
+                    Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32) As event_comb
+                        Dim ec As event_comb = blocking_ec(started, g4)
+                        inner.set(ec)
+                        Return ec
+                    End Function,
+                    8UL,
+                    4UI)
+                trigger_and_assert(outer, started, inner, use_timeout)
+            Finally
+                g4.mark()
+            End Try
+
+            ' 4. complete_io(r, w) packet pump cancelled during read and during write.
+            Dim g5 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim outer As event_comb = complete_io(
+                    Function(ByVal p As ref(Of Byte())) As event_comb
+                        Dim ec As event_comb = blocking_ec(started, g5)
+                        inner.set(ec)
+                        Return ec
+                    End Function,
+                    Function(ByVal b() As Byte) As event_comb
+                        Return event_comb.succeeded()
+                    End Function)
+                trigger_and_assert(outer, started, inner, use_timeout)
+            Finally
+                g5.mark()
+            End Try
+
+            Dim g6 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim outer As event_comb = complete_io(
+                    Function(ByVal p As ref(Of Byte())) As event_comb
+                        Return sync_async(Sub()
+                                              eva(p, New Byte() {1, 2})
+                                          End Sub)
+                    End Function,
+                    Function(ByVal b() As Byte) As event_comb
+                        Dim ec As event_comb = blocking_ec(started, g6)
+                        inner.set(ec)
+                        Return ec
+                    End Function)
+                trigger_and_assert(outer, started, inner, use_timeout)
+            Finally
+                g6.mark()
+            End Try
+
+            ' 5. complete_io(buff, offset, count, partial_io) (4-arg).
+            Dim g7 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim outer As event_comb = complete_io(
+                    New Byte(7) {},
+                    0UI,
+                    8UI,
+                    Function(ByVal b() As Byte, ByVal o As UInt32, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                        Dim ec As event_comb = blocking_ec(started, g7)
+                        inner.set(ec)
+                        Return ec
+                    End Function)
+                trigger_and_assert(outer, started, inner, use_timeout)
+            Finally
+                g7.mark()
+            End Try
+
+            ' 6. complete_io(buff, offset, count, partial_io_3) (3-arg).
+            Dim g8 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim outer As event_comb = complete_io(
+                    New Byte(7) {},
+                    0UI,
+                    8UI,
+                    Function(ByVal b() As Byte, ByVal c As UInt32, ByVal p As ref(Of UInt32)) As event_comb
+                        Dim ec As event_comb = blocking_ec(started, g8)
+                        inner.set(ec)
+                        Return ec
+                    End Function)
+                trigger_and_assert(outer, started, inner, use_timeout)
+            Finally
+                g8.mark()
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
