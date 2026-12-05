@@ -66,6 +66,10 @@ Partial Public Class string_serializer(Of T, PROTECTOR)
             Return f(i, o)
         End If
 
+        If Not string_serializer.protector(Of PROTECTOR).is_global Then
+            Return False
+        End If
+
         Dim f2 As Func(Of T, StringWriter, Boolean) = uri_serializer(Of T).r.to_str()
         assert(object_compare(f, f2) <> 0)
         assert(Not f2 Is Nothing)
@@ -82,6 +86,10 @@ Partial Public Class string_serializer(Of T, PROTECTOR)
         Dim f As _do_val_ref(Of StringReader, T, Boolean) = from_str()
         If Not f Is Nothing Then
             Return f(i, o)
+        End If
+
+        If Not string_serializer.protector(Of PROTECTOR).is_global Then
+            Return False
         End If
 
         Dim f2 As _do_val_ref(Of StringReader, T, Boolean) = uri_serializer(Of T).r.from_str()

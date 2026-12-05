@@ -254,6 +254,57 @@ Public NotInheritable Class json_serializer_test
         End Using
     End Sub
 
+    Private NotInheritable Class bytes_only_type
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            bytes_serializer.fixed.register(Of bytes_only_type)(
+                Function(ByVal i As bytes_only_type, ByVal o As MemoryStream) As Boolean
+                    Return bytes_serializer.append_to(i.v, o)
+                End Function,
+                Function(ByVal i As MemoryStream, ByRef o As bytes_only_type) As Boolean
+                    Dim x As Int32 = 0
+                    If Not bytes_serializer.consume_from(i, x) Then
+                        Return False
+                    End If
+                    o = New bytes_only_type(x)
+                    Return True
+                End Function)
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub unregistered_type_returns_false_without_recursion()
+        Using w As New StringWriter()
+            assertion.is_false(json_serializer.to_str(New unserializable_type(), w))
+            assertion.equal(w.ToString(), "")
+        End Using
+
+        Dim keep_u As New unserializable_type()
+        Dim u As unserializable_type = keep_u
+        assertion.is_false(json_serializer.from_str("{}", u))
+        assertion.reference_equal(u, keep_u)
+
+        Using w As New StringWriter()
+            assertion.is_false(json_serializer.to_str(vector.emplace_of(New unserializable_type()), w))
+            assertion.is_false(json_serializer.to_str(pair.emplace_of("k", New unserializable_type()), w))
+        End Using
+
+        Using w As New StringWriter()
+            assertion.is_false(json_serializer.to_str(New bytes_only_type(7), w))
+            assertion.equal(w.ToString(), "")
+        End Using
+
+        Dim keep_b As New bytes_only_type(9)
+        Dim b As bytes_only_type = keep_b
+        assertion.is_false(json_serializer.from_str("{}", b))
+        assertion.reference_equal(b, keep_b)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -250,6 +250,84 @@ Public NotInheritable Class string_serializer_test
         End Using
     End Sub
 
+    Private NotInheritable Class unregistered_type
+    End Class
+
+    Private NotInheritable Class json_only_type
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            json_serializer.register(Of json_only_type)(
+                Sub(ByVal i As json_only_type, ByVal o As StringWriter)
+                    o.Write("json:")
+                    o.Write(i.v)
+                End Sub)
+            json_serializer.register(Of json_only_type)(
+                Function(ByVal i As StringReader, ByRef o As json_only_type) As Boolean
+                    Dim s As String = i.ReadToEnd()
+                    If Not s.StartsWith("json:") Then
+                        Return False
+                    End If
+                    Dim parsed As Int32 = 0
+                    If Not Int32.TryParse(s.Substring("json:".Length()), parsed) Then
+                        Return False
+                    End If
+                    o = New json_only_type(parsed)
+                    Return True
+                End Function)
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub unregistered_type_returns_false_and_json_only_falls_back()
+        Dim encoded_empty_json As String = "/" + uri.path_encoder.encode(bytes_serializer.to_bytes("{}"))
+        Dim s As String = "keep"
+        assertion.is_false(string_serializer.to_str(New unregistered_type(), s))
+        assertion.equal(s, "keep")
+
+        Dim sentinel As New unregistered_type()
+        Dim u As unregistered_type = sentinel
+        assertion.is_false(string_serializer.from_str(encoded_empty_json, u))
+        assertion.reference_equal(u, sentinel)
+
+        Using sw As New StringWriter()
+            assertion.is_false(uri_serializer.to_str(New unregistered_type(), sw))
+            assertion.equal(sw.ToString(), "")
+        End Using
+        assertion.is_false(uri_serializer.from_str(encoded_empty_json, u))
+        assertion.reference_equal(u, sentinel)
+
+        Dim j As New json_only_type(77)
+        Dim j_from_bytes As json_only_type = Nothing
+        assertion.is_true(bytes_serializer.from_bytes(bytes_serializer.to_bytes(j), j_from_bytes))
+        If assertion.is_not_null(j_from_bytes) Then
+            assertion.equal(j_from_bytes.v, 77)
+        End If
+
+        Dim j_uri As String = Nothing
+        Using sw As New StringWriter()
+            assertion.is_true(uri_serializer.to_str(j, sw))
+            j_uri = sw.ToString()
+        End Using
+        Dim j_from_uri As json_only_type = Nothing
+        assertion.is_true(uri_serializer.from_str(j_uri, j_from_uri))
+        If assertion.is_not_null(j_from_uri) Then
+            assertion.equal(j_from_uri.v, 77)
+        End If
+
+        Dim j_str As String = Nothing
+        assertion.is_true(string_serializer.to_str(j, j_str))
+        Dim j_from_str As json_only_type = Nothing
+        assertion.is_true(string_serializer.from_str(j_str, j_from_str))
+        If assertion.is_not_null(j_from_str) Then
+            assertion.equal(j_from_str.v, 77)
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

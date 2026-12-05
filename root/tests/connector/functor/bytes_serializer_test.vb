@@ -389,6 +389,68 @@ Public NotInheritable Class bytes_serializer_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub unregistered_type_returns_false_without_recursion()
+        Dim sentinel As New unregistered_field_type()
+        Using ms As New MemoryStream()
+            assertion.is_false(bytes_serializer.write_to(sentinel, ms))
+            assertion.equal(ms.Length(), 0L)
+            assertion.equal(ms.Position(), 0L)
+            assertion.is_false(bytes_serializer.append_to(sentinel, ms))
+            assertion.equal(ms.Length(), 0L)
+            assertion.equal(ms.Position(), 0L)
+        End Using
+
+        Using ms As New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to("{}", ms))
+            ms.Position() = 0
+            Dim o As unregistered_field_type = sentinel
+            assertion.is_false(bytes_serializer.consume_from(ms, o))
+            assertion.reference_equal(o, sentinel)
+            assertion.equal(ms.Position(), 0L)
+        End Using
+
+        Using ms As MemoryStream = memory_stream.of(bytes_serializer.to_bytes("{}"))
+            Dim o As unregistered_field_type = sentinel
+            assertion.is_false(bytes_serializer.read_from(ms, o))
+            assertion.reference_equal(o, sentinel)
+            assertion.equal(ms.Position(), 0L)
+        End Using
+
+        Dim o_from_bytes As unregistered_field_type = sentinel
+        assertion.is_false(bytes_serializer.from_bytes(bytes_serializer.to_bytes("{}"), o_from_bytes))
+        assertion.reference_equal(o_from_bytes, sentinel)
+
+        Dim v_sentinel As vector(Of unregistered_field_type) = vector.emplace_of(sentinel)
+        Using ms As New MemoryStream()
+            assertion.is_false(bytes_serializer.write_to(v_sentinel, ms))
+            assertion.equal(ms.Length(), 0L)
+            assertion.equal(ms.Position(), 0L)
+            assertion.is_false(bytes_serializer.append_to(v_sentinel, ms))
+        End Using
+
+        Using ms As New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to(uint32_1, ms))
+            assertion.is_true(bytes_serializer.append_to("{}", ms))
+            ms.Position() = 0
+            Dim vo As vector(Of unregistered_field_type) = v_sentinel
+            assertion.is_false(bytes_serializer.consume_from(ms, vo))
+            assertion.reference_equal(vo, v_sentinel)
+            assertion.equal(ms.Position(), 0L)
+        End Using
+
+        Using ms As New MemoryStream()
+            assertion.is_true(bytes_serializer.append_to("{}", ms))
+            ms.Position() = 0
+            Dim vo As vector(Of unregistered_field_type) = v_sentinel
+            assertion.is_false(bytes_serializer.read_from(ms, vo))
+            assertion.reference_equal(vo, v_sentinel)
+            assertion.equal(ms.Position(), 0L)
+            assertion.is_false(bytes_serializer.from_bytes(ms.ToArray(), vo))
+            assertion.reference_equal(vo, v_sentinel)
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
