@@ -11,6 +11,7 @@ Imports osi.root.constants
 Imports osi.root.event
 Imports osi.root.lock
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.argument
@@ -307,6 +308,138 @@ Public NotInheritable Class client_flow_adapter_test
             End If
             listener.Stop()
         End Try
+    End Sub
+
+    <test>
+    Private Shared Sub finish_cancels_timed_out_inner_flow_shuts_down_socket_and_preserves_sentinels()
+        Dim listener As New TcpListener(IPAddress.Loopback, 0)
+        Dim c_send As TcpClient = Nothing
+        Dim s_send As TcpClient = Nothing
+        Dim c_recv As TcpClient = Nothing
+        Dim s_recv As TcpClient = Nothing
+        Dim p As powerpoint = Nothing
+        Dim send_gate As New signal_event()
+        Dim recv_gate As New signal_event()
+        Dim inner_send_ec As event_comb = Nothing
+        Dim inner_recv_ec As event_comb = Nothing
+        Try
+            listener.Start()
+            Dim port As Int32 = DirectCast(listener.LocalEndpoint, IPEndPoint).Port
+            assertion.is_true(powerpoint.create(
+                                  New var(strcat("--port=", rnd_port(),
+                                                 " --ipv4=true --send-rate-sec=1000 --receive-rate-sec=1000")),
+                                  p))
+            assertion.more(p.send_timeout_ms(4), 0L)
+            assertion.less(p.send_timeout_ms(4), 500L)
+            assertion.more(p.receive_timeout_ms(4), 0L)
+            assertion.less(p.receive_timeout_ms(4), 500L)
+
+            Dim payload() As Byte = {1, 2, 3, 4}
+            Dim recv_buf(3) As Byte
+
+            ' Timed-out send cancels inner_send_ec promptly, shuts down socket, and preserves sentinel.
+            c_send = New TcpClient()
+            c_send.Connect(IPAddress.Loopback, port)
+            s_send = listener.AcceptTcpClient()
+            Dim send_started As New signal_event()
+            Dim send_adapter As New client_flow_adapter(c_send, p)
+            replace_inner_flow(send_adapter,
+                               New staged_flow(Function(ByVal r As ref(Of UInt32)) As event_comb
+                                                   inner_send_ec = New event_comb(
+                                                       Function() As Boolean
+                                                           send_started.mark()
+                                                           Return waitfor(send_gate) AndAlso goto_next()
+                                                       End Function,
+                                                       Function() As Boolean
+                                                           r.set(4UI)
+                                                           Return goto_end()
+                                                       End Function)
+                                                   Return inner_send_ec
+                                               End Function,
+                                               Function(ByVal r As ref(Of UInt32)) As event_comb
+                                                   Return event_comb.failed()
+                                               End Function))
+            Dim sent As New ref(Of UInt32)(77UI)
+            Using assertion.timelimited_operation(0, 2000)
+                Dim ec As event_comb = send_adapter.send(payload, 0UI, 4UI, sent)
+                assert_begin(ec)
+                assertion.is_true(send_started.wait(2000))
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() inner_send_ec.end(), 1, 2000)) Then
+                    assertion.is_false(inner_send_ec.end_result())
+                End If
+            End Using
+            assertion.equal(+sent, 77UI)
+            Dim probe(0) As Byte
+            assertion.is_true(s_send.Client.Poll(2000000, SelectMode.SelectRead))
+            assertion.equal(s_send.Client.Receive(probe), 0)
+
+            ' Timed-out receive cancels inner_recv_ec promptly, shuts down socket, and preserves sentinel.
+            c_recv = New TcpClient()
+            c_recv.Connect(IPAddress.Loopback, port)
+            s_recv = listener.AcceptTcpClient()
+            Dim recv_started As New signal_event()
+            Dim recv_adapter As New client_flow_adapter(c_recv, p)
+            replace_inner_flow(recv_adapter,
+                               New staged_flow(Function(ByVal r As ref(Of UInt32)) As event_comb
+                                                   Return event_comb.failed()
+                                               End Function,
+                                               Function(ByVal r As ref(Of UInt32)) As event_comb
+                                                   inner_recv_ec = New event_comb(
+                                                       Function() As Boolean
+                                                           recv_started.mark()
+                                                           Return waitfor(recv_gate) AndAlso goto_next()
+                                                       End Function,
+                                                       Function() As Boolean
+                                                           r.set(4UI)
+                                                           Return goto_end()
+                                                       End Function)
+                                                   Return inner_recv_ec
+                                               End Function))
+            Dim received As New ref(Of UInt32)(88UI)
+            Using assertion.timelimited_operation(0, 2000)
+                Dim ec As event_comb = recv_adapter.receive(recv_buf, 0UI, 4UI, received)
+                assert_begin(ec)
+                assertion.is_true(recv_started.wait(2000))
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() inner_recv_ec.end(), 1, 2000)) Then
+                    assertion.is_false(inner_recv_ec.end_result())
+                End If
+            End Using
+            assertion.equal(+received, 88UI)
+            assertion.is_true(s_recv.Client.Poll(2000000, SelectMode.SelectRead))
+            assertion.equal(s_recv.Client.Receive(probe), 0)
+        Finally
+            send_gate.mark()
+            recv_gate.mark()
+            If Not inner_send_ec Is Nothing Then
+                sleep_wait_until(Function() inner_send_ec.end(), 1, 2000)
+            End If
+            If Not inner_recv_ec Is Nothing Then
+                sleep_wait_until(Function() inner_recv_ec.end(), 1, 2000)
+            End If
+            If Not p Is Nothing Then
+                p.close()
+            End If
+            If Not c_send Is Nothing Then
+                c_send.Close()
+            End If
+            If Not s_send Is Nothing Then
+                s_send.Close()
+            End If
+            If Not c_recv Is Nothing Then
+                c_recv.Close()
+            End If
+            If Not s_recv Is Nothing Then
+                s_recv.Close()
+            End If
+            listener.Stop()
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()

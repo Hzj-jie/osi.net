@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Net.Sockets
 Imports osi.root.connector
 Imports osi.root.formation
@@ -25,7 +29,7 @@ Partial Public Class client_flow_adapter
         Me.c = c
         Me.p = p
         Me.f = If(constants.use_socket,
-                  New client_socket_flow_adapter(+c, p),
+                  DirectCast(New client_socket_flow_adapter(+c, p), flow),
                   New client_stream_flow_adapter(+c, p))
     End Sub
 
@@ -38,6 +42,9 @@ Partial Public Class client_flow_adapter
         If ec.end_result() Then
             Return goto_end()
         Else
+            If Not ec.end() Then
+                ec.cancel()
+            End If
             If envs.tcp_trace Then
                 raise_error("failed to ", m, " data to ", c.id, " @ ", p.identity)
             End If
