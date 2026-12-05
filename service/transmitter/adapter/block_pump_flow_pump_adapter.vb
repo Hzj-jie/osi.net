@@ -54,44 +54,51 @@ Public Class block_pump_flow_pump_adapter
                             ByVal result As ref(Of UInt32)) As event_comb Implements flow_pump.receive
         Dim ec As event_comb = Nothing
         Dim b As ref(Of Byte()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
-                                      Return False
-                                  End If
-                                  If count = uint32_0 Then
-                                      Return eva(result, uint32_0) AndAlso
-                                             goto_end()
-                                  End If
-                                  If receive_from_buffer(buff, offset, count, result) Then
-                                      Return goto_end()
-                                  Else
-                                      b = New ref(Of Byte())()
-                                      ec = block_pump_dev.receive(b)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  assert(Not b Is Nothing)
-                                  If ec.end_result() Then
-                                      If isemptyarray(+b) Then
-                                          Return eva(result, uint32_0) AndAlso
-                                                 goto_end()
-                                      Else
-                                          If array_size(+b) > count Then
-                                              arrays.copy(buff, offset, +b, uint32_0, count)
-                                              eva(result, count)
-                                              buffered = New piece(+b, count, array_size(+b) - count)
-                                              Return goto_end()
-                                          Else
-                                              arrays.copy(buff, offset, +b, uint32_0, array_size(+b))
-                                              Return eva(result, array_size(+b)) AndAlso
-                                                     goto_end()
-                                          End If
-                                      End If
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
+                        Return False
+                    End If
+                    If count = uint32_0 Then
+                        Return eva(result, uint32_0) AndAlso
+                               goto_end()
+                    End If
+                    If receive_from_buffer(buff, offset, count, result) Then
+                        Return goto_end()
+                    Else
+                        b = New ref(Of Byte())()
+                        ec = block_pump_dev.receive(b)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    assert(Not b Is Nothing)
+                    If ec.end_result() Then
+                        If isemptyarray(+b) Then
+                            Return eva(result, uint32_0) AndAlso
+                                   goto_end()
+                        Else
+                            If array_size(+b) > count Then
+                                arrays.copy(buff, offset, +b, uint32_0, count)
+                                eva(result, count)
+                                buffered = New piece(+b, count, array_size(+b) - count)
+                                Return goto_end()
+                            Else
+                                arrays.copy(buff, offset, +b, uint32_0, array_size(+b))
+                                Return eva(result, array_size(+b)) AndAlso
+                                       goto_end()
+                            End If
+                        End If
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Class

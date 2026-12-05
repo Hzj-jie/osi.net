@@ -193,3 +193,65 @@ Public NotInheritable Class block_flow_adapter_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class block_pump_flow_pump_adapter_cancel_test
+    Private NotInheritable Class blocking_block_pump
+        Implements block_pump
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         eva(result, New Byte() {1, 2, 3, 4, 5, 6})
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub receive_forwards_cancel_and_timeout_and_preserves_sentinel_and_pending()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim p As New blocking_block_pump()
+            Dim adapter As New block_pump_flow_pump_adapter(p)
+            Dim buff(2) As Byte
+            Dim result As New ref(Of UInt32)(88UI)
+            Dim ec As event_comb = adapter.receive(buff, 0UI, 3UI, result)
+            Try
+                assert_begin(ec)
+                assertion.is_true(p.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+p.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+p.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+p.inner_ec).end_result())
+                End If
+                assertion.is_false(adapter.pending())
+                assertion.equal(+result, 88UI)
+            Finally
+                p.gate.mark()
+                If Not (+p.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+p.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
