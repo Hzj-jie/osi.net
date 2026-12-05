@@ -9,6 +9,17 @@ Imports osi.root.template
 Imports osi.service.device
 Imports osi.service.transmitter
 
+Friend NotInheritable Class responder_event_comb
+    Inherits event_comb
+
+    Public Sub New(ByVal steps() As Func(Of Boolean),
+                   ByVal on_suspend As Action)
+        MyBase.New(steps)
+        assert(Not on_suspend Is Nothing)
+        attach_suspending(Sub() on_suspend())
+    End Sub
+End Class
+
 Public Class herald_responder(Of CONTINUOUS As _boolean)
     Inherits iexecutable_responder(Of CONTINUOUS)
 
@@ -48,17 +59,6 @@ Public Class herald_responder(Of CONTINUOUS As _boolean)
                    ByVal e As executor)
         Me.New(h, pending_request_timeout_ms, e, Nothing)
     End Sub
-
-    Private NotInheritable Class responder_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
 
     Private Function execute(ByVal i As command, ByVal o As command) As event_comb
         Dim ec As event_comb = Nothing

@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.root.template
 Imports osi.root.lock
@@ -61,19 +65,26 @@ Public Class name_responder(Of CONTINUOUS As _boolean)
 
     Public Overrides Function respond_one_of() As event_comb
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim p As idevice_pool(Of herald) = Nothing
-                                  If device_pool_manager.get(n, p) Then
-                                      ec = create(p).respond_one_of()
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New responder_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim p As idevice_pool(Of herald) = Nothing
+                    If device_pool_manager.get(n, p) Then
+                        ec = create(p).respond_one_of()
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Class

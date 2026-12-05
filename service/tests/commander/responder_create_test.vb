@@ -688,6 +688,51 @@ Public NotInheritable Class responder_create_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub name_responder_respond_one_of_forwards_cancel_and_timeout_and_drains_pool()
+        Dim action() As Byte = New Byte() {1, 2, 3}
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim pool_name As String = guid_str()
+            Dim h As New blocking_cancel_herald("receive", action)
+            Dim pool As delay_generate_device_pool(Of herald) =
+                delay_generate_device_pool.[New](
+                    delegate_device_creator.[New](Function() As herald
+                                                      Return h
+                                                  End Function),
+                    uint32_1,
+                    pool_name)
+            assertion.is_true(device_pool_manager(Of herald).register(pool_name, pool))
+            Dim nr As New name_responder(Of _false)(pool_name, seconds_to_milliseconds(5), New dispatcher())
+            Try
+                Dim ec As event_comb = nr.respond_one_of()
+                assert_begin(ec)
+                assertion.is_true(h.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+h.inner_ec).pending(), 1, 2000))
+                Using assertion.timelimited_operation(0, 2000)
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                        assertion.is_false(ec.end_result())
+                    End If
+                End Using
+                h.gate.mark()
+                assertion.is_true(sleep_wait_until(Function() (+h.inner_ec).end(), 1, 2000))
+                assertion.is_true(sleep_wait_until(Function() pool.free_count() = uint32_1, 1, 2000))
+            Finally
+                h.gate.mark()
+                If Not (+h.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+h.inner_ec).end(), 1, 2000)
+                End If
+                sleep_wait_until(Function() pool.free_count() = uint32_1, 1, 2000)
+                device_pool_manager(Of herald).retire(pool_name)
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
