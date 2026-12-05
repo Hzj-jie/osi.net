@@ -609,3 +609,242 @@ Public NotInheritable Class itoken_defender_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class itoken_challenger_cancel_test
+    Private NotInheritable Class mock_ppt
+    End Class
+
+    Private NotInheritable Class dummy_herald
+        Implements herald
+
+        Public Function send(ByVal i As command) As event_comb Implements T_injector(Of command).send
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function receive(ByVal o As ref(Of command)) As event_comb Implements T_pump(Of command).receive
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return event_comb.succeeded()
+        End Function
+    End Class
+
+    Private NotInheritable Class tracking_token_info
+        Inherits token_info(Of mock_ppt, String)
+
+        Private ReadOnly k() As Byte = {1, 2, 3, 4}
+        Private ReadOnly h As New dummy_herald()
+        Public ReadOnly shutdown_count As New osi.root.lock.atomic_int()
+
+        Public Overrides Function identity(ByVal p As mock_ppt) As String
+            Return "p"
+        End Function
+
+        Public Overrides Function identity(ByVal c As String) As String
+            Return c
+        End Function
+
+        Public Overrides Function response_timeout_ms(ByVal p As mock_ppt) As Int64
+            Return 1000
+        End Function
+
+        Public Overrides Sub shutdown(ByVal c As String)
+            shutdown_count.increment()
+        End Sub
+
+        Public Overrides Function token(ByVal p As mock_ppt) As Byte()
+            Return k
+        End Function
+
+        Protected Overrides Function create_herald(ByVal p As mock_ppt, ByVal c As String) As herald
+            Return h
+        End Function
+    End Class
+
+    Private NotInheritable Class stub_challenger
+        Inherits itoken_challenger(Of mock_ppt, String)
+
+        Private ReadOnly handler As Func(Of herald, ref(Of Boolean), event_comb)
+
+        Public Sub New(ByVal info As token_info(Of mock_ppt, String),
+                       ByVal p As mock_ppt,
+                       ByVal c As String,
+                       ByVal handler As Func(Of herald, ref(Of Boolean), event_comb))
+            MyBase.New(info, p, c)
+            Me.handler = handler
+        End Sub
+
+        Protected Overrides Function question(ByVal h As herald, ByVal accepted As ref(Of Boolean)) As event_comb
+            Return handler(h, accepted)
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub cancel_timeout_throw_and_invalid_question_shutdown_once_and_preserve_ref()
+        Dim ppt As New mock_ppt()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim ti As New tracking_token_info()
+            Dim s As New osi.root.event.signal_event()
+            Dim g As New osi.root.event.signal_event()
+            Dim inner_ec As event_comb = Nothing
+            Dim ch As New stub_challenger(ti,
+                                          ppt,
+                                          "c",
+                                          Function(ByVal h As herald, ByVal a As ref(Of Boolean)) As event_comb
+                                              inner_ec = New event_comb(Function() As Boolean
+                                                                            s.mark()
+                                                                            Return waitfor(g) AndAlso goto_next()
+                                                                        End Function,
+                                                                        Function() As Boolean
+                                                                            a.set(False)
+                                                                            Return goto_end()
+                                                                        End Function)
+                                              Return inner_ec
+                                          End Function)
+            Dim accepted As New ref(Of Boolean)(True)
+            Dim ec As event_comb = ch(accepted)
+            Try
+                assert_begin(ec)
+                assertion.is_true(s.wait(seconds_to_milliseconds(5)))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5)))
+                assertion.is_false(ec.end_result())
+                assertion.is_true(sleep_wait_until(Function() inner_ec.end(), 1, seconds_to_milliseconds(5)))
+                assertion.is_false(inner_ec.end_result())
+                assertion.equal(+ti.shutdown_count, 1)
+                assertion.is_true(+accepted)
+            Finally
+                g.mark()
+                If Not inner_ec Is Nothing Then
+                    sleep_wait_until(Function() inner_ec.end(), 1, seconds_to_milliseconds(5))
+                End If
+            End Try
+            sleep(20)
+            assertion.equal(+ti.shutdown_count, 1)
+            assertion.is_true(+accepted)
+        Next
+
+        ' Late completion from a nested event_comb that ignores outer cancellation must not clobber caller ref.
+        Dim ti_late As New tracking_token_info()
+        Dim s_late As New osi.root.event.signal_event()
+        Dim g_late As New osi.root.event.signal_event()
+        Dim d_late As New osi.root.event.signal_event()
+        Dim ch_late As New stub_challenger(ti_late,
+                                           ppt,
+                                           "c_late",
+                                           Function(ByVal h As herald, ByVal a As ref(Of Boolean)) As event_comb
+                                               Dim nested As event_comb = Nothing
+                                               Return New event_comb(Function() As Boolean
+                                                                         nested = New event_comb(
+                                                                             Function() As Boolean
+                                                                                 s_late.mark()
+                                                                                 Return waitfor(g_late) AndAlso goto_next()
+                                                                             End Function,
+                                                                             Function() As Boolean
+                                                                                 a.set(False)
+                                                                                 d_late.mark()
+                                                                                 Return goto_end()
+                                                                             End Function)
+                                                                         Return waitfor(nested) AndAlso goto_next()
+                                                                     End Function,
+                                                                     Function() As Boolean
+                                                                         Return nested.end_result() AndAlso goto_end()
+                                                                     End Function)
+                                           End Function)
+        Dim acc_late As New ref(Of Boolean)(True)
+        Dim ec_late As event_comb = ch_late(acc_late)
+        Try
+            assert_begin(ec_late)
+            assertion.is_true(s_late.wait(seconds_to_milliseconds(5)))
+            ec_late.cancel()
+            assertion.is_true(sleep_wait_until(Function() ec_late.end(), 1, seconds_to_milliseconds(5)))
+            assertion.is_false(ec_late.end_result())
+            assertion.equal(+ti_late.shutdown_count, 1)
+            assertion.is_true(+acc_late)
+        Finally
+            g_late.mark()
+            assertion.is_true(d_late.wait(seconds_to_milliseconds(5)))
+        End Try
+        sleep(20)
+        assertion.equal(+ti_late.shutdown_count, 1)
+        assertion.is_true(+acc_late)
+
+        Dim ti_throw As New tracking_token_info()
+        Dim acc_throw As New ref(Of Boolean)(True)
+        Dim ch_throw As New stub_challenger(ti_throw,
+                                            ppt,
+                                            "c_throw",
+                                            Function(ByVal h As herald, ByVal a As ref(Of Boolean)) As event_comb
+                                                Throw New InvalidOperationException("injected_challenger_error")
+                                            End Function)
+        assertion.is_false(async_sync(ch_throw(acc_throw)))
+        assertion.equal(+ti_throw.shutdown_count, 1)
+        assertion.is_true(+acc_throw)
+
+        Dim ti_null As New tracking_token_info()
+        Dim acc_null As New ref(Of Boolean)(True)
+        Dim ch_null As New stub_challenger(ti_null,
+                                           ppt,
+                                           "c_null",
+                                           Function(ByVal h As herald, ByVal a As ref(Of Boolean)) As event_comb
+                                               Return Nothing
+                                           End Function)
+        assertion.is_false(async_sync(ch_null(acc_null)))
+        assertion.equal(+ti_null.shutdown_count, 1)
+        assertion.is_true(+acc_null)
+
+        Dim ended As New event_comb(Function() As Boolean
+                                        Return goto_end()
+                                    End Function)
+        assertion.is_true(async_sync(ended))
+        Dim ti_ended As New tracking_token_info()
+        Dim acc_ended As New ref(Of Boolean)(True)
+        Dim ch_ended As New stub_challenger(ti_ended,
+                                            ppt,
+                                            "c_ended",
+                                            Function(ByVal h As herald, ByVal a As ref(Of Boolean)) As event_comb
+                                                Return ended
+                                            End Function)
+        assertion.is_false(async_sync(ch_ended(acc_ended)))
+        assertion.equal(+ti_ended.shutdown_count, 1)
+        assertion.is_true(+acc_ended)
+
+        Dim ti_reject As New tracking_token_info()
+        Dim acc_reject As New ref(Of Boolean)(True)
+        Dim ch_reject As New stub_challenger(ti_reject,
+                                             ppt,
+                                             "c_reject",
+                                             Function(ByVal h As herald, ByVal a As ref(Of Boolean)) As event_comb
+                                                 Return sync_async(Sub()
+                                                                       a.set(False)
+                                                                   End Sub)
+                                             End Function)
+        assertion.is_true(async_sync(ch_reject(acc_reject)))
+        assertion.equal(+ti_reject.shutdown_count, 1)
+        assertion.is_false(+acc_reject)
+
+        Dim ti_ok As New tracking_token_info()
+        Dim acc_ok As New ref(Of Boolean)(False)
+        Dim ch_ok As New stub_challenger(ti_ok,
+                                         ppt,
+                                         "c_ok",
+                                         Function(ByVal h As herald, ByVal a As ref(Of Boolean)) As event_comb
+                                             Return sync_async(Sub()
+                                                                   a.set(True)
+                                                               End Sub)
+                                         End Function)
+        assertion.is_true(async_sync(ch_ok(acc_ok)))
+        assertion.equal(+ti_ok.shutdown_count, 0)
+        assertion.is_true(+acc_ok)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
