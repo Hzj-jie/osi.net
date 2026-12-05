@@ -177,3 +177,73 @@ Public NotInheritable Class status_receiver_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class keyboard_command_receiver_cancel_test
+    <test>
+    Private Shared Sub raise_events_forwards_cancel_and_timeout_and_skips_later_stages()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim r As New keyboard_command_receiver()
+            Dim started As New signal_event()
+            Dim gate As New signal_event()
+            Dim inner_ec As New ref(Of event_comb)()
+            Dim alt_runs As Int32 = 0
+            Dim ctrl_alt_runs As Int32 = 0
+            Dim command_runs As Int32 = 0
+            AddHandler r.ctrl_command, Sub(ByVal kc As Int32, ByRef ec As event_comb)
+                                           Dim ie As New event_comb(Function() As Boolean
+                                                                        started.mark()
+                                                                        Return waitfor(gate) AndAlso goto_next()
+                                                                    End Function,
+                                                                    Function() As Boolean
+                                                                        Return goto_end()
+                                                                    End Function)
+                                           inner_ec.set(ie)
+                                           ec = ie
+                                       End Sub
+            AddHandler r.alt_command, Sub(ByVal kc As Int32, ByRef ec As event_comb)
+                                          alt_runs += 1
+                                      End Sub
+            AddHandler r.ctrl_alt_command, Sub(ByVal kc As Int32, ByRef ec As event_comb)
+                                               ctrl_alt_runs += 1
+                                           End Sub
+            AddHandler r.command, Sub(ByVal kc As Int32, ByVal ctrl As Boolean, ByVal alt As Boolean, ByRef ec As event_comb)
+                                      command_runs += 1
+                                  End Sub
+
+            assertion.is_true(async_sync(r.receive(keyboard_down_case(constants.keyboard.ctrl))))
+            assertion.is_true(async_sync(r.receive(keyboard_down_case(constants.keyboard.alt))))
+            Dim ec_press As event_comb = r.receive(keyboard_press_case(ConsoleKey.C))
+            Try
+                assert_begin(ec_press)
+                assertion.is_true(started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_press.cancellation_control.timeout(30)
+                Else
+                    ec_press.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_press.end(), 1, 2000)) Then
+                    assertion.is_false(ec_press.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+inner_ec).end_result())
+                End If
+                assertion.equal(alt_runs, 0)
+                assertion.equal(ctrl_alt_runs, 0)
+                assertion.equal(command_runs, 0)
+            Finally
+                gate.mark()
+                If Not (+inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)
+                End If
+                assertion.is_true(async_sync(r.receive(keyboard_up_case(constants.keyboard.alt))))
+                assertion.is_true(async_sync(r.receive(keyboard_up_case(constants.keyboard.ctrl))))
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
