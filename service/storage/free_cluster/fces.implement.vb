@@ -20,10 +20,12 @@ Partial Public NotInheritable Class fces
                                     ByVal result As ref(Of Boolean)) As event_comb _
                                    Implements ikeyvalue2(Of store_t.iterator).append_existing
         Dim ec As event_comb = Nothing
+        Dim local_r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim cid As Int64 = 0
                                   If find_cluster_id(it, Nothing, cid) Then
-                                      ec = content.append(cid, value, result)
+                                      local_r = New ref(Of Boolean)()
+                                      ec = content.append(cid, value, local_r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -32,6 +34,7 @@ Partial Public NotInheritable Class fces
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(result, +local_r) AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -132,10 +135,12 @@ Partial Public NotInheritable Class fces
                                   ByVal value As ref(Of Byte())) As event_comb _
                                  Implements ikeyvalue2(Of store_t.iterator).read_existing
         Dim ec As event_comb = Nothing
+        Dim local_v As ref(Of Byte()) = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim cid As Int64 = 0
                                   If find_cluster_id(it, Nothing, cid) Then
-                                      ec = content.read(cid, value)
+                                      local_v = New ref(Of Byte())()
+                                      ec = content.read(cid, local_v)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -144,6 +149,7 @@ Partial Public NotInheritable Class fces
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(value, +local_v) AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -187,10 +193,12 @@ Partial Public NotInheritable Class fces
                                     ByVal result As ref(Of Int64)) As event_comb _
                                    Implements ikeyvalue2(Of store_t.iterator).sizeof_existing
         Dim ec As event_comb = Nothing
+        Dim local_r As ref(Of Int64) = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim cid As Int64 = 0
                                   If find_cluster_id(it, Nothing, cid) Then
-                                      ec = content.sizeof(cid, result)
+                                      local_r = New ref(Of Int64)()
+                                      ec = content.sizeof(cid, local_r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -199,6 +207,7 @@ Partial Public NotInheritable Class fces
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(result, +local_r) AndAlso
                                          goto_end()
                               End Function)
     End Function

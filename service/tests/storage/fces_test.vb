@@ -291,6 +291,107 @@ Public NotInheritable Class fces_key_isolation_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub existing_key_ops_stage_output_refs_on_failure_and_cancel()
+        Dim index_vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim content_vd As virtdisk = virtdisk.memory_virtdisk()
+        Dim f As New ref(Of fces)()
+        assertion.is_true(async_sync(fces.ctor(f, index_vd, content_vd)))
+        Try
+            Dim ok As New ref(Of Boolean)(False)
+            assertion.is_true(async_sync((+f).write_new(New Byte() {1, 2}, New Byte() {10, 20}, ok)))
+            assertion.is_true(+ok)
+
+            Dim valid_it As New ref(Of store_t.iterator)()
+            Dim invalid_it As New ref(Of store_t.iterator)()
+            Dim exists As New ref(Of Boolean)()
+            assertion.is_true(async_sync((+f).seek(New Byte() {1, 2}, valid_it, exists)))
+            assertion.is_true(+exists)
+            assertion.is_true(async_sync((+f).seek(New Byte() {9, 9}, invalid_it, exists)))
+            assertion.is_false(+exists)
+
+            Dim sentinel_bytes() As Byte = {77}
+            Dim val_ref As New ref(Of Byte())(sentinel_bytes)
+            Dim size_ref As New ref(Of Int64)(-99L)
+            ok.set(True)
+            assertion.is_false(async_sync((+f).append_existing(+invalid_it, New Byte() {30}, ok)))
+            assertion.is_true(+ok)
+            assertion.is_false(async_sync((+f).read_existing(+invalid_it, val_ref)))
+            assertion.reference_equal(+val_ref, sentinel_bytes)
+            assertion.is_false(async_sync((+f).sizeof_existing(+invalid_it, size_ref)))
+            assertion.equal(+size_ref, -99L)
+
+            ok.set(False)
+            assertion.is_true(async_sync((+f).append_existing(+valid_it, New Byte() {30}, ok)))
+            assertion.is_true(+ok)
+            assertion.is_true(async_sync((+f).append_existing(+valid_it, New Byte() {40}, Nothing)))
+            assertion.is_true(async_sync((+f).read_existing(+valid_it, val_ref)))
+            assertion.array_equal(+val_ref, New Byte() {10, 20, 30, 40})
+            assertion.is_true(async_sync((+f).read_existing(+valid_it, Nothing)))
+            assertion.is_true(async_sync((+f).sizeof_existing(+valid_it, size_ref)))
+            assertion.equal(+size_ref, 4L)
+            assertion.is_true(async_sync((+f).sizeof_existing(+valid_it, Nothing)))
+
+            Dim cancelled_appends As New vector(Of ref(Of Boolean))()
+            Dim cancelled_reads As New vector(Of ref(Of Byte()))()
+            Dim cancelled_sizes As New vector(Of ref(Of Int64))()
+            For i As Int32 = 0 To 15
+                Dim ar As New ref(Of Boolean)(False)
+                Dim aec As event_comb = (+f).append_existing(+valid_it, New Byte() {CByte(i)}, ar)
+                assert_begin(aec)
+                aec.cancel()
+                assertion.is_true(sleep_wait_until(Function() aec.end(), 1, 5000))
+                If Not aec.end_result() Then
+                    assertion.is_false(+ar)
+                    cancelled_appends.emplace_back(ar)
+                End If
+
+                Dim rr As New ref(Of Byte())(sentinel_bytes)
+                Dim rec As event_comb = (+f).read_existing(+valid_it, rr)
+                assert_begin(rec)
+                rec.cancel()
+                assertion.is_true(sleep_wait_until(Function() rec.end(), 1, 5000))
+                If Not rec.end_result() Then
+                    assertion.reference_equal(+rr, sentinel_bytes)
+                    cancelled_reads.emplace_back(rr)
+                End If
+
+                Dim sr As New ref(Of Int64)(-99L)
+                Dim sec As event_comb = (+f).sizeof_existing(+valid_it, sr)
+                assert_begin(sec)
+                sec.cancel()
+                assertion.is_true(sleep_wait_until(Function() sec.end(), 1, 5000))
+                If Not sec.end_result() Then
+                    assertion.equal(+sr, -99L)
+                    cancelled_sizes.emplace_back(sr)
+                End If
+            Next
+            sleep(50)
+            For i As Int32 = 0 To CInt(cancelled_appends.size()) - 1
+                assertion.is_false(+(cancelled_appends(CUInt(i))))
+            Next
+            For i As Int32 = 0 To CInt(cancelled_reads.size()) - 1
+                assertion.reference_equal(+(cancelled_reads(CUInt(i))), sentinel_bytes)
+            Next
+            For i As Int32 = 0 To CInt(cancelled_sizes.size()) - 1
+                assertion.equal(+(cancelled_sizes(CUInt(i))), -99L)
+            Next
+
+            content_vd.close()
+            ok.set(True)
+            val_ref.set(sentinel_bytes)
+            size_ref.set(-99L)
+            assertion.is_false(async_sync((+f).append_existing(+valid_it, New Byte() {50}, ok)))
+            assertion.is_true(+ok)
+            assertion.is_false(async_sync((+f).read_existing(+valid_it, val_ref)))
+            assertion.reference_equal(+val_ref, sentinel_bytes)
+            assertion.is_true(async_sync((+f).sizeof_existing(+valid_it, size_ref)))
+            assertion.more_or_equal(+size_ref, 4L)
+        Finally
+            assertion.is_true(async_sync((+f).stop()))
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
