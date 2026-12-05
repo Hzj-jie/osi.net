@@ -123,13 +123,69 @@ Partial Public Class lp_test
                case1(p3) AndAlso case2(p3)
     End Function
 
+    Private Shared Function max_type_capacity_case() As Boolean
+        Dim valid_lines As vector(Of String) = vector.of(
+            "default_separators ----",
+            strcat(tab, "use ignore"),
+            "key_words -------------",
+            strcat(tab, "noun", tab, "i"),
+            strcat(tab, "verb", tab, "run"),
+            strcat(tab, "-separator", tab, ","),
+            "transitions -----------",
+            strcat(tab, "start", tab, "noun", tab, "after_subject", tab, "start_to_after_subject"),
+            strcat(tab, "after_subject", tab, "verb", tab, "after_object", tab, "after_subject_to_after_predicate"),
+            strcat(tab, "after_object", tab, "end", tab, "end", tab, "after_object_to_end"))
+        Dim ok_lp As lp(Of osi.root.template._2, vector(Of transition)) =
+            lp(Of osi.root.template._2, vector(Of transition)).ctor(valid_lines, GetType(lp_test))
+        If assertion.is_not_null(ok_lp) Then
+            Dim r As lp(Of osi.root.template._2, vector(Of transition)).result = ok_lp.execute("i, run")
+            assertion.is_false(r.has_error())
+            If assertion.is_not_null(r.result) AndAlso assertion.equal(r.result.size(), CUInt(3)) Then
+                r.result(0).assert_equal(test_status_id.start, test_status_id.after_subject, "i")
+                r.result(1).assert_equal(test_status_id.after_subject, test_status_id.after_predicate, "run")
+                r.result(2).assert_equal(test_status_id.after_object, lexer.end_type, test_status_id.end)
+            End If
+        End If
+
+        Dim unref_lines As vector(Of String) = vector.of(
+            "default_separators ----",
+            strcat(tab, "use ignore"),
+            "key_words -------------",
+            strcat(tab, "noun", tab, "i"),
+            strcat(tab, "verb", tab, "run"),
+            strcat(tab, "zzz", tab, "fast"),
+            strcat(tab, "-separator", tab, ","),
+            "transitions -----------",
+            strcat(tab, "start", tab, "noun", tab, "after_subject", tab, "start_to_after_subject"),
+            strcat(tab, "after_subject", tab, "verb", tab, "after_object", tab, "after_subject_to_after_predicate"),
+            strcat(tab, "after_object", tab, "end", tab, "end", tab, "after_object_to_end"))
+        assertion.is_null(lp(Of osi.root.template._2, vector(Of transition)).ctor(unref_lines, GetType(lp_test)))
+
+        Dim ref_lines As vector(Of String) = vector.of(
+            "default_separators ----",
+            strcat(tab, "use ignore"),
+            "key_words -------------",
+            strcat(tab, "noun", tab, "i"),
+            strcat(tab, "verb", tab, "run"),
+            strcat(tab, "zzz", tab, "to"),
+            strcat(tab, "-separator", tab, ","),
+            "transitions -----------",
+            strcat(tab, "start", tab, "noun", tab, "after_subject", tab, "start_to_after_subject"),
+            strcat(tab, "after_subject", tab, "verb", tab, "after_predicate", tab, "after_subject_to_after_predicate"),
+            strcat(tab, "after_predicate", tab, "zzz", tab, "after_object", tab, "after_predicate_to_after_predicate"),
+            strcat(tab, "after_object", tab, "end", tab, "end", tab, "after_object_to_end"))
+        assertion.is_null(lp(Of osi.root.template._2, vector(Of transition)).ctor(ref_lines, GetType(lp_test)))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         If write_syntax_file() Then
             Dim p As lp(Of vector(Of transition)) = lp(Of vector(Of transition)).ctor(Of lp_test)(syntax_file_name)
             Return assertion.is_not_null(p) AndAlso
                    (case1(p) AndAlso
                     case2(p) AndAlso
-                    ctor_does_not_mutate_inputs_case())
+                    ctor_does_not_mutate_inputs_case() AndAlso
+                    max_type_capacity_case())
         Else
             Return False
         End If

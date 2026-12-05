@@ -12,6 +12,7 @@ Imports osi.root.template
 Imports osi.root.utils
 
 Partial Public Class lp(Of MAX_TYPE As _int64, RESULT_T)
+    Private Shared ReadOnly max_type_id As Int64 = +(alloc(Of lexer.MAX_TYPE(Of MAX_TYPE))())
     Private ReadOnly l As lexer
     Private ReadOnly p As parser(Of MAX_TYPE, RESULT_T)
     Private ReadOnly i As input
@@ -45,6 +46,9 @@ Partial Public Class lp(Of MAX_TYPE As _int64, RESULT_T)
             ElseIf type_name_id.find((+it).first) <> type_name_id.end() Then
                 cid = type_name_id((+it).first)
             Else
+                If CLng(id) >= max_type_id Then
+                    Return False
+                End If
                 cid = id
             End If
             If Not l.define(+((+it).second.first), CUInt(cid), (+it).second.second) Then
