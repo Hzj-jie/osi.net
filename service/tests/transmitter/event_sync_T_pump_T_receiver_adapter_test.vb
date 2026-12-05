@@ -194,3 +194,63 @@ Public Class event_sync_T_pump_T_receiver_adapter_test
         End Function
     End Class
 End Class
+
+<attributes.test>
+Public NotInheritable Class event_sync_T_pump_T_receiver_adapter_cancel_test
+    Private Shared Sub verify_pump(ByVal sp As event_sync_T_pump(Of Int32), ByVal emplace As Action(Of Int32))
+        Dim r As event_sync_T_pump_T_receiver_adapter(Of Int32) = event_sync_T_pump_T_receiver_adapter.[New](sp)
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            ' Cancel/timeout with zero subsequent emplace must not leak event_combs or overwrite sentinel.
+            Dim out_ref As New ref(Of Int32)(987654)
+            Dim ec As event_comb = r.receive(out_ref)
+            assert_begin(ec)
+            assertion.is_true(sleep_wait_until(Function() ec.pending(), 1, 2000))
+            If use_timeout Then
+                ec.cancellation_control.timeout(30)
+            Else
+                ec.cancel()
+            End If
+            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+            assertion.is_false(ec.end_result())
+            assertion.equal(+out_ref, 987654)
+        Next
+
+        ' Subsequent emplace + receive still delivers the item cleanly.
+        Dim expected As Int32 = rnd_int()
+        emplace(expected)
+        Dim next_ref As New ref(Of Int32)()
+        assertion.is_true(async_sync(r.receive(next_ref), 2000))
+        assertion.equal(+next_ref, expected)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub receive_cancel_and_timeout_without_subsequent_emplace_succeed_cleanly()
+        Dim slim As New slimqless2_event_sync_T_pump(Of Int32)()
+        verify_pump(slim, Sub(ByVal v As Int32) slim.emplace(v))
+
+        Dim qless As New qless2_event_sync_T_pump(Of Int32)()
+        verify_pump(qless, Sub(ByVal v As Int32) qless.emplace(v))
+
+        ' Leave a final cancelled receive with zero subsequent emplace on a fresh adapter.
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim tail_slim As event_sync_T_pump_T_receiver_adapter(Of Int32) =
+                event_sync_T_pump_T_receiver_adapter.[New](New slimqless2_event_sync_T_pump(Of Int32)())
+            Dim tail_ref As New ref(Of Int32)(-42)
+            Dim tail_ec As event_comb = tail_slim.receive(tail_ref)
+            assert_begin(tail_ec)
+            assertion.is_true(sleep_wait_until(Function() tail_ec.pending(), 1, 2000))
+            If use_timeout Then
+                tail_ec.cancellation_control.timeout(30)
+            Else
+                tail_ec.cancel()
+            End If
+            assertion.is_true(sleep_wait_until(Function() tail_ec.end(), 1, 2000))
+            assertion.is_false(tail_ec.end_result())
+            assertion.equal(+tail_ref, -42)
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

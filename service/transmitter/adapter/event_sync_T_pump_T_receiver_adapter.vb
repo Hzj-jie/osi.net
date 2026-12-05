@@ -105,9 +105,14 @@ Public Class event_sync_T_pump_T_receiver_adapter(Of T)
                                       unmark_arrived_event()
                                       Return eva(o, i) AndAlso
                                              goto_end()
-                                  Else
-                                      Return waitfor(sense())
                                   End If
+                                  unmark_arrived_event()
+                                  If p.receive(i) Then
+                                      unmark_arrived_event()
+                                      Return eva(o, i) AndAlso
+                                             goto_end()
+                                  End If
+                                  Return waitfor(arrived_event)
                               End Function)
     End Function
 End Class
