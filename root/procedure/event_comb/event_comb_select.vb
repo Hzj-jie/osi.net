@@ -6,11 +6,40 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.lock
 
 Public Class event_comb_select(Of T)
+    Private NotInheritable Class entry
+        Public ReadOnly item As pair(Of T, Action)
+        Public ReadOnly cancelled As ref(Of singleentry)
+        Public ReadOnly completed As ref(Of singleentry)
+
+        Public Sub New(ByVal item As pair(Of T, Action),
+                       ByVal cancelled As ref(Of singleentry),
+                       ByVal completed As ref(Of singleentry))
+            assert(Not item Is Nothing)
+            assert(Not cancelled Is Nothing)
+            assert(Not completed Is Nothing)
+            Me.item = item
+            Me.cancelled = cancelled
+            Me.completed = completed
+        End Sub
+    End Class
+
+    Private NotInheritable Class queue_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal step0 As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(step0)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Private Const default_wait_ms As Int64 = 1
     Private ReadOnly rcec As reference_count_event_comb_2
-    Private ReadOnly q As qless2(Of pair(Of T, Action))
+    Private ReadOnly q As qless2(Of entry)
     Private ReadOnly s As vector(Of pair(Of T, Action))
 
     Public Sub New(ByVal init As Func(Of event_comb),
@@ -35,7 +64,7 @@ Public Class event_comb_select(Of T)
                                                                            End Function)
                                                  End Function,
                                                  final)
-        q = New qless2(Of pair(Of T, Action))()
+        q = New qless2(Of entry)()
         s = New vector(Of pair(Of T, Action))()
     End Sub
 
@@ -44,15 +73,24 @@ Public Class event_comb_select(Of T)
     End Sub
 
     Public Function queue(ByVal i As T) As event_comb
-        Return sync_async(Sub()
-                              rcec.bind()
-                              Dim v As Action = event_comb.wait()
-                              Dim v2 As Action = Sub()
-                                                     v()
-                                                     rcec.release()
-                                                 End Sub
-                              q.emplace(pair.emplace_of(copy_no_error(i), v2))
-                          End Sub)
+        Dim cancelled As New ref(Of singleentry)()
+        Dim completed As New ref(Of singleentry)()
+        Return New queue_event_comb(
+            Function() As Boolean
+                rcec.bind()
+                Dim v As Action = event_comb.wait()
+                Dim v2 As Action = Sub()
+                                       If completed.p.mark_in_use() Then
+                                           v()
+                                           rcec.release()
+                                       End If
+                                   End Sub
+                q.emplace(New entry(pair.emplace_of(copy_no_error(i), v2), cancelled, completed))
+                Return goto_end()
+            End Function,
+            Sub()
+                cancelled.p.mark_in_use()
+            End Sub)
     End Function
 
     Public Function empty() As Boolean
@@ -71,14 +109,18 @@ Public Class event_comb_select(Of T)
         assert(Not d Is Nothing)
         Dim s As Int64 = q.size()
         While s > 0
-            Dim p As pair(Of T, Action) = Nothing
-            assert(q.pop(p))
-            assert(Not p Is Nothing)
-            If Not p.second Is Nothing Then
-                If d(p) Then
-                    [select](p)
+            Dim e As entry = Nothing
+            assert(q.pop(e))
+            assert(Not e Is Nothing)
+            If e.cancelled.p.in_use() Then
+                If e.completed.p.mark_in_use() Then
+                    rcec.release()
+                End If
+            ElseIf Not e.item.second Is Nothing Then
+                If d(e.item) Then
+                    [select](e.item)
                 Else
-                    q.emplace(p)
+                    q.emplace(e)
                 End If
             End If
             s -= 1
