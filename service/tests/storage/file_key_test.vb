@@ -290,3 +290,82 @@ Public NotInheritable Class localfile_test
         End Try
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class localfile_cancel_test
+    Private Shared Function can_open_exclusive(ByVal p As String) As Boolean
+        Try
+            Using fs As FileStream = File.Open(p, FileMode.Open, FileAccess.ReadWrite, FileShare.None)
+                GC.KeepAlive(fs)
+            End Using
+            Return True
+        Catch ex As IOException
+            Return False
+        End Try
+    End Function
+
+    <test>
+    Private Shared Sub write_file_and_read_file_release_handle_and_preserve_sentinel_on_cancel_or_timeout()
+        Dim tmp_dir As String = Path.Combine(osi.root.utils.deploys.temp_folder, strcat("lf_cancel_", guid_str()))
+        Directory.CreateDirectory(tmp_dir)
+        Try
+            Dim payload(1024 * 1024 - 1) As Byte
+            payload(0) = 11
+            payload(payload.Length - 1) = 22
+            Dim src_file As String = Path.Combine(tmp_dir, "src.bin")
+            Dim init_ok As New ref(Of Boolean)(False)
+            assertion.is_true(async_sync(_localfile.write_file(src_file, payload, init_ok, False)))
+            assertion.is_true(+init_ok)
+
+            Dim read_back As New ref(Of Byte())()
+            assertion.is_true(async_sync(_localfile.read_file(src_file, read_back)))
+            assertion.equal(array_size(+read_back), array_size(payload))
+
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                For i As Int32 = 0 To 3
+                    Dim dst_file As String = Path.Combine(tmp_dir, strcat("w_", use_timeout, "_", i, ".bin"))
+                    Dim wok As New ref(Of Boolean)(False)
+                    Dim wec As event_comb = _localfile.write_file(dst_file, payload, wok, False)
+                    assert_begin(wec)
+                    If use_timeout Then
+                        wec.cancellation_control.timeout(1)
+                    Else
+                        wec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() wec.end(), 1, 5000))
+                    If Not wec.end_result() Then
+                        assertion.is_false(+wok)
+                    End If
+                    If File.Exists(dst_file) Then
+                        assertion.is_true(sleep_wait_until(Function() can_open_exclusive(dst_file), 5, 2000))
+                        File.Delete(dst_file)
+                    End If
+
+                    Dim sentinel() As Byte = {99}
+                    Dim rref As New ref(Of Byte())(sentinel)
+                    Dim rec As event_comb = _localfile.read_file(src_file, rref)
+                    assert_begin(rec)
+                    If use_timeout Then
+                        rec.cancellation_control.timeout(1)
+                    Else
+                        rec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() rec.end(), 1, 5000))
+                    If Not rec.end_result() Then
+                        assertion.reference_equal(+rref, sentinel)
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() can_open_exclusive(src_file), 5, 2000))
+                Next
+            Next
+        Finally
+            If Directory.Exists(tmp_dir) Then
+                Directory.Delete(tmp_dir, True)
+            End If
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+

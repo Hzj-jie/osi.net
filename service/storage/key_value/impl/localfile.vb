@@ -5,11 +5,23 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.formation
 
 Public Module _localfile
+    Private NotInheritable Class localfile_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Private Const buff_size As Int32 = 16 * 1024
 
     Public Function delete_file(ByVal fp As String) As event_comb
@@ -161,48 +173,74 @@ Public Module _localfile
                                ByVal append As Boolean) As event_comb
         Dim fs As IO.FileStream = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Try
-                                      fs = New IO.FileStream(file,
-                                                             If(append, IO.FileMode.Append, IO.FileMode.Create),
-                                                             IO.FileAccess.Write,
-                                                             IO.FileShare.Read,
-                                                             buff_size,
-                                                             IO.FileOptions.Asynchronous Or
-                                                             IO.FileOptions.WriteThrough)
-                                  Catch ex As Exception
-                                      raise_error(error_type.warning,
-                                                  "failed to open file ",
-                                                  file,
-                                                  " for write, ex ",
-                                                  ex.Message())
-                                      Return False
-                                  End Try
-                                  ec = fs.send(value, 0, array_size(value))
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Dim ok As Boolean = ec.end_result()
-                                  Try
-                                      If ok Then
-                                          fs.Flush()
-                                      End If
-                                  Catch ex As Exception
-                                      raise_error(error_type.warning,
-                                                  "failed to flush file ",
-                                                  file,
-                                                  ", ex ",
-                                                  ex.Message())
-                                      ok = False
-                                  Finally
-                                      fs.Close()
-                                      fs.Dispose()
-                                  End Try
-                                  Return ok AndAlso
-                                         eva(result, True) AndAlso
-                                         goto_end()
-                              End Function)
+        Dim fs_closed As New ref(Of singleentry)()
+        Dim close_fs_once As Action = Sub()
+                                          If Not fs Is Nothing AndAlso fs_closed.p.mark_in_use() Then
+                                              Try
+                                                  fs.Close()
+                                                  fs.Dispose()
+                                              Catch
+                                              End Try
+                                          End If
+                                      End Sub
+        Return New localfile_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Try
+                        fs = New IO.FileStream(file,
+                                               If(append, IO.FileMode.Append, IO.FileMode.Create),
+                                               IO.FileAccess.Write,
+                                               IO.FileShare.Read,
+                                               buff_size,
+                                               IO.FileOptions.Asynchronous Or
+                                               IO.FileOptions.WriteThrough)
+                    Catch ex As Exception
+                        raise_error(error_type.warning,
+                                    "failed to open file ",
+                                    file,
+                                    " for write, ex ",
+                                    ex.Message())
+                        Return False
+                    End Try
+                    ec = fs.send(value, 0, array_size(value), close_when_finish:=False, close_when_fail:=False)
+                    If Not waitfor(ec) Then
+                        close_fs_once()
+                        Return False
+                    End If
+                    Return goto_next()
+                End Function,
+                Function() As Boolean
+                    Dim ok As Boolean = ec.end_result()
+                    If ok AndAlso fs_closed.p.mark_in_use() Then
+                        Try
+                            fs.Flush()
+                        Catch ex As Exception
+                            raise_error(error_type.warning,
+                                        "failed to flush file ",
+                                        file,
+                                        ", ex ",
+                                        ex.Message())
+                            ok = False
+                        Finally
+                            Try
+                                fs.Close()
+                                fs.Dispose()
+                            Catch
+                            End Try
+                        End Try
+                    Else
+                        close_fs_once()
+                    End If
+                    Return ok AndAlso
+                           eva(result, True) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                close_fs_once()
+            End Sub)
     End Function
 
     Public Function read_file(ByVal key As String,
@@ -213,66 +251,84 @@ Public Module _localfile
         Dim rc As ref(Of UInt32) = Nothing
         Dim exp As UInt32 = 0
         Dim read_total As UInt32 = 0
-        Return New event_comb(Function() As Boolean
-                                  Dim len As Int64 = 0
-                                  Try
-                                      fs = New IO.FileStream(key,
-                                                             IO.FileMode.Open,
-                                                             IO.FileAccess.Read,
-                                                             IO.FileShare.Read,
-                                                             buff_size,
-                                                             IO.FileOptions.Asynchronous Or
-                                                             IO.FileOptions.SequentialScan)
-                                      len = fs.Length()
-                                  Catch ex As Exception
-                                      If Not fs Is Nothing Then
-                                          fs.Close()
-                                          fs.Dispose()
-                                      End If
-                                      raise_error(error_type.warning,
-                                                  "failed to open file ",
-                                                  key,
-                                                  " for read, ex ",
-                                                  ex.Message())
-                                      Return False
-                                  End Try
-                                  If len > max_int32 Then
-                                      fs.Close()
-                                      fs.Dispose()
-                                      Return False
-                                  End If
-                                  exp = CUInt(len)
-                                  If exp = 0 Then
-                                      fs.Close()
-                                      fs.Dispose()
-                                      Return eva(result, New Byte() {}) AndAlso
-                                             goto_end()
-                                  Else
-                                      ReDim r(CInt(exp) - 1)
-                                      rc = New ref(Of UInt32)()
-                                      ec = fs.receive(r, uint32_0, exp, rc)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() OrElse (+rc) = 0 Then
-                                      fs.Close()
-                                      fs.Dispose()
-                                      Return False
-                                  End If
-                                  read_total += (+rc)
-                                  If read_total < exp Then
-                                      rc.clear()
-                                      ec = fs.receive(r, read_total, exp - read_total, rc)
-                                      Return waitfor(ec)
-                                  End If
-                                  fs.Close()
-                                  fs.Dispose()
-                                  Return read_total = exp AndAlso
-                                         eva(result, r) AndAlso
-                                         goto_end()
-                              End Function)
+        Dim fs_closed As New ref(Of singleentry)()
+        Dim close_fs_once As Action = Sub()
+                                          If Not fs Is Nothing AndAlso fs_closed.p.mark_in_use() Then
+                                              Try
+                                                  fs.Close()
+                                                  fs.Dispose()
+                                              Catch
+                                              End Try
+                                          End If
+                                      End Sub
+        Return New localfile_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim len As Int64 = 0
+                    Try
+                        fs = New IO.FileStream(key,
+                                               IO.FileMode.Open,
+                                               IO.FileAccess.Read,
+                                               IO.FileShare.Read,
+                                               buff_size,
+                                               IO.FileOptions.Asynchronous Or
+                                               IO.FileOptions.SequentialScan)
+                        len = fs.Length()
+                    Catch ex As Exception
+                        close_fs_once()
+                        raise_error(error_type.warning,
+                                    "failed to open file ",
+                                    key,
+                                    " for read, ex ",
+                                    ex.Message())
+                        Return False
+                    End Try
+                    If len > max_int32 Then
+                        close_fs_once()
+                        Return False
+                    End If
+                    exp = CUInt(len)
+                    If exp = 0 Then
+                        close_fs_once()
+                        Return eva(result, New Byte() {}) AndAlso
+                               goto_end()
+                    Else
+                        ReDim r(CInt(exp) - 1)
+                        rc = New ref(Of UInt32)()
+                        ec = fs.receive(r, uint32_0, exp, rc, close_when_finish:=False, close_when_fail:=False)
+                        If Not waitfor(ec) Then
+                            close_fs_once()
+                            Return False
+                        End If
+                        Return goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() OrElse (+rc) = 0 Then
+                        close_fs_once()
+                        Return False
+                    End If
+                    read_total += (+rc)
+                    If read_total < exp Then
+                        rc.clear()
+                        ec = fs.receive(r, read_total, exp - read_total, rc, close_when_finish:=False, close_when_fail:=False)
+                        If Not waitfor(ec) Then
+                            close_fs_once()
+                            Return False
+                        End If
+                        Return True
+                    End If
+                    close_fs_once()
+                    Return read_total = exp AndAlso
+                           eva(result, r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                close_fs_once()
+            End Sub)
     End Function
 
     Public Function create_directory(ByVal dr As data_dir) As event_comb
