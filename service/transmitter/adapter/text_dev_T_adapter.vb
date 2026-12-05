@@ -24,19 +24,26 @@ Public Class text_dev_T_adapter(Of T)
 
     Public Function send(ByVal i As T) As event_comb Implements dev_T(Of T).send
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim s As String = Nothing
-                                  If Not string_serializer.to_str(i, s) Then
-                                      Return False
-                                  End If
-                                  ec = underlying_device.send(s)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim s As String = Nothing
+                    If Not string_serializer.to_str(i, s) Then
+                        Return False
+                    End If
+                    ec = underlying_device.send(s)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function receive(ByVal o As ref(Of T)) As event_comb Implements dev_T(Of T).receive
