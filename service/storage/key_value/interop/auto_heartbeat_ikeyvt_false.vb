@@ -25,30 +25,37 @@ Friend Class auto_heartbeat_ikeyvt_false
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim retried As Boolean = False
-        Return New event_comb(Function() As Boolean
-                                  If ec Is Nothing OrElse ec.end_result() Then
-                                      ec = d()
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If Not on_success Is Nothing Then
-                                          on_success()
-                                      End If
-                                      Return goto_end()
-                                  ElseIf Not retried Then
-                                      retried = True
-                                      ec = impl.heartbeat()
-                                      Return waitfor(ec) AndAlso
-                                             goto_begin()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If ec Is Nothing OrElse ec.end_result() Then
+                        ec = d()
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If Not on_success Is Nothing Then
+                            on_success()
+                        End If
+                        Return goto_end()
+                    ElseIf Not retried Then
+                        retried = True
+                        ec = impl.heartbeat()
+                        Return waitfor(ec) AndAlso
+                               goto_begin()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Function not_full_retry(ByVal d As Func(Of event_comb),
@@ -58,55 +65,62 @@ Friend Class auto_heartbeat_ikeyvt_false
         Dim b As ref(Of Boolean) = Nothing
         Dim i As ref(Of Int64) = Nothing
         Dim retried As Boolean = False
-        Return New event_comb(Function() As Boolean
-                                  ec = d()
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If Not on_success Is Nothing Then
-                                          on_success()
-                                      End If
-                                      Return goto_end()
-                                  ElseIf retried Then
-                                      Return False
-                                  Else
-                                      i = New ref(Of Int64)()
-                                      ec = impl.capacity(i)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If (+i) <> npos AndAlso (+i) <= 0 Then
-                                          Return False
-                                      Else
-                                          b = New ref(Of Boolean)()
-                                          ec = impl.full(b)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      End If
-                                  Else
-                                      Return goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If Not b Is Nothing AndAlso
-                                     ec.end_result() AndAlso
-                                     (+b) Then
-                                      Return False
-                                  End If
-                                  retried = True
-                                  ec = impl.heartbeat()
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_begin()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = d()
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If Not on_success Is Nothing Then
+                            on_success()
+                        End If
+                        Return goto_end()
+                    ElseIf retried Then
+                        Return False
+                    Else
+                        i = New ref(Of Int64)()
+                        ec = impl.capacity(i)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If (+i) <> npos AndAlso (+i) <= 0 Then
+                            Return False
+                        Else
+                            b = New ref(Of Boolean)()
+                            ec = impl.full(b)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        End If
+                    Else
+                        Return goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If Not b Is Nothing AndAlso
+                       ec.end_result() AndAlso
+                       (+b) Then
+                        Return False
+                    End If
+                    retried = True
+                    ec = impl.heartbeat()
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_begin()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function append(ByVal key() As Byte,

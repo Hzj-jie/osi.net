@@ -1989,10 +1989,43 @@ Public NotInheritable Class auto_heartbeat_ikeyvt_false_test
         Public started As signal_event
         Public allow As signal_event
         Public done As signal_event
+        Public wrap_nested As Boolean
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+        Public block_capacity_started As signal_event
+        Public block_capacity_allow As signal_event
+        Public ReadOnly capacity_inner_ec As New ref(Of event_comb)()
+        Public block_full_started As signal_event
+        Public block_full_allow As signal_event
+        Public ReadOnly full_inner_ec As New ref(Of event_comb)()
+        Public block_heartbeat_started As signal_event
+        Public block_heartbeat_allow As signal_event
+        Public ReadOnly heartbeat_inner_ec As New ref(Of event_comb)()
+        Public ReadOnly capacity_calls As New atomic_int()
+        Public ReadOnly full_calls As New atomic_int()
         Public ReadOnly heartbeat_calls As New atomic_int()
         Public ReadOnly op_calls As New atomic_int()
         Public fail_capacity_mode As Boolean = False
         Public fail_full_mode As Boolean = False
+
+        Private Function make_gated_ec(ByVal s As signal_event,
+                                       ByVal a As signal_event,
+                                       ByVal tracker As ref(Of event_comb),
+                                       ByVal on_done As Action) As event_comb
+            Dim leaf As New event_comb(Function() As Boolean
+                                           If Not s Is Nothing Then
+                                               s.mark()
+                                           End If
+                                           Return waitfor(a) AndAlso goto_next()
+                                       End Function,
+                                       Function() As Boolean
+                                           If Not on_done Is Nothing Then
+                                               on_done()
+                                           End If
+                                           Return goto_end()
+                                       End Function)
+            tracker.set(leaf)
+            Return leaf
+        End Function
 
         Private Function run_op(ByVal mutate As Action) As event_comb
             op_calls.increment()
@@ -2006,31 +2039,41 @@ Public NotInheritable Class auto_heartbeat_ikeyvt_false_test
             Dim d As signal_event = done
             Dim mut_fail As Boolean = mutate_on_fail
             Dim skip_ok As Boolean = skip_write_on_success
-            Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not a Is Nothing Then
-                                          Return waitfor(a) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      If should_fail Then
-                                          If mut_fail AndAlso Not mutate Is Nothing Then
-                                              mutate()
-                                          End If
-                                      ElseIf Not skip_ok AndAlso Not mutate Is Nothing Then
-                                          mutate()
-                                      End If
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      If should_fail Then
-                                          Return False
-                                      End If
-                                      Return goto_end()
-                                  End Function)
+            Dim leaf As New event_comb(Function() As Boolean
+                                           If Not s Is Nothing Then
+                                               s.mark()
+                                           End If
+                                           If Not a Is Nothing Then
+                                               Return waitfor(a) AndAlso goto_next()
+                                           End If
+                                           Return goto_next()
+                                       End Function,
+                                       Function() As Boolean
+                                           If should_fail Then
+                                               If mut_fail AndAlso Not mutate Is Nothing Then
+                                                   mutate()
+                                               End If
+                                           ElseIf Not skip_ok AndAlso Not mutate Is Nothing Then
+                                               mutate()
+                                           End If
+                                           If Not d Is Nothing Then
+                                               d.mark()
+                                           End If
+                                           If should_fail Then
+                                               Return False
+                                           End If
+                                           Return goto_end()
+                                       End Function)
+            inner_ec.set(leaf)
+            If wrap_nested Then
+                Return New event_comb(Function() As Boolean
+                                          Return waitfor(leaf) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return leaf.end_result() AndAlso goto_end()
+                                      End Function)
+            End If
+            Return leaf
         End Function
 
         Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).append
@@ -2041,7 +2084,12 @@ Public NotInheritable Class auto_heartbeat_ikeyvt_false_test
             If fail_capacity_mode Then
                 Return run_op(Sub() eva(result, 777L))
             End If
+            capacity_calls.increment()
             Dim cap As Int64 = reported_capacity
+            If Not block_capacity_allow Is Nothing Then
+                Return make_gated_ec(block_capacity_started, block_capacity_allow, capacity_inner_ec,
+                                     Sub() eva(result, cap))
+            End If
             Return sync_async(Sub() eva(result, cap))
         End Function
 
@@ -2057,12 +2105,20 @@ Public NotInheritable Class auto_heartbeat_ikeyvt_false_test
             If fail_full_mode Then
                 Return run_op(Sub() eva(result, True))
             End If
+            full_calls.increment()
             Dim f As Boolean = reported_full
+            If Not block_full_allow Is Nothing Then
+                Return make_gated_ec(block_full_started, block_full_allow, full_inner_ec,
+                                     Sub() eva(result, f))
+            End If
             Return sync_async(Sub() eva(result, f))
         End Function
 
         Public Function heartbeat() As event_comb Implements ikeyvt(Of _false).heartbeat
             heartbeat_calls.increment()
+            If Not block_heartbeat_allow Is Nothing Then
+                Return make_gated_ec(block_heartbeat_started, block_heartbeat_allow, heartbeat_inner_ec, Nothing)
+            End If
             Return event_comb.succeeded()
         End Function
 
@@ -2172,30 +2228,58 @@ Public NotInheritable Class auto_heartbeat_ikeyvt_false_test
         backend.fail_remaining = 0
         backend.mutate_on_fail = False
         backend.skip_write_on_success = False
-        Dim s As New signal_event()
-        Dim a As New signal_event()
-        Dim d As New signal_event()
-        backend.started = s
-        backend.allow = a
-        backend.done = d
-        reset_sentinel()
-        Dim ec As event_comb = invoke()
-        Try
-            assert_begin(ec)
-            assertion.is_true(s.wait(5000))
-            ec.cancel()
-            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
-            assertion.is_false(ec.end_result())
-        Finally
-            a.mark()
-            assertion.is_true(d.wait(5000))
-            sleep(20)
-        End Try
-        assert_sentinel()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each nested As Boolean In New Boolean() {False, True}
+                Dim s As New signal_event()
+                Dim a As New signal_event()
+                Dim d As New signal_event()
+                backend.started = s
+                backend.allow = a
+                backend.done = d
+                backend.wrap_nested = nested
+                backend.inner_ec.clear()
+                Dim hb_before As Int32 = +backend.heartbeat_calls
+                Dim ops_before As Int32 = +backend.op_calls
+                reset_sentinel()
+                Dim ec As event_comb = invoke()
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(s.wait(5000))
+                    If Not nested Then
+                        assertion.is_true(sleep_wait_until(Function() (+backend.inner_ec).pending(), 1, 2000))
+                    End If
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000)) Then
+                        assertion.is_false(ec.end_result())
+                    End If
+                    If Not nested Then
+                        If assertion.is_true(sleep_wait_until(Function() (+backend.inner_ec).end(), 1, 2000)) Then
+                            assertion.is_false((+backend.inner_ec).end_result())
+                        End If
+                        assertion.equal(+backend.heartbeat_calls, hb_before)
+                        assertion.equal(+backend.op_calls, ops_before + 1)
+                    End If
+                Finally
+                    a.mark()
+                    If nested Then
+                        assertion.is_true(d.wait(5000))
+                        sleep(20)
+                    ElseIf Not (+backend.inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+backend.inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+                assert_sentinel()
+            Next
+        Next
 
         backend.started = Nothing
         backend.allow = Nothing
         backend.done = Nothing
+        backend.wrap_nested = False
         reset_sentinel()
         assertion.is_true(async_sync(invoke()))
         assert_committed()
@@ -2273,6 +2357,105 @@ Public NotInheritable Class auto_heartbeat_ikeyvt_false_test
                   Sub() ir.set(-5L), Sub() assertion.equal(+ir, -5L),
                   Sub() assertion.equal(+ir, 0L), Sub() assertion.equal(+ir, 66L))
         assertion.is_true(async_sync(kv.stop()))
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    <test>
+    Private Shared Sub cancel_and_timeout_during_retry_steps_abort_promptly()
+        Dim k() As Byte = {1}
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            ' retry(): cancel/timeout while awaiting impl.heartbeat().
+            Dim hb_backend As New controllable_ikeyvt_false()
+            Dim hb_kv As ikeyvt(Of _false) = adapter.auto_heartbeat(hb_backend)
+            Dim hb_s As New signal_event()
+            Dim hb_a As New signal_event()
+            hb_backend.fail_remaining = 1
+            hb_backend.block_heartbeat_started = hb_s
+            hb_backend.block_heartbeat_allow = hb_a
+            Dim sentinel_bytes() As Byte = {6}
+            Dim vr As New ref(Of Byte())(sentinel_bytes)
+            Dim tr As New ref(Of Int64)(-11L)
+            Dim hb_ec As event_comb = hb_kv.read(k, vr, tr)
+            Try
+                assert_begin(hb_ec)
+                assertion.is_true(hb_s.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+hb_backend.heartbeat_inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    hb_ec.cancellation_control.timeout(30)
+                Else
+                    hb_ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() hb_ec.end(), 1, 2000)) Then
+                    assertion.is_false(hb_ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+hb_backend.heartbeat_inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+hb_backend.heartbeat_inner_ec).end_result())
+                End If
+                assertion.equal(+hb_backend.op_calls, 1)
+                assertion.equal(+hb_backend.heartbeat_calls, 1)
+                assertion.reference_equal(+vr, sentinel_bytes)
+                assertion.equal(+tr, -11L)
+            Finally
+                hb_a.mark()
+                If Not (+hb_backend.heartbeat_inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+hb_backend.heartbeat_inner_ec).end(), 1, 2000)
+                End If
+            End Try
+
+            ' not_full_retry(): cancel/timeout during capacity, full, and heartbeat steps.
+            For stage As Int32 = 0 To 2
+                Dim b As New controllable_ikeyvt_false()
+                b.reported_capacity = npos
+                b.reported_full = False
+                b.fail_remaining = 1
+                Dim nkv As ikeyvt(Of _false) = adapter.auto_heartbeat(b)
+                Dim st As New signal_event()
+                Dim al As New signal_event()
+                Dim tracker As ref(Of event_comb) = Nothing
+                If stage = 0 Then
+                    b.block_capacity_started = st
+                    b.block_capacity_allow = al
+                    tracker = b.capacity_inner_ec
+                ElseIf stage = 1 Then
+                    b.block_full_started = st
+                    b.block_full_allow = al
+                    tracker = b.full_inner_ec
+                Else
+                    b.block_heartbeat_started = st
+                    b.block_heartbeat_allow = al
+                    tracker = b.heartbeat_inner_ec
+                End If
+                Dim br As New ref(Of Boolean)(False)
+                Dim ec As event_comb = nkv.append(k, k, 1L, br)
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(st.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() (+tracker).pending(), 1, 2000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                        assertion.is_false(ec.end_result())
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() (+tracker).end(), 1, 2000)) Then
+                        assertion.is_false((+tracker).end_result())
+                    End If
+                    assertion.equal(+b.op_calls, 1)
+                    assertion.equal(+b.capacity_calls, 1)
+                    assertion.equal(+b.full_calls, If(stage >= 1, 1, 0))
+                    assertion.equal(+b.heartbeat_calls, If(stage >= 2, 1, 0))
+                    assertion.is_false(+br)
+                Finally
+                    al.mark()
+                    If Not (+tracker) Is Nothing Then
+                        sleep_wait_until(Function() (+tracker).end(), 1, 2000)
+                    End If
+                End Try
+            Next
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()
