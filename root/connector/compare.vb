@@ -57,17 +57,35 @@ Public Module _compare
                 If type_info(Of T2, type_info_operators.is, IComparable(Of T)).v Then
                     Return always_succeed(AddressOf that_to_t(Of T))
                 End If
-                If type_info(Of T, type_info_operators.is, IComparable).v Then
-                    If use_restricted_compare_to_object(Of T)() Then
-                        Return AddressOf this_to_object_with_same_type(Of T)
-                    End If
+                If type_info(Of T, type_info_operators.is, IComparable).v AndAlso
+                   Not use_restricted_compare_to_object(Of T)() Then
                     Return always_succeed(AddressOf this_to_object)
                 End If
-                If type_info(Of T2, type_info_operators.is, IComparable).v Then
-                    If use_restricted_compare_to_object(Of T2)() Then
-                        Return AddressOf that_to_object_with_same_type(Of T2)
-                    End If
+                If type_info(Of T2, type_info_operators.is, IComparable).v AndAlso
+                   Not use_restricted_compare_to_object(Of T2)() Then
                     Return always_succeed(AddressOf that_to_object)
+                End If
+                If type_info(Of T, type_info_operators.is, IComparable).v Then
+                    assert(use_restricted_compare_to_object(Of T)())
+                    If type_info(Of T2).is_object Then
+                        Return Function(ByVal this As T, ByVal that As T2, ByRef o As Int32) As Boolean
+                                   Return this_to_object_with_same_type(Of T)(this, that, o) OrElse
+                                          runtime_that_to_t(this, that, o) OrElse
+                                          runtime_that_to_object(this, that, o)
+                               End Function
+                    End If
+                    Return AddressOf this_to_object_with_same_type(Of T)
+                End If
+                If type_info(Of T2, type_info_operators.is, IComparable).v Then
+                    assert(use_restricted_compare_to_object(Of T2)())
+                    If type_info(Of T).is_object Then
+                        Return Function(ByVal this As T, ByVal that As T2, ByRef o As Int32) As Boolean
+                                   Return that_to_object_with_same_type(Of T2)(this, that, o) OrElse
+                                          runtime_this_to_t2(this, that, o) OrElse
+                                          runtime_this_to_object(this, that, o)
+                               End Function
+                    End If
+                    Return AddressOf that_to_object_with_same_type(Of T2)
                 End If
                 If type_info(Of T).is_object OrElse type_info(Of T2).is_object Then
                     raise_error(error_type.performance,
@@ -114,7 +132,10 @@ Public Module _compare
                     o = always_succeed(AddressOf this_to_t2(Of T2))
                     Return True
                 End If
-                If type_info(Of T2).is_object Then
+                If type_info(Of T2).is_object OrElse
+                   type_info(Of T2, type_info_operators.is, IComparable(Of T)).v OrElse
+                   (type_info(Of T2, type_info_operators.is, IComparable).v AndAlso
+                    Not use_restricted_compare_to_object(Of T2)()) Then
                     Return False
                 End If
                 o = always_fail
@@ -125,7 +146,10 @@ Public Module _compare
                     o = always_succeed(AddressOf that_to_t(Of T))
                     Return True
                 End If
-                If type_info(Of T).is_object Then
+                If type_info(Of T).is_object OrElse
+                   type_info(Of T, type_info_operators.is, IComparable(Of T2)).v OrElse
+                   (type_info(Of T, type_info_operators.is, IComparable).v AndAlso
+                    Not use_restricted_compare_to_object(Of T)()) Then
                     Return False
                 End If
                 o = always_fail
@@ -149,7 +173,6 @@ Public Module _compare
             Dim r As Boolean = c(this, that, o)
             If Not r Then
                 assert(r = runtime_compare(this, that, o2), msg)
-                assert(o = o2, msg)
             End If
             Return r
 #Else
@@ -162,6 +185,11 @@ Public Module _compare
             Return Not c Is Nothing
         End Function
     End Class
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Private Function use_restricted_compare_to_object(ByVal t As Type) As Boolean
+        Return t.IsPrimitive() OrElse Object.ReferenceEquals(t, GetType(String))
+    End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Private Function use_restricted_compare_to_object(Of T)() As Boolean
@@ -224,8 +252,11 @@ Public Module _compare
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Private Function runtime_this_to_object(ByVal this As Object, ByVal that As Object, ByRef o As Int32) As Boolean
         If TypeOf this Is IComparable Then
-            o = this_to_object(this, that)
-            Return True
+            If Not use_restricted_compare_to_object(this.GetType()) OrElse
+               Object.ReferenceEquals(this.GetType(), that.GetType()) Then
+                o = this_to_object(this, that)
+                Return True
+            End If
         End If
         If TypeOf this Is IComparable(Of Object) Then
             o = this_to_t2(this, that)
@@ -246,8 +277,11 @@ Public Module _compare
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Private Function runtime_that_to_object(ByVal this As Object, ByVal that As Object, ByRef o As Int32) As Boolean
         If TypeOf that Is IComparable Then
-            o = that_to_object(this, that)
-            Return True
+            If Not use_restricted_compare_to_object(that.GetType()) OrElse
+               Object.ReferenceEquals(this.GetType(), that.GetType()) Then
+                o = that_to_object(this, that)
+                Return True
+            End If
         End If
         If TypeOf that Is IComparable(Of Object) Then
             o = that_to_t(this, that)

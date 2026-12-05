@@ -525,6 +525,39 @@ Public NotInheritable Class match_any_compare_test
         assertion.is_false(equal(m, CObj("abc")))
     End Sub
 
+    Private NotInheritable Class plain_object
+    End Class
+
+    <attributes.test>
+    Private Shared Sub failing_compare_preserves_nonzero_output_without_logs_and_match_any_is_symmetric()
+        Dim m As match_any = match_any.instance
+        Dim log As String = error_event.capture_log(
+            error_type.exclamation,
+            Sub()
+                Dim o As Int32 = 42
+                assertion.is_false(compare(Of Object, Object)(New plain_object(), New plain_object(), o))
+                assertion.equal(o, 42)
+                assertion.is_false(compare(Of Int32, Object)(1, "abc", o))
+                assertion.equal(o, 42)
+                assertion.is_false(compare(Of String, Object)("a", 1, o))
+                assertion.equal(o, 42)
+                assertion.is_false(compare(Of Int32?, Int64)(New Int32?(1), 2L, o))
+                assertion.equal(o, 42)
+
+                assertion.less(compare("abc", m), 0)
+                assertion.more(compare(m, "abc"), 0)
+                assertion.less(compare(1, m), 0)
+                assertion.more(compare(m, 1), 0)
+                assertion.less(compare(New Int32?(1), m), 0)
+                assertion.more(compare(m, New Int32?(1)), 0)
+                assertion.less(compare(Of Object, Object)(CObj("abc"), CObj(m)), 0)
+                assertion.more(compare(Of Object, Object)(CObj(m), CObj("abc")), 0)
+                assertion.less(compare(Of Int32, Object)(1, CObj(m)), 0)
+                assertion.more(compare(Of Object, Int32)(CObj(m), 1), 0)
+            End Sub)
+        assertion.equal(log, "")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
