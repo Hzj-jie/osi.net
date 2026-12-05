@@ -3526,3 +3526,101 @@ Public NotInheritable Class parallel_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class distributor_cancel_test
+    <test>
+    Private Shared Sub distribute_forwards_cancel_and_timeout_to_all_nodes_and_preserves_sentinel()
+        Dim n0 As istrkeyvt = memory.ctor()
+        Dim n1 As istrkeyvt = memory.ctor()
+        Dim container As New istrkeyvt_container(
+            vector.emplace_of(pair.emplace_of(n0, "n0"), pair.emplace_of(n1, "n1")))
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each nested As Boolean In New Boolean() {False, True}
+                Dim started() As signal_event = {New signal_event(), New signal_event()}
+                Dim done() As signal_event = {New signal_event(), New signal_event()}
+                Dim gate As New signal_event()
+                Dim inner_ecs() As ref(Of event_comb) = {New ref(Of event_comb)(), New ref(Of event_comb)()}
+                Dim out_sum As New ref(Of Int64)(-88L)
+                Dim ec As event_comb = _distributor.sum(
+                    container,
+                    Function(ByVal node As istrkeyvt, ByVal r As ref(Of Int64)) As event_comb
+                        Dim idx As Int32 = If(Object.ReferenceEquals(node, n0), 0, 1)
+                        Dim leaf As New event_comb(Function() As Boolean
+                                                       started(idx).mark()
+                                                       Return waitfor(gate) AndAlso goto_next()
+                                                   End Function,
+                                                   Function() As Boolean
+                                                       eva(r, CLng(idx + 10))
+                                                       done(idx).mark()
+                                                       Return goto_end()
+                                                   End Function)
+                        inner_ecs(idx).set(leaf)
+                        If nested Then
+                            Return New event_comb(Function() As Boolean
+                                                      Return waitfor(leaf) AndAlso goto_next()
+                                                  End Function,
+                                                  Function() As Boolean
+                                                      Return leaf.end_result() AndAlso goto_end()
+                                                  End Function)
+                        End If
+                        Return leaf
+                    End Function,
+                    out_sum)
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(started(0).wait(2000))
+                    assertion.is_true(started(1).wait(2000))
+                    If Not nested Then
+                        assertion.is_true(sleep_wait_until(Function() (+inner_ecs(0)).pending() AndAlso
+                                                                      (+inner_ecs(1)).pending(), 1, 2000))
+                    End If
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                        assertion.is_false(ec.end_result())
+                    End If
+                    If Not nested Then
+                        If assertion.is_true(sleep_wait_until(Function() (+inner_ecs(0)).end() AndAlso
+                                                                         (+inner_ecs(1)).end(), 1, 2000)) Then
+                            assertion.is_false((+inner_ecs(0)).end_result())
+                            assertion.is_false((+inner_ecs(1)).end_result())
+                        End If
+                    End If
+                Finally
+                    gate.mark()
+                    If nested Then
+                        assertion.is_true(done(0).wait(5000))
+                        assertion.is_true(done(1).wait(5000))
+                        sleep(20)
+                    Else
+                        For Each r_ec As ref(Of event_comb) In inner_ecs
+                            Dim cur As event_comb = +r_ec
+                            If Not cur Is Nothing Then
+                                sleep_wait_until(Function() cur.end(), 1, 2000)
+                            End If
+                        Next
+                    End If
+                End Try
+                assertion.equal(+out_sum, -88L)
+            Next
+        Next
+
+        Dim ok_sum As New ref(Of Int64)(0L)
+        assertion.is_true(async_sync(_distributor.sum(
+            container,
+            Function(ByVal node As istrkeyvt, ByVal r As ref(Of Int64)) sync_async(Sub() eva(r, 7L)),
+            ok_sum)))
+        assertion.equal(+ok_sum, 14L)
+        assertion.is_true(async_sync(n0.stop()))
+        assertion.is_true(async_sync(n1.stop()))
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

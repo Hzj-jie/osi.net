@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.delegates
@@ -21,23 +25,34 @@ Public Module _distributor
         assert(container.size() > 0)
         Dim ecs() As event_comb = Nothing
         Dim rs() As ref(Of T) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ReDim ecs(container.size() - 1)
-                                  ReDim rs(container.size() - 1)
-                                  For i As Int32 = 0 To container.size() - 1
-                                      rs(i) = New ref(Of T)()
-                                      assert(Not container(i) Is Nothing)
-                                      ecs(i) = d(container(i), rs(i))
-                                  Next
-                                  Return waitfor(ecs) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Dim r As T2 = Nothing
-                                  Return merge(ecs, rs, r) AndAlso
-                                         eva(result, r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ReDim ecs(CInt(container.size()) - 1)
+                    ReDim rs(CInt(container.size()) - 1)
+                    For i As Int32 = 0 To CInt(container.size()) - 1
+                        rs(i) = New ref(Of T)()
+                        assert(Not container(i) Is Nothing)
+                        ecs(i) = d(container(i), rs(i))
+                    Next
+                    Return waitfor(ecs) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Dim r As T2 = Nothing
+                    Return merge(ecs, rs, r) AndAlso
+                           eva(result, r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ecs Is Nothing Then
+                    For i As Int32 = 0 To array_size_i(ecs) - 1
+                        If Not ecs(i) Is Nothing AndAlso Not ecs(i).end() Then
+                            ecs(i).cancel()
+                        End If
+                    Next
+                End If
+            End Sub)
     End Function
 
     Public Function distribute(Of T, T2)(ByVal container As istrkeyvt_container,
@@ -72,7 +87,7 @@ Public Module _distributor
                                ByVal d As Func(Of istrkeyvt, event_comb)) As event_comb
         assert(Not d Is Nothing)
         Return distribute(container,
-                          Function(x, y) d(x),
+                          Function(ByVal x As istrkeyvt, ByVal y As ref(Of Int32)) d(x),
                           DirectCast(Nothing, ref(Of Int32)),
                           Function(rs() As ref(Of Int32), ByRef r As Int32) As Boolean
                               Return True
@@ -87,7 +102,7 @@ Public Module _distributor
                           result,
                           Function(rs() As ref(Of Int64)) As Int64
                               Dim r As Int64 = 0
-                              For i As Int32 = 0 To array_size(rs) - 1
+                              For i As Int32 = 0 To array_size_i(rs) - 1
                                   If (+rs(i)) < 0 Then
                                       Return npos
                                   ElseIf (+rs(i)) > max_int64 - r Then
@@ -107,7 +122,7 @@ Public Module _distributor
                           d,
                           result,
                           Function(rs() As ref(Of Boolean)) As Boolean
-                              For i As Int32 = 0 To array_size(rs) - 1
+                              For i As Int32 = 0 To array_size_i(rs) - 1
                                   If Not (+rs(i)) Then
                                       Return False
                                   End If
@@ -123,7 +138,7 @@ Public Module _distributor
                           d,
                           result,
                           Function(rs() As ref(Of Boolean)) As Boolean
-                              For i As Int32 = 0 To array_size(rs) - 1
+                              For i As Int32 = 0 To array_size_i(rs) - 1
                                   If (+rs(i)) Then
                                       Return True
                                   End If
@@ -159,12 +174,12 @@ Public Module _distributor
     Public Function merge_list(ByVal container As istrkeyvt_container,
                                ByVal result As ref(Of vector(Of String))) As event_comb
         Return distribute(container,
-                          Function(x, y) x.list(y),
+                          Function(ByVal x As istrkeyvt, ByVal y As ref(Of vector(Of String))) x.list(y),
                           result,
                           Function(rs() As ref(Of vector(Of String)),
                                    ByRef r As vector(Of String)) As Boolean
                               r = New vector(Of String)()
-                              For i As Int32 = 0 To array_size(rs) - 1
+                              For i As Int32 = 0 To array_size_i(rs) - 1
                                   If (+rs(i)) Is Nothing Then
                                       Return False
                                   Else
@@ -188,10 +203,10 @@ Public Module _distributor
                                ByVal key As String,
                                ByVal result As ref(Of Boolean)) As event_comb
         Return distribute(container,
-                          Function(x, y) x.delete(key, y),
+                          Function(ByVal x As istrkeyvt, ByVal y As ref(Of Boolean)) x.delete(key, y),
                           result,
                           Function(rs() As ref(Of Boolean)) As Boolean
-                              For i As Int32 = 0 To array_size(rs) - 1
+                              For i As Int32 = 0 To array_size_i(rs) - 1
                                   If +(rs(i)) Then
                                       Return True
                                   End If
