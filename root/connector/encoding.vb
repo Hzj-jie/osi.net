@@ -121,7 +121,15 @@ Public Module _encoding
         Try
             this.Position() = 0
             Dim m(CInt(min(5120, this.Length())) - 1) As Byte
-            assert(this.Read(m, 0, m.array_size_i()) = m.array_size_i())
+            Dim read_total As Int32 = 0
+            While read_total < m.array_size_i()
+                Dim n As Int32 = this.Read(m, read_total, m.array_size_i() - read_total)
+                If n <= 0 Then
+                    Exit While
+                End If
+                read_total += n
+            End While
+            assert(read_total = m.array_size_i())
             Dim s As String = Nothing
             If e.GetPreamble().isemptyarray() Then
                 s = e.GetString(m)
