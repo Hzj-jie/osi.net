@@ -5,10 +5,13 @@ Option Strict On
 
 Imports System.Threading
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.delegates
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.argument
@@ -214,5 +217,158 @@ Partial Public Class constructor_test
             assertion.is_true(c.constructor(Of test_class).erase(fail_type))
             assertion.is_true(c.constructor(Of test_class).erase(ok_type))
         End Try
+    End Sub
+
+    Private Class cancel_base_class
+    End Class
+
+    Private NotInheritable Class cancel_derived_class
+        Inherits cancel_base_class
+    End Class
+
+    <test>
+    Private Shared Sub resolve_overloads_forward_cancel_and_timeout_and_preserve_sentinels()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            ' Overload 1: constructor(Of T).resolve(v, ref(Of T))
+            Dim t1 As String = strcat("cancel_base_", guid_str())
+            Dim s1 As New signal_event()
+            Dim g1 As New signal_event()
+            Dim ie1 As New ref(Of event_comb)()
+            assertion.is_true(c.constructor(Of cancel_base_class).register(
+                                  t1,
+                                  Function(ByVal v As var, ByVal o As ref(Of cancel_base_class)) As event_comb
+                                      Dim ie As New event_comb(Function() As Boolean
+                                                                   s1.mark()
+                                                                   Return waitfor(g1) AndAlso goto_next()
+                                                               End Function,
+                                                               Function() As Boolean
+                                                                   eva(o, New cancel_derived_class())
+                                                                   Return goto_end()
+                                                               End Function)
+                                      ie1.set(ie)
+                                      Return ie
+                                  End Function))
+            Try
+                Dim keep As New cancel_base_class()
+                Dim out_ref As New ref(Of cancel_base_class)(keep)
+                Dim ec As event_comb = c.constructor(Of cancel_base_class).resolve(New var(strcat("--type=", t1)), out_ref)
+                assert_begin(ec)
+                assertion.is_true(s1.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+ie1).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+ie1).end(), 1, 2000)) Then
+                    assertion.is_false((+ie1).end_result())
+                End If
+                assertion.reference_equal(+out_ref, keep)
+            Finally
+                g1.mark()
+                If Not (+ie1) Is Nothing Then
+                    sleep_wait_until(Function() (+ie1).end(), 1, 2000)
+                End If
+                assertion.is_true(c.constructor(Of cancel_base_class).erase(t1))
+            End Try
+
+            ' Overload 2: constructor(Of T).resolve(Of DT As T)(v, ref(Of T))
+            Dim t2 As String = strcat("cancel_dt_", guid_str())
+            Dim s2 As New signal_event()
+            Dim g2 As New signal_event()
+            Dim ie2 As New ref(Of event_comb)()
+            assertion.is_true(c.constructor(Of cancel_derived_class).register(
+                                  t2,
+                                  Function(ByVal v As var, ByVal o As ref(Of cancel_derived_class)) As event_comb
+                                      Dim ie As New event_comb(Function() As Boolean
+                                                                   s2.mark()
+                                                                   Return waitfor(g2) AndAlso goto_next()
+                                                               End Function,
+                                                               Function() As Boolean
+                                                                   eva(o, New cancel_derived_class())
+                                                                   Return goto_end()
+                                                               End Function)
+                                      ie2.set(ie)
+                                      Return ie
+                                  End Function))
+            Try
+                Dim keep As New cancel_base_class()
+                Dim out_ref As New ref(Of cancel_base_class)(keep)
+                Dim ec As event_comb =
+                    c.constructor(Of cancel_base_class).resolve(Of cancel_derived_class)(New var(strcat("--type=", t2)), out_ref)
+                assert_begin(ec)
+                assertion.is_true(s2.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+ie2).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+ie2).end(), 1, 2000)) Then
+                    assertion.is_false((+ie2).end_result())
+                End If
+                assertion.reference_equal(+out_ref, keep)
+            Finally
+                g2.mark()
+                If Not (+ie2) Is Nothing Then
+                    sleep_wait_until(Function() (+ie2).end(), 1, 2000)
+                End If
+                assertion.is_true(c.constructor(Of cancel_derived_class).erase(t2))
+            End Try
+
+            ' Overload 3: constructor(Of T).resolve(Of RT As T)(v, ref(Of RT))
+            Dim t3 As String = strcat("cancel_rt_", guid_str())
+            Dim s3 As New signal_event()
+            Dim g3 As New signal_event()
+            Dim ie3 As New ref(Of event_comb)()
+            assertion.is_true(c.constructor(Of cancel_base_class).register(
+                                  t3,
+                                  Function(ByVal v As var, ByVal o As ref(Of cancel_base_class)) As event_comb
+                                      Dim ie As New event_comb(Function() As Boolean
+                                                                   s3.mark()
+                                                                   Return waitfor(g3) AndAlso goto_next()
+                                                               End Function,
+                                                               Function() As Boolean
+                                                                   eva(o, New cancel_derived_class())
+                                                                   Return goto_end()
+                                                               End Function)
+                                      ie3.set(ie)
+                                      Return ie
+                                  End Function))
+            Try
+                Dim keep As New cancel_derived_class()
+                Dim out_ref As New ref(Of cancel_derived_class)(keep)
+                Dim ec As event_comb =
+                    c.constructor(Of cancel_base_class).resolve(Of cancel_derived_class)(New var(strcat("--type=", t3)), out_ref)
+                assert_begin(ec)
+                assertion.is_true(s3.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+ie3).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+ie3).end(), 1, 2000)) Then
+                    assertion.is_false((+ie3).end_result())
+                End If
+                assertion.reference_equal(+out_ref, keep)
+            Finally
+                g3.mark()
+                If Not (+ie3) Is Nothing Then
+                    sleep_wait_until(Function() (+ie3).end(), 1, 2000)
+                End If
+                assertion.is_true(c.constructor(Of cancel_base_class).erase(t3))
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 End Class
