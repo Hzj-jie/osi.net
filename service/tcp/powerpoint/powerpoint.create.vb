@@ -427,25 +427,55 @@ Partial Public Class powerpoint
                    p_keepalive_interval_ms,
                    p_tokener,
                    p_delay_connect)
-            ' Several other fields depend on is_outgoing, set is_outgoing_str() first.
-            Return with_host_or_ip(v(p_host)).
-                   with_is_outgoing_str(v(p_is_outgoing)).
-                   with_token(v(p_token)).
-                   with_port_str(v(p_port)).
-                   with_ipv4_str(v(p_ipv4)).
-                   with_connecting_timeout_ms_str(v(p_connecting_timeout_ms)).
-                   with_send_rate_sec_str(v(p_send_rate_sec)).
-                   with_response_timeout_ms_str(v(p_response_timeout_ms)).
-                   with_receive_rate_sec_str(v(p_receive_rate_sec)).
-                   with_max_connecting_str(v(p_max_connecting)).
-                   with_max_connected_str(v(p_max_connected)).
-                   with_no_delay_str(v(p_no_delay)).
-                   with_max_lifetime_ms_str(v(p_max_lifetime_ms)).
-                   with_enable_keepalive_str(v(p_enable_keepalive)).
-                   with_first_keepalive_ms_str(v(p_first_keepalive_ms)).
-                   with_keepalive_interval_ms_str(v(p_keepalive_interval_ms)).
-                   with_tokener(v(p_tokener)).
-                   with_delay_connect_str(v(p_delay_connect))
+            ' Several other fields depend on is_outgoing, set is_outgoing first.
+            Dim b As Boolean = False
+            with_host_or_ip(v(p_host))
+            If v.switch(p_is_outgoing, b) Then
+                If b Then
+                    with_outgoing()
+                Else
+                    with_incoming()
+                End If
+            Else
+                without_is_outgoing()
+            End If
+            with_token(v(p_token)).
+                with_port_str(v(p_port))
+            If v.switch(p_ipv4, b) Then
+                If b Then
+                    with_ipv4()
+                Else
+                    with_ipv6()
+                End If
+            Else
+                without_ipv4()
+            End If
+            with_connecting_timeout_ms_str(v(p_connecting_timeout_ms)).
+                with_send_rate_sec_str(v(p_send_rate_sec)).
+                with_response_timeout_ms_str(v(p_response_timeout_ms)).
+                with_receive_rate_sec_str(v(p_receive_rate_sec)).
+                with_max_connecting_str(v(p_max_connecting)).
+                with_max_connected_str(v(p_max_connected))
+            If v.switch(p_no_delay, b) Then
+                with_no_delay(b)
+            Else
+                without_no_delay()
+            End If
+            with_max_lifetime_ms_str(v(p_max_lifetime_ms))
+            If v.switch(p_enable_keepalive, b) Then
+                with_enable_keepalive(b)
+            Else
+                without_enable_keepalive()
+            End If
+            with_first_keepalive_ms_str(v(p_first_keepalive_ms)).
+                with_keepalive_interval_ms_str(v(p_keepalive_interval_ms)).
+                with_tokener(v(p_tokener))
+            If v.switch(p_delay_connect, b) Then
+                with_delay_connect(b)
+            Else
+                without_delay_connect()
+            End If
+            Return Me
         End Function
 
         Public Function create(ByRef o As powerpoint) As Boolean

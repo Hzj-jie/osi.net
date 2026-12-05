@@ -364,6 +364,103 @@ Public NotInheritable Class powerpoint_create_test
         assertion.reference_equal(o, sentinel)
     End Sub
 
+    <test>
+    Private Shared Sub with_var_supports_bare_boolean_switches_and_resets_defaults()
+        Dim created As New System.Collections.Generic.List(Of powerpoint)()
+        Try
+            For Each prefix As String In {"--", "~"}
+                Dim port_out As UInt16 = rnd_port()
+                Dim p_bare As powerpoint = Nothing
+                Dim raw As String = strcat("--host=127.0.0.1 --port=", port_out,
+                                           " ", prefix, "is-outgoing",
+                                           " ", prefix, "ipv4",
+                                           " ", prefix, "no-delay",
+                                           " ", prefix, "enable-keepalive",
+                                           " ", prefix, "delay-connect")
+                assertion.is_true(powerpoint.creator.[New]().
+                                      with_incoming().
+                                      with_ipv6().
+                                      with_no_delay(False).
+                                      with_enable_keepalive(False).
+                                      with_delay_connect(False).
+                                      with_var(New var(raw)).
+                                      create(p_bare),
+                                  raw)
+                If assertion.is_not_null(p_bare, raw) Then
+                    created.Add(p_bare)
+                    assertion.is_true(p_bare.is_outgoing, raw)
+                    assertion.is_true(p_bare.ipv4, raw)
+                    assertion.is_true(p_bare.no_delay, raw)
+                    assertion.is_true(p_bare.enable_keepalive, raw)
+                    assertion.is_true(p_bare.delay_connect, raw)
+                End If
+            Next
+
+            ' Explicit =false overrides mutated True fields (incoming requires no host).
+            Dim port_false As UInt16 = rnd_port()
+            Dim p_false As powerpoint = Nothing
+            Dim raw_false As String = strcat("--port=", port_false,
+                                             " --is-outgoing=false --ipv4=false --no-delay=false",
+                                             " --enable-keepalive=false --delay-connect=false")
+            assertion.is_true(powerpoint.creator.[New]().
+                                  with_outgoing().
+                                  with_ipv4().
+                                  with_no_delay(True).
+                                  with_enable_keepalive(True).
+                                  with_delay_connect(True).
+                                  with_var(New var(raw_false)).
+                                  create(p_false))
+            If assertion.is_not_null(p_false) Then
+                created.Add(p_false)
+                assertion.is_false(p_false.is_outgoing)
+                assertion.is_false(p_false.ipv4)
+                assertion.is_false(p_false.no_delay)
+                assertion.is_false(p_false.enable_keepalive)
+                assertion.is_false(p_false.delay_connect)
+            End If
+
+            Dim invalid_in As powerpoint = Nothing
+            assertion.is_false(powerpoint.create(
+                                   New var(strcat("--host=127.0.0.1 --port=", rnd_port(), " --is-outgoing=false")),
+                                   invalid_in))
+            assertion.is_null(invalid_in)
+
+            ' Absent and invalid switch values reset previously mutated fields back to defaults.
+            For Each raw_reset As String In {
+                strcat("--port=", rnd_port()),
+                strcat("--port=", rnd_port(), " --is-outgoing=bogus --ipv4=bogus --no-delay=bogus --enable-keepalive=bogus --delay-connect=bogus")
+            }
+                Dim p_reset As powerpoint = Nothing
+                assertion.is_true(powerpoint.creator.[New]().
+                                      with_outgoing().
+                                      with_ipv6().
+                                      with_no_delay(Not constants.default_value.no_delay).
+                                      with_enable_keepalive(Not enable_socket_keepalive).
+                                      with_delay_connect(Not constants.default_value.delay_connect).
+                                      with_var(New var(raw_reset)).
+                                      create(p_reset),
+                                  raw_reset)
+                If assertion.is_not_null(p_reset, raw_reset) Then
+                    created.Add(p_reset)
+                    assertion.is_false(p_reset.is_outgoing, raw_reset)
+                    assertion.equal(p_reset.ipv4, constants.default_value.ipv4, raw_reset)
+                    assertion.equal(p_reset.no_delay, constants.default_value.no_delay, raw_reset)
+                    assertion.equal(p_reset.enable_keepalive, enable_socket_keepalive, raw_reset)
+                    assertion.equal(p_reset.delay_connect, constants.default_value.delay_connect, raw_reset)
+                End If
+            Next
+
+            ' Bare --is-outgoing without host sets is_outgoing=True before validation rejects missing host.
+            Dim invalid_out As powerpoint = Nothing
+            assertion.is_false(powerpoint.create(New var(strcat("--port=", rnd_port(), " --is-outgoing")), invalid_out))
+            assertion.is_null(invalid_out)
+        Finally
+            For Each p As powerpoint In created
+                p.close()
+            Next
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
