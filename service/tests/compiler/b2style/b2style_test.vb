@@ -1761,6 +1761,45 @@ Public MustInherit Class b2style_test_runner_b3style_supported
         End If
     End Sub
 
+    <test>
+    Private Sub post_inc_dec_fits_int_and_long_wraparound()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <assert.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int x = -1;", character.newline,
+                                   "  int p = x++;", character.newline,
+                                   "  ::assert(p == -1, ""int post inc prev"");", character.newline,
+                                   "  ::assert(x == 0, ""int post inc cur"");", character.newline,
+                                   "  int y = 0;", character.newline,
+                                   "  int q = y--;", character.newline,
+                                   "  ::assert(q == 0, ""int post dec prev"");", character.newline,
+                                   "  ::assert(y == -1, ""int post dec cur"");", character.newline,
+                                   "  long lmax = ::to_long(18446744073709551615L);", character.newline,
+                                   "  long lx = lmax;", character.newline,
+                                   "  long lp = lx++;", character.newline,
+                                   "  ::assert(lp == lmax, ""long post inc prev"");", character.newline,
+                                   "  ::assert(lx == ::to_long(0), ""long post inc cur"");", character.newline,
+                                   "  long ly = ::to_long(0);", character.newline,
+                                   "  long lref = ::to_long(0);", character.newline,
+                                   "  --lref;", character.newline,
+                                   "  long lq = ly--;", character.newline,
+                                   "  ::assert(lq == ::to_long(0), ""long post dec prev"");", character.newline,
+                                   "  ::assert(ly == lref, ""long post dec cur"");", character.newline,
+                                   "  long ld = lmax;", character.newline,
+                                   "  long ldq = ld--;", character.newline,
+                                   "  ::assert(ldq == lmax, ""long max post dec prev"");", character.newline,
+                                   "  ::assert(ld == ::to_long(18446744073709551614L), ""long max post dec cur"");", character.newline,
+                                   "  b2style::std_out(""ok"");", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "ok")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

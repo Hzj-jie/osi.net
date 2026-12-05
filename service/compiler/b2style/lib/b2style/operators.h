@@ -382,6 +382,7 @@ long self_inc_post(long& x) {
 #else
   logic "add b2style__x b2style__x @@prefixes@constants@int_1";
 #endif
+  ::fit_in_long(x);
   return ::fit_in_long(r);
 }
 
@@ -392,6 +393,7 @@ int self_inc_post(int& x) {
 #else
   logic "add b2style__x b2style__x @@prefixes@constants@int_1";
 #endif
+  ::fit_in_int(x);
   return ::fit_in_int(r);
 }
 
@@ -412,6 +414,7 @@ long self_dec_post(long& x) {
 #else
   logic "subtract b2style__x b2style__x @@prefixes@constants@int_1";
 #endif
+  ::fit_in_long(x);
   return ::fit_in_long(r);
 }
 
@@ -422,6 +425,7 @@ int self_dec_post(int& x) {
 #else
   logic "subtract b2style__x b2style__x @@prefixes@constants@int_1";
 #endif
+  ::fit_in_int(x);
   return ::fit_in_int(r);
 }
 
