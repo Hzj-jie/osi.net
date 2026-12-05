@@ -14,15 +14,12 @@ Public Module _socket
     Private ReadOnly true_() As Byte = bool_bytes(True)
     Private ReadOnly false_() As Byte = bool_bytes(False)
 
-    Public Function io_control_code_to_str(ByVal control_code As Int32) As String
+    Public Function io_control_code_to_str(ByVal control_code As Int64) As String
         Dim c As IOControlCode = Nothing
-        Dim s As String = Nothing
         If enum_def.from(control_code, c) Then
-            s = Convert.ToString(c)
-        Else
-            s = Convert.ToString(control_code)
+            Return c.ToString()
         End If
-        Return s
+        Return Convert.ToString(control_code)
     End Function
 
     Public Function identity(ByVal local As EndPoint, ByVal remote As EndPoint) As String
@@ -233,7 +230,7 @@ Public Module _socket
                                                 Optional ByVal out_value() As Byte = Nothing) As Int32
         Return set_iocontrol(this,
                              control_code,
-                             Function() io_control_code_to_str(CInt(control_code)),
+                             Function() io_control_code_to_str(control_code),
                              in_value,
                              out_value)
     End Function
