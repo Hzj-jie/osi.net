@@ -394,7 +394,9 @@ Public NotInheritable Class balance_distributor_behavior_test
         Public started As signal_event
         Public allow As signal_event
         Public done As signal_event
+        Public wrap_nested As Boolean
         Public fail_op As Boolean
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
         Public ReadOnly capacity_completed As New atomic_int()
 
         Private Function run_op(ByVal mutate As Action) As event_comb
@@ -402,25 +404,35 @@ Public NotInheritable Class balance_distributor_behavior_test
             Dim a As signal_event = allow
             Dim d As signal_event = done
             Dim should_fail As Boolean = fail_op
-            Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not a Is Nothing Then
-                                          Return waitfor(a) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      mutate()
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      If should_fail Then
-                                          Return False
-                                      End If
-                                      Return goto_end()
-                                  End Function)
+            Dim leaf As New event_comb(Function() As Boolean
+                                           If Not s Is Nothing Then
+                                               s.mark()
+                                           End If
+                                           If Not a Is Nothing Then
+                                               Return waitfor(a) AndAlso goto_next()
+                                           End If
+                                           Return goto_next()
+                                       End Function,
+                                       Function() As Boolean
+                                           mutate()
+                                           If Not d Is Nothing Then
+                                               d.mark()
+                                           End If
+                                           If should_fail Then
+                                               Return False
+                                           End If
+                                           Return goto_end()
+                                       End Function)
+            inner_ec.set(leaf)
+            If wrap_nested Then
+                Return New event_comb(Function() As Boolean
+                                          Return waitfor(leaf) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return leaf.end_result() AndAlso goto_end()
+                                      End Function)
+            End If
+            Return leaf
         End Function
 
         Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
@@ -508,30 +520,54 @@ Public NotInheritable Class balance_distributor_behavior_test
         assert_sentinel()
 
         backend.fail_op = False
-        Dim s As New signal_event()
-        Dim a As New signal_event()
-        Dim d As New signal_event()
-        backend.started = s
-        backend.allow = a
-        backend.done = d
-        reset_sentinel()
-        Dim ec As event_comb = invoke()
-        Try
-            assert_begin(ec)
-            assertion.is_true(s.wait(5000))
-            ec.cancel()
-            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
-            assertion.is_false(ec.end_result())
-        Finally
-            a.mark()
-            assertion.is_true(d.wait(5000))
-            sleep(20)
-        End Try
-        assert_sentinel()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each nested As Boolean In New Boolean() {False, True}
+                Dim s As New signal_event()
+                Dim a As New signal_event()
+                Dim d As New signal_event()
+                backend.started = s
+                backend.allow = a
+                backend.done = d
+                backend.wrap_nested = nested
+                backend.inner_ec.clear()
+                reset_sentinel()
+                Dim ec As event_comb = invoke()
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(s.wait(5000))
+                    If Not nested Then
+                        assertion.is_true(sleep_wait_until(Function() (+backend.inner_ec).pending(), 1, 2000))
+                    End If
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000)) Then
+                        assertion.is_false(ec.end_result())
+                    End If
+                    If Not nested Then
+                        If assertion.is_true(sleep_wait_until(Function() (+backend.inner_ec).end(), 1, 2000)) Then
+                            assertion.is_false((+backend.inner_ec).end_result())
+                        End If
+                    End If
+                Finally
+                    a.mark()
+                    If nested Then
+                        assertion.is_true(d.wait(5000))
+                        sleep(20)
+                    ElseIf Not (+backend.inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+backend.inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+                assert_sentinel()
+            Next
+        Next
 
         backend.started = Nothing
         backend.allow = Nothing
         backend.done = Nothing
+        backend.wrap_nested = False
         reset_sentinel()
         assertion.is_true(async_sync(invoke()))
         assert_committed()
@@ -588,6 +624,7 @@ Public NotInheritable Class balance_distributor_behavior_test
         Finally
             assertion.is_true(async_sync(bd.stop()))
         End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private NotInheritable Class seek_controllable_istrkeyvt
@@ -596,11 +633,15 @@ Public NotInheritable Class balance_distributor_behavior_test
         Public started As signal_event
         Public allow As signal_event
         Public done As signal_event
+        Public wrap_nested As Boolean
         Public fail_seek As Boolean
         Public seek_value As Boolean
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+        Public ReadOnly step1_calls As New atomic_int()
         Public ReadOnly capacity_completed As New atomic_int()
 
         Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            step1_calls.increment()
             Return event_comb.failed()
         End Function
 
@@ -640,6 +681,7 @@ Public NotInheritable Class balance_distributor_behavior_test
         End Function
 
         Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            step1_calls.increment()
             Return event_comb.failed()
         End Function
 
@@ -653,22 +695,32 @@ Public NotInheritable Class balance_distributor_behavior_test
             Dim d As signal_event = done
             Dim f As Boolean = fail_seek
             Dim v As Boolean = seek_value
-            Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not a Is Nothing Then
-                                          Return waitfor(a) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      eva(result, v)
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      Return Not f AndAlso goto_end()
-                                  End Function)
+            Dim leaf As New event_comb(Function() As Boolean
+                                           If Not s Is Nothing Then
+                                               s.mark()
+                                           End If
+                                           If Not a Is Nothing Then
+                                               Return waitfor(a) AndAlso goto_next()
+                                           End If
+                                           Return goto_next()
+                                       End Function,
+                                       Function() As Boolean
+                                           eva(result, v)
+                                           If Not d Is Nothing Then
+                                               d.mark()
+                                           End If
+                                           Return Not f AndAlso goto_end()
+                                       End Function)
+            inner_ec.set(leaf)
+            If wrap_nested Then
+                Return New event_comb(Function() As Boolean
+                                          Return waitfor(leaf) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return leaf.end_result() AndAlso goto_end()
+                                      End Function)
+            End If
+            Return leaf
         End Function
 
         Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
@@ -709,19 +761,79 @@ Public NotInheritable Class balance_distributor_behavior_test
                 assertion.equal(+br, sentinel)
 
                 For Each use_timeout As Boolean In New Boolean() {False, True}
+                    For Each nested As Boolean In New Boolean() {False, True}
+                        Dim s As New signal_event()
+                        Dim a As New signal_event()
+                        Dim d As New signal_event()
+                        backend.started = s
+                        backend.allow = a
+                        backend.done = d
+                        backend.wrap_nested = nested
+                        backend.fail_seek = False
+                        backend.seek_value = Not sentinel
+                        backend.inner_ec.clear()
+                        br.set(sentinel)
+                        Dim ec As event_comb = bd.seek("k", br)
+                        Try
+                            assert_begin(ec)
+                            assertion.is_true(s.wait(5000))
+                            If Not nested Then
+                                assertion.is_true(sleep_wait_until(Function() (+backend.inner_ec).pending(), 1, 2000))
+                            End If
+                            If use_timeout Then
+                                ec.cancellation_control.timeout(30)
+                            Else
+                                ec.cancel()
+                            End If
+                            If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000)) Then
+                                assertion.is_false(ec.end_result())
+                            End If
+                            If Not nested Then
+                                If assertion.is_true(sleep_wait_until(Function() (+backend.inner_ec).end(), 1, 2000)) Then
+                                    assertion.is_false((+backend.inner_ec).end_result())
+                                End If
+                            End If
+                        Finally
+                            a.mark()
+                            If nested Then
+                                assertion.is_true(d.wait(5000))
+                                sleep(20)
+                            ElseIf Not (+backend.inner_ec) Is Nothing Then
+                                sleep_wait_until(Function() (+backend.inner_ec).end(), 1, 2000)
+                            End If
+                        End Try
+                        assertion.equal(+br, sentinel)
+                    Next
+                Next
+            Next
+
+            ' Cancelling during step 0 (seek) inside both select_by_key (read) and [select] (append).
+            Dim sentinel_bytes() As Byte = {5}
+            Dim vr As New ref(Of Byte())(sentinel_bytes)
+            Dim tr As New ref(Of Int64)(-9L)
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                For Each invoke As Func(Of event_comb) In {
+                    Function() bd.read("k", vr, tr),
+                    Function() bd.append("k", New Byte() {1}, 10L, br)
+                }
                     Dim s As New signal_event()
                     Dim a As New signal_event()
-                    Dim d As New signal_event()
                     backend.started = s
                     backend.allow = a
-                    backend.done = d
+                    backend.done = Nothing
+                    backend.wrap_nested = False
                     backend.fail_seek = False
-                    backend.seek_value = Not sentinel
-                    br.set(sentinel)
-                    Dim ec As event_comb = bd.seek("k", br)
+                    backend.seek_value = True
+                    backend.inner_ec.clear()
+                    backend.step1_calls.exchange(0)
+                    br.set(False)
+                    vr.set(sentinel_bytes)
+                    tr.set(-9L)
+                    Dim ec As event_comb = invoke()
                     Try
                         assert_begin(ec)
                         assertion.is_true(s.wait(5000))
+                        assertion.is_true(sleep_wait_until(Function() (+backend.inner_ec).pending(), 1, 2000))
                         If use_timeout Then
                             ec.cancellation_control.timeout(30)
                         Else
@@ -730,18 +842,26 @@ Public NotInheritable Class balance_distributor_behavior_test
                         If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000)) Then
                             assertion.is_false(ec.end_result())
                         End If
+                        If assertion.is_true(sleep_wait_until(Function() (+backend.inner_ec).end(), 1, 2000)) Then
+                            assertion.is_false((+backend.inner_ec).end_result())
+                        End If
+                        assertion.equal(+backend.step1_calls, 0)
+                        assertion.is_false(+br)
+                        assertion.reference_equal(+vr, sentinel_bytes)
+                        assertion.equal(+tr, -9L)
                     Finally
                         a.mark()
-                        assertion.is_true(d.wait(5000))
-                        sleep(20)
+                        If Not (+backend.inner_ec) Is Nothing Then
+                            sleep_wait_until(Function() (+backend.inner_ec).end(), 1, 2000)
+                        End If
                     End Try
-                    assertion.equal(+br, sentinel)
                 Next
             Next
 
             backend.started = Nothing
             backend.allow = Nothing
             backend.done = Nothing
+            backend.wrap_nested = False
             backend.fail_seek = False
             backend.seek_value = True
             br.set(False)

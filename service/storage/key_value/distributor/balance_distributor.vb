@@ -130,20 +130,27 @@ Public Class balance_distributor
         'this should not happen
         Dim ec As event_comb = Nothing
         Dim p As ref(Of vector(Of istrkeyvt)) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of vector(Of istrkeyvt))()
-                                  ec = select_by_key(key, p)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      Return False
-                                  End If
-                                  assert(Not (+p) Is Nothing)
-                                  Return eva(o, If((+p).empty(), Nothing, (+p)(0))) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of vector(Of istrkeyvt))()
+                    ec = select_by_key(key, p)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        Return False
+                    End If
+                    assert(Not (+p) Is Nothing)
+                    Return eva(o, If((+p).empty(), Nothing, (+p)(0))) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Function select_by_key(ByVal key As String,
@@ -153,36 +160,43 @@ Public Class balance_distributor
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim i As ref(Of istrkeyvt) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  i = New ref(Of istrkeyvt)()
-                                  ec = select_by_key(key, i)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      Return False
-                                  End If
-                                  If Not (+i) Is Nothing Then
-                                      ec = d(+i)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      If Not ud Is Nothing Then
-                                          ud()
-                                      End If
-                                      Return goto_end()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      Return False
-                                  End If
-                                  If Not on_success Is Nothing Then
-                                      on_success()
-                                  End If
-                                  Return goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    i = New ref(Of istrkeyvt)()
+                    ec = select_by_key(key, i)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        Return False
+                    End If
+                    If Not (+i) Is Nothing Then
+                        ec = d(+i)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        If Not ud Is Nothing Then
+                            ud()
+                        End If
+                        Return goto_end()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        Return False
+                    End If
+                    If Not on_success Is Nothing Then
+                        on_success()
+                    End If
+                    Return goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Function select_by_capacity(ByRef o As istrkeyvt) As Boolean
@@ -218,24 +232,31 @@ Public Class balance_distributor
     Private Function [select](ByVal key As String,
                               ByVal o As ref(Of istrkeyvt)) As event_comb
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = select_by_key(key, o)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      Return False
-                                  End If
-                                  If Not (+o) Is Nothing Then
-                                      Return goto_end()
-                                  Else
-                                      Dim i As istrkeyvt = Nothing
-                                      Return select_by_capacity(i) AndAlso
-                                             eva(o, i) AndAlso
-                                             goto_end()
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = select_by_key(key, o)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        Return False
+                    End If
+                    If Not (+o) Is Nothing Then
+                        Return goto_end()
+                    Else
+                        Dim i As istrkeyvt = Nothing
+                        Return select_by_capacity(i) AndAlso
+                               eva(o, i) AndAlso
+                               goto_end()
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Function [select](ByVal key As String,
@@ -244,31 +265,38 @@ Public Class balance_distributor
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim i As ref(Of istrkeyvt) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  i = New ref(Of istrkeyvt)()
-                                  ec = [select](key, i)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      assert(Not (+i) Is Nothing)
-                                      ec = d(+i)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      Return False
-                                  End If
-                                  If Not on_success Is Nothing Then
-                                      on_success()
-                                  End If
-                                  Return goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    i = New ref(Of istrkeyvt)()
+                    ec = [select](key, i)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        assert(Not (+i) Is Nothing)
+                        ec = d(+i)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        Return False
+                    End If
+                    If Not on_success Is Nothing Then
+                        on_success()
+                    End If
+                    Return goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function append(ByVal key As String,
