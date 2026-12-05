@@ -680,3 +680,169 @@ Public NotInheritable Class get_all_throwing_callback_test
     End Sub
 End Class
 
+<attributes.test>
+Public NotInheritable Class release_close_race_test
+    <attributes.test>
+    Private Shared Sub release_device_drains_queue_when_expired_and_concurrent_close_closes_every_device_once()
+        Dim pre_rel As System.Reflection.MethodInfo =
+            GetType(pre_generated_device_pool(Of Int32)).GetMethod(
+                "release_device",
+                System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic)
+        Dim delay_rel As System.Reflection.MethodInfo =
+            GetType(delay_generate_device_pool(Of Int32, osi.root.template._true)).GetMethod(
+                "release_device",
+                System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic)
+        assertion.is_not_null(pre_rel)
+        assertion.is_not_null(delay_rel)
+
+        ' Deterministic post-close release_device drain on pre_generated_device_pool (untracked devices).
+        Dim exp1 As New manual_device_exporter(Of Int32)()
+        Dim pp As manual_pre_generated_device_pool(Of Int32) =
+            manual_pre_generated_device_pool.[New](exp1, 4UI, guid_str())
+        Dim pp_q As osi.root.formation.qless2(Of idevice(Of Int32)) =
+            DirectCast(GetType(pre_generated_device_pool(Of Int32)).GetField(
+                "q",
+                System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic).GetValue(pp),
+                       osi.root.formation.qless2(Of idevice(Of Int32)))
+        pp.close()
+        Dim pp_self_closes As New atomic_int()
+        Dim pp_other_closes As New atomic_int()
+        Dim pp_self As idevice(Of Int32) = (1).make_device(closer:=Sub(ByVal x As Int32) pp_self_closes.increment())
+        Dim pp_other As idevice(Of Int32) = (2).make_device(closer:=Sub(ByVal x As Int32) pp_other_closes.increment())
+        pp_q.emplace(pp_other)
+        assertion.is_false(CBool(pre_rel.Invoke(pp, New Object() {pp_self})))
+        assertion.equal(pp.free_count(), uint32_0)
+        assertion.equal(+pp_other_closes, 1)
+        assertion.equal(+pp_self_closes, 0)
+        pp_self.close()
+        assertion.equal(+pp_self_closes, 1)
+
+        ' Deterministic post-close release_device drain on delay_generate_device_pool (untracked devices).
+        Dim dp As delay_generate_device_pool(Of Int32) =
+            delay_generate_device_pool.[New](
+                delegate_device_creator.[New](Function() As Int32
+                                                  Return 2
+                                              End Function),
+                4UI,
+                guid_str())
+        Dim dp_q As osi.root.formation.qless2(Of idevice(Of Int32)) =
+            DirectCast(GetType(delay_generate_device_pool(Of Int32, osi.root.template._true)).GetField(
+                "q",
+                System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic).GetValue(dp),
+                       osi.root.formation.qless2(Of idevice(Of Int32)))
+        dp.close()
+        Dim dp_self_closes As New atomic_int()
+        Dim dp_other_closes As New atomic_int()
+        Dim dp_self As idevice(Of Int32) = (3).make_device(closer:=Sub(ByVal x As Int32) dp_self_closes.increment())
+        Dim dp_other As idevice(Of Int32) = (4).make_device(closer:=Sub(ByVal x As Int32) dp_other_closes.increment())
+        dp_q.push(dp_other)
+        assertion.is_false(CBool(delay_rel.Invoke(dp, New Object() {dp_self})))
+        assertion.equal(dp.free_count(), uint32_0)
+        assertion.equal(+dp_other_closes, 1)
+        assertion.equal(+dp_self_closes, 0)
+        dp_self.close()
+        assertion.equal(+dp_self_closes, 1)
+
+        ' Concurrent release vs close on both pool types closes every created device strictly once.
+        For round As Int32 = 1 To 40
+            Dim counters As New System.Collections.Concurrent.ConcurrentBag(Of atomic_int)()
+            Dim devices As New System.Collections.Concurrent.ConcurrentBag(Of idevice(Of Int32))()
+            Dim exp As New manual_device_exporter(Of Int32)()
+            Dim p As manual_pre_generated_device_pool(Of Int32) =
+                manual_pre_generated_device_pool.[New](exp, 8UI, guid_str())
+            For i As Int32 = 0 To 7
+                Dim cnt As New atomic_int()
+                Dim dev As idevice(Of Int32) = i.make_device(closer:=Sub(ByVal x As Int32) cnt.increment())
+                counters.Add(cnt)
+                devices.Add(dev)
+                assertion.is_true(exp.inject(dev))
+            Next
+            Using go As New ManualResetEvent(False)
+                Dim ts(4) As Thread
+                For t As Int32 = 0 To 3
+                    ts(t) = New Thread(Sub()
+                                           go.WaitOne()
+                                           For k As Int32 = 0 To 15
+                                               Dim d As idevice(Of Int32) = Nothing
+                                               If p.get(d) Then
+                                                   p.release(d)
+                                               End If
+                                           Next
+                                       End Sub)
+                    ts(t).Start()
+                Next
+                ts(4) = New Thread(Sub()
+                                       go.WaitOne()
+                                       p.close()
+                                   End Sub)
+                ts(4).Start()
+                go.Set()
+                For t As Int32 = 0 To 4
+                    ts(t).Join()
+                Next
+            End Using
+            p.close()
+            assertion.equal(p.free_count(), uint32_0)
+            assertion.equal(p.total_count(), uint32_0)
+            For Each d As idevice(Of Int32) In devices
+                assertion.is_true(d.closed())
+            Next
+            For Each cnt As atomic_int In counters
+                assertion.equal(+cnt, 1)
+            Next
+        Next
+
+        For round As Int32 = 1 To 40
+            Dim counters As New System.Collections.Concurrent.ConcurrentBag(Of atomic_int)()
+            Dim devices As New System.Collections.Concurrent.ConcurrentBag(Of idevice(Of Int32))()
+            Dim p As delay_generate_device_pool(Of Int32) =
+                delay_generate_device_pool.[New](
+                    delegate_device_creator.[New](Function() As idevice(Of Int32)
+                                                      Dim cnt As New atomic_int()
+                                                      Dim dev As idevice(Of Int32) =
+                                                          (1).make_device(closer:=Sub(ByVal x As Int32) cnt.increment())
+                                                      counters.Add(cnt)
+                                                      devices.Add(dev)
+                                                      Return dev
+                                                  End Function),
+                    8UI,
+                    guid_str())
+            Using go As New ManualResetEvent(False)
+                Dim ts(4) As Thread
+                For t As Int32 = 0 To 3
+                    ts(t) = New Thread(Sub()
+                                           go.WaitOne()
+                                           For k As Int32 = 0 To 15
+                                               Dim d As idevice(Of Int32) = Nothing
+                                               If p.get(d) Then
+                                                   p.release(d)
+                                               End If
+                                           Next
+                                       End Sub)
+                    ts(t).Start()
+                Next
+                ts(4) = New Thread(Sub()
+                                       go.WaitOne()
+                                       p.close()
+                                   End Sub)
+                ts(4).Start()
+                go.Set()
+                For t As Int32 = 0 To 4
+                    ts(t).Join()
+                Next
+            End Using
+            p.close()
+            assertion.equal(p.free_count(), uint32_0)
+            assertion.equal(p.total_count(), uint32_0)
+            For Each d As idevice(Of Int32) In devices
+                assertion.is_true(d.closed())
+            Next
+            For Each cnt As atomic_int In counters
+                assertion.equal(+cnt, 1)
+            Next
+        Next
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

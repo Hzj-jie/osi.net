@@ -93,6 +93,19 @@ Public Class delay_generate_device_pool(Of T, REUSABLE As _boolean)
         If device_reusable Then
             assert(Not q Is Nothing)
             q.push(c)
+            If expired() Then
+                Dim popped_self As Boolean = False
+                Dim d As idevice(Of T) = Nothing
+                While q.pop(d)
+                    assert(Not d Is Nothing)
+                    If object_compare(d, c) = 0 Then
+                        popped_self = True
+                    Else
+                        close_existing_device(d)
+                    End If
+                End While
+                Return Not popped_self
+            End If
             Return True
         Else
             Return False

@@ -27,6 +27,19 @@ Partial Public Class pre_generated_device_pool(Of T)
 
     Protected NotOverridable Overrides Function release_device(ByVal c As idevice(Of T)) As Boolean
         q.emplace(c)
+        If expired() Then
+            Dim popped_self As Boolean = False
+            Dim d As idevice(Of T) = Nothing
+            While q.pop(d)
+                assert(Not d Is Nothing)
+                If object_compare(d, c) = 0 Then
+                    popped_self = True
+                Else
+                    close_existing_device(d)
+                End If
+            End While
+            Return Not popped_self
+        End If
         Return True
     End Function
 
