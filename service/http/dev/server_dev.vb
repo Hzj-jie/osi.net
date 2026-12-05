@@ -72,81 +72,107 @@ Public Class server_dev
                           End Function)
     End Function
 
+    Private NotInheritable Class server_dev_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Public Function send(ByVal s As String,
                          ByVal offset As UInt32,
                          ByVal len As UInt32) As event_comb Implements text.send
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If ctx Is Nothing OrElse finished Then
-                                      Return False
-                                  ElseIf offset > strlen(s) OrElse
-                                         len > strlen(s) - offset Then
-                                      ctx.Response().StatusCode() = HttpStatusCode.InternalServerError
-                                      ctx.Response().StatusDescription() = "CANNOT_FULFILL_REQUEST"
-                                      finished = True
-                                      Return goto_end()
-                                  Else
-                                      ctx.Response().StatusCode() = HttpStatusCode.OK
-                                      ctx.Response().StatusDescription() = "OK"
-                                      ctx.Response().ContentType() = content_type
-                                      ec = ctx.Response().write_response(s,
-                                                                         offset,
-                                                                         len,
-                                                                         constants.dev_enc,
-                                                                         ls)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  finished = True
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New server_dev_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If ctx Is Nothing OrElse finished Then
+                        Return False
+                    ElseIf offset > strlen(s) OrElse
+                           len > strlen(s) - offset Then
+                        ctx.Response().StatusCode() = HttpStatusCode.InternalServerError
+                        ctx.Response().StatusDescription() = "CANNOT_FULFILL_REQUEST"
+                        finished = True
+                        Return goto_end()
+                    Else
+                        ctx.Response().StatusCode() = HttpStatusCode.OK
+                        ctx.Response().StatusDescription() = "OK"
+                        ctx.Response().ContentType() = content_type
+                        ec = ctx.Response().write_response(s,
+                                                           offset,
+                                                           len,
+                                                           constants.dev_enc,
+                                                           ls)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    finished = True
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    finished = True
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function receive(ByVal r As ref(Of String)) As event_comb Implements text.receive
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If ctx Is Nothing OrElse finished Then
-                                      Return False
-                                  Else
-                                      If ctx.Request().HasEntityBody() Then
-                                          ec = ctx.Request().read_request_body(r, constants.dev_enc, ls)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      Else
-                                          Dim pq As String = ctx.Request().Url().PathAndQuery()
-                                          If pq = CStr(constants.uri.path_separator) Then
-                                              Return eva(r, "") AndAlso
-                                                     goto_end()
-                                          End If
-                                          If pq Is Nothing OrElse
-                                             Not pq.StartsWith(strcat(constants.uri.path_separator,
-                                                                      constants.uri.query_mark),
-                                                               StringComparison.Ordinal) Then
-                                              Return False
-                                          End If
-                                          Dim s As String = strmid(pq, uint32_2)
-                                          If s.null_or_empty() Then
-                                              Return eva(r, "") AndAlso
-                                                     goto_end()
-                                          End If
-                                          Try
-                                              Return eva(r,
-                                                         constants.dev_enc.GetString(
-                                                             Convert.FromBase64String(s))) AndAlso
-                                                     goto_end()
-                                          Catch ex As FormatException
-                                              Return False
-                                          End Try
-                                      End If
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New server_dev_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If ctx Is Nothing OrElse finished Then
+                        Return False
+                    Else
+                        If ctx.Request().HasEntityBody() Then
+                            ec = ctx.Request().read_request_body(r, constants.dev_enc, ls)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        Else
+                            Dim pq As String = ctx.Request().Url().PathAndQuery()
+                            If pq = CStr(constants.uri.path_separator) Then
+                                Return eva(r, "") AndAlso
+                                       goto_end()
+                            End If
+                            If pq Is Nothing OrElse
+                               Not pq.StartsWith(strcat(constants.uri.path_separator,
+                                                        constants.uri.query_mark),
+                                                 StringComparison.Ordinal) Then
+                                Return False
+                            End If
+                            Dim s As String = strmid(pq, uint32_2)
+                            If s.null_or_empty() Then
+                                Return eva(r, "") AndAlso
+                                       goto_end()
+                            End If
+                            Try
+                                Return eva(r,
+                                           constants.dev_enc.GetString(
+                                               Convert.FromBase64String(s))) AndAlso
+                                       goto_end()
+                            Catch ex As FormatException
+                                Return False
+                            End Try
+                        End If
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Shared Function validate(ByVal this As server_dev) As Boolean

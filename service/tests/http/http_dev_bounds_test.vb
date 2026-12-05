@@ -288,6 +288,169 @@ Public NotInheritable Class http_dev_bounds_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub client_dev_and_server_dev_forward_cancel_and_timeout()
+        Dim cd As New client_dev("127.0.0.1", CUShort(80))
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim started As New osi.root.event.signal_event()
+            Dim gate As New osi.root.event.signal_event()
+            Dim inner_ec As New ref(Of event_comb)()
+            Dim on_success_called As Boolean = False
+            Dim q_ec As event_comb = cd.question(Of client.string_response)(
+                Function(ByVal r As client.string_response) As event_comb
+                    Dim ie As New event_comb(Function() As Boolean
+                                                 started.mark()
+                                                 Return waitfor(gate) AndAlso goto_next()
+                                             End Function,
+                                             Function() As Boolean
+                                                 Return goto_end()
+                                             End Function)
+                    inner_ec.set(ie)
+                    Return ie
+                End Function,
+                Function(ByVal r As client.string_response) As Boolean
+                    on_success_called = True
+                    Return True
+                End Function)
+            Try
+                assert_begin(q_ec)
+                assertion.is_true(started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    q_ec.cancellation_control.timeout(30)
+                Else
+                    q_ec.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() q_ec.end(), 1, 2000))
+                assertion.is_false(q_ec.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+inner_ec).end(), 1, 2000))
+                assertion.is_false((+inner_ec).end_result())
+                assertion.is_false(on_success_called)
+            Finally
+                gate.mark()
+                If Not (+inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+
+        Dim big_text As New String("x"c, 4 * 1024 * 1024)
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim port As UInt16 = rnd_port()
+            Using listener As New HttpListener()
+                listener.Prefixes.Add(strcat("http://127.0.0.1:", port, "/"))
+                listener.Start()
+                Dim ctx_task As Threading.Tasks.Task(Of HttpListenerContext) = listener.GetContextAsync()
+                Using release_client As New Threading.ManualResetEvent(False)
+                    Dim client_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                        Sub()
+                            Try
+                                Using tcp As New TcpClient("127.0.0.1", port)
+                                    Dim req() As Byte = Encoding.ASCII.GetBytes(
+                                        strcat("POST / HTTP/1.1", vbCrLf,
+                                               "Host: 127.0.0.1:", port, vbCrLf,
+                                               "Content-Length: 10000", vbCrLf,
+                                               vbCrLf))
+                                    tcp.GetStream().Write(req, 0, req.Length)
+                                    tcp.GetStream().Flush()
+                                    release_client.WaitOne(5000)
+                                End Using
+                            Catch
+                            End Try
+                        End Sub)
+                    Dim ctx As HttpListenerContext = Nothing
+                    Try
+                        assertion.is_true(ctx_task.Wait(2000))
+                        ctx = ctx_task.GetAwaiter().GetResult()
+                        Dim sd As New server_dev(ctx, New link_status(seconds_to_milliseconds(15)))
+                        Dim r As New ref(Of String)("sentinel")
+                        Dim rec_ec As event_comb = sd.receive(r)
+                        Using assertion.timelimited_operation(0, 2000)
+                            assert_begin(rec_ec)
+                            assertion.is_true(sleep_wait_until(Function() rec_ec.pending(), 1, 2000))
+                            If use_timeout Then
+                                rec_ec.cancellation_control.timeout(30)
+                            Else
+                                rec_ec.cancel()
+                            End If
+                            assertion.is_true(sleep_wait_until(Function() rec_ec.end(), 1, 2000))
+                            assertion.is_false(rec_ec.end_result())
+                        End Using
+                        assertion.equal(+r, "sentinel")
+                    Finally
+                        release_client.Set()
+                        If Not ctx Is Nothing Then
+                            ctx.Response().Abort()
+                        End If
+                        Try
+                            client_task.Wait(5000)
+                        Catch
+                        End Try
+                        listener.Stop()
+                    End Try
+                End Using
+            End Using
+
+            Dim port2 As UInt16 = rnd_port()
+            Using listener2 As New HttpListener()
+                listener2.Prefixes.Add(strcat("http://127.0.0.1:", port2, "/"))
+                listener2.Start()
+                Dim ctx_task2 As Threading.Tasks.Task(Of HttpListenerContext) = listener2.GetContextAsync()
+                Using release_client2 As New Threading.ManualResetEvent(False)
+                    Dim client_task2 As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                        Sub()
+                            Try
+                                Using tcp As New TcpClient()
+                                    tcp.ReceiveBufferSize = 4096
+                                    tcp.Connect("127.0.0.1", port2)
+                                    Dim req() As Byte = Encoding.ASCII.GetBytes(
+                                        strcat("GET / HTTP/1.1", vbCrLf,
+                                               "Host: 127.0.0.1:", port2, vbCrLf,
+                                               vbCrLf))
+                                    tcp.GetStream().Write(req, 0, req.Length)
+                                    tcp.GetStream().Flush()
+                                    release_client2.WaitOne(5000)
+                                End Using
+                            Catch
+                            End Try
+                        End Sub)
+                    Dim ctx2 As HttpListenerContext = Nothing
+                    Try
+                        assertion.is_true(ctx_task2.Wait(2000))
+                        ctx2 = ctx_task2.GetAwaiter().GetResult()
+                        Dim sd2 As New server_dev(ctx2, New link_status(seconds_to_milliseconds(15)))
+                        Dim send_ec As event_comb = sd2.send(big_text, uint32_0, CUInt(big_text.Length))
+                        Using assertion.timelimited_operation(0, 2000)
+                            assert_begin(send_ec)
+                            assertion.is_true(sleep_wait_until(Function() send_ec.pending(), 1, 2000))
+                            If use_timeout Then
+                                send_ec.cancellation_control.timeout(30)
+                            Else
+                                send_ec.cancel()
+                            End If
+                            assertion.is_true(sleep_wait_until(Function() send_ec.end(), 1, 2000))
+                            assertion.is_false(send_ec.end_result())
+                        End Using
+                        assertion.is_false(async_sync(sd2.send("x", uint32_0, uint32_1)))
+                        Dim pending As New ref(Of Boolean)(True)
+                        assertion.is_false(async_sync(sd2.sense(pending, 100)))
+                    Finally
+                        release_client2.Set()
+                        If Not ctx2 Is Nothing Then
+                            ctx2.Response().Abort()
+                        End If
+                        Try
+                            client_task2.Wait(5000)
+                        Catch
+                        End Try
+                        listener2.Stop()
+                    End Try
+                End Using
+            End Using
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

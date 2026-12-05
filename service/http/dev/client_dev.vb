@@ -71,31 +71,49 @@ Public Class client_dev
                                max_content_length))
     End Sub
 
+    Private NotInheritable Class client_dev_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Public Function question(Of R As {client.response, New})(ByVal sr As Func(Of R, event_comb),
                                                              ByVal on_success As Func(Of R, Boolean)) As event_comb
         Dim ec As event_comb = Nothing
         Dim result As R = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If sr Is Nothing Then
-                                      Return False
-                                  Else
-                                      result = New R()
-                                      ec = sr(result)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         result.status() = HttpStatusCode.OK AndAlso
-                                         Not result.headers() Is Nothing AndAlso
-                                         strsame(result.headers()(HttpResponseHeader.ContentType),
-                                                 constants.commander_content_type,
-                                                 strlen(constants.commander_content_type),
-                                                 False) AndAlso
-                                         (on_success Is Nothing OrElse on_success(result)) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New client_dev_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If sr Is Nothing Then
+                        Return False
+                    Else
+                        result = New R()
+                        ec = sr(result)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           result.status() = HttpStatusCode.OK AndAlso
+                           Not result.headers() Is Nothing AndAlso
+                           strsame(result.headers()(HttpResponseHeader.ContentType),
+                                   constants.commander_content_type,
+                                   strlen(constants.commander_content_type),
+                                   False) AndAlso
+                           (on_success Is Nothing OrElse on_success(result)) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function question(Of R As {client.response, New})(ByVal sr As Func(Of R, event_comb)) As event_comb
