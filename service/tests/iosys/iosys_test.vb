@@ -475,3 +475,68 @@ Public NotInheritable Class command_rreceiver_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class bytes_rreceiver_cancel_test
+    Private NotInheritable Class test_case
+        Public ReadOnly cmd As command
+
+        Public Sub New(ByVal cmd As command)
+            Me.cmd = cmd
+        End Sub
+
+        Public Shared Narrowing Operator CType(ByVal this As test_case) As command
+            If this Is Nothing Then
+                Return Nothing
+            End If
+            Return this.cmd
+        End Operator
+    End Class
+
+    <test>
+    Private Shared Sub receive_forwards_cancel_and_timeout()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim started As New signal_event()
+            Dim gate As New signal_event()
+            Dim inner_ec As New ref(Of event_comb)()
+            Dim rec As New bytes_rreceiver(Of test_case)(
+                Function(ByVal b() As Byte) As event_comb
+                    Dim ie As New event_comb(Function() As Boolean
+                                                 started.mark()
+                                                 Return waitfor(gate) AndAlso goto_next()
+                                             End Function,
+                                             Function() As Boolean
+                                                 Return goto_end()
+                                             End Function)
+                    inner_ec.set(ie)
+                    Return ie
+                End Function)
+            Dim ec As event_comb = rec.receive(New test_case(command.[New]()))
+            Try
+                assert_begin(ec)
+                assertion.is_true(started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+inner_ec).end_result())
+                End If
+            Finally
+                gate.mark()
+                If Not (+inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
