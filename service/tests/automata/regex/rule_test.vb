@@ -109,10 +109,44 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function duplicate_word_names_case() As Boolean
+            Dim dup_rule As New rule()
+            assertion.is_false(dup_rule.parse_content("word a" & vbLf & "word b"))
+
+            Dim sentinel_rlp As rlp = Nothing
+            assertion.is_true(rlp.create_from_content("word a", "ROOT_TYPES s" & vbLf & "s word", sentinel_rlp))
+            assertion.is_not_null(sentinel_rlp)
+            Dim p As rlp = sentinel_rlp
+            assertion.is_false(rlp.create_from_content("word a" & vbLf & "word b", "ROOT_TYPES s" & vbLf & "s word", p))
+            assertion.reference_equal(p, sentinel_rlp)
+
+            Dim cleared_rule As New rule()
+            assertion.is_true(cleared_rule.parse_content("word a" & vbLf & "CLEAR_WORD" & vbLf & "word b"))
+            Dim e As rule.exporter = Nothing
+            If Not assertion.is_true(cleared_rule.export(e)) OrElse Not assertion.is_not_null(e) Then
+                Return False
+            End If
+            Dim mapping As unordered_map(Of String, UInt32) = e.str_type_mapping()
+            assertion.equal(mapping.size(), uint32_1)
+            Dim it As unordered_map(Of String, UInt32).iterator = mapping.find("word")
+            If assertion.is_true(it <> mapping.end()) Then
+                assertion.equal((+it).second, uint32_0)
+            End If
+            Dim words As vector(Of typed_word) = Nothing
+            assertion.is_true(e.rlexer.match("b", words))
+            If assertion.equal(words.size(), uint32_1) Then
+                assertion.equal(words(0).str(), "b")
+                assertion.equal(words(0).type, uint32_0)
+            End If
+            assertion.is_false(e.rlexer.match("a", words))
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             If Not invalid_define_case() OrElse
                Not prefix_overlapping_define_case() OrElse
-               Not export_preserves_outputs_on_failure_case() Then
+               Not export_preserves_outputs_on_failure_case() OrElse
+               Not duplicate_word_names_case() Then
                 Return False
             End If
 

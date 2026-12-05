@@ -14,6 +14,7 @@ Partial Public Class rlexer
         Private ReadOnly m As map(Of String, Func(Of String, Boolean))
         Private ReadOnly macros As vector(Of pair(Of String, String))
         Private ReadOnly words As vector(Of pair(Of String, String))
+        Private ReadOnly word_names As unordered_set(Of String)
         Private type_choice As String
         Private word_choice As String
 
@@ -21,6 +22,7 @@ Partial Public Class rlexer
             m = New map(Of String, Func(Of String, Boolean))()
             macros = rlexer.macros.default.export()
             words = New vector(Of pair(Of String, String))()
+            word_names = New unordered_set(Of String)()
             type_choice = Nothing
             word_choice = Nothing
             m.emplace(command_clear_define, Function(ByVal i As String) As Boolean
@@ -38,6 +40,10 @@ Partial Public Class rlexer
         Protected Overrides Function [default](ByVal s As String, ByVal f As String) As Boolean
             If s.null_or_whitespace() OrElse f.null_or_whitespace() Then
                 raise_error(error_type.user, "word ", f, " has empty definition")
+                Return False
+            End If
+            If Not word_names.emplace(f).second Then
+                raise_error(error_type.user, "duplicate word ", f)
                 Return False
             End If
             words.emplace_back(pair.emplace_of(f, s))
@@ -83,6 +89,7 @@ Partial Public Class rlexer
 
         Private Function clear_word(ByVal s As String) As Boolean
             words.clear()
+            word_names.clear()
             Return True
         End Function
     End Class
