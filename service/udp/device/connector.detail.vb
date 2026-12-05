@@ -90,118 +90,157 @@ Partial Public NotInheritable Class connector
         Return [New](p, r)
     End Function
 
+    Private NotInheritable Class connector_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Public Function sources(ByVal result As vector(Of IPEndPoint)) As event_comb
         Dim e As ref(Of IPHostEntry) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If result Is Nothing Then
-                                      Return False
-                                  End If
-                                  If p.host_or_ip.null_or_empty() Then
-                                      result.clear()
-                                      result.emplace_back({New IPEndPoint(IPAddress.Any, p.remote_port),
-                                                           New IPEndPoint(IPAddress.IPv6Any, p.remote_port)})
-                                      Return goto_end()
-                                  Else
-                                      e = New ref(Of IPHostEntry)()
-                                      ec = dns_cache.resolve(p.host_or_ip, e, p.response_timeout_ms)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() AndAlso
-                                     Not e.empty() AndAlso
-                                     Not isemptyarray((+e).AddressList()) Then
-                                      result.clear()
-                                      For i As Int32 = 0 To array_size_i((+e).AddressList()) - 1
-                                          result.emplace_back(New IPEndPoint((+e).AddressList()(i), p.remote_port))
-                                      Next
-                                      Return goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New connector_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If result Is Nothing Then
+                        Return False
+                    End If
+                    If p.host_or_ip.null_or_empty() Then
+                        result.clear()
+                        result.emplace_back({New IPEndPoint(IPAddress.Any, p.remote_port),
+                                             New IPEndPoint(IPAddress.IPv6Any, p.remote_port)})
+                        Return goto_end()
+                    Else
+                        e = New ref(Of IPHostEntry)()
+                        ec = dns_cache.resolve(p.host_or_ip, e, p.response_timeout_ms)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() AndAlso
+                       Not e.empty() AndAlso
+                       Not isemptyarray((+e).AddressList()) Then
+                        result.clear()
+                        For i As Int32 = 0 To array_size_i((+e).AddressList()) - 1
+                            result.emplace_back(New IPEndPoint((+e).AddressList()(i), p.remote_port))
+                        Next
+                        Return goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function multiple_accepter(ByVal o As ref(Of listener.multiple_accepter)) As event_comb
         Dim e As vector(Of IPEndPoint) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  e = New vector(Of IPEndPoint)()
-                                  ec = sources(e)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      Return eva(o, New listener.multiple_accepter(const_array.of(+e))) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New connector_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    e = New vector(Of IPEndPoint)()
+                    ec = sources(e)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        Return eva(o, New listener.multiple_accepter(const_array.of(+e))) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function udp_dev(ByVal o As ref(Of udp_dev)) As event_comb
         Dim e As vector(Of IPEndPoint) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  e = New vector(Of IPEndPoint)()
-                                  ec = sources(e)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      Return eva(o, New udp_dev(p, const_array.of(+e))) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New connector_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    e = New vector(Of IPEndPoint)()
+                    ec = sources(e)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        Return eva(o, New udp_dev(p, const_array.of(+e))) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function connect(ByVal r As ref(Of delegator)) As event_comb
         assert(Not p Is Nothing)
         Dim ec As event_comb = Nothing
         Dim result As ref(Of IPHostEntry) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If p.host_or_ip.null_or_empty() Then
-                                      Dim c As UdpClient = Nothing
-                                      Return new_client(Nothing, c) AndAlso
-                                             eva(r, New delegator(Nothing, c, p)) AndAlso
-                                             goto_end()
-                                  End If
-                                  result = New ref(Of IPHostEntry)()
-                                  ec = dns_cache.resolve(p.host_or_ip, result, p.response_timeout_ms)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() OrElse
-                                     result.empty() OrElse
-                                     isemptyarray((+result).AddressList()) Then
-                                      Return False
-                                  End If
-                                  Dim eps(array_size_i((+result).AddressList()) - 1) As IPEndPoint
-                                  Dim selected_remote_host As IPAddress = Nothing
-                                  For i As Int32 = 0 To array_size_i((+result).AddressList()) - 1
-                                      If Not (+result).AddressList()(i) Is Nothing Then
-                                          eps(i) = New IPEndPoint((+result).AddressList()(i), p.remote_port)
-                                          If selected_remote_host Is Nothing AndAlso
-                                             (+result).AddressList()(i).AddressFamily() = p.address_family Then
-                                              selected_remote_host = (+result).AddressList()(i)
-                                          End If
-                                      End If
-                                  Next
-                                  If selected_remote_host Is Nothing Then
-                                      Return False
-                                  End If
-                                  Dim c As UdpClient = Nothing
-                                  Return new_client(selected_remote_host, c) AndAlso
-                                         eva(r, New delegator(eps, c, p)) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New connector_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If p.host_or_ip.null_or_empty() Then
+                        Dim c As UdpClient = Nothing
+                        Return new_client(Nothing, c) AndAlso
+                               eva(r, New delegator(Nothing, c, p)) AndAlso
+                               goto_end()
+                    End If
+                    result = New ref(Of IPHostEntry)()
+                    ec = dns_cache.resolve(p.host_or_ip, result, p.response_timeout_ms)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() OrElse
+                       result.empty() OrElse
+                       isemptyarray((+result).AddressList()) Then
+                        Return False
+                    End If
+                    Dim eps(array_size_i((+result).AddressList()) - 1) As IPEndPoint
+                    Dim selected_remote_host As IPAddress = Nothing
+                    For i As Int32 = 0 To array_size_i((+result).AddressList()) - 1
+                        If Not (+result).AddressList()(i) Is Nothing Then
+                            eps(i) = New IPEndPoint((+result).AddressList()(i), p.remote_port)
+                            If selected_remote_host Is Nothing AndAlso
+                               (+result).AddressList()(i).AddressFamily() = p.address_family Then
+                                selected_remote_host = (+result).AddressList()(i)
+                            End If
+                        End If
+                    Next
+                    If selected_remote_host Is Nothing Then
+                        Return False
+                    End If
+                    Dim c As UdpClient = Nothing
+                    Return new_client(selected_remote_host, c) AndAlso
+                           eva(r, New delegator(eps, c, p)) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Class

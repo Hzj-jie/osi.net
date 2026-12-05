@@ -240,6 +240,64 @@ Public NotInheritable Class speaker_send_zero_count_test
         End Try
     End Sub
 
+    <attributes.test>
+    Private Shared Sub send_overloads_forward_timeout_and_host_cancel_preserving_sent_sentinel()
+        Dim payload() As Byte = {1, 2, 3, 4}
+        Dim dst_port As UInt16 = rnd_port()
+        Dim dst_ep As New IPEndPoint(IPAddress.Loopback, dst_port)
+        Dim c As New System.Net.Sockets.UdpClient(rnd_port())
+        Dim recv_c As New System.Net.Sockets.UdpClient(dst_port)
+        Try
+            Dim sp As New speaker(c)
+            Dim sent As New ref(Of UInt32)(99UI)
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                sent.set(99UI)
+                Dim ec_bad As event_comb = sp.send(strcat(guid_str(), ".invalid"), dst_port, payload, 0UI, 4UI, sent)
+                Using assertion.timelimited_operation(0, 3000)
+                    assert_begin(ec_bad)
+                    If use_timeout Then
+                        ec_bad.cancellation_control.timeout(10)
+                    Else
+                        ec_bad.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec_bad.end(), 1, 2000))
+                    assertion.is_false(ec_bad.end_result())
+                End Using
+                assertion.equal(+sent, 99UI)
+            Next
+
+            Dim invoke_all() As Func(Of ref(Of UInt32), event_comb) = {
+                Function(ByVal s As ref(Of UInt32)) As event_comb
+                    Return sp.send(dst_ep, payload, 0UI, 4UI, s)
+                End Function,
+                Function(ByVal s As ref(Of UInt32)) As event_comb
+                    Return sp.send(IPAddress.Loopback, dst_port, payload, 0UI, 4UI, s)
+                End Function,
+                Function(ByVal s As ref(Of UInt32)) As event_comb
+                    Return sp.send("127.0.0.1", dst_port, payload, 0UI, 4UI, s)
+                End Function
+            }
+            For Each invoke As Func(Of ref(Of UInt32), event_comb) In invoke_all
+                For i As Int32 = 0 To 7
+                    sent.set(99UI)
+                    Dim ec As event_comb = invoke(sent)
+                    assert_begin(ec)
+                    ec.cancellation_control.timeout(10)
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                    If ec.end_result() Then
+                        assertion.equal(+sent, 4UI)
+                    Else
+                        assertion.equal(+sent, 99UI)
+                    End If
+                Next
+            Next
+        Finally
+            c.Close()
+            recv_c.Close()
+        End Try
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

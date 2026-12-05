@@ -180,6 +180,50 @@ Public NotInheritable Class udp_connector_sources_test
         assertion.equal(r.size(), 1UI)
         assertion.is_true(r(0).Equals(sentinel))
     End Sub
+
+    <test>
+    Private Shared Sub async_methods_forward_cancel_and_timeout_and_preserve_sentinels()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim c As New connector(powerpoint.creator.[New]().
+                                       with_host_or_ip(strcat(guid_str(), ".invalid")).
+                                       with_local_port(rnd_port()).
+                                       with_remote_port(rnd_port()).
+                                       with_response_timeout_ms(5000).
+                                       create())
+            Dim sentinel_ep As New IPEndPoint(IPAddress.Loopback, 4321)
+            Dim vec As New vector(Of IPEndPoint)()
+            vec.emplace_back(sentinel_ep)
+            Dim sentinel_ma As New listener.multiple_accepter(const_array.elements(sentinel_ep))
+            Dim ma_ref As New ref(Of listener.multiple_accepter)(sentinel_ma)
+            Dim ud_ref As New ref(Of udp_dev)()
+            Dim del_ref As New ref(Of delegator)()
+            Dim ecs() As event_comb = {c.sources(vec), c.multiple_accepter(ma_ref), c.udp_dev(ud_ref), c.connect(del_ref)}
+            Try
+                For Each ec As event_comb In ecs
+                    Using assertion.timelimited_operation(0, 3000)
+                        assert_begin(ec)
+                        If use_timeout Then
+                            ec.cancellation_control.timeout(10)
+                        Else
+                            ec.cancel()
+                        End If
+                        assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                        assertion.is_false(ec.end_result())
+                    End Using
+                Next
+                assertion.equal(vec.size(), 1UI)
+                assertion.is_true(vec(0).Equals(sentinel_ep))
+                assertion.reference_equal(+ma_ref, sentinel_ma)
+                assertion.is_true(ud_ref.empty())
+                assertion.is_true(del_ref.empty())
+            Finally
+                If Not del_ref.empty() Then
+                    Call (+del_ref).dispose()
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
 End Class
 
 Public NotInheritable Class udp_connector_test
