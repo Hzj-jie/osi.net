@@ -81,25 +81,35 @@ Public NotInheritable Class convertor
         Return Function(ByVal v As var, ByVal o As ref(Of T2)) As event_comb
                    Dim ec As event_comb = Nothing
                    Dim p As ref(Of T) = Nothing
-                   Return New event_comb(Function() As Boolean
-                                             p = New ref(Of T)()
-                                             ec = constructor.resolve(filtered_var.[New](v, T_type_filter), p)
-                                             Return waitfor(ec) AndAlso
-                                                    goto_next()
-                                         End Function,
-                                         Function() As Boolean
-                                             If ec.end_result() Then
-                                                 ec = f(v, +p, o)
-                                                 Return waitfor(ec) AndAlso
-                                                        goto_next()
-                                             Else
-                                                 Return False
-                                             End If
-                                         End Function,
-                                         Function() As Boolean
-                                             Return ec.end_result() AndAlso
-                                                    goto_end()
-                                         End Function)
+                   Dim local_o As ref(Of T2) = Nothing
+                   Return New constructor_event_comb(
+                       New Func(Of Boolean)() {
+                           Function() As Boolean
+                               p = New ref(Of T)()
+                               ec = constructor.resolve(filtered_var.[New](v, T_type_filter), p)
+                               Return waitfor(ec) AndAlso
+                                      goto_next()
+                           End Function,
+                           Function() As Boolean
+                               If ec.end_result() Then
+                                   local_o = New ref(Of T2)()
+                                   ec = f(v, +p, local_o)
+                                   Return waitfor(ec) AndAlso
+                                          goto_next()
+                               Else
+                                   Return False
+                               End If
+                           End Function,
+                           Function() As Boolean
+                               Return ec.end_result() AndAlso
+                                      eva(o, +local_o) AndAlso
+                                      goto_end()
+                           End Function},
+                       Sub()
+                           If Not ec Is Nothing Then
+                               ec.cancel()
+                           End If
+                       End Sub)
                End Function
     End Function
 
