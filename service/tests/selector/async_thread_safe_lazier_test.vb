@@ -331,3 +331,64 @@ Public NotInheritable Class async_thread_safe_lazier_behavior_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class async_thread_safe_lazier_throw_test
+    <test>
+    Private Shared Sub throwing_initializer_marks_failed_and_wakes_waiters()
+        Using assertion.timelimited_operation(0, 5000)
+            Using entered As New ManualResetEvent(False),
+                  release As New ManualResetEvent(False)
+                Dim calls As New atomic_int()
+                Dim l As New async_thread_safe_lazier(Of String)(
+                    Function(ByVal p As ref(Of String)) As event_comb
+                        calls.increment()
+                        entered.Set()
+                        release.WaitOne(2000)
+                        Throw New InvalidOperationException("injected_ts_lazier_error")
+                    End Function)
+                Dim r1 As New ref(Of String)("s1")
+                Dim r2 As New ref(Of String)("s2")
+                Dim ec1 As event_comb = l.get(r1)
+                Dim ec2 As event_comb = l.get(r2)
+                Try
+                    assert_begin(ec1)
+                    assertion.is_true(entered.WaitOne(2000))
+                    assert_begin(ec2)
+                    assertion.is_true(sleep_wait_until(Function() ec2.pending(), 1, 2000))
+                Finally
+                    release.Set()
+                End Try
+                assertion.is_true(sleep_wait_until(Function() ec1.end() AndAlso ec2.end(), 1, 2000))
+                assertion.is_false(ec1.end_result())
+                assertion.is_false(ec2.end_result())
+                assertion.is_true(l.initialized_wait_handle().WaitOne(2000))
+                l.wait_until_initialized()
+                assertion.equal(l.alive(), ternary.false)
+                assertion.equal(+r1, "s1")
+                assertion.equal(+r2, "s2")
+                Dim r3 As New ref(Of String)("s3")
+                assertion.is_false(async_sync(l.get(r3)))
+                assertion.equal(+r3, "s3")
+                Dim v As String = "keep"
+                assertion.is_false(l.get(v))
+                assertion.equal(v, "keep")
+                assertion.equal(+calls, 1)
+            End Using
+
+            Dim l_wait As New async_thread_safe_lazier(Of String)(
+                Function(ByVal p As ref(Of String)) As event_comb
+                    Throw New InvalidOperationException("injected_ts_lazier_error")
+                End Function)
+            assertion.is_true(l_wait.initialized_wait_handle().WaitOne(2000))
+            l_wait.wait_until_initialized()
+            assertion.equal(l_wait.alive(), ternary.false)
+            Dim rw As New ref(Of String)("sw")
+            assertion.is_false(async_sync(l_wait.get(rw)))
+            assertion.equal(+rw, "sw")
+        End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.event
@@ -113,6 +117,12 @@ Public Class async_thread_unsafe_lazier(Of T)
         Me.v = Nothing
     End Sub
 
+    Private Sub fail_init()
+        state = False
+        finish_get.mark()
+        assert(inited.Set())
+    End Sub
+
     Private Function do_initialize() As event_comb
         assert(initializing)
         assert(not_initialized())
@@ -121,11 +131,14 @@ Public Class async_thread_unsafe_lazier(Of T)
         Dim local_r As ref(Of T) = Nothing
         Return New event_comb(Function() As Boolean
                                   local_r = New ref(Of T)()
-                                  ec = initialize(local_r)
+                                  Try
+                                      ec = initialize(local_r)
+                                  Catch
+                                      fail_init()
+                                      Throw
+                                  End Try
                                   If Not waitfor(ec) Then
-                                      state = False
-                                      finish_get.mark()
-                                      assert(inited.Set())
+                                      fail_init()
                                       Return False
                                   End If
                                   Return goto_next()
@@ -250,6 +263,13 @@ Public Class async_thread_safe_lazier(Of T)
         Me.v = Nothing
     End Sub
 
+    Private Sub fail_init()
+        Thread.MemoryBarrier()
+        state = False
+        finish_get.mark()
+        assert(inited.Set())
+    End Sub
+
     Private Function do_initialize() As event_comb
         assert(begin_get.in_use())
         assert(not_initialized())
@@ -258,12 +278,14 @@ Public Class async_thread_safe_lazier(Of T)
         Dim local_r As ref(Of T) = Nothing
         Return New event_comb(Function() As Boolean
                                   local_r = New ref(Of T)()
-                                  ec = prepare(local_r)
+                                  Try
+                                      ec = prepare(local_r)
+                                  Catch
+                                      fail_init()
+                                      Throw
+                                  End Try
                                   If Not waitfor(ec) Then
-                                      Thread.MemoryBarrier()
-                                      state = False
-                                      finish_get.mark()
-                                      assert(inited.Set())
+                                      fail_init()
                                       Return False
                                   End If
                                   Return goto_next()
