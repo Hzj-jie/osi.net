@@ -190,4 +190,103 @@ Public NotInheritable Class localfile_test
             End If
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub file_key_seek_and_writes_stage_output_refs()
+        Dim tmp_dir As String = Path.Combine(osi.root.utils.deploys.temp_folder, guid_str())
+        Directory.CreateDirectory(tmp_dir)
+        Try
+            Dim fk As New file_key(tmp_dir)
+            Dim k_exist() As Byte = str_bytes("exist")
+            Dim k_missing() As Byte = str_bytes("missing")
+            Dim k_dir() As Byte = str_bytes("dir_conflict")
+
+            Dim ok As New ref(Of Boolean)(False)
+            assertion.is_true(async_sync(fk.write_new(k_exist, New Byte() {1, 2, 3}, ok)))
+            assertion.is_true(+ok)
+            ok.set(False)
+            assertion.is_true(async_sync(fk.write_new_timestamp(k_exist, 1000L, ok)))
+            assertion.is_true(+ok)
+
+            Dim path_ref As New ref(Of String)("sentinel")
+            Dim exists_ref As New ref(Of Boolean)(False)
+            assertion.is_true(async_sync(fk.seek(k_exist, path_ref, exists_ref)))
+            assertion.is_true(+exists_ref)
+            assertion.is_false((+path_ref).null_or_empty())
+            assertion.not_equal(+path_ref, "sentinel")
+
+            assertion.is_true(async_sync(fk.seek(k_missing, path_ref, exists_ref)))
+            assertion.is_false(+exists_ref)
+            assertion.is_false((+path_ref).null_or_empty())
+
+            assertion.is_true(async_sync(fk.seek(k_exist, Nothing, Nothing)))
+            assertion.is_true(async_sync(fk.write_new(str_bytes("null_ref_key"), New Byte() {4}, Nothing)))
+            assertion.is_true(async_sync(fk.write_new_timestamp(str_bytes("null_ref_key"), 2000L, Nothing)))
+
+            Dim conflict_path As New ref(Of String)()
+            assertion.is_true(async_sync(fk.seek(k_dir, conflict_path, exists_ref)))
+            Directory.CreateDirectory(+conflict_path)
+            ok.set(True)
+            assertion.is_false(async_sync(fk.write_new(k_dir, New Byte() {9}, ok)))
+            assertion.is_true(+ok)
+
+            ok.set(True)
+            assertion.is_true(async_sync(fk.write_new_timestamp(k_missing, 1000L, ok)))
+            assertion.is_false(+ok)
+
+            Dim cancelled_seek As New System.Collections.Generic.List(Of System.Tuple(Of ref(Of String), ref(Of Boolean)))()
+            Dim cancelled_bools As New System.Collections.Generic.List(Of ref(Of Boolean))()
+            For i As Int32 = 0 To 19
+                Dim sp As New ref(Of String)("sentinel")
+                Dim se As New ref(Of Boolean)(False)
+                Dim sec As event_comb = fk.seek(k_exist, sp, se)
+                assert_begin(sec)
+                sec.cancellation_control.cancel()
+                If assertion.is_true(sleep_wait_until(Function() sec.end(), 1, seconds_to_milliseconds(5))) Then
+                    If Not sec.end_result() Then
+                        assertion.equal(+sp, "sentinel")
+                        assertion.is_false(+se)
+                        cancelled_seek.Add(System.Tuple.Create(sp, se))
+                    Else
+                        assertion.not_equal(+sp, "sentinel")
+                        assertion.is_true(+se)
+                    End If
+                End If
+
+                Dim wr As New ref(Of Boolean)(False)
+                Dim wec As event_comb = fk.write_new(str_bytes(strcat("cw_", i)), New Byte() {CByte(i)}, wr)
+                assert_begin(wec)
+                wec.cancellation_control.cancel()
+                If assertion.is_true(sleep_wait_until(Function() wec.end(), 1, seconds_to_milliseconds(5))) Then
+                    If Not wec.end_result() Then
+                        assertion.is_false(+wr)
+                        cancelled_bools.Add(wr)
+                    End If
+                End If
+
+                Dim tr As New ref(Of Boolean)(False)
+                Dim tec As event_comb = fk.write_new_timestamp(k_exist, 3000L + i, tr)
+                assert_begin(tec)
+                tec.cancellation_control.cancel()
+                If assertion.is_true(sleep_wait_until(Function() tec.end(), 1, seconds_to_milliseconds(5))) Then
+                    If Not tec.end_result() Then
+                        assertion.is_false(+tr)
+                        cancelled_bools.Add(tr)
+                    End If
+                End If
+            Next
+            sleep(50)
+            For Each pair_ref As System.Tuple(Of ref(Of String), ref(Of Boolean)) In cancelled_seek
+                assertion.equal(+pair_ref.Item1, "sentinel")
+                assertion.is_false(+pair_ref.Item2)
+            Next
+            For Each br As ref(Of Boolean) In cancelled_bools
+                assertion.is_false(+br)
+            Next
+        Finally
+            If Directory.Exists(tmp_dir) Then
+                Directory.Delete(tmp_dir, True)
+            End If
+        End Try
+    End Sub
 End Class

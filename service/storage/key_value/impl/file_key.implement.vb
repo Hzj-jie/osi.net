@@ -139,19 +139,22 @@ Partial Public Class file_key
                          ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of String).seek
         Dim f As String = Nothing
         Dim ec As event_comb = Nothing
+        Dim local_r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
                                   If Not file_full_path(key, f) Then
                                       'should never happen
                                       Return False
                                   End If
                                   assert(Not f.null_or_empty())
-                                  ec = file_exists(f, result)
+                                  local_r = New ref(Of Boolean)()
+                                  ec = file_exists(f, local_r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
                                          eva(r, f) AndAlso
+                                         eva(result, +local_r) AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -175,18 +178,21 @@ Partial Public Class file_key
                               ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of String).write_new
         Dim f As String = Nothing
         Dim ec As event_comb = Nothing
+        Dim local_r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
                                   If Not file_full_path(key, f) Then
                                       'should never happen
                                       Return False
                                   End If
                                   assert(Not f.null_or_empty())
-                                  ec = write_file(f, value, result, False)
+                                  local_r = New ref(Of Boolean)()
+                                  ec = write_file(f, value, local_r, False)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(result, +local_r) AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -197,18 +203,21 @@ Partial Public Class file_key
                                        Implements ikeyvt2(Of String).write_new_timestamp
         Dim f As String = Nothing
         Dim ec As event_comb = Nothing
+        Dim local_r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
                                   If Not file_full_path(key, f) Then
                                       'should never happen
                                       Return False
                                   End If
                                   assert(Not f.null_or_empty())
-                                  ec = set_timestamp(f, ts, result)
+                                  local_r = New ref(Of Boolean)()
+                                  ec = set_timestamp(f, ts, local_r)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(result, +local_r) AndAlso
                                          goto_end()
                               End Function)
     End Function
