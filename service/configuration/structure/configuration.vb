@@ -18,6 +18,7 @@ Public NotInheritable Class configuration
     Private ReadOnly provider_ctor As Func(Of String, idataloader(Of config), String, dataprovider(Of config))
     Private ReadOnly loader As idataloader(Of config)
     Private ReadOnly loader_name As String
+    Private ReadOnly active As New unique_weak_map(Of String, dataprovider(Of config))()
 
     Public Sub New(Optional ByVal c As characters = Nothing,
                    Optional ByVal fs As filter_selector = Nothing,
@@ -64,9 +65,20 @@ Public NotInheritable Class configuration
         End If
     End Sub
 
+    Private Shared Function normalize_key(ByVal file As String) As String
+        Dim key As String = file
+        If Not file.full_path(key) Then
+            key = file
+        End If
+        Return key
+    End Function
+
     Private Function provider(ByVal file As String) As dataprovider(Of config)
         Dim r As dataprovider(Of config) = provider_ctor(file, loader, loader_name)
         assert(Not r Is Nothing)
+        If Not file.null_or_empty() Then
+            active.replace(normalize_key(file), r)
+        End If
         Return r
     End Function
 
@@ -84,9 +96,14 @@ Public NotInheritable Class configuration
     End Sub
 
     Public Sub unload(ByVal file As String)
-        Dim r As dataprovider(Of config) = provider_ctor(file, loader, loader_name)
-        assert(Not r Is Nothing)
-        r.expire()
+        If file.null_or_empty() Then
+            Return
+        End If
+        Dim r As dataprovider(Of config) = Nothing
+        If active.erase(normalize_key(file), r) Then
+            assert(Not r Is Nothing)
+            r.expire()
+        End If
     End Sub
 
     Default Public ReadOnly Property v(ByVal file As String) As config

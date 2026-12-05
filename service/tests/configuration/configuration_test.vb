@@ -334,3 +334,69 @@ Public NotInheritable Class section_extension_test
     Private Sub New()
     End Sub
 End Class
+
+Public NotInheritable Class configuration_unload_test
+    Inherits [case]
+
+    Public Overrides Function reserved_processors() As Int16
+        Return CShort(Environment.ProcessorCount())
+    End Function
+
+    Public Overrides Function run() As Boolean
+        Dim f As String = Path.Combine(deploys.temp_folder, guid_str().with_file_extension("ini"))
+        Dim never_loaded As String = Path.Combine(deploys.temp_folder, guid_str().with_file_extension("ini"))
+        Dim ctor_calls As Int32 = 0
+        Dim created As New vector(Of osi.service.dataprovider.dataprovider(Of config))()
+        Dim cfg As New c.configuration(
+            provider_ctor:=Function(ByVal file As String,
+                                    ByVal loader As osi.service.dataprovider.idataloader(Of config),
+                                    ByVal loader_name As String) As osi.service.dataprovider.dataprovider(Of config)
+                               ctor_calls += 1
+                               Dim r As osi.service.dataprovider.dataprovider(Of config) =
+                                   config_dataprovider.generate(file, loader, loader_name)
+                               created.emplace_back(r)
+                               Return r
+                           End Function)
+        File.WriteAllLines(f, New String() {"[sec]", "k=v1"})
+        Using defer.to(Sub()
+                           cfg.unload(f)
+                           Dim i As UInt32 = uint32_0
+                           While i < created.size()
+                               created(i).expire()
+                               created(i).waitfor_stop()
+                               i += uint32_1
+                           End While
+                           If File.Exists(f) Then
+                               File.Delete(f)
+                           End If
+                       End Sub)
+            Dim count_before As UInt32 = osi.service.dataprovider.collection.dataprovider_count()
+            cfg.unload(never_loaded)
+            cfg.unload(Nothing)
+            cfg.unload("")
+            assertion.equal(ctor_calls, 0)
+            assertion.equal(osi.service.dataprovider.collection.dataprovider_count(), count_before)
+
+            assertion.is_true(cfg.load(seconds_to_milliseconds(10), f))
+            assertion.equal(cfg(f)("sec")("k"), "v1")
+            Dim calls_after_load As Int32 = ctor_calls
+            Dim count_after_load As UInt32 = osi.service.dataprovider.collection.dataprovider_count()
+
+            ' Unload via non-normalized equivalent path, then duplicate unload must be a no-op.
+            Dim alt_path As String = Path.Combine(Path.GetDirectoryName(f), ".", Path.GetFileName(f))
+            cfg.unload(alt_path)
+            assertion.equal(ctor_calls, calls_after_load)
+            assertion.equal(osi.service.dataprovider.collection.dataprovider_count(), count_after_load)
+
+            cfg.unload(f)
+            assertion.equal(ctor_calls, calls_after_load)
+            assertion.equal(osi.service.dataprovider.collection.dataprovider_count(), count_after_load)
+
+            File.WriteAllLines(f, New String() {"[sec]", "k=v2"})
+            assertion.is_true(cfg.load(seconds_to_milliseconds(10), f))
+            assertion.equal(cfg(f)("sec")("k"), "v2")
+            assertion.more(ctor_calls, calls_after_load)
+        End Using
+        Return True
+    End Function
+End Class
