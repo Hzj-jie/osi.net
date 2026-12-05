@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Net
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.utt
@@ -82,6 +83,52 @@ Public NotInheritable Class struct_compare_test
         assertion.is_true(equal(a, a.clone()))
         assertion.equal(compare(b, b.clone()), 0)
         assertion.is_true(equal(b, b.clone()))
+    End Sub
+
+    Private NotInheritable Class nullable_fields
+        Public ReadOnly s As String
+        Public ReadOnly bytes() As Byte
+        Public ReadOnly ip As IPAddress
+
+        Shared Sub New()
+            struct(Of nullable_fields).register()
+        End Sub
+
+        Public Sub New(ByVal s As String, ByVal bytes() As Byte, ByVal ip As IPAddress)
+            Me.s = s
+            Me.bytes = bytes
+            Me.ip = ip
+        End Sub
+
+        Public Function field_compare(ByVal r As nullable_fields) As Int32
+            Dim cmp As Int32 = compare(s, r.s)
+            If cmp <> 0 Then
+                Return cmp
+            End If
+            cmp = compare(bytes, r.bytes)
+            If cmp <> 0 Then
+                Return cmp
+            End If
+            Return compare(ip, r.ip)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub compares_null_vs_empty_and_ipaddress_fields_consistently()
+        Dim items() As nullable_fields = {
+            New nullable_fields(Nothing, Nothing, Nothing),
+            New nullable_fields(Nothing, Nothing, IPAddress.Loopback),
+            New nullable_fields(Nothing, New Byte() {}, Nothing),
+            New nullable_fields("", Nothing, Nothing),
+            New nullable_fields("", New Byte() {}, IPAddress.Loopback)
+        }
+        For i As Int32 = 0 To items.Length - 1
+            For j As Int32 = 0 To items.Length - 1
+                Dim expected As Int32 = items(i).field_compare(items(j))
+                assertion.equal(compare(items(i), items(j)), expected)
+                assertion.equal(equal(items(i), items(j)), expected = 0)
+            Next
+        Next
     End Sub
 
     Private Sub New()

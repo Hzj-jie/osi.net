@@ -30,12 +30,18 @@ Public NotInheritable Class type_comparer
         If Not ss.from_type(typed(i, j), f) Then
             Return False
         End If
+        If object_compare(x, y, o) Then
+            Return True
+        End If
         o = f(x, y)
         Return True
     End Function
 
     Public Shared Function compare(ByVal i As Type, ByVal j As Type, ByVal x As Object, ByVal y As Object) As Int32
         Dim o As Int32 = 0
+        If object_compare(x, y, o) Then
+            Return o
+        End If
         If compare(i, j, x, y, o) Then
             Return o
         End If

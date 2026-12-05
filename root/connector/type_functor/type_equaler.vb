@@ -30,11 +30,20 @@ Public NotInheritable Class type_equaler
         If Not ss.from_type(typed(i, j), f) Then
             Return False
         End If
+        Dim cmp As Int32 = 0
+        If object_compare(x, y, cmp) Then
+            o = (cmp = 0)
+            Return True
+        End If
         o = f(x, y)
         Return True
     End Function
 
     Public Shared Function equal(ByVal i As Type, ByVal j As Type, ByVal x As Object, ByVal y As Object) As Boolean
+        Dim cmp As Int32 = 0
+        If object_compare(x, y, cmp) Then
+            Return cmp = 0
+        End If
         Dim o As Boolean = False
         If equal(i, j, x, y, o) Then
             Return o
