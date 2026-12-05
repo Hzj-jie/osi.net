@@ -434,3 +434,115 @@ Public NotInheritable Class iquestioner_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class question_redirect_cancel_test
+    Private NotInheritable Class blocking_iquestioner
+        Implements iquestioner
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Default Public ReadOnly Property question(ByVal request As command,
+                                                  ByVal response As ref(Of command)) As event_comb _
+                                                 Implements iquestioner.question
+            Get
+                Dim ie As New event_comb(Function() As Boolean
+                                             started.mark()
+                                             Return waitfor(gate) AndAlso goto_next()
+                                         End Function,
+                                         Function() As Boolean
+                                             eva(response, command.[New](constants.response.success))
+                                             Return goto_end()
+                                         End Function)
+                inner_ec.set(ie)
+                Return ie
+            End Get
+        End Property
+
+        Default Public ReadOnly Property question(ByVal request() As Byte,
+                                                  ByVal response As ref(Of Byte())) As event_comb _
+                                                 Implements iquestioner.question
+            Get
+                Return _iquestioner.question_redirect(Me, request, response)
+            End Get
+        End Property
+
+        Default Public ReadOnly Property question(ByVal request As command,
+                                                  ByVal response As Func(Of command, Boolean)) As event_comb _
+                                                 Implements iquestioner.question
+            Get
+                Return _iquestioner.question_redirect(Me, request, response)
+            End Get
+        End Property
+
+        Default Public ReadOnly Property question(ByVal request As command,
+                                                  ByVal response As Func(Of Boolean)) As event_comb _
+                                                 Implements iquestioner.question
+            Get
+                Return _iquestioner.question_redirect(Me, request, response)
+            End Get
+        End Property
+
+        Default Public ReadOnly Property question(ByVal request As command) As event_comb _
+                                                 Implements iquestioner.question
+            Get
+                Return _iquestioner.question_redirect(Me, request)
+            End Get
+        End Property
+    End Class
+
+    <test>
+    Private Shared Sub question_redirect_overloads_forward_cancel_and_timeout_and_preserve_sentinels()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For mode As Int32 = 0 To 3
+                Dim q As New blocking_iquestioner()
+                Dim sentinel() As Byte = {7, 8, 9}
+                Dim bytes_resp As New ref(Of Byte())(sentinel)
+                Dim cb_called As Boolean = False
+                Dim ec As event_comb = Nothing
+                If mode = 0 Then
+                    ec = q(New Byte() {1, 2}, bytes_resp)
+                ElseIf mode = 1 Then
+                    ec = q(New command(), Function(ByVal c As command) As Boolean
+                                              cb_called = True
+                                              Return True
+                                          End Function)
+                ElseIf mode = 2 Then
+                    ec = q(New command(), Function() As Boolean
+                                              cb_called = True
+                                              Return True
+                                          End Function)
+                Else
+                    ec = q(New command())
+                End If
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(q.started.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() (+q.inner_ec).pending(), 1, 2000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                    assertion.is_false(ec.end_result())
+                    assertion.is_true(sleep_wait_until(Function() (+q.inner_ec).end(), 1, 2000))
+                    assertion.is_false((+q.inner_ec).end_result())
+                    assertion.reference_equal(+bytes_resp, sentinel)
+                    assertion.is_false(cb_called)
+                Finally
+                    q.gate.mark()
+                    If Not (+q.inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+q.inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+            Next
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
