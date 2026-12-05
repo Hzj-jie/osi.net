@@ -96,29 +96,47 @@ Partial Public NotInheritable Class server
             finish()
         End Sub
 
+        Private NotInheritable Class context_event_comb
+            Inherits event_comb
+
+            Public Sub New(ByVal steps() As Func(Of Boolean),
+                           ByVal on_suspend As Action)
+                MyBase.New(steps)
+                assert(Not on_suspend Is Nothing)
+                attach_suspending(Sub() on_suspend())
+            End Sub
+        End Class
+
         Public Function respond(ByVal b As piece) As event_comb
             Dim ec As event_comb = Nothing
-            Return New event_comb(Function() As Boolean
-                                      If Not set_status(HttpStatusCode.OK, "OK") Then
-                                          Return False
-                                      End If
+            Return New context_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        If Not set_status(HttpStatusCode.OK, "OK") Then
+                            Return False
+                        End If
 
-                                      If b Is Nothing Then
-                                          Return goto_end()
-                                      Else
-                                          ec = context.Response().write_response(
-                                                       b.buff,
-                                                       b.offset,
-                                                       b.count,
-                                                       ls)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      End If
-                                  End Function,
-                                  Function() As Boolean
-                                      Return ec.end_result() AndAlso
-                                             goto_end()
-                                  End Function)
+                        If b Is Nothing Then
+                            Return goto_end()
+                        Else
+                            ec = context.Response().write_response(
+                                     b.buff,
+                                     b.offset,
+                                     b.count,
+                                     ls)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        End If
+                    End Function,
+                    Function() As Boolean
+                        Return ec.end_result() AndAlso
+                               goto_end()
+                    End Function},
+                Sub()
+                    If Not ec Is Nothing Then
+                        ec.cancel()
+                    End If
+                End Sub)
         End Function
 
         Public Function respond(ByVal b() As Byte) As event_comb
@@ -130,122 +148,143 @@ Partial Public NotInheritable Class server
                 Return respond(DirectCast(Nothing, Byte()))
             End If
             Dim ec As event_comb = Nothing
-            Return New event_comb(Function() As Boolean
-                                      Dim b() As Byte = Nothing
-                                      Try
-                                          b = encoder.GetBytes(s)
-                                      Catch ex As Exception
-                                          raise_error(error_type.warning,
-                                                      "Cannot encode [",
-                                                      strleft(s, 10),
-                                                      "] with ",
-                                                      encoder.WebName(),
-                                                      ", fallback to use ",
-                                                      constants.default_value.encoder.WebName(),
-                                                      ", ",
-                                                      ex.details())
-                                      End Try
-                                      If b Is Nothing Then
-                                          Try
-                                              b = constants.default_value.encoder.GetBytes(s)
-                                          Catch ex As Exception
-                                              raise_error(error_type.warning,
-                                                          "Cannot encode [",
-                                                          strleft(s, 10),
-                                                          "] with ",
-                                                          constants.default_value.encoder.WebName(),
-                                                          ", ",
-                                                          ex.details())
-                                              Return False
-                                          End Try
-                                      End If
-                                      assert(Not b Is Nothing)
-                                      ec = respond(b)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      Return ec.end_result() AndAlso
-                                             goto_end()
-                                  End Function)
+            Return New context_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        Dim b() As Byte = Nothing
+                        Try
+                            b = encoder.GetBytes(s)
+                        Catch ex As Exception
+                            raise_error(error_type.warning,
+                                        "Cannot encode [",
+                                        strleft(s, 10),
+                                        "] with ",
+                                        encoder.WebName(),
+                                        ", fallback to use ",
+                                        constants.default_value.encoder.WebName(),
+                                        ", ",
+                                        ex.details())
+                        End Try
+                        If b Is Nothing Then
+                            Try
+                                b = constants.default_value.encoder.GetBytes(s)
+                            Catch ex As Exception
+                                raise_error(error_type.warning,
+                                            "Cannot encode [",
+                                            strleft(s, 10),
+                                            "] with ",
+                                            constants.default_value.encoder.WebName(),
+                                            ", ",
+                                            ex.details())
+                                Return False
+                            End Try
+                        End If
+                        assert(Not b Is Nothing)
+                        ec = respond(b)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End Function,
+                    Function() As Boolean
+                        Return ec.end_result() AndAlso
+                               goto_end()
+                    End Function},
+                Sub()
+                    If Not ec Is Nothing Then
+                        ec.cancel()
+                    End If
+                End Sub)
         End Function
 
         Public Function read_request_body(ByVal o As ref(Of piece)) As event_comb
             Dim p As ref(Of Byte()) = Nothing
             Dim ec As event_comb = Nothing
-            Return New event_comb(Function() As Boolean
-                                      If Not request_body Is Nothing Then
-                                          Return Not request_body.empty() AndAlso
-                                                 eva(o, +request_body) AndAlso
-                                                 goto_end()
-                                      End If
+            Return New context_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        If Not request_body Is Nothing Then
+                            Return Not request_body.empty() AndAlso
+                                   eva(o, +request_body) AndAlso
+                                   goto_end()
+                        End If
 
-                                      p = New ref(Of Byte())()
-                                      ec = context.Request().read_request_body(p, ls)
-                                      Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      ' Do not expect to be called in two procedures.
-                                      assert(request_body Is Nothing)
-                                      If ec.end_result() Then
-                                          If p.empty() Then
-                                              request_body = New ref(Of piece)(piece.blank)
-                                          Else
-                                              request_body = New ref(Of piece)(New piece(+p))
-                                          End If
-                                          Return eva(o, +request_body) AndAlso
-                                                 goto_end()
-                                      Else
-                                          request_body = New ref(Of piece)()
-                                          Return False
-                                      End If
-                                  End Function)
+                        p = New ref(Of Byte())()
+                        ec = context.Request().read_request_body(p, ls)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End Function,
+                    Function() As Boolean
+                        ' Do not expect to be called in two procedures.
+                        assert(request_body Is Nothing)
+                        If ec.end_result() Then
+                            If p.empty() Then
+                                request_body = New ref(Of piece)(piece.blank)
+                            Else
+                                request_body = New ref(Of piece)(New piece(+p))
+                            End If
+                            Return eva(o, +request_body) AndAlso
+                                   goto_end()
+                        Else
+                            request_body = New ref(Of piece)()
+                            Return False
+                        End If
+                    End Function},
+                Sub()
+                    If Not ec Is Nothing Then
+                        ec.cancel()
+                    End If
+                End Sub)
         End Function
 
         Public Function parse_www_form_encoded_body(ByVal result As ref(Of www_form_urlencoded)) As event_comb
             Dim ec As event_comb = Nothing
             Dim b As ref(Of piece) = Nothing
-            Return New event_comb(Function() As Boolean
-                                      If Not www_form_urlencoded_body Is Nothing Then
-                                          Return Not www_form_urlencoded_body.empty() AndAlso
-                                                 eva(result, +www_form_urlencoded_body) AndAlso
-                                                 goto_end()
-                                      End If
+            Return New context_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        If Not www_form_urlencoded_body Is Nothing Then
+                            Return Not www_form_urlencoded_body.empty() AndAlso
+                                   eva(result, +www_form_urlencoded_body) AndAlso
+                                   goto_end()
+                        End If
 
-                                      b = New ref(Of piece)()
-                                      ec = read_request_body(b)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      ' Do not expect to be called in two procedures.
-                                      assert(www_form_urlencoded_body Is Nothing)
-                                      If ec.end_result() Then
-                                          Dim m As map(Of String, vector(Of String)) = Nothing
-                                          Dim charset As String = Nothing
-                                          Dim encoder As Encoding = Nothing
-                                          Dim is_www_form_urlencoded As Boolean = url_query.parse_www_form_urlencoded_request_body(
-                                                                       context.Request(), +b, m, charset, encoder)
-                                          If Not is_www_form_urlencoded Then
-                                              raise_error(error_type.user,
-                                                          "Failed to parse www-form-urlencoded request body.")
-                                              If encoder Is Nothing Then
-                                                  encoder = Me.encoder
-                                              End If
-                                              If m Is Nothing Then
-                                                  m = New map(Of String, vector(Of String))()
-                                              End If
-                                          End If
-                                          www_form_urlencoded_body = New ref(Of www_form_urlencoded)(New www_form_urlencoded(
-                                                                      Me, is_www_form_urlencoded, charset, encoder, m))
-                                          Return eva(result, +www_form_urlencoded_body) AndAlso
-                                                 goto_end()
-                                      Else
-                                          www_form_urlencoded_body = New ref(Of www_form_urlencoded)()
-                                          Return False
-                                      End If
-                                  End Function)
+                        b = New ref(Of piece)()
+                        ec = read_request_body(b)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End Function,
+                    Function() As Boolean
+                        ' Do not expect to be called in two procedures.
+                        assert(www_form_urlencoded_body Is Nothing)
+                        If ec.end_result() Then
+                            Dim m As map(Of String, vector(Of String)) = Nothing
+                            Dim charset As String = Nothing
+                            Dim encoder As Encoding = Nothing
+                            Dim is_www_form_urlencoded As Boolean = url_query.parse_www_form_urlencoded_request_body(
+                                                                        context.Request(), +b, m, charset, encoder)
+                            If Not is_www_form_urlencoded Then
+                                raise_error(error_type.user,
+                                            "Failed to parse www-form-urlencoded request body.")
+                                If encoder Is Nothing Then
+                                    encoder = Me.encoder
+                                End If
+                                If m Is Nothing Then
+                                    m = New map(Of String, vector(Of String))()
+                                End If
+                            End If
+                            www_form_urlencoded_body = New ref(Of www_form_urlencoded)(New www_form_urlencoded(
+                                                                        Me, is_www_form_urlencoded, charset, encoder, m))
+                            Return eva(result, +www_form_urlencoded_body) AndAlso
+                                   goto_end()
+                        Else
+                            www_form_urlencoded_body = New ref(Of www_form_urlencoded)()
+                            Return False
+                        End If
+                    End Function},
+                Sub()
+                    If Not ec Is Nothing Then
+                        ec.cancel()
+                    End If
+                End Sub)
         End Function
 
         Public Function parse_query(ByVal include_post As Boolean,
@@ -253,44 +292,51 @@ Partial Public NotInheritable Class server
             Dim ec As event_comb = Nothing
             Dim url_query As map(Of String, vector(Of String)) = Nothing
             Dim p As ref(Of www_form_urlencoded) = Nothing
-            Return New event_comb(Function() As Boolean
-                                      url_query = parse_query()
-                                      If url_query Is Nothing Then
-                                          Return False
-                                      End If
-                                      If Not include_post Then
-                                          Return eva(result, url_query) AndAlso
-                                                 goto_end()
-                                      End If
+            Return New context_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        url_query = parse_query()
+                        If url_query Is Nothing Then
+                            Return False
+                        End If
+                        If Not include_post Then
+                            Return eva(result, url_query) AndAlso
+                                   goto_end()
+                        End If
 
-                                      If Not merged_query Is Nothing Then
-                                          Return Not merged_query.empty() AndAlso
-                                                 eva(result, +merged_query) AndAlso
-                                                 goto_end()
-                                      End If
+                        If Not merged_query Is Nothing Then
+                            Return Not merged_query.empty() AndAlso
+                                   eva(result, +merged_query) AndAlso
+                                   goto_end()
+                        End If
 
-                                      p = New ref(Of www_form_urlencoded)()
-                                      ec = parse_www_form_encoded_body(p)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      If ec.end_result() Then
-                                          assert(Not p.empty())
-                                          Dim m As map(Of String, vector(Of String)) = url_query.clone()
-                                          Dim it As map(Of String, vector(Of String)).iterator = (+p).query.begin()
-                                          While it <> (+p).query.end()
-                                              assert(m((+it).first).emplace_back((+it).second))
-                                              it += 1
-                                          End While
-                                          merged_query = New ref(Of map(Of String, vector(Of String)))(m)
-                                          Return eva(result, m) AndAlso
-                                                 goto_end()
-                                      Else
-                                          merged_query = New ref(Of map(Of String, vector(Of String)))()
-                                          Return False
-                                      End If
-                                  End Function)
+                        p = New ref(Of www_form_urlencoded)()
+                        ec = parse_www_form_encoded_body(p)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End Function,
+                    Function() As Boolean
+                        If ec.end_result() Then
+                            assert(Not p.empty())
+                            Dim m As map(Of String, vector(Of String)) = url_query.clone()
+                            Dim it As map(Of String, vector(Of String)).iterator = (+p).query.begin()
+                            While it <> (+p).query.end()
+                                assert(m((+it).first).emplace_back((+it).second))
+                                it += 1
+                            End While
+                            merged_query = New ref(Of map(Of String, vector(Of String)))(m)
+                            Return eva(result, m) AndAlso
+                                   goto_end()
+                        Else
+                            merged_query = New ref(Of map(Of String, vector(Of String)))()
+                            Return False
+                        End If
+                    End Function},
+                Sub()
+                    If Not ec Is Nothing Then
+                        ec.cancel()
+                    End If
+                End Sub)
         End Function
 
         Public Function parse_post_query(ByVal result As ref(Of map(Of String, vector(Of String)))) As event_comb

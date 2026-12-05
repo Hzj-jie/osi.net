@@ -366,6 +366,140 @@ Public NotInheritable Class server_context_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub cancel_and_timeout_forward_in_async_context_methods()
+        Dim verify_ctx_cancel As Action(Of link_status, String, Func(Of server.context, event_comb), Boolean, Action) =
+            Sub(ByVal ls As link_status,
+                ByVal raw_request As String,
+                ByVal start_op As Func(Of server.context, event_comb),
+                ByVal use_timeout As Boolean,
+                ByVal assert_sentinel As Action)
+                Dim port As UInt16 = rnd_port()
+                Dim s As New server(New server.configuration() With {.ls = ls})
+                Dim op_ec As event_comb = Nothing
+                Dim captured_ctx As server.context = Nothing
+                Using op_started As New Threading.ManualResetEvent(False),
+                      release_client As New Threading.ManualResetEvent(False)
+                    AddHandler s.context_received,
+                        Sub(ByVal ctx As server.context)
+                            captured_ctx = ctx
+                            op_ec = start_op(ctx)
+                            assert_begin(op_ec)
+                            op_started.Set()
+                        End Sub
+                    If assertion.is_true(s.add_port(port)) AndAlso
+                       assertion.is_true(s.start()) Then
+                        Dim client_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                            Sub()
+                                Try
+                                    Using tcp As New Sockets.TcpClient()
+                                        tcp.ReceiveBufferSize = 4096
+                                        tcp.Connect("127.0.0.1", port)
+                                        Dim ns As Sockets.NetworkStream = tcp.GetStream()
+                                        Dim req() As Byte = Encoding.ASCII.GetBytes(
+                                            raw_request.Replace("{PORT}", port.ToString()))
+                                        ns.Write(req, 0, req.Length)
+                                        ns.Flush()
+                                        release_client.WaitOne(5000)
+                                    End Using
+                                Catch
+                                End Try
+                            End Sub)
+                        Try
+                            assertion.is_true(op_started.WaitOne(5000))
+                            assertion.is_not_null(op_ec)
+                            assertion.is_true(sleep_wait_until(Function() op_ec.pending(), 1, 2000))
+                            Using assertion.timelimited_operation(0, 2000)
+                                If use_timeout Then
+                                    op_ec.cancellation_control.timeout(30)
+                                Else
+                                    op_ec.cancel()
+                                End If
+                                assertion.is_true(sleep_wait_until(Function() op_ec.end(), 1, 2000))
+                                assertion.is_false(op_ec.end_result())
+                            End Using
+                            assert_sentinel()
+                        Finally
+                            release_client.Set()
+                            If Not captured_ctx Is Nothing Then
+                                captured_ctx.finish(True)
+                            End If
+                            Try
+                                client_task.Wait(5000)
+                            Catch
+                            End Try
+                            s.stop(CUInt(seconds_to_milliseconds(5)))
+                        End Try
+                        assertion.equal(s.connection_count(), 0)
+                    End If
+                End Using
+            End Sub
+
+        Dim post_req As String = strcat("POST /?u=1 HTTP/1.1", vbCrLf,
+                                        "Host: 127.0.0.1:{PORT}", vbCrLf,
+                                        "Content-Type: application/x-www-form-urlencoded", vbCrLf,
+                                        "Content-Length: 10000", vbCrLf,
+                                        vbCrLf)
+        Dim get_req As String = strcat("GET / HTTP/1.1", vbCrLf,
+                                       "Host: 127.0.0.1:{PORT}", vbCrLf,
+                                       vbCrLf)
+
+        Dim payload(4 * 1024 * 1024 - 1) As Byte
+        Dim text_payload As New String("x"c, 4 * 1024 * 1024)
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim sentinel_piece As New piece(New Byte() {1, 2, 3})
+            Dim body_ref As New ref(Of piece)(sentinel_piece)
+            verify_ctx_cancel(New link_status(seconds_to_milliseconds(15)),
+                              post_req,
+                              Function(ByVal ctx As server.context) As event_comb
+                                  Return ctx.read_request_body(body_ref)
+                              End Function,
+                              use_timeout,
+                              Sub() assertion.reference_equal(+body_ref, sentinel_piece))
+
+            Dim form_ref As New ref(Of server.context.www_form_urlencoded)()
+            verify_ctx_cancel(New link_status(seconds_to_milliseconds(15)),
+                              post_req,
+                              Function(ByVal ctx As server.context) As event_comb
+                                  Return ctx.parse_www_form_encoded_body(form_ref)
+                              End Function,
+                              use_timeout,
+                              Sub() assertion.is_true(form_ref.empty()))
+
+            Dim sentinel_map As New map(Of String, vector(Of String))()
+            sentinel_map("keep").push_back("orig")
+            Dim query_ref As New ref(Of map(Of String, vector(Of String)))(sentinel_map)
+            verify_ctx_cancel(New link_status(seconds_to_milliseconds(15)),
+                              post_req,
+                              Function(ByVal ctx As server.context) As event_comb
+                                  Return ctx.parse_query(True, query_ref)
+                              End Function,
+                              use_timeout,
+                              Sub() assertion.reference_equal(+query_ref, sentinel_map))
+
+            Dim slow_ls As New link_status(seconds_to_milliseconds(15))
+            verify_ctx_cancel(slow_ls,
+                              get_req,
+                              Function(ByVal ctx As server.context) As event_comb
+                                  Return ctx.respond(New piece(payload))
+                              End Function,
+                              use_timeout,
+                              Sub()
+                              End Sub)
+
+            verify_ctx_cancel(slow_ls,
+                              get_req,
+                              Function(ByVal ctx As server.context) As event_comb
+                                  Return ctx.respond(text_payload)
+                              End Function,
+                              use_timeout,
+                              Sub()
+                              End Sub)
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
