@@ -1440,3 +1440,326 @@ Public NotInheritable Class key_locked_istrkeyvt_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class stopable_istrkeyvt_test
+    Private NotInheritable Class controllable_istrkeyvt
+        Implements istrkeyvt
+
+        Public started As signal_event
+        Public allow As signal_event
+        Public done As signal_event
+        Public fail_op As Boolean
+        Public throw_op As Boolean
+        Public return_null_op As Boolean
+        Public stop_started As signal_event
+        Public allow_stop As signal_event
+        Public stop_done As signal_event
+        Public fail_stop As Boolean
+        Public ReadOnly stop_calls As New atomic_int()
+
+        Private Function run_op(ByVal mutate As Action) As event_comb
+            If throw_op Then
+                Throw New InvalidOperationException("injected_stopable_op_error")
+            End If
+            If return_null_op Then
+                Return Nothing
+            End If
+            Dim s As signal_event = started
+            Dim a As signal_event = allow
+            Dim d As signal_event = done
+            Dim should_fail As Boolean = fail_op
+            Return New event_comb(Function() As Boolean
+                                      If Not s Is Nothing Then
+                                          s.mark()
+                                      End If
+                                      If Not a Is Nothing Then
+                                          Return waitfor(a) AndAlso goto_next()
+                                      End If
+                                      Return goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      If Not mutate Is Nothing Then
+                                          mutate()
+                                      End If
+                                      If Not d Is Nothing Then
+                                          d.mark()
+                                      End If
+                                      If should_fail Then
+                                          Return False
+                                      End If
+                                      Return goto_end()
+                                  End Function)
+        End Function
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return run_op(Sub() eva(result, 101L))
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return run_op(Nothing)
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return run_op(Sub() eva(result, 202L))
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return run_op(Sub() eva(result, vector.of("a")))
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Return run_op(Sub()
+                              eva(result, New Byte() {3, 4})
+                              eva(ts, 303L)
+                          End Sub)
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return run_op(Nothing)
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return run_op(Sub() eva(result, 404L))
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            stop_calls.increment()
+            Dim s As signal_event = stop_started
+            Dim a As signal_event = allow_stop
+            Dim d As signal_event = stop_done
+            Dim should_fail As Boolean = fail_stop
+            Return New event_comb(Function() As Boolean
+                                      If Not s Is Nothing Then
+                                          s.mark()
+                                      End If
+                                      If Not a Is Nothing Then
+                                          Return waitfor(a) AndAlso goto_next()
+                                      End If
+                                      Return goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      If Not d Is Nothing Then
+                                          d.mark()
+                                      End If
+                                      If should_fail Then
+                                          Return False
+                                      End If
+                                      Return goto_end()
+                                  End Function)
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return run_op(Sub() eva(result, 505L))
+        End Function
+    End Class
+
+    Private Shared Sub verify_op(ByVal backend As controllable_istrkeyvt,
+                                 ByVal invoke As Func(Of event_comb),
+                                 ByVal reset_sentinel As Action,
+                                 ByVal assert_sentinel As Action,
+                                 ByVal assert_committed As Action)
+        backend.started = Nothing
+        backend.allow = Nothing
+        backend.done = Nothing
+        backend.throw_op = False
+        backend.return_null_op = False
+        backend.fail_op = True
+        reset_sentinel()
+        assertion.is_false(async_sync(invoke()))
+        assert_sentinel()
+
+        backend.fail_op = False
+        Dim s As New signal_event()
+        Dim a As New signal_event()
+        Dim d As New signal_event()
+        backend.started = s
+        backend.allow = a
+        backend.done = d
+        reset_sentinel()
+        Dim ec As event_comb = invoke()
+        Try
+            assert_begin(ec)
+            assertion.is_true(s.wait(5000))
+            ec.cancel()
+            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+            assertion.is_false(ec.end_result())
+        Finally
+            a.mark()
+            assertion.is_true(d.wait(5000))
+            sleep(20)
+        End Try
+        assert_sentinel()
+
+        backend.started = Nothing
+        backend.allow = Nothing
+        backend.done = Nothing
+        reset_sentinel()
+        assertion.is_true(async_sync(invoke()))
+        assert_committed()
+    End Sub
+
+    <test>
+    Private Shared Sub stopable_cancelling_ops_and_throwing_impl_never_deadlock_stop_and_stage_refs()
+        Dim backend As New controllable_istrkeyvt()
+        Dim kv As New stopable_istrkeyvt(backend)
+        Dim br As New ref(Of Boolean)()
+        Dim ir As New ref(Of Int64)()
+        Dim sentinel_vec As vector(Of String) = vector.of("keep")
+        Dim lr As New ref(Of vector(Of String))()
+        Dim sentinel_bytes() As Byte = {9}
+        Dim vr As New ref(Of Byte())()
+        Dim tr As New ref(Of Int64)()
+
+        verify_op(backend, Function() kv.append("k", New Byte() {1}, 1L, br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.capacity(ir),
+                  Sub() ir.set(-11L), Sub() assertion.equal(+ir, -11L), Sub() assertion.equal(+ir, 101L))
+        verify_op(backend, Function() kv.delete("k", br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.empty(br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.full(br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.keycount(ir),
+                  Sub() ir.set(-22L), Sub() assertion.equal(+ir, -22L), Sub() assertion.equal(+ir, 202L))
+        verify_op(backend, Function() kv.list(lr),
+                  Sub() lr.set(sentinel_vec),
+                  Sub() assertion.reference_equal(+lr, sentinel_vec),
+                  Sub() assertion.equal((+lr).size(), uint32_1))
+        verify_op(backend, Function() kv.modify("k", New Byte() {1}, 1L, br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.read("k", vr, tr),
+                  Sub()
+                      vr.set(sentinel_bytes)
+                      tr.set(-33L)
+                  End Sub,
+                  Sub()
+                      assertion.reference_equal(+vr, sentinel_bytes)
+                      assertion.equal(+tr, -33L)
+                  End Sub,
+                  Sub()
+                      assertion.array_equal(+vr, New Byte() {3, 4})
+                      assertion.equal(+tr, 303L)
+                  End Sub)
+        verify_op(backend, Function() kv.seek("k", br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.sizeof("k", ir),
+                  Sub() ir.set(-44L), Sub() assertion.equal(+ir, -44L), Sub() assertion.equal(+ir, 404L))
+        verify_op(backend, Function() kv.unique_write("k", New Byte() {1}, 1L, br),
+                  Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_op(backend, Function() kv.valuesize(ir),
+                  Sub() ir.set(-55L), Sub() assertion.equal(+ir, -55L), Sub() assertion.equal(+ir, 505L))
+
+        backend.throw_op = True
+        br.set(False)
+        assertion.is_false(async_sync(kv.seek("k", br)))
+        assertion.is_false(+br)
+        backend.throw_op = False
+
+        backend.return_null_op = True
+        br.set(False)
+        assertion.is_false(async_sync(kv.seek("k", br)))
+        assertion.is_false(+br)
+        backend.return_null_op = False
+
+        Using assertion.timelimited_operation(0, 5000)
+            assertion.is_true(async_sync(kv.stop()))
+        End Using
+        assertion.is_true(kv.stopped())
+        assertion.is_false(async_sync(kv.seek("k", br)))
+    End Sub
+
+    <test>
+    Private Shared Sub stopable_cancelling_stop_releases_stopping_flag()
+        Dim backend As New controllable_istrkeyvt()
+        Dim kv As New stopable_istrkeyvt(backend)
+
+        Dim op_started As New signal_event()
+        Dim allow_op As New signal_event()
+        Dim op_done As New signal_event()
+        backend.started = op_started
+        backend.allow = allow_op
+        backend.done = op_done
+
+        Dim op_ec As event_comb = kv.heartbeat()
+        Try
+            assert_begin(op_ec)
+            assertion.is_true(op_started.wait(5000))
+
+            Dim stop_ec As event_comb = kv.stop()
+            assert_begin(stop_ec)
+            assertion.is_true(sleep_wait_until(Function() kv.stopped() AndAlso stop_ec.pending(), 1, 5000))
+            stop_ec.cancel()
+            assertion.is_true(sleep_wait_until(Function() stop_ec.end(), 1, 5000))
+            assertion.is_false(stop_ec.end_result())
+            assertion.is_true(sleep_wait_until(Function() Not kv.stopped(), 1, 5000))
+            assertion.equal(+backend.stop_calls, 0)
+        Finally
+            allow_op.mark()
+            assertion.is_true(op_done.wait(5000))
+            assertion.is_true(sleep_wait_until(Function() op_ec.end(), 1, 5000))
+        End Try
+
+        Dim stop_started As New signal_event()
+        Dim allow_stop As New signal_event()
+        Dim stop_done As New signal_event()
+        backend.stop_started = stop_started
+        backend.allow_stop = allow_stop
+        backend.stop_done = stop_done
+        backend.fail_stop = True
+
+        Dim fail_stop_ec As event_comb = kv.stop()
+        Try
+            assert_begin(fail_stop_ec)
+            assertion.is_true(stop_started.wait(5000))
+            fail_stop_ec.cancel()
+            assertion.is_true(sleep_wait_until(Function() fail_stop_ec.end(), 1, 5000))
+            assertion.is_false(fail_stop_ec.end_result())
+        Finally
+            allow_stop.mark()
+            assertion.is_true(stop_done.wait(5000))
+        End Try
+        assertion.is_true(sleep_wait_until(Function() Not kv.stopped(), 1, 5000))
+
+        backend.stop_started = Nothing
+        backend.allow_stop = Nothing
+        backend.stop_done = Nothing
+        backend.fail_stop = False
+        Using assertion.timelimited_operation(0, 5000)
+            assertion.is_true(async_sync(kv.stop()))
+        End Using
+        assertion.is_true(kv.stopped())
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
