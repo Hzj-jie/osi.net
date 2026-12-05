@@ -9,6 +9,10 @@ Imports osi.root.utt
 Public Class concurrency_runner_test
     Inherits [case]
 
+    Public Overrides Function reserved_processors() As Int16
+        Return max_int16
+    End Function
+
     Private Shared Function concurrency_case() As Boolean
         If Environment.ProcessorCount() > 2 Then
             Const size As Int32 = 10240
@@ -126,6 +130,7 @@ Public Class concurrency_runner_test
     End Function
 
     Public Overrides Function run() As Boolean
+        assertion.equal(reserved_processors(), max_int16)
         Return all_executed_case() AndAlso
                concurrency_case() AndAlso
                nested_in_concurrency_runner_thread_case() AndAlso
