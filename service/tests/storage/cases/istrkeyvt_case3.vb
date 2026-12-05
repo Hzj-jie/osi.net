@@ -33,16 +33,11 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                                                             _KEY_LENGTH_UP,
                                                             _BYTES_LENGTH_LOW,
                                                             _BYTES_LENGTH_UP)
-    Private ReadOnly m As map(Of String, Int64)
 
     Shared Sub New()
         Dim rc As Int64 = +(alloc(Of _ROUND_BASE)()) * If(isdebugbuild(), 1, 8)
         assert(rc >= 0 AndAlso rc <= max_uint32)
         round_count = CUInt(rc)
-    End Sub
-
-    Public Sub New()
-        m = New map(Of String, Int64)()
     End Sub
 
     Private Shared Function rand_key() As String
@@ -53,7 +48,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
         Return rnd.rand_bytes()
     End Function
 
-    Private Function read_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function read_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim k As String = Nothing
         Dim v As ref(Of Byte()) = Nothing
         Dim t As ref(Of Int64) = Nothing
@@ -75,7 +70,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function append_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function append_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim k As String = Nothing
         Dim v() As Byte = Nothing
         Dim r As ref(Of Boolean) = Nothing
@@ -96,7 +91,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function delete_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function delete_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim k As String = Nothing
         Dim p As ref(Of Boolean) = Nothing
         Dim ec As event_comb = Nothing
@@ -116,7 +111,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function seek_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function seek_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim k As String = Nothing
         Dim p As ref(Of Boolean) = Nothing
         Dim ec As event_comb = Nothing
@@ -136,7 +131,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function list_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function list_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim r As ref(Of vector(Of String)) = Nothing
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
@@ -165,7 +160,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function modify_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function modify_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim k As String = Nothing
         Dim v() As Byte = Nothing
         Dim t As Int64 = 0
@@ -188,7 +183,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function sizeof_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function sizeof_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim k As String = Nothing
         Dim v As ref(Of Int64) = Nothing
         Dim ec As event_comb = Nothing
@@ -213,7 +208,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function full_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function full_case(ByVal keyvt As istrkeyvt) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
@@ -229,7 +224,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function empty_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function empty_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
         Return New event_comb(Function() As Boolean
@@ -247,7 +242,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function retire_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function retire_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Const p As Double = 0
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
@@ -266,7 +261,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function capacity_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function capacity_case(ByVal keyvt As istrkeyvt) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Int64) = Nothing
         Return New event_comb(Function() As Boolean
@@ -282,7 +277,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function valuesize_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function valuesize_case(ByVal keyvt As istrkeyvt) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Int64) = Nothing
         Return New event_comb(Function() As Boolean
@@ -298,7 +293,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function keycount_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function keycount_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Int64) = Nothing
         Return New event_comb(Function() As Boolean
@@ -314,7 +309,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function heartbeat_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function heartbeat_case(ByVal keyvt As istrkeyvt) As event_comb
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
                                   ec = keyvt.heartbeat()
@@ -327,7 +322,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function stop_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function stop_case(ByVal keyvt As istrkeyvt) As event_comb
 #Const accept_stop = False
 #If accept_stop Then
         Dim ec As event_comb = Nothing
@@ -346,7 +341,7 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
 #End If
     End Function
 
-    Private Function unique_write_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function unique_write_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim k As String = Nothing
         Dim v() As Byte = Nothing
         Dim t As Int64 = 0
@@ -373,43 +368,43 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
                               End Function)
     End Function
 
-    Private Function random_case(ByVal keyvt As istrkeyvt) As event_comb
+    Private Shared Function random_case(ByVal keyvt As istrkeyvt, ByVal m As map(Of String, Int64)) As event_comb
         Dim r As Int32 = rnd_int(0, 16)
         'average_key_rate = average_key_count / all_key_count
         'all_key_count = key_char_sample ^ key_average_length
         Select Case r
             Case 0
-                Return read_case(keyvt)              '0
+                Return read_case(keyvt, m)           '0
             Case 1
-                Return append_case(keyvt)            '+1 * (1 - average_key_rate)
+                Return append_case(keyvt, m)         '+1 * (1 - average_key_rate)
             Case 2
-                Return delete_case(keyvt)            '-1 * average_key_rate
+                Return delete_case(keyvt, m)         '-1 * average_key_rate
             Case 3
-                Return seek_case(keyvt)              '0
+                Return seek_case(keyvt, m)           '0
             Case 4
-                Return list_case(keyvt)              '0
+                Return list_case(keyvt, m)           '0
             Case 5
-                Return modify_case(keyvt)            '+1 * (1 - average_key_rate)
+                Return modify_case(keyvt, m)         '+1 * (1 - average_key_rate)
             Case 6
-                Return sizeof_case(keyvt)            '0
+                Return sizeof_case(keyvt, m)         '0
             Case 7
                 Return full_case(keyvt)              '0
             Case 8
-                Return empty_case(keyvt)             '0
+                Return empty_case(keyvt, m)          '0
             Case 9
-                Return retire_case(keyvt)            '-average_key_count * p
+                Return retire_case(keyvt, m)         '-average_key_count * p
             Case 10
                 Return capacity_case(keyvt)          '0
             Case 11
                 Return valuesize_case(keyvt)         '0
             Case 12
-                Return keycount_case(keyvt)          '0
+                Return keycount_case(keyvt, m)       '0
             Case 13
                 Return heartbeat_case(keyvt)         '0
             Case 14
                 Return stop_case(keyvt)              '0
             Case 15
-                Return unique_write_case(keyvt)      '+1 * (1 - average_key_rate)
+                Return unique_write_case(keyvt, m)   '+1 * (1 - average_key_rate)
             Case Else
                 assert(False)
                 Return Nothing
@@ -417,7 +412,8 @@ Public Class istrkeyvt_case3(Of _KEY_LENGTH_LOW As _int64,
     End Function
 
     Public Function create(ByVal i As istrkeyvt) As event_comb Implements iistrkeyvt_case.create
-        Return random_case(i).repeat(round_count)
+        Dim m As New map(Of String, Int64)()
+        Return event_comb.repeat(round_count, Function(ByVal round As UInt32) random_case(i, m))
     End Function
 
     Public Function reserved_processors() As Int16 Implements iistrkeyvt_case.reserved_processors
