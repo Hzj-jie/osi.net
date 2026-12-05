@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Net.Sockets
 Imports osi.root.formation
 Imports osi.root.lock
@@ -11,6 +15,7 @@ Public Class client_sensor
     Private Class client_indicator
         Implements sync_indicator
 
+        Private Shared ReadOnly peek_buff() As Byte = New Byte(0) {}
         Private ReadOnly c As TcpClient
         Private ReadOnly checker As client_checker
 
@@ -21,17 +26,41 @@ Public Class client_sensor
         End Sub
 
         Public Function indicate(ByRef pending As Boolean) As Boolean Implements sync_indicator.indicate
-            If checker.check() Then
-                Dim b As Int32 = c.buffered_bytes()
-                If b < 0 Then
-                    Return False
-                Else
-                    pending = (b > 0)
-                    Return True
-                End If
-            Else
+            If Not checker.check() Then
                 Return False
             End If
+            Dim b As Int32 = c.buffered_bytes()
+            If b < 0 Then
+                Return False
+            End If
+            If b > 0 Then
+                pending = True
+                Return True
+            End If
+            If c.Client().poll_error() Then
+                Return False
+            End If
+            If c.Client().poll_read() Then
+                Dim nb As Int32 = c.buffered_bytes()
+                If nb < 0 Then
+                    Return False
+                End If
+                If nb > 0 Then
+                    pending = True
+                    Return True
+                End If
+                Try
+                    If c.Client().Receive(peek_buff, 0, 1, SocketFlags.Peek) <= 0 Then
+                        Return False
+                    End If
+                Catch
+                    Return False
+                End Try
+                pending = True
+                Return True
+            End If
+            pending = False
+            Return True
         End Function
     End Class
 
