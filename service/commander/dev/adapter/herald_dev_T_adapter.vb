@@ -29,37 +29,51 @@ Public Class herald_dev_T_adapter(Of T)
 
     Public Function send(ByVal i As T) As event_comb Implements dev_T(Of T).send
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim v As command = Nothing
-                                  If cast(i, v) Then
-                                      ec = underlying_device.send(v)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New responder_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim v As command = Nothing
+                    If cast(i, v) Then
+                        ec = underlying_device.send(v)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function receive(ByVal o As ref(Of T)) As event_comb Implements dev_T(Of T).receive
         Dim ec As event_comb = Nothing
         Dim p As ref(Of command) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of command)()
-                                  ec = underlying_device.receive(p)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Dim v As T = Nothing
-                                  Return ec.end_result() AndAlso
-                                         cast(+p, v) AndAlso
-                                         eva(o, v) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New responder_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of command)()
+                    ec = underlying_device.receive(p)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Dim v As T = Nothing
+                    Return ec.end_result() AndAlso
+                           cast(+p, v) AndAlso
+                           eva(o, v) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Class
