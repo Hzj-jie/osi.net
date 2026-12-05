@@ -846,3 +846,113 @@ Public NotInheritable Class release_close_race_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class device_pool_async_get_test
+    <attributes.test>
+    Private Shared Sub async_get_handles_null_expired_timeout_cancel_and_delayed_release()
+        Dim pool As delay_generate_device_pool(Of Int32) =
+            delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As Int32
+                                                                               Return 7
+                                                                           End Function),
+                                             uint32_1,
+                                             guid_str())
+        Dim held As idevice(Of Int32) = Nothing
+        Try
+            ' Null pool or null output ref fails without checking out or leaking a device.
+            Dim r_null As New ref(Of idevice(Of Int32))()
+            assertion.is_false(async_sync(_device_pool.[get](Of Int32)(Nothing, r_null, 50)))
+            assertion.is_false(async_sync(pool.[get](DirectCast(Nothing, ref(Of idevice(Of Int32))), 50)))
+            assertion.equal(pool.total_count(), uint32_0)
+            assertion.equal(pool.free_count(), uint32_0)
+
+            ' Immediate get succeeds.
+            Dim r As New ref(Of idevice(Of Int32))()
+            assertion.is_true(async_sync(pool.[get](r, 1000)))
+            assertion.is_not_null(+r)
+            held = +r
+            assertion.equal(pool.total_count(), uint32_1)
+            assertion.equal(pool.free_count(), uint32_0)
+
+            ' Timeout expiry fails and preserves caller sentinel.
+            Dim sentinel As idevice(Of Int32) = 99.make_device()
+            Dim r_wait As New ref(Of idevice(Of Int32))(sentinel)
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_false(async_sync(pool.[get](r_wait, 40)))
+            End Using
+            assertion.reference_equal(+r_wait, sentinel)
+            assertion.equal(pool.free_count(), uint32_0)
+
+            ' External cancel() and cancellation_control.timeout(30) abort promptly without leaking or mutating sentinel.
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                r_wait.set(sentinel)
+                Dim ec As event_comb = pool.[get](r_wait, npos)
+                Using assertion.timelimited_operation(0, 5000)
+                    assert_begin(ec)
+                    sleep(20)
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                        assertion.is_false(ec.end_result())
+                    End If
+                End Using
+                assertion.reference_equal(+r_wait, sentinel)
+                assertion.is_true(pool.release(held))
+                held = Nothing
+                sleep(30)
+                assertion.equal(pool.free_count(), uint32_1)
+                assertion.is_true(pool.[get](held))
+                assertion.equal(pool.free_count(), uint32_0)
+            Next
+
+            ' Delayed release wakes waiting get and transfers device.
+            Dim r_delayed As New ref(Of idevice(Of Int32))()
+            Dim ec_delayed As event_comb = pool.[get](r_delayed, 5000)
+            Using assertion.timelimited_operation(0, 5000)
+                assert_begin(ec_delayed)
+                sleep(20)
+                Dim to_release As idevice(Of Int32) = held
+                held = Nothing
+                assertion.is_true(pool.release(to_release))
+                If assertion.is_true(sleep_wait_until(Function() ec_delayed.end(), 1, 3000)) Then
+                    assertion.is_true(ec_delayed.end_result())
+                    held = +r_delayed
+                    assertion.reference_equal(held, to_release)
+                End If
+            End Using
+
+            ' Closing the pool while waiting with timeout_ms = npos fails fast instead of hanging.
+            r_wait.set(sentinel)
+            Dim ec_exp As event_comb = pool.[get](r_wait, npos)
+            Using assertion.timelimited_operation(0, 5000)
+                assert_begin(ec_exp)
+                sleep(20)
+                pool.close()
+                If assertion.is_true(sleep_wait_until(Function() ec_exp.end(), 1, 3000)) Then
+                    assertion.is_false(ec_exp.end_result())
+                End If
+            End Using
+            assertion.reference_equal(+r_wait, sentinel)
+            held = Nothing
+
+            ' Already-expired pool fails immediately even with timeout_ms = npos.
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_false(async_sync(pool.[get](r_wait, npos)))
+            End Using
+            assertion.reference_equal(+r_wait, sentinel)
+            sentinel.close()
+        Finally
+            If Not held Is Nothing Then
+                pool.release(held)
+            End If
+            pool.close()
+        End Try
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
