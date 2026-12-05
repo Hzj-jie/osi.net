@@ -40,7 +40,7 @@ End Class
 
 <test>
 Public NotInheritable Class file_index_seek_test
-    Private NotInheritable Class controllable_index_kv
+    Friend NotInheritable Class controllable_index_kv
         Implements ikeyvalue
 
         Private ReadOnly inner As ikeyvalue = adapter.ikeyvalue2_ikeyvalue(adapter.isynckeyvalue2_ikeyvalue2(New memory2()))
@@ -60,8 +60,17 @@ Public NotInheritable Class file_index_seek_test
         Public full_started As signal_event
         Public allow_full As signal_event
         Public full_done As signal_event
+        Public full_wrap_nested As Boolean
+        Public full_inner_ec As event_comb
         Public override_full_value As Boolean
         Public full_value As Boolean
+        Public gate_read_prefix As Int32 = -1
+        Public read_started As signal_event
+        Public allow_read As signal_event
+        Public read_done As signal_event
+        Public read_wrap_nested As Boolean
+        Public read_inner_ec As event_comb
+        Public fn_read_calls As Int32
 
         Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
             Return inner.append(key, value, result)
@@ -112,18 +121,29 @@ Public NotInheritable Class file_index_seek_test
                 Dim started As signal_event = full_started
                 Dim done As signal_event = full_done
                 Dim v As Boolean = full_value
+                Dim nested As Boolean = full_wrap_nested
+                Dim g As New event_comb(Function() As Boolean
+                                            If Not started Is Nothing Then
+                                                started.mark()
+                                            End If
+                                            Return waitfor(allow) AndAlso goto_next()
+                                        End Function,
+                                        Function() As Boolean
+                                            eva(result, v)
+                                            If Not done Is Nothing Then
+                                                done.mark()
+                                            End If
+                                            Return goto_end()
+                                        End Function)
+                full_inner_ec = g
+                If Not nested Then
+                    Return g
+                End If
                 Return New event_comb(Function() As Boolean
-                                          If Not started Is Nothing Then
-                                              started.mark()
-                                          End If
-                                          Return waitfor(allow) AndAlso goto_next()
+                                          Return waitfor(g) AndAlso goto_next()
                                       End Function,
                                       Function() As Boolean
-                                          eva(result, v)
-                                          If Not done Is Nothing Then
-                                              done.mark()
-                                          End If
-                                          Return goto_end()
+                                          Return g.end_result() AndAlso goto_end()
                                       End Function)
             End If
             If override_full_value Then
@@ -163,6 +183,42 @@ Public NotInheritable Class file_index_seek_test
 
         Public Function read(ByVal key() As Byte, ByVal result As ref(Of Byte())) As event_comb Implements ikeyvalue.read
             If Not isemptyarray(key) Then
+                If key(0) = byte_1 Then
+                    System.Threading.Interlocked.Increment(fn_read_calls)
+                End If
+                Dim allow As signal_event = allow_read
+                If Not allow Is Nothing AndAlso CInt(key(0)) = gate_read_prefix Then
+                    Dim started As signal_event = read_started
+                    Dim done As signal_event = read_done
+                    Dim nested As Boolean = read_wrap_nested
+                    Dim real_ec As event_comb = Nothing
+                    Dim g As New event_comb(Function() As Boolean
+                                                If Not started Is Nothing Then
+                                                    started.mark()
+                                                End If
+                                                Return waitfor(allow) AndAlso goto_next()
+                                            End Function,
+                                            Function() As Boolean
+                                                real_ec = inner.read(key, result)
+                                                Return waitfor(real_ec) AndAlso goto_next()
+                                            End Function,
+                                            Function() As Boolean
+                                                If Not done Is Nothing Then
+                                                    done.mark()
+                                                End If
+                                                Return real_ec.end_result() AndAlso goto_end()
+                                            End Function)
+                    read_inner_ec = g
+                    If Not nested Then
+                        Return g
+                    End If
+                    Return New event_comb(Function() As Boolean
+                                              Return waitfor(g) AndAlso goto_next()
+                                          End Function,
+                                          Function() As Boolean
+                                              Return g.end_result() AndAlso goto_end()
+                                          End Function)
+                End If
                 If key(0) = byte_0 AndAlso fail_ts_read Then
                     Return event_comb.failed()
                 End If
@@ -515,28 +571,47 @@ Public NotInheritable Class file_index_seek_test
                 mock.mutate_on_fail_full = False
                 mock.fail_full = False
 
-                Dim started As New signal_event()
-                Dim allow As New signal_event()
-                Dim done As New signal_event()
-                mock.full_started = started
-                mock.allow_full = allow
-                mock.full_done = done
                 mock.full_value = True
-                r.set(False)
-                Dim ec As event_comb = fi.full(r)
-                Try
-                    assert_begin(ec)
-                    assertion.is_true(started.wait(5000))
-                    ec.cancel()
-                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
-                    assertion.is_false(ec.end_result())
-                Finally
-                    allow.mark()
-                    assertion.is_true(done.wait(5000))
-                    sleep(20)
-                End Try
-                assertion.is_false(+r)
+                For Each use_timeout As Boolean In {False, True}
+                    For Each nested As Boolean In {False, True}
+                        Dim started As New signal_event()
+                        Dim allow As New signal_event()
+                        Dim done As New signal_event()
+                        mock.full_started = started
+                        mock.allow_full = allow
+                        mock.full_done = done
+                        mock.full_wrap_nested = nested
+                        mock.full_inner_ec = Nothing
+                        r.set(False)
+                        Dim ec As event_comb = fi.full(r)
+                        Try
+                            assert_begin(ec)
+                            assertion.is_true(started.wait(5000))
+                            If use_timeout Then
+                                ec.cancellation_control.timeout(30)
+                            Else
+                                ec.cancel()
+                            End If
+                            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                            assertion.is_false(ec.end_result())
+                            If Not nested Then
+                                assertion.is_true(sleep_wait_until(Function() mock.full_inner_ec.end(), 1, 5000))
+                                assertion.is_false(mock.full_inner_ec.end_result())
+                                assertion.is_false(done.wait(50))
+                            End If
+                        Finally
+                            allow.mark()
+                            If nested Then
+                                assertion.is_true(done.wait(5000))
+                                sleep(20)
+                            End If
+                        End Try
+                        assertion.is_false(+r)
+                    Next
+                Next
+                mock.full_wrap_nested = False
                 mock.allow_full = Nothing
+                sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
 
                 mock.override_full_value = True
                 mock.full_value = True
@@ -592,6 +667,112 @@ Public NotInheritable Class file_index_seek_test
                 assertion.is_true(async_sync(fi.stop()))
             End Try
         End Using
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class file_index_atom_cancel_test
+    <test>
+    Private Shared Sub atom_ctor_forwards_cancel_and_timeout_in_both_steps()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("file_index_atom_cancel_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Using defer.to(Sub()
+                           If Directory.Exists(dir) Then
+                               Directory.Delete(dir, True)
+                           End If
+                       End Sub)
+            Dim mock As New file_index_seek_test.controllable_index_kv()
+            Dim fi As New file_index(mock, dir)
+            Try
+                Dim kv As istrkeyvt = adapt(fi)
+                Dim key() As Byte = str_bytes("k_atom")
+                Dim ok As New ref(Of Boolean)()
+                assertion.is_true(async_sync(kv.modify("k_atom", {1, 2, 3}, 456L, ok)))
+                assertion.is_true(+ok)
+
+                Dim sentinel_ref As New ref(Of file_index.atom)()
+                assertion.is_true(async_sync(file_index.atom.ctor(fi, key, sentinel_ref)))
+                assertion.is_not_null(+sentinel_ref)
+                Dim sentinel_atom As file_index.atom = +sentinel_ref
+
+                For Each step_prefix As Int32 In {0, 1}
+                    For Each four_arg As Boolean In {True, False}
+                        For Each use_timeout As Boolean In {False, True}
+                            For Each nested As Boolean In {False, True}
+                                Dim started As New signal_event()
+                                Dim allow As New signal_event()
+                                Dim done As New signal_event()
+                                mock.gate_read_prefix = step_prefix
+                                mock.read_started = started
+                                mock.allow_read = allow
+                                mock.read_done = done
+                                mock.read_wrap_nested = nested
+                                mock.read_inner_ec = Nothing
+                                mock.fn_read_calls = 0
+
+                                Dim out_a As New ref(Of file_index.atom)(sentinel_atom)
+                                Dim out_found As New ref(Of Boolean)(False)
+                                Dim ec As event_comb = If(four_arg,
+                                                          file_index.atom.ctor(fi, key, out_a, out_found),
+                                                          file_index.atom.ctor(fi, key, out_a))
+                                Try
+                                    assert_begin(ec)
+                                    assertion.is_true(started.wait(5000))
+                                    If use_timeout Then
+                                        ec.cancellation_control.timeout(30)
+                                    Else
+                                        ec.cancel()
+                                    End If
+                                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                                    assertion.is_false(ec.end_result())
+                                    If Not nested Then
+                                        assertion.is_true(sleep_wait_until(Function() mock.read_inner_ec.end(), 1, 5000))
+                                        assertion.is_false(mock.read_inner_ec.end_result())
+                                        assertion.is_false(done.wait(50))
+                                        If step_prefix = 0 Then
+                                            assertion.equal(osi.root.lock.atomic.read(mock.fn_read_calls), 0)
+                                        End If
+                                    End If
+                                Finally
+                                    allow.mark()
+                                    If nested Then
+                                        assertion.is_true(done.wait(5000))
+                                        sleep(20)
+                                    End If
+                                End Try
+                                If step_prefix = 0 Then
+                                    assertion.equal(osi.root.lock.atomic.read(mock.fn_read_calls), 0)
+                                End If
+                                assertion.reference_equal(+out_a, sentinel_atom)
+                                assertion.is_false(+out_found)
+                            Next
+                        Next
+                    Next
+                Next
+
+                mock.gate_read_prefix = -1
+                mock.allow_read = Nothing
+                mock.read_wrap_nested = False
+
+                Dim ok_a As New ref(Of file_index.atom)()
+                Dim ok_found As New ref(Of Boolean)()
+                assertion.is_true(async_sync(file_index.atom.ctor(fi, key, ok_a, ok_found)))
+                assertion.is_true(+ok_found)
+                assertion.is_not_null(+ok_a)
+                assertion.equal((+ok_a).timestamp, 456L)
+
+                ok_a.clear()
+                assertion.is_true(async_sync(file_index.atom.ctor(fi, key, ok_a)))
+                assertion.is_not_null(+ok_a)
+                assertion.equal((+ok_a).timestamp, 456L)
+            Finally
+                assertion.is_true(async_sync(fi.stop()))
+            End Try
+        End Using
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()

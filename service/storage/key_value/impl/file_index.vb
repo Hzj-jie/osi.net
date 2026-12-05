@@ -226,42 +226,49 @@ Public NotInheritable Class file_index
             Dim fn_key() As Byte = Nothing
             Dim ts As Int64 = 0
             Dim fn As String = Nothing
-            Return New event_comb(Function() As Boolean
-                                      b = New ref(Of Byte())()
-                                      ts_key = timestamp_key(key)
-                                      ec = fi.index.read(ts_key, b)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      If Not ec.end_result() Then
-                                          Return False
-                                      End If
-                                      If Not to_timestamp(+b, ts) Then
-                                          Return eva(o, DirectCast(Nothing, atom)) AndAlso
-                                                 eva(found, False) AndAlso
-                                                 goto_end()
-                                      End If
-                                      b.clear()
-                                      fn_key = filename_key(key)
-                                      ec = fi.index.read(fn_key, b)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      If Not ec.end_result() Then
-                                          Return False
-                                      End If
-                                      fn = bytes_str(+b)
-                                      If fn.null_or_empty() Then
-                                          Return eva(o, DirectCast(Nothing, atom)) AndAlso
-                                                 eva(found, False) AndAlso
-                                                 goto_end()
-                                      End If
-                                      Return eva(o, New atom(fi, fn, ts_key, fn_key, ts)) AndAlso
-                                             eva(found, True) AndAlso
-                                             goto_end()
-                                  End Function)
+            Return New storage_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        b = New ref(Of Byte())()
+                        ts_key = timestamp_key(key)
+                        ec = fi.index.read(ts_key, b)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End Function,
+                    Function() As Boolean
+                        If Not ec.end_result() Then
+                            Return False
+                        End If
+                        If Not to_timestamp(+b, ts) Then
+                            Return eva(o, DirectCast(Nothing, atom)) AndAlso
+                                   eva(found, False) AndAlso
+                                   goto_end()
+                        End If
+                        b.clear()
+                        fn_key = filename_key(key)
+                        ec = fi.index.read(fn_key, b)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End Function,
+                    Function() As Boolean
+                        If Not ec.end_result() Then
+                            Return False
+                        End If
+                        fn = bytes_str(+b)
+                        If fn.null_or_empty() Then
+                            Return eva(o, DirectCast(Nothing, atom)) AndAlso
+                                   eva(found, False) AndAlso
+                                   goto_end()
+                        End If
+                        Return eva(o, New atom(fi, fn, ts_key, fn_key, ts)) AndAlso
+                               eva(found, True) AndAlso
+                               goto_end()
+                    End Function},
+                Sub()
+                    If Not ec Is Nothing Then
+                        ec.cancel()
+                    End If
+                End Sub)
         End Function
 
         Public Shared Function ctor(ByVal fi As file_index,
@@ -270,19 +277,26 @@ Public NotInheritable Class file_index
             Dim ec As event_comb = Nothing
             Dim a As ref(Of atom) = Nothing
             Dim found As ref(Of Boolean) = Nothing
-            Return New event_comb(Function() As Boolean
-                                      a = New ref(Of atom)()
-                                      found = New ref(Of Boolean)()
-                                      ec = ctor(fi, key, a, found)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      Return ec.end_result() AndAlso
-                                             (+found) AndAlso
-                                             eva(o, +a) AndAlso
-                                             goto_end()
-                                  End Function)
+            Return New storage_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        a = New ref(Of atom)()
+                        found = New ref(Of Boolean)()
+                        ec = ctor(fi, key, a, found)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End Function,
+                    Function() As Boolean
+                        Return ec.end_result() AndAlso
+                               (+found) AndAlso
+                               eva(o, +a) AndAlso
+                               goto_end()
+                    End Function},
+                Sub()
+                    If Not ec Is Nothing Then
+                        ec.cancel()
+                    End If
+                End Sub)
         End Function
     End Class
 

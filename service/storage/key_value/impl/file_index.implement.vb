@@ -72,19 +72,26 @@ Partial Public Class file_index
     Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of atom).full
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If ci.capacity() = 0 Then
-                                      Return eva(result, True) AndAlso goto_end()
-                                  End If
-                                  local_r = New ref(Of Boolean)()
-                                  ec = index.full(local_r)
-                                  Return waitfor(ec) AndAlso goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(result, +local_r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If ci.capacity() = 0 Then
+                        Return eva(result, True) AndAlso goto_end()
+                    End If
+                    local_r = New ref(Of Boolean)()
+                    ec = index.full(local_r)
+                    Return waitfor(ec) AndAlso goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(result, +local_r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function heartbeat() As event_comb Implements ikeyvt2(Of atom).heartbeat
