@@ -246,16 +246,29 @@ Partial Public Class powerpoint
                    p_max_receive_buffer_size,
                    p_accept_new_connection,
                    p_max_connected)
-            Return with_host_or_ip(v(p_host)).
-                   with_remote_port_str(v(p_remote_port)).
-                   with_local_port_str(v(p_local_port)).
-                   with_response_timeout_ms_str(v(p_response_timeout_ms)).
-                   with_send_rate_sec_str(v(p_send_rate_sec)).
-                   with_receive_rate_sec_str(v(p_receive_rate_sec)).
-                   with_ipv4_str(v(p_ipv4)).
-                   with_max_receive_buffer_size_str(v(p_max_receive_buffer_size)).
-                   with_accept_new_connection_str(v(p_accept_new_connection)).
-                   with_max_connected_str(v(p_max_connected))
+            Dim b As Boolean = False
+            with_host_or_ip(v(p_host)).
+                with_remote_port_str(v(p_remote_port)).
+                with_local_port_str(v(p_local_port)).
+                with_response_timeout_ms_str(v(p_response_timeout_ms)).
+                with_send_rate_sec_str(v(p_send_rate_sec)).
+                with_receive_rate_sec_str(v(p_receive_rate_sec))
+            If v.switch(p_ipv4, b) Then
+                If b Then
+                    with_ipv4()
+                Else
+                    with_ipv6()
+                End If
+            Else
+                without_ipv4()
+            End If
+            with_max_receive_buffer_size_str(v(p_max_receive_buffer_size))
+            If v.switch(p_accept_new_connection, b) Then
+                with_accept_new_connection(b)
+            Else
+                without_accept_new_connection()
+            End If
+            Return with_max_connected_str(v(p_max_connected))
         End Function
 
         Public Function create(ByRef o As powerpoint) As Boolean

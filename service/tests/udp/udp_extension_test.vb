@@ -108,3 +108,61 @@ Public NotInheritable Class _46_collection_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class udp_powerpoint_create_var_test
+    <test>
+    Private Shared Sub with_var_supports_bare_boolean_switches_and_resets_defaults()
+        For Each prefix As String In {"--", "~"}
+            Dim p_bare As powerpoint = Nothing
+            Dim raw As String = strcat("--local-port=", rnd_port(),
+                                       " ", prefix, "ipv4",
+                                       " ", prefix, "accept-new-connection")
+            assertion.is_true(powerpoint.creator.[New]().
+                                  with_ipv6().
+                                  with_accept_new_connection(False).
+                                  with_var(New osi.service.argument.var(raw)).
+                                  create(p_bare),
+                              raw)
+            If assertion.is_not_null(p_bare, raw) Then
+                assertion.is_true(p_bare.ipv4, raw)
+                assertion.is_true(p_bare.accept_new_connection, raw)
+            End If
+        Next
+
+        Dim p_false As powerpoint = Nothing
+        assertion.is_true(powerpoint.creator.[New]().
+                              with_ipv4().
+                              with_accept_new_connection(True).
+                              with_var(New osi.service.argument.var(
+                                  strcat("--local-port=", rnd_port(), " --ipv4=false --accept-new-connection=false"))).
+                              create(p_false))
+        If assertion.is_not_null(p_false) Then
+            assertion.is_false(p_false.ipv4)
+            assertion.is_false(p_false.accept_new_connection)
+        End If
+
+        Dim p_def As powerpoint = powerpoint.creator.[New]().with_local_port(rnd_port()).create()
+        For Each raw_reset As String In {
+            strcat("--local-port=", rnd_port()),
+            strcat("--local-port=", rnd_port(), " --ipv4=bogus --accept-new-connection=bogus")
+        }
+            Dim p_reset As powerpoint = Nothing
+            assertion.is_true(powerpoint.creator.[New]().
+                                  with_ipv6().
+                                  with_accept_new_connection(Not p_def.accept_new_connection).
+                                  with_var(New osi.service.argument.var(raw_reset)).
+                                  create(p_reset),
+                              raw_reset)
+            If assertion.is_not_null(p_reset, raw_reset) Then
+                assertion.equal(p_reset.ipv4, p_def.ipv4, raw_reset)
+                assertion.equal(p_reset.accept_new_connection,
+                                p_def.accept_new_connection,
+                                raw_reset)
+            End If
+        Next
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
