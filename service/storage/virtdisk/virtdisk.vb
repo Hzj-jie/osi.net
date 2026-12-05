@@ -190,20 +190,27 @@ Partial Public Class virtdisk
                          ByVal buff() As Byte,
                          Optional ByVal offset As UInt32 = 0) As event_comb
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If Not valid() OrElse
-                                     offset >= array_size(buff) Then
-                                      Return False
-                                  Else
-                                      ec = read(start, array_size(buff) - offset, buff, offset)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If Not valid() OrElse
+                       offset >= array_size(buff) Then
+                        Return False
+                    Else
+                        ec = read(start, array_size(buff) - offset, buff, offset)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function read(ByVal start As UInt64,
@@ -211,31 +218,38 @@ Partial Public Class virtdisk
                          ByVal output As ref(Of Byte())) As event_comb
         Dim r() As Byte = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If Not valid() Then
-                                      Return False
-                                  End If
-                                  Dim current_size As UInt64 = size()
-                                  If start > current_size OrElse
-                                     len > current_size - start OrElse
-                                     len > max_int32 Then
-                                      Return False
-                                  End If
-                                  If len = 0 Then
-                                      ReDim r(-1)
-                                      Return eva(output, r) AndAlso
-                                             goto_end()
-                                  End If
-                                  ReDim r(CInt(len) - 1)
-                                  ec = read(start, len, r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(output, r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If Not valid() Then
+                        Return False
+                    End If
+                    Dim current_size As UInt64 = size()
+                    If start > current_size OrElse
+                       len > current_size - start OrElse
+                       len > max_int32 Then
+                        Return False
+                    End If
+                    If len = 0 Then
+                        ReDim r(-1)
+                        Return eva(output, r) AndAlso
+                               goto_end()
+                    End If
+                    ReDim r(CInt(len) - 1)
+                    ec = read(start, len, r)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(output, r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     'looks like this function is the only one which is not thread-safe
@@ -350,19 +364,26 @@ Partial Public Class virtdisk
                           ByVal buff() As Byte,
                           Optional ByVal offset As UInt32 = 0) As event_comb
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If offset >= array_size(buff) Then
-                                      Return False
-                                  Else
-                                      ec = write(start, array_size(buff) - offset, buff, offset)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If offset >= array_size(buff) Then
+                        Return False
+                    Else
+                        ec = write(start, array_size(buff) - offset, buff, offset)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Sub flush()

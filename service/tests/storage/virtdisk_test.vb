@@ -342,3 +342,118 @@ Public Class virtdisk_test
         End Function
     End Class
 End Class
+
+<test>
+Public NotInheritable Class virtdisk_wrapper_cancel_test
+    Private NotInheritable Class counting_stream
+        Inherits MemoryStream
+
+        Public position_sets As Int32
+
+        Public Overrides Property Position() As Int64
+            Get
+                Return MyBase.Position
+            End Get
+            Set(ByVal value As Int64)
+                System.Threading.Interlocked.Increment(position_sets)
+                MyBase.Position = value
+            End Set
+        End Property
+    End Class
+
+    Private Shared Function create_virtdisk(ByVal ms As MemoryStream) As virtdisk
+        Return DirectCast(
+            GetType(virtdisk).GetConstructor(
+                BindingFlags.Instance Or BindingFlags.NonPublic,
+                Nothing,
+                New Type() {GetType(MemoryStream)},
+                Nothing).Invoke(New Object() {ms}),
+            virtdisk)
+    End Function
+
+    <test>
+    Private Shared Sub read_and_write_wrappers_forward_cancel_and_timeout()
+        Dim ms As New counting_stream()
+        Dim vd As virtdisk = create_virtdisk(ms)
+        Try
+            Dim initial() As Byte = {1, 2, 3, 4}
+            assertion.is_true(async_sync(vd.write(0UL, 4UI, initial)))
+            Dim l As ref(Of event_comb_lock) =
+                DirectCast(GetType(virtdisk).GetField("l", BindingFlags.Instance Or BindingFlags.NonPublic).GetValue(vd),
+                           ref(Of event_comb_lock))
+            Dim sentinel() As Byte = {&H99}
+
+            For Each use_timeout As Boolean In {False, True}
+                Dim entered As New signal_event()
+                Dim release_hold As New signal_event()
+                Dim hold_ec As event_comb = l.locked(
+                    Function() As event_comb
+                        entered.mark()
+                        Return New event_comb(Function() As Boolean
+                                                  Return waitfor(release_hold) AndAlso goto_end()
+                                              End Function)
+                    End Function)
+                Dim buff() As Byte = {&HAA, &HBB, &HCC, &HDD}
+                Dim out_ref As New ref(Of Byte())(sentinel)
+                Dim before_pos As Int32 = 0
+                Try
+                    assert_begin(hold_ec)
+                    assertion.is_true(entered.wait(5000))
+                    before_pos = osi.root.lock.atomic.read(ms.position_sets)
+
+                    Dim r_buf As event_comb = vd.read(0UL, buff, 1UI)
+                    Dim r_ref As event_comb = vd.read(0UL, 4UI, out_ref)
+                    Dim w_buf As event_comb = vd.write(0UL, New Byte() {9, 8, 7, 6}, 0UI)
+                    assert_begin(r_buf)
+                    assert_begin(r_ref)
+                    assert_begin(w_buf)
+                    assertion.is_true(sleep_wait_until(Function() r_buf.pending() AndAlso
+                                                                  r_ref.pending() AndAlso
+                                                                  w_buf.pending(),
+                                                       1,
+                                                       5000))
+                    If use_timeout Then
+                        r_buf.cancellation_control.timeout(30)
+                        r_ref.cancellation_control.timeout(30)
+                        w_buf.cancellation_control.timeout(30)
+                    Else
+                        r_buf.cancel()
+                        r_ref.cancel()
+                        w_buf.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() r_buf.end() AndAlso
+                                                                  r_ref.end() AndAlso
+                                                                  w_buf.end(),
+                                                       1,
+                                                       5000))
+                    assertion.is_false(r_buf.end_result())
+                    assertion.is_false(r_ref.end_result())
+                    assertion.is_false(w_buf.end_result())
+                Finally
+                    release_hold.mark()
+                    assertion.is_true(sleep_wait_until(Function() hold_ec.end(), 1, 5000))
+                End Try
+                sleep(20)
+                assertion.equal(osi.root.lock.atomic.read(ms.position_sets), before_pos)
+                assertion.array_equal(buff, New Byte() {&HAA, &HBB, &HCC, &HDD})
+                assertion.reference_equal(+out_ref, sentinel)
+            Next
+
+            Dim verify_ref As New ref(Of Byte())()
+            assertion.is_true(async_sync(vd.read(0UL, 4UI, verify_ref)))
+            assertion.array_equal(+verify_ref, initial)
+
+            Dim updated() As Byte = {11, 22, 33, 44}
+            assertion.is_true(async_sync(vd.write(0UL, updated, 0UI)))
+            Dim read_back(3) As Byte
+            assertion.is_true(async_sync(vd.read(0UL, read_back, 0UI)))
+            assertion.array_equal(read_back, updated)
+        Finally
+            vd.Dispose()
+        End Try
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
