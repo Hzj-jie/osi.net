@@ -2278,3 +2278,246 @@ Public NotInheritable Class auto_heartbeat_ikeyvt_false_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class synchronize_cancel_test
+    Private NotInheritable Class delayed_unique_write_istrkeyvt
+        Implements istrkeyvt
+
+        Private ReadOnly inner As istrkeyvt = adapt(New memory())
+        Public uw_started As signal_event
+        Public allow_uw As signal_event
+        Public uw_done As signal_event
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return inner.append(key, value, ts, result)
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return inner.capacity(result)
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return inner.delete(key, result)
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return inner.empty(result)
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return inner.full(result)
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return inner.heartbeat()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return inner.keycount(result)
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return inner.list(result)
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return inner.modify(key, value, ts, result)
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Return inner.read(key, result, ts)
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return inner.retire()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Return inner.seek(key, result)
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return inner.sizeof(key, result)
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            Return inner.stop()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Dim a As signal_event = allow_uw
+            If a Is Nothing Then
+                Return inner.unique_write(key, value, ts, result)
+            End If
+            Dim s As signal_event = uw_started
+            Dim d As signal_event = uw_done
+            Dim ec As event_comb = Nothing
+            Return New event_comb(Function() As Boolean
+                                      If Not s Is Nothing Then
+                                          s.mark()
+                                      End If
+                                      Return waitfor(a) AndAlso goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      ec = inner.unique_write(key, value, ts, result)
+                                      Return waitfor(ec) AndAlso goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      If Not d Is Nothing Then
+                                          d.mark()
+                                      End If
+                                      Return ec.end_result() AndAlso goto_end()
+                                  End Function)
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return inner.valuesize(result)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub locked_and_lock_handle_queued_cancel_inflight_cancel_and_throwing_delegate()
+        Dim backend As New delayed_unique_write_istrkeyvt()
+        Dim kv As istrkeyvt = backend
+        Try
+            Dim r As New ref(Of Boolean)()
+            Dim exists As New ref(Of Boolean)()
+
+            ' Cancel while sleeping/retrying in lock (already held).
+            assertion.is_true(async_sync(kv.lock("k", r, 0)))
+            assertion.is_true(+r)
+            Dim skipped As Boolean = False
+            Dim queued_r As New ref(Of Boolean)(True)
+            Dim queued_ec As event_comb = kv.locked("k",
+                                                    Function() As event_comb
+                                                        skipped = True
+                                                        Return event_comb.succeeded()
+                                                    End Function,
+                                                    queued_r)
+            assert_begin(queued_ec)
+            assertion.is_true(sleep_wait_until(Function() queued_ec.pending(), 1, 5000))
+            queued_ec.cancel()
+            assertion.is_true(sleep_wait_until(Function() queued_ec.end(), 1, 5000))
+            assertion.is_false(queued_ec.end_result())
+            assertion.is_false(skipped)
+            assertion.is_true(+queued_r)
+            assertion.is_true(async_sync(kv.seek("k", exists)))
+            assertion.is_true(+exists)
+            assertion.is_true(async_sync(kv.release("k")))
+            sleep(30)
+
+            ' Cancel locked while unique_write is in flight and subsequently acquires the key.
+            Dim s1 As New signal_event()
+            Dim a1 As New signal_event()
+            Dim d1 As New signal_event()
+            backend.uw_started = s1
+            backend.allow_uw = a1
+            backend.uw_done = d1
+            Dim acq_r As New ref(Of Boolean)(False)
+            Dim acq_ec As event_comb = kv.locked("k",
+                                                 Function() As event_comb
+                                                     skipped = True
+                                                     Return event_comb.succeeded()
+                                                 End Function,
+                                                 acq_r)
+            Try
+                assert_begin(acq_ec)
+                assertion.is_true(s1.wait(5000))
+                acq_ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() acq_ec.end(), 1, 5000))
+                assertion.is_false(acq_ec.end_result())
+            Finally
+                a1.mark()
+                assertion.is_true(d1.wait(5000))
+            End Try
+            assertion.is_true(sleep_wait_until(Function()
+                                                   Dim ex As New ref(Of Boolean)()
+                                                   Return async_sync(kv.seek("k", ex)) AndAlso Not (+ex)
+                                               End Function,
+                                               1,
+                                               5000))
+            assertion.is_false(skipped)
+            assertion.is_false(+acq_r)
+            backend.allow_uw = Nothing
+
+            ' Cancel locked while d() is in flight: preserves mutual exclusion until d() ends, then releases key.
+            Dim d_started As New signal_event()
+            Dim allow_d As New signal_event()
+            Dim d_done As New signal_event()
+            Dim inf_r As New ref(Of Boolean)(False)
+            Dim inf_ec As event_comb = kv.locked("k",
+                                                 Function() As event_comb
+                                                     Return New event_comb(Function() As Boolean
+                                                                               d_started.mark()
+                                                                               Return waitfor(allow_d) AndAlso goto_next()
+                                                                           End Function,
+                                                                           Function() As Boolean
+                                                                               d_done.mark()
+                                                                               Return goto_end()
+                                                                           End Function)
+                                                 End Function,
+                                                 inf_r)
+            Try
+                assert_begin(inf_ec)
+                assertion.is_true(d_started.wait(5000))
+                inf_ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() inf_ec.end(), 1, 5000))
+                assertion.is_false(inf_ec.end_result())
+                assertion.is_true(async_sync(kv.seek("k", exists)))
+                assertion.is_true(+exists)
+            Finally
+                allow_d.mark()
+                assertion.is_true(d_done.wait(5000))
+            End Try
+            assertion.is_true(sleep_wait_until(Function()
+                                                   Dim ex As New ref(Of Boolean)()
+                                                   Return async_sync(kv.seek("k", ex)) AndAlso Not (+ex)
+                                               End Function,
+                                               1,
+                                               5000))
+            assertion.is_false(+inf_r)
+
+            ' Throwing in d() still releases the key and reports lock acquisition result=True.
+            Dim throw_r As New ref(Of Boolean)(False)
+            assertion.is_false(async_sync(kv.locked("k",
+                                                    Function() As event_comb
+                                                        Throw New InvalidOperationException("injected_sync_locked_error")
+                                                    End Function,
+                                                    throw_r,
+                                                    0)))
+            assertion.is_true(+throw_r)
+            assertion.is_true(async_sync(kv.seek("k", exists)))
+            assertion.is_false(+exists)
+
+            ' Cancelling direct lock() preserves caller sentinel even when unique_write completes late.
+            Dim s2 As New signal_event()
+            Dim a2 As New signal_event()
+            Dim d2 As New signal_event()
+            backend.uw_started = s2
+            backend.allow_uw = a2
+            backend.uw_done = d2
+            Dim lock_sentinel As New ref(Of Boolean)(False)
+            Dim lock_ec As event_comb = kv.lock("k", lock_sentinel)
+            Try
+                assert_begin(lock_ec)
+                assertion.is_true(s2.wait(5000))
+                lock_ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() lock_ec.end(), 1, 5000))
+                assertion.is_false(lock_ec.end_result())
+            Finally
+                a2.mark()
+                assertion.is_true(d2.wait(5000))
+                sleep(20)
+            End Try
+            assertion.is_false(+lock_sentinel)
+            backend.allow_uw = Nothing
+            assertion.is_true(async_sync(kv.release("k")))
+        Finally
+            assertion.is_true(async_sync(kv.stop()))
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
