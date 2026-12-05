@@ -369,3 +369,46 @@ Public NotInheritable Class localfile_cancel_test
     End Sub
 End Class
 
+<test>
+Public NotInheritable Class file_key_capacity_clamp_test
+    <test>
+    Private Shared Sub capacity_clamps_to_max_int64_and_allows_null_result()
+        Dim tmp_dir As String = Path.Combine(osi.root.utils.deploys.temp_folder, strcat("fk_cap_", guid_str()))
+        Directory.CreateDirectory(tmp_dir)
+        Try
+            Dim fk As New file_key(tmp_dir)
+            assertion.is_true(async_sync(fk.capacity(Nothing)))
+
+            Dim ci_field As System.Reflection.FieldInfo =
+                GetType(file_key).GetField("ci", System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic)
+            Dim di_field As System.Reflection.FieldInfo =
+                GetType(capinfo).GetField("di", System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic)
+            assertion.is_not_null(ci_field)
+            assertion.is_not_null(di_field)
+
+            Dim ci_max As New capinfo(tmp_dir, CULng(max_int64))
+            ci_field.SetValue(fk, ci_max)
+            Dim cap As New ref(Of Int64)(-1L)
+            assertion.is_true(async_sync(fk.capacity(cap)))
+            assertion.is_true((+cap) = int64_0 OrElse (+cap) = max_int64)
+
+            If Directory.Exists("/proc") Then
+                Dim proc_di As New DriveInfo("/proc")
+                If proc_di.TotalFreeSpace() = 0 Then
+                    di_field.SetValue(ci_max, proc_di)
+                    assertion.equal(ci_max.capacity(), CULng(max_int64) + uint64_1)
+                    cap.set(-1L)
+                    assertion.is_true(async_sync(fk.capacity(cap)))
+                    assertion.equal(+cap, max_int64)
+                End If
+            End If
+        Finally
+            If Directory.Exists(tmp_dir) Then
+                Directory.Delete(tmp_dir, True)
+            End If
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

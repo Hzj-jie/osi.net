@@ -552,6 +552,48 @@ Public NotInheritable Class file_index_seek_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub capacity_clamps_to_max_int64_and_allows_null_result()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("file_index_cap_test_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Using defer.to(Sub()
+                           If Directory.Exists(dir) Then
+                               Directory.Delete(dir, True)
+                           End If
+                       End Sub)
+            Dim fi As New file_index(New controllable_index_kv(), dir)
+            Try
+                assertion.is_true(async_sync(fi.capacity(Nothing)))
+
+                Dim ci_field As System.Reflection.FieldInfo =
+                    GetType(file_index).GetField("ci", System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic)
+                Dim di_field As System.Reflection.FieldInfo =
+                    GetType(capinfo).GetField("di", System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic)
+                assertion.is_not_null(ci_field)
+                assertion.is_not_null(di_field)
+
+                Dim ci_max As New capinfo(dir, CULng(max_int64))
+                ci_field.SetValue(fi, ci_max)
+                Dim cap As New ref(Of Int64)(-1L)
+                assertion.is_true(async_sync(fi.capacity(cap)))
+                assertion.is_true((+cap) = int64_0 OrElse (+cap) = max_int64)
+
+                If Directory.Exists("/proc") Then
+                    Dim proc_di As New DriveInfo("/proc")
+                    If proc_di.TotalFreeSpace() = 0 Then
+                        di_field.SetValue(ci_max, proc_di)
+                        assertion.equal(ci_max.capacity(), CULng(max_int64) + uint64_1)
+                        cap.set(-1L)
+                        assertion.is_true(async_sync(fi.capacity(cap)))
+                        assertion.equal(+cap, max_int64)
+                    End If
+                End If
+            Finally
+                assertion.is_true(async_sync(fi.stop()))
+            End Try
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

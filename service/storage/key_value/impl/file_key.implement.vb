@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utils
@@ -19,11 +20,9 @@ Partial Public Class file_key
     End Function
 
     Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt2(Of String).capacity
-        Return sync_async(Function() As Int64
-                              Return CLng(ci.capacity())
-                          End Function,
-                          result,
-                          +result)
+        Return sync_async(Function() As Boolean
+                              Return eva(result, CLng(min(ci.capacity(), CULng(max_int64))))
+                          End Function)
     End Function
 
     Public Function delete_existing(ByVal key As String,
