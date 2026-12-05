@@ -6,6 +6,7 @@ Option Strict On
 Imports System.IO
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utils
@@ -53,6 +54,14 @@ Public NotInheritable Class file_index_seek_test
         Public mutate_on_fail_fn_delete As Boolean
         Public mutate_fail_fn_delete_value As Boolean
         Public reject_fn_delete As Boolean
+        Public fail_full As Boolean
+        Public mutate_on_fail_full As Boolean
+        Public mutate_fail_full_value As Boolean
+        Public full_started As signal_event
+        Public allow_full As signal_event
+        Public full_done As signal_event
+        Public override_full_value As Boolean
+        Public full_value As Boolean
 
         Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
             Return inner.append(key, value, result)
@@ -88,6 +97,41 @@ Public NotInheritable Class file_index_seek_test
         End Function
 
         Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.full
+            If fail_full Then
+                If mutate_on_fail_full Then
+                    Dim v As Boolean = mutate_fail_full_value
+                    Return sync_async(Function() As Boolean
+                                          eva(result, v)
+                                          Return False
+                                      End Function)
+                End If
+                Return event_comb.failed()
+            End If
+            Dim allow As signal_event = allow_full
+            If Not allow Is Nothing Then
+                Dim started As signal_event = full_started
+                Dim done As signal_event = full_done
+                Dim v As Boolean = full_value
+                Return New event_comb(Function() As Boolean
+                                          If Not started Is Nothing Then
+                                              started.mark()
+                                          End If
+                                          Return waitfor(allow) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          eva(result, v)
+                                          If Not done Is Nothing Then
+                                              done.mark()
+                                          End If
+                                          Return goto_end()
+                                      End Function)
+            End If
+            If override_full_value Then
+                Dim v As Boolean = full_value
+                Return sync_async(Sub()
+                                      eva(result, v)
+                                  End Sub)
+            End If
             Return inner.full(result)
         End Function
 
@@ -441,6 +485,70 @@ Public NotInheritable Class file_index_seek_test
             assertion.is_true(async_sync(fi.delete_existing(+a, Nothing)))
             assertion.equal(Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length(), 0)
             assertion.is_true(async_sync(fi.stop()))
+        End Using
+    End Sub
+
+    <test>
+    Private Shared Sub full_stages_result_on_failure_and_cancel()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("file_index_full_test_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Using defer.to(Sub()
+                           If Directory.Exists(dir) Then
+                               Directory.Delete(dir, True)
+                           End If
+                       End Sub)
+            Dim mock As New controllable_index_kv()
+            Dim fi As New file_index(mock, dir)
+            Try
+                Dim r As New ref(Of Boolean)(True)
+                mock.fail_full = True
+                mock.mutate_on_fail_full = True
+                mock.mutate_fail_full_value = False
+                assertion.is_false(async_sync(fi.full(r)))
+                assertion.is_true(+r)
+
+                r.set(False)
+                mock.mutate_fail_full_value = True
+                assertion.is_false(async_sync(fi.full(r)))
+                assertion.is_false(+r)
+                assertion.is_false(async_sync(fi.full(Nothing)))
+                mock.mutate_on_fail_full = False
+                mock.fail_full = False
+
+                Dim started As New signal_event()
+                Dim allow As New signal_event()
+                Dim done As New signal_event()
+                mock.full_started = started
+                mock.allow_full = allow
+                mock.full_done = done
+                mock.full_value = True
+                r.set(False)
+                Dim ec As event_comb = fi.full(r)
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(started.wait(5000))
+                    ec.cancel()
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                    assertion.is_false(ec.end_result())
+                Finally
+                    allow.mark()
+                    assertion.is_true(done.wait(5000))
+                    sleep(20)
+                End Try
+                assertion.is_false(+r)
+                mock.allow_full = Nothing
+
+                mock.override_full_value = True
+                mock.full_value = True
+                assertion.is_true(async_sync(fi.full(r)))
+                assertion.is_true(+r)
+                mock.full_value = False
+                assertion.is_true(async_sync(fi.full(r)))
+                assertion.is_false(+r)
+                assertion.is_true(async_sync(fi.full(Nothing)))
+            Finally
+                assertion.is_true(async_sync(fi.stop()))
+            End Try
         End Using
     End Sub
 
