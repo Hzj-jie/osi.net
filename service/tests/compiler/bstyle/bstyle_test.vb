@@ -893,6 +893,28 @@ Public MustInherit Class bstyle_test_runner
         End If
     End Sub
 
+    <test>
+    Private Sub include_once_canonicalizes_equivalent_paths()
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(
+               io,
+               strcat("#include <bstyle.h>", character.newline,
+                      "#include <./bstyle.h>", character.newline,
+                      "#include ""bstyle/../bstyle.h""", character.newline,
+                      "#include <bstyle/int.h>", character.newline,
+                      "#include <bstyle/./int.h>", character.newline,
+                      "#include <stdio.h>", character.newline,
+                      "void main() {", character.newline,
+                      "  putchar(65);", character.newline,
+                      "}", character.newline),
+               e)) AndAlso
+           assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "A")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

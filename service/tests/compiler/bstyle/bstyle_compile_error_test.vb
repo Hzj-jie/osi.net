@@ -244,6 +244,13 @@ Public NotInheritable Class bstyle_compile_error_test
             "Cannot static_cast struct", "target must be")
     End Sub
 
+    <test>
+    Private Sub nonexistent_include_fails()
+        run(str_bytes(strcat("#include <nonexistent_include_header.h>", character.newline,
+                             "void main() {}", character.newline)),
+            "Cannot find include file")
+    End Sub
+
     Protected Overrides Function parse(ByVal content As String) As Boolean
         Return bstyle.with_default_functions().compile(content, Nothing)
     End Function

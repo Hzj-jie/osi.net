@@ -55,14 +55,21 @@ Partial Public NotInheritable Class code_gens(Of WRITER As New)
         End Function
 
         Protected Function include_file(ByVal s As String, ByRef o As String) As Boolean
-            If Not should_include.run(s) AndAlso (arguments.include_once Or True) Then
+            Dim resolved As String = Nothing
+            If Not include_file(folders, s, resolved) Then
+                raise_error(error_type.user, "Cannot find include file ", s)
+                Return False
+            End If
+            Dim key As String = Path.GetFullPath(resolved)
+            If Not file_system_case_sensitive Then
+                key = strtolower(key)
+            End If
+            If Not should_include.run(key) AndAlso (arguments.include_once Or True) Then
+                o = Nothing
                 Return True
             End If
-            If include_file(folders, s, o) Then
-                Return True
-            End If
-            raise_error(error_type.user, "Cannot find include file ", s)
-            Return False
+            o = resolved
+            Return True
         End Function
     End Class
 
