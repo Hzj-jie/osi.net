@@ -523,3 +523,81 @@ Public NotInheritable Class receive_end_result_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class sensor_sense_cancel_test
+    Private NotInheritable Class blocking_sensor
+        Implements sensor
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         eva(pending, True)
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub sense_extension_forwards_cancel_and_timeout()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim s As New blocking_sensor()
+            Dim ec As event_comb = _sensor.sense(s, 60000)
+            Try
+                assert_begin(ec)
+                assertion.is_true(s.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+s.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                assertion.is_false(ec.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+s.inner_ec).end(), 1, 2000))
+                assertion.is_false((+s.inner_ec).end_result())
+            Finally
+                s.gate.mark()
+                If Not (+s.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+s.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+
+            Dim s_inf As New blocking_sensor()
+            Dim ec_inf As event_comb = _sensor.sense(s_inf)
+            Try
+                assert_begin(ec_inf)
+                assertion.is_true(s_inf.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+s_inf.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_inf.cancellation_control.timeout(30)
+                Else
+                    ec_inf.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec_inf.end(), 1, 2000))
+                assertion.is_false(ec_inf.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+s_inf.inner_ec).end(), 1, 2000))
+                assertion.is_false((+s_inf.inner_ec).end_result())
+            Finally
+                s_inf.gate.mark()
+                If Not (+s_inf.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+s_inf.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

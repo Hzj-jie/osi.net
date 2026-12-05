@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Runtime.CompilerServices
 Imports osi.root.delegates
 Imports osi.root.formation
@@ -74,6 +78,17 @@ Public Class sensor_adapter
     End Function
 End Class
 
+Friend NotInheritable Class transmitter_event_comb
+    Inherits event_comb
+
+    Public Sub New(ByVal steps() As Func(Of Boolean),
+                   ByVal on_suspend As Action)
+        MyBase.New(steps)
+        assert(Not on_suspend Is Nothing)
+        attach_suspending(Sub() on_suspend())
+    End Sub
+End Class
+
 Public Module _sensor
     <Extension()> Public Function as_sensor(ByVal f As Func(Of Boolean)) As sensor
         Return New indicator_sensor_adapter(New sync_indicator_adapter(f))
@@ -92,17 +107,24 @@ Public Module _sensor
         assert(Not this Is Nothing)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of Boolean)()
-                                  ec = this.sense(p, timeout_ms)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         (+p) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of Boolean)()
+                    ec = this.sense(p, timeout_ms)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           (+p) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     <Extension()> Public Function sense(ByVal this As sensor) As event_comb
@@ -110,17 +132,24 @@ Public Module _sensor
 #If DEBUG Then
         Dim ec As event_comb = Nothing
         Dim p As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of Boolean)()
-                                  ec = this.sense(p, npos)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         assert(+p) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of Boolean)()
+                    ec = this.sense(p, npos)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           assert(+p) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
 #Else
         Return this.sense(Nothing, npos)
 #End If
