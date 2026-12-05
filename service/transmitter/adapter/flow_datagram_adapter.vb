@@ -55,26 +55,33 @@ Public Class flow_datagram_adapter(Of _PACKET_SIZE As _int64)
         Dim buff() As Byte = Nothing
         Dim received As ref(Of UInt32) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ReDim buff(CInt(packet_size - uint32_1))
-                                  received = New ref(Of UInt32)()
-                                  ec = _pump.receive(underlying_device, buff, received)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If (+received) = uint32_0 Then
-                                          buff = Nothing
-                                      ElseIf (+received) < array_size(buff) Then
-                                          ReDim Preserve buff(CInt((+received) - uint32_1))
-                                      End If
-                                      Return eva(result, buff) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ReDim buff(CInt(packet_size - uint32_1))
+                    received = New ref(Of UInt32)()
+                    ec = _pump.receive(underlying_device, buff, received)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If (+received) = uint32_0 Then
+                            buff = Nothing
+                        ElseIf (+received) < array_size(buff) Then
+                            ReDim Preserve buff(CInt((+received) - uint32_1))
+                        End If
+                        Return eva(result, buff) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function send(ByVal buff() As Byte,
@@ -83,24 +90,31 @@ Public Class flow_datagram_adapter(Of _PACKET_SIZE As _int64)
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
         Dim ec As event_comb = Nothing
         Dim local_sent As ref(Of UInt32) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
-                                      Return False
-                                  ElseIf count = uint32_0 Then
-                                      Return eva(sent, uint32_0) AndAlso
-                                             goto_end()
-                                  Else
-                                      local_sent = New ref(Of UInt32)()
-                                      ec = underlying_device.send(buff, offset, min(count, packet_size), local_sent)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(sent, +local_sent) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New transmitter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
+                        Return False
+                    ElseIf count = uint32_0 Then
+                        Return eva(sent, uint32_0) AndAlso
+                               goto_end()
+                    Else
+                        local_sent = New ref(Of UInt32)()
+                        ec = underlying_device.send(buff, offset, min(count, packet_size), local_sent)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(sent, +local_sent) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function sense(ByVal pending As ref(Of Boolean),
