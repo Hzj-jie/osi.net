@@ -274,3 +274,71 @@ Public NotInheritable Class dispatcher_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class executor_wrapper_cancel_test
+    <test>
+    Private Shared Sub all_constructor_modes_forward_cancel_and_timeout()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For mode As Int32 = 0 To 2
+                Dim started As New signal_event()
+                Dim gate As New signal_event()
+                Dim inner_ec As New ref(Of event_comb)()
+                Dim make_inner As Func(Of Action, event_comb) =
+                    Function(ByVal on_done As Action) As event_comb
+                        Dim ie As New event_comb(Function() As Boolean
+                                                     started.mark()
+                                                     Return waitfor(gate) AndAlso goto_next()
+                                                 End Function,
+                                                 Function() As Boolean
+                                                     on_done()
+                                                     Return goto_end()
+                                                 End Function)
+                        inner_ec.set(ie)
+                        Return ie
+                    End Function
+                Dim w As executor_wrapper = Nothing
+                If mode = 0 Then
+                    w = New executor_wrapper(Function(ByVal i As command, ByVal o As command) As event_comb
+                                                 Return make_inner(Sub() o.attach(commander_constants.response.success))
+                                             End Function)
+                ElseIf mode = 1 Then
+                    w = New executor_wrapper(Function(ByVal i() As Byte, ByVal o As ref(Of Byte())) As event_comb
+                                                 Return make_inner(Sub() o.set(New Byte() {9, 9}))
+                                             End Function)
+                Else
+                    w = New executor_wrapper(Function(ByVal i As String, ByVal o As ref(Of String)) As event_comb
+                                                 Return make_inner(Sub() o.set("reply"))
+                                             End Function)
+                End If
+                Dim req As command = command.[New]().attach(str_bytes("req"))
+                Dim resp As command = command.[New]()
+                Dim ec As event_comb = w.execute(req, resp)
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(started.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() (+inner_ec).pending(), 1, 2000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                    assertion.is_false(ec.end_result())
+                    assertion.is_true(sleep_wait_until(Function() (+inner_ec).end(), 1, 2000))
+                    assertion.is_false((+inner_ec).end_result())
+                    assertion.is_true(isemptyarray(resp.action()))
+                Finally
+                    gate.mark()
+                    If Not (+inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+            Next
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
