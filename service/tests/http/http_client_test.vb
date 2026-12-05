@@ -491,6 +491,103 @@ Public NotInheritable Class http_client_cancel_test
         sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 3000)
     End Sub
 
+    <test>
+    Private Shared Sub null_response_ref_closes_connection_and_late_cancel_preserves_transferred_response()
+        ' Passing response = Nothing must succeed and promptly close the unread HttpWebResponse / socket.
+        Dim listener1 As New TcpListener(IPAddress.Loopback, 0)
+        listener1.Start()
+        Dim port1 As Int32 = DirectCast(listener1.LocalEndpoint, IPEndPoint).Port
+        Dim server_task1 As Tasks.Task(Of Boolean) = Tasks.Task.Run(
+            Function() As Boolean
+                Using c As TcpClient = listener1.AcceptTcpClient()
+                    c.ReceiveTimeout = 5000
+                    Dim ns As NetworkStream = c.GetStream()
+                    read_headers(ns)
+                    Dim partial_resp() As Byte = Encoding.ASCII.GetBytes(
+                        strcat("HTTP/1.1 200 OK", vbCrLf,
+                               "Content-Length: 100", vbCrLf,
+                               vbCrLf,
+                               "hello"))
+                    ns.Write(partial_resp, 0, partial_resp.Length)
+                    ns.Flush()
+                    Return wait_peer_close(ns)
+                End Using
+            End Function)
+        Try
+            Dim ls As New link_status(2500)
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(async_sync(client.request(strcat("http://127.0.0.1:", port1, "/"),
+                                                            request_method.GET,
+                                                            Nothing,
+                                                            Nothing,
+                                                            0UL,
+                                                            DirectCast(Nothing, ref(Of HttpWebResponse)),
+                                                            ls,
+                                                            ls)))
+                assertion.is_true(server_task1.GetAwaiter().GetResult())
+            End Using
+        Finally
+            listener1.Stop()
+            Try
+                server_task1.Wait(5000)
+            Catch
+            End Try
+        End Try
+
+        ' Non-null response ref receives an open HttpWebResponse that survives a late cancel() after completion.
+        Dim listener2 As New TcpListener(IPAddress.Loopback, 0)
+        listener2.Start()
+        Dim port2 As Int32 = DirectCast(listener2.LocalEndpoint, IPEndPoint).Port
+        Dim server_task2 As Tasks.Task = Tasks.Task.Run(
+            Sub()
+                Using c As TcpClient = listener2.AcceptTcpClient()
+                    c.ReceiveTimeout = 5000
+                    Dim ns As NetworkStream = c.GetStream()
+                    read_headers(ns)
+                    Dim full_resp() As Byte = Encoding.ASCII.GetBytes(
+                        strcat("HTTP/1.1 200 OK", vbCrLf,
+                               "Content-Length: 5", vbCrLf,
+                               "Connection: close", vbCrLf,
+                               vbCrLf,
+                               "world"))
+                    ns.Write(full_resp, 0, full_resp.Length)
+                    ns.Flush()
+                End Using
+            End Sub)
+        Dim resp_ref As New ref(Of HttpWebResponse)()
+        Try
+            Dim ls As New link_status(2500)
+            Dim ec As event_comb = client.request(strcat("http://127.0.0.1:", port2, "/"),
+                                                  request_method.GET,
+                                                  Nothing,
+                                                  Nothing,
+                                                  0UL,
+                                                  resp_ref,
+                                                  ls,
+                                                  ls)
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(async_sync(ec))
+                ec.cancel()
+                If assertion.is_not_null(+resp_ref) Then
+                    assertion.equal((+resp_ref).StatusCode, HttpStatusCode.OK)
+                    Using sr As New StreamReader((+resp_ref).GetResponseStream(), Encoding.ASCII)
+                        assertion.equal(sr.ReadToEnd(), "world")
+                    End Using
+                End If
+            End Using
+        Finally
+            If Not (+resp_ref) Is Nothing Then
+                resp_ref.get().Close()
+            End If
+            listener2.Stop()
+            Try
+                server_task2.Wait(5000)
+            Catch
+            End Try
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 3000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

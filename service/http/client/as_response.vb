@@ -189,7 +189,16 @@ Partial Public NotInheritable Class client
                     Return False
                 End Function,
                 Function() As Boolean
-                    If ec.end_result() AndAlso Not cancelled.p.in_use() Then
+                    If ec.end_result() AndAlso Not cancelled.p.in_use() AndAlso cleaned.p.mark_in_use() Then
+                        If response Is Nothing Then
+                            If Not local_response Is Nothing Then
+                                Try
+                                    local_response.close()
+                                Catch
+                                End Try
+                            End If
+                            Return goto_end()
+                        End If
                         Return eva(response, +local_response) AndAlso
                                goto_end()
                     End If
