@@ -1,7 +1,9 @@
 
 Imports System.IO
+Imports System.Reflection
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.lock
 Imports osi.root.utt
 Imports osi.root.utt.attributes
@@ -197,6 +199,78 @@ Public NotInheritable Class virtdisk_bounds_test
             assertion.is_false(async_sync(vd.write(0UL, 0UI, New Byte() {1, 2}, 3UI)))
             assertion.is_false(async_sync(vd.write(0UL, 0UI, Nothing, 1UI)))
             assertion.is_false(async_sync(vd.write(CULng(max_int64) + 1UL, 0UI, Nothing, 0UI)))
+        Finally
+            vd.Dispose()
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub cancelled_read_and_write_do_not_deadlock_lock()
+        Dim vd As virtdisk = virtdisk.memory_virtdisk()
+        Try
+            assertion.is_true(async_sync(vd.write(0UL, 8UI, New Byte() {1, 2, 3, 4, 5, 6, 7, 8})))
+            Dim l As ref(Of event_comb_lock) =
+                DirectCast(GetType(virtdisk).GetField("l", BindingFlags.Instance Or BindingFlags.NonPublic).GetValue(vd),
+                           ref(Of event_comb_lock))
+            Dim entered As New signal_event()
+            Dim release_hold As New signal_event()
+            Dim hold_ec As event_comb = l.locked(Function() As event_comb
+                                                     entered.mark()
+                                                     Return New event_comb(Function() As Boolean
+                                                                               Return waitfor(release_hold) AndAlso
+                                                                                      goto_end()
+                                                                           End Function)
+                                                 End Function)
+            Try
+                assert_begin(hold_ec)
+                assertion.is_true(entered.wait(5000))
+
+                Dim read_buf(3) As Byte
+                Dim queued_read As event_comb = vd.read(0UL, 4UI, read_buf, 0UI)
+                Dim queued_write As event_comb = vd.write(0UL, 4UI, New Byte() {9, 8, 7, 6}, 0UI)
+                assert_begin(queued_read)
+                assert_begin(queued_write)
+                assertion.is_true(sleep_wait_until(Function() queued_read.pending() AndAlso queued_write.pending(),
+                                                   1,
+                                                   5000))
+
+                queued_read.cancel()
+                queued_write.cancel()
+                assertion.is_true(sleep_wait_until(Function() queued_read.end() AndAlso queued_write.end(), 1, 5000))
+                assertion.is_false(queued_read.end_result())
+                assertion.is_false(queued_write.end_result())
+            Finally
+                release_hold.mark()
+                assertion.is_true(sleep_wait_until(Function() hold_ec.end(), 1, 5000))
+            End Try
+
+            Dim payload(127) As Byte
+            Dim sink(127) As Byte
+            For i As Int32 = 0 To 31
+                Dim w_ec As event_comb = vd.write(0UL, 128UI, payload, 0UI)
+                Dim r_ec As event_comb = vd.read(0UL, 8UI, sink, 0UI)
+                Dim f_ec As event_comb = vd.fill(128UL)
+                assert_begin(w_ec)
+                assert_begin(r_ec)
+                assert_begin(f_ec)
+                w_ec.cancel()
+                r_ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() w_ec.end() AndAlso r_ec.end() AndAlso f_ec.end(),
+                                                   1,
+                                                   5000))
+            Next
+
+            Dim verify_write() As Byte = {41, 42, 43, 44}
+            Dim verify_read(3) As Byte
+            Using assertion.timelimited_operation(0, 5000)
+                assertion.is_true(async_sync(vd.write(0UL, 4UI, verify_write, 0UI)))
+                assertion.is_true(async_sync(vd.read(0UL, 4UI, verify_read, 0UI)))
+                assertion.array_equal(verify_read, verify_write)
+                assertion.is_true(async_sync(vd.fill(16UL)))
+                assertion.more_or_equal(vd.size(), 16UL)
+                assertion.is_true(async_sync(vd.drop(4UL)))
+                assertion.equal(vd.size(), 4UL)
+            End Using
         Finally
             vd.Dispose()
         End Try

@@ -159,44 +159,31 @@ Partial Public Class virtdisk
                          ByVal len As UInt32,
                          ByVal buff() As Byte,
                          Optional ByVal offset As UInt32 = 0) As event_comb
-        Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If Not valid() Then
-                                      Return False
-                                  End If
-                                  Dim current_size As UInt64 = size()
-                                  If offset > array_size(buff) OrElse
-                                     len > array_size(buff) - offset OrElse
-                                     start > current_size OrElse
-                                     len > current_size - start Then
-                                      Return False
-                                  End If
-                                  If len = 0 Then
+        If len = 0 Then
+            Return New event_comb(Function() As Boolean
+                                      If Not valid() OrElse
+                                         offset > array_size(buff) OrElse
+                                         start > size() Then
+                                          Return False
+                                      End If
                                       'for perf concern, do not set position if not needed
                                       Return goto_end()
-                                  End If
-                                  Return waitfor(l) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If valid() Then
-                                      Dim current_size As UInt64 = size()
-                                      If start <= current_size AndAlso
-                                         len <= current_size - start AndAlso
-                                         pos(start) Then
-                                          ec = s.receive(buff, offset, len)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      End If
-                                  End If
-                                  l.release()
-                                  Return False
-                              End Function,
-                              Function() As Boolean
-                                  l.release()
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+                                  End Function)
+        End If
+        Return l.locked(Function() As event_comb
+                            If Not valid() Then
+                                Return event_comb.failed()
+                            End If
+                            Dim current_size As UInt64 = size()
+                            If offset > array_size(buff) OrElse
+                               len > array_size(buff) - offset OrElse
+                               start > current_size OrElse
+                               len > current_size - start OrElse
+                               Not pos(start) Then
+                                Return event_comb.failed()
+                            End If
+                            Return s.receive(buff, offset, len)
+                        End Function)
     End Function
 
     Public Function read(ByVal start As UInt64,
@@ -332,38 +319,31 @@ Partial Public Class virtdisk
                           ByVal count As UInt32,
                           ByVal buff() As Byte,
                           Optional ByVal offset As UInt32 = 0) As event_comb
-        Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If Not valid() OrElse
-                                     offset > array_size(buff) OrElse
-                                     count > array_size(buff) - offset OrElse
-                                     start > CULng(max_int64) OrElse
-                                     count > CULng(max_int64) - start Then
-                                      Return False
-                                  End If
-                                  If count = 0 Then
+        If count = 0 Then
+            Return New event_comb(Function() As Boolean
+                                      If Not valid() OrElse
+                                         offset > array_size(buff) OrElse
+                                         start > CULng(max_int64) Then
+                                          Return False
+                                      End If
                                       'for perf concern, do not set position if not needed
                                       Return goto_end()
-                                  End If
-                                  Return waitfor(l) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If unlocked_fill(start + count) AndAlso
-                                     pos(start) Then
-                                      ec = s.send(buff, offset, count)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      l.release()
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  l.release()
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+                                  End Function)
+        End If
+        Return l.locked(Function() As event_comb
+                            If Not valid() OrElse
+                               offset > array_size(buff) OrElse
+                               count > array_size(buff) - offset OrElse
+                               start > CULng(max_int64) OrElse
+                               count > CULng(max_int64) - start Then
+                                Return event_comb.failed()
+                            End If
+                            If unlocked_fill(start + count) AndAlso
+                               pos(start) Then
+                                Return s.send(buff, offset, count)
+                            End If
+                            Return event_comb.failed()
+                        End Function)
     End Function
 
     Public Function write(ByVal start As UInt64,
