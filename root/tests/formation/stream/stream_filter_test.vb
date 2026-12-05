@@ -183,6 +183,115 @@ Public NotInheritable Class stream_filter_test
                               New Int32() {})
     End Sub
 
+    Private NotInheritable Class boxed_int
+        Public ReadOnly value As Int32
+
+        Public Sub New(ByVal value As Int32)
+            Me.value = value
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub mapper_and_filterer_evaluate_once_per_element()
+        Dim map_calls As Int32 = 0
+        Dim seen_p1 As New vector(Of boxed_int)()
+        Dim out1() As boxed_int = streams.of(1, 2, 3, 4, 5, 6).
+                                          map(Function(ByVal i As Int32) As boxed_int
+                                                  map_calls += 1
+                                                  Return New boxed_int(i)
+                                              End Function).
+                                          filter(Function(ByVal b As boxed_int) As Boolean
+                                                     If (b.value Mod 2) = 0 Then
+                                                         seen_p1.emplace_back(b)
+                                                         Return True
+                                                     End If
+                                                     Return False
+                                                 End Function).
+                                          to_array()
+        assertion.equal(map_calls, 6)
+        assertion.equal(array_size_i(out1), 3)
+        For i As Int32 = 0 To 2
+            assertion.reference_equal(out1(i), seen_p1(CUInt(i)))
+            assertion.equal(out1(i).value, (i + 1) * 2)
+        Next
+
+        map_calls = 0
+        Dim seen_f1 As New vector(Of boxed_int)()
+        Dim seen_f2 As New vector(Of boxed_int)()
+        Dim out2() As boxed_int = streams.of(1, 2, 3, 4, 5, 6, 8).
+                                          map(Function(ByVal i As Int32) As boxed_int
+                                                  map_calls += 1
+                                                  Return New boxed_int(i)
+                                              End Function).
+                                          filter(Function(ByVal b As boxed_int) As Boolean
+                                                     If (b.value Mod 2) = 0 Then
+                                                         seen_f1.emplace_back(b)
+                                                         Return True
+                                                     End If
+                                                     Return False
+                                                 End Function).
+                                          filter(Function(ByVal b As boxed_int) As Boolean
+                                                     If b.value >= 4 Then
+                                                         seen_f2.emplace_back(b)
+                                                         Return True
+                                                     End If
+                                                     Return False
+                                                 End Function).
+                                          to_array()
+        assertion.equal(map_calls, 7)
+        assertion.equal(array_size_i(out2), 3)
+        For i As Int32 = 0 To 2
+            assertion.reference_equal(out2(i), seen_f2(CUInt(i)))
+            assertion.reference_equal(out2(i), seen_f1(CUInt(i + 1)))
+        Next
+
+        map_calls = 0
+        Dim me1 As container_operator(Of boxed_int).enumerator =
+            streams.enumerators.map(streams.enumerators.from_array({10, 20}),
+                                    Function(ByVal i As Int32) As boxed_int
+                                        map_calls += 1
+                                        Return New boxed_int(i)
+                                    End Function)
+        Dim m1a As boxed_int = me1.current()
+        Dim m1b As boxed_int = me1.current()
+        assertion.equal(map_calls, 1)
+        assertion.reference_equal(m1a, m1b)
+        assertion.equal(m1a.value, 10)
+        me1.next()
+        Dim m2a As boxed_int = me1.current()
+        Dim m2b As boxed_int = me1.current()
+        assertion.equal(map_calls, 2)
+        assertion.reference_equal(m2a, m2b)
+        assertion.equal(m2a.value, 20)
+
+        map_calls = 0
+        Dim fe As container_operator(Of boxed_int).enumerator =
+            streams.enumerators.filter(
+                streams.enumerators.map(streams.enumerators.from_array({1, 2, 3, 4}),
+                                        Function(ByVal i As Int32) As boxed_int
+                                            map_calls += 1
+                                            Return New boxed_int(i)
+                                        End Function),
+                Function(ByVal b As boxed_int) As Boolean
+                    Return (b.value Mod 2) = 0
+                End Function)
+        assertion.is_false(fe.end())
+        Dim f1a As boxed_int = fe.current()
+        Dim f1b As boxed_int = fe.current()
+        assertion.equal(map_calls, 2)
+        assertion.reference_equal(f1a, f1b)
+        assertion.equal(f1a.value, 2)
+        fe.next()
+        Dim f2a As boxed_int = fe.current()
+        Dim f2b As boxed_int = fe.current()
+        assertion.equal(map_calls, 4)
+        assertion.reference_equal(f2a, f2b)
+        assertion.equal(f2a.value, 4)
+        fe.next()
+        assertion.is_true(fe.end())
+        assertion.equal(map_calls, 4)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

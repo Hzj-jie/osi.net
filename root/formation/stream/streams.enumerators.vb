@@ -68,6 +68,7 @@ Partial Public NotInheritable Class streams
             Private ReadOnly i As container_operator(Of T).enumerator
             Private ReadOnly f As Func(Of T, Boolean)
             Private positioned As Boolean
+            Private cur As T
 
             Public Sub New(ByVal i As container_operator(Of T).enumerator, ByVal f As Func(Of T, Boolean))
                 assert(Not i Is Nothing)
@@ -75,6 +76,7 @@ Partial Public NotInheritable Class streams
                 Me.i = i
                 Me.f = f
                 Me.positioned = False
+                Me.cur = Nothing
             End Sub
 
             Private Sub ignore_filtered()
@@ -82,7 +84,9 @@ Partial Public NotInheritable Class streams
                     Return
                 End If
                 While Not i.end()
-                    If f(i.current()) Then
+                    Dim c As T = i.current()
+                    If f(c) Then
+                        cur = c
                         Exit While
                     End If
                     i.next()
@@ -93,12 +97,14 @@ Partial Public NotInheritable Class streams
             Public Sub [next]() Implements container_operator(Of T).enumerator.next
                 ignore_filtered()
                 i.next()
+                cur = Nothing
                 positioned = False
             End Sub
 
             Public Function current() As T Implements container_operator(Of T).enumerator.current
                 ignore_filtered()
-                Return i.current()
+                assert(Not i.end())
+                Return cur
             End Function
 
             Public Function [end]() As Boolean Implements container_operator(Of T).enumerator.end
@@ -112,6 +118,8 @@ Partial Public NotInheritable Class streams
 
             Private ReadOnly i As container_operator(Of T).enumerator
             Private ReadOnly f As Func(Of T, R)
+            Private evaluated As Boolean
+            Private cur As R
 
             Public Sub New(ByVal i As container_operator(Of T).enumerator, ByVal f As Func(Of T, R))
                 assert(Not GetType(R).generic_type_is(GetType(container_operator(Of ))))
@@ -120,14 +128,22 @@ Partial Public NotInheritable Class streams
                 assert(Not f Is Nothing)
                 Me.i = i
                 Me.f = f
+                Me.evaluated = False
+                Me.cur = Nothing
             End Sub
 
             Public Sub [next]() Implements container_operator(Of R).enumerator.next
+                evaluated = False
+                cur = Nothing
                 i.next()
             End Sub
 
             Public Function current() As R Implements container_operator(Of R).enumerator.current
-                Return f(i.current())
+                If Not evaluated Then
+                    cur = f(i.current())
+                    evaluated = True
+                End If
+                Return cur
             End Function
 
             Public Function [end]() As Boolean Implements container_operator(Of R).enumerator.end
