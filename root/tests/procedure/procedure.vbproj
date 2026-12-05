@@ -55,6 +55,7 @@
     <Import Include="System" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="async_operation_test.vb" />
     <Compile Include="async_result_destructor_test.vb" />
     <Compile Include="callback\callback_case.vb" />
     <Compile Include="event_comb\async_sync_test.vb" />
