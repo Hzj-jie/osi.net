@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.formation
@@ -52,7 +56,7 @@ Public Class flow_datagram_adapter(Of _PACKET_SIZE As _int64)
         Dim received As ref(Of UInt32) = Nothing
         Dim ec As event_comb = Nothing
         Return New event_comb(Function() As Boolean
-                                  ReDim buff(packet_size - uint32_1)
+                                  ReDim buff(CInt(packet_size - uint32_1))
                                   received = New ref(Of UInt32)()
                                   ec = _pump.receive(underlying_device, buff, received)
                                   Return waitfor(ec) AndAlso
@@ -63,7 +67,7 @@ Public Class flow_datagram_adapter(Of _PACKET_SIZE As _int64)
                                       If (+received) = uint32_0 Then
                                           buff = Nothing
                                       ElseIf (+received) < array_size(buff) Then
-                                          ReDim Preserve buff((+received) - 1)
+                                          ReDim Preserve buff(CInt((+received) - uint32_1))
                                       End If
                                       Return eva(result, buff) AndAlso
                                              goto_end()
@@ -78,6 +82,7 @@ Public Class flow_datagram_adapter(Of _PACKET_SIZE As _int64)
                          ByVal count As UInt32,
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
         Dim ec As event_comb = Nothing
+        Dim local_sent As ref(Of UInt32) = Nothing
         Return New event_comb(Function() As Boolean
                                   If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
                                       Return False
@@ -85,13 +90,15 @@ Public Class flow_datagram_adapter(Of _PACKET_SIZE As _int64)
                                       Return eva(sent, uint32_0) AndAlso
                                              goto_end()
                                   Else
-                                      ec = underlying_device.send(buff, offset, min(count, packet_size), sent)
+                                      local_sent = New ref(Of UInt32)()
+                                      ec = underlying_device.send(buff, offset, min(count, packet_size), local_sent)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End If
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(sent, +local_sent) AndAlso
                                          goto_end()
                               End Function)
     End Function
