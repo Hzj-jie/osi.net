@@ -111,9 +111,13 @@ Public NotInheritable Class delegator
                          Optional ByVal target As IPEndPoint = Nothing,
                          Optional ByVal sent As ref(Of UInt32) = Nothing) As event_comb
 #If SINGLE_OPERATION Then
+        Dim local_sent As New ref(Of UInt32)()
         Return send_lock.locked(Function() As event_comb
-                                    Return unlock_send(buff, len, target, sent)
-                                End Function)
+                                    Return unlock_send(buff, len, target, local_sent)
+                                End Function,
+                                Sub()
+                                    eva(sent, +local_sent)
+                                End Sub)
 #Else
         Return unlock_send(buff, len, target, sent)
 #End If
@@ -158,9 +162,15 @@ Public NotInheritable Class delegator
     Public Function receive(ByVal result As ref(Of Byte()),
                             Optional ByVal source As ref(Of IPEndPoint) = Nothing) As event_comb
 #If SINGLE_OPERATION Then
+        Dim local_result As New ref(Of Byte())()
+        Dim local_source As New ref(Of IPEndPoint)()
         Return receive_lock.locked(Function() As event_comb
-                                       Return unlock_receive(result, source)
-                                   End Function)
+                                       Return unlock_receive(local_result, local_source)
+                                   End Function,
+                                   Sub()
+                                       eva(result, +local_result)
+                                       eva(source, +local_source)
+                                   End Sub)
 #Else
         Return unlock_receive(result, source)
 #End If

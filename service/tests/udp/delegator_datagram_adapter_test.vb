@@ -257,6 +257,73 @@ Public NotInheritable Class delegator_bidirectional_send_test
             c2.Close()
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub delegator_cancel_preserves_sentinels_and_does_not_deadlock()
+        Dim l As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim r As New IPEndPoint(IPAddress.Loopback, rnd_port())
+        Dim c1 As New UdpClient(l.Port())
+        Dim c2 As New UdpClient(r.Port())
+        Dim d1 As New delegator(Nothing, c1)
+        Dim d2 As New delegator(Nothing, c2)
+        Try
+            Dim sentinel_bytes() As Byte = {9, 8, 7}
+            Dim sentinel_ep As New IPEndPoint(IPAddress.Loopback, 12345)
+            Dim res As New ref(Of Byte())(sentinel_bytes)
+            Dim src As New ref(Of IPEndPoint)(sentinel_ep)
+
+            Dim recv_ec As event_comb = d2.receive(res, src)
+            assert_begin(recv_ec)
+            sleep(30)
+            recv_ec.cancel()
+            assertion.is_true(sleep_wait_until(Function() recv_ec.end(), 1, 5000))
+            assertion.is_false(recv_ec.end_result())
+            assertion.reference_equal(+res, sentinel_bytes)
+            assertion.reference_equal(+src, sentinel_ep)
+
+            ' Drain underlying BeginReceive and verify late completion does not overwrite caller sentinels.
+            Dim delayed() As Byte = {1, 2, 3, 4}
+            c1.Send(delayed, delayed.Length, r)
+            sleep(50)
+            assertion.reference_equal(+res, sentinel_bytes)
+            assertion.reference_equal(+src, sentinel_ep)
+
+            Dim second() As Byte = {5, 6, 7, 8}
+            c1.Send(second, second.Length, r)
+            Dim next_res As New ref(Of Byte())()
+            Dim next_src As New ref(Of IPEndPoint)()
+            assertion.is_true(async_sync(d2.receive(next_res, next_src), 5000))
+            assertion.array_equal(+next_res, second)
+            assertion.equal((+next_src).Port(), l.Port())
+            assertion.reference_equal(+res, sentinel_bytes)
+            assertion.reference_equal(+src, sentinel_ep)
+
+            Dim sent As New ref(Of UInt32)(99UI)
+            assertion.is_false(async_sync(d1.send(New Byte() {1, 2, 3}, 3UI, Nothing, sent)))
+            assertion.equal(+sent, 99UI)
+
+            For i As Int32 = 0 To 15
+                sent.set(99UI)
+                Dim send_ec As event_comb = d1.send(New Byte() {1, 2, 3}, 3UI, r, sent)
+                assert_begin(send_ec)
+                send_ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() send_ec.end(), 1, 5000))
+                If send_ec.end_result() Then
+                    assertion.equal(+sent, 3UI)
+                Else
+                    assertion.equal(+sent, 99UI)
+                End If
+            Next
+            sleep(30)
+
+            sent.set(99UI)
+            assertion.is_true(async_sync(d1.send(New Byte() {1, 2, 3}, 3UI, r, sent), 5000))
+            assertion.equal(+sent, 3UI)
+        Finally
+            d1.dispose()
+            d2.dispose()
+        End Try
+    End Sub
 End Class
 
 Public Class delegator_datagram_adapter_fix_source_test
