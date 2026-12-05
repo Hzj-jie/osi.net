@@ -114,7 +114,10 @@ Partial Public NotInheritable Class b3style
                        Dim return_value As String =
                                scope.current().temp_logic_name().variable() + "@" + name + "@return_value"
                        assert(value_declaration.declare_primitive_type(
-                                      compiler.logic.scope.type_t.variable_type, return_value, o))
+                                      scope.namespace_t.fully_qualified_name(
+                                          compiler.logic.scope.type_t.variable_type),
+                                      return_value,
+                                      o))
                        Return logic_builder(name, return_value, parameters) AndAlso
                               struct.unpack(return_value,
                                             scope.current().value_target().with_temp_target(return_type, o),

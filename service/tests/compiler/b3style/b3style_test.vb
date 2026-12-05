@@ -857,6 +857,74 @@ Public NotInheritable Class b3style_test
         End If
     End Sub
 
+    <test>
+    Private Shared Sub namespace_struct_return_method_and_delegate()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  struct Pair {", character.newline,
+                                   "    ::int a;", character.newline,
+                                   "    ::int b;", character.newline,
+                                   "  };", character.newline,
+                                   "  Pair make_pair(::int a, ::int b) {", character.newline,
+                                   "    Pair p;", character.newline,
+                                   "    p.a = a;", character.newline,
+                                   "    p.b = b;", character.newline,
+                                   "    return p;", character.newline,
+                                   "  }", character.newline,
+                                   "  delegate Pair make_pair_fn(::int, ::int);", character.newline,
+                                   "  class Foo {", character.newline,
+                                   "    ::int v;", character.newline,
+                                   "    ::void construct() {}", character.newline,
+                                   "    ::void destruct() {}", character.newline,
+                                   "    Foo clone() {", character.newline,
+                                   "      Foo r;", character.newline,
+                                   "      r.v = this.v + 10;", character.newline,
+                                   "      return r;", character.newline,
+                                   "    }", character.newline,
+                                   "  };", character.newline,
+                                   "  ::void run_in_n() {", character.newline,
+                                   "    Pair p = make_pair(1, 2);", character.newline,
+                                   "    ::b2style::std_out(p.a);", character.newline,
+                                   "    ::b2style::std_out(p.b);", character.newline,
+                                   "    make_pair_fn fn;", character.newline,
+                                   "    fn = make_pair;", character.newline,
+                                   "    Pair p2 = fn(3, 4);", character.newline,
+                                   "    ::b2style::std_out("","");", character.newline,
+                                   "    ::b2style::std_out(p2.a);", character.newline,
+                                   "    ::b2style::std_out(p2.b);", character.newline,
+                                   "    Foo f;", character.newline,
+                                   "    f.v = 5;", character.newline,
+                                   "    Foo f2 = f.clone();", character.newline,
+                                   "    ::b2style::std_out("","");", character.newline,
+                                   "    ::b2style::std_out(f2.v);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "namespace M {", character.newline,
+                                   "  ::void run_in_m() {", character.newline,
+                                   "    ::N::Pair p = ::N::make_pair(7, 8);", character.newline,
+                                   "    ::b2style::std_out(p.a);", character.newline,
+                                   "    ::b2style::std_out(p.b);", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "void main() {", character.newline,
+                                   "  N::run_in_n();", character.newline,
+                                   "  b2style::std_out("";"");", character.newline,
+                                   "  N::Pair g = N::make_pair(5, 6);", character.newline,
+                                   "  b2style::std_out(g.a);", character.newline,
+                                   "  b2style::std_out(g.b);", character.newline,
+                                   "  b2style::std_out("";"");", character.newline,
+                                   "  M::run_in_m();", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e)) AndAlso
+           assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "12,34,15;56;78")
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

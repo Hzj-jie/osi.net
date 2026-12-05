@@ -161,7 +161,8 @@ Partial Public NotInheritable Class b3style
                 Return True
             End If
             Dim index As String = strcat(targets(0), "@index")
-            assert(value_declaration.declare_primitive_type(_integer.type_name, index, o))
+            assert(value_declaration.declare_primitive_type(
+                       scope.namespace_t.fully_qualified_name(_integer.type_name), index, o))
             Return targets.stream().
                            map(Function(ByVal target As String) As Boolean
                                    assert(Not target.null_or_whitespace())
