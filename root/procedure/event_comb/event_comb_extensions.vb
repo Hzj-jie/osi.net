@@ -7,6 +7,17 @@ Imports System.Runtime.CompilerServices
 Imports osi.root.connector
 Imports osi.root.utils
 
+Friend NotInheritable Class suspending_event_comb
+    Inherits event_comb
+
+    Public Sub New(ByVal steps() As Func(Of Boolean),
+                   ByVal on_suspend As Action)
+        MyBase.New(steps)
+        assert(Not on_suspend Is Nothing)
+        attach_suspending(Sub() on_suspend())
+    End Sub
+End Class
+
 Public Module _event_comb_extensions
     <Extension()> Public Function success_finished(ByVal this As event_comb) As Boolean
         Return Not this Is Nothing AndAlso this.end() AndAlso this.end_result()
@@ -79,19 +90,26 @@ Public Module _event_comb_extensions
         assert(Not precondition Is Nothing)
         assert(Not ctor Is Nothing)
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If precondition() Then
-                                      ec = ctor()
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New suspending_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If precondition() Then
+                        ec = ctor()
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Friend Function create(Of T)(ByVal precondition As Func(Of Boolean),
@@ -101,20 +119,27 @@ Public Module _event_comb_extensions
         assert(Not ctor Is Nothing)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of T) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If precondition() Then
-                                      p = New ref(Of T)()
-                                      ec = ctor(p)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(r, +p) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New suspending_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If precondition() Then
+                        p = New ref(Of T)()
+                        ec = ctor(p)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(r, +p) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Module

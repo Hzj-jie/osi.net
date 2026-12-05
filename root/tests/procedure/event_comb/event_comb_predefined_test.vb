@@ -811,3 +811,185 @@ Public NotInheritable Class resource_export_cancel_test
     End Sub
 End Class
 
+<test>
+Public NotInheritable Class network_extension_cancel_test
+    Private Shared Sub cancel_or_timeout(ByVal ec As event_comb, ByVal use_timeout As Boolean)
+        If use_timeout Then
+            ec.cancellation_control.timeout(30)
+        Else
+            ec.cancel()
+        End If
+    End Sub
+
+    <test>
+    Private Shared Sub create_helpers_and_network_extensions_forward_cancel_and_timeout()
+        Dim ext_type As Type = GetType(_event_comb_extensions)
+        Dim create_2 As Reflection.MethodInfo = Nothing
+        Dim create_3_gen As Reflection.MethodInfo = Nothing
+        For Each m As Reflection.MethodInfo In ext_type.GetMethods(Reflection.BindingFlags.Static Or Reflection.BindingFlags.NonPublic)
+            If m.Name = "create" Then
+                If m.IsGenericMethodDefinition Then
+                    create_3_gen = m
+                Else
+                    create_2 = m
+                End If
+            End If
+        Next
+        assertion.is_not_null(create_2)
+        assertion.is_not_null(create_3_gen)
+        Dim create_3 As Reflection.MethodInfo = create_3_gen.MakeGenericMethod(GetType(Int32))
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            ' 1. _event_comb_extensions.create (2-arg).
+            Dim g1 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim outer As event_comb = DirectCast(
+                    create_2.Invoke(Nothing,
+                                    New Object() {
+                                        New Func(Of Boolean)(Function() True),
+                                        New Func(Of event_comb)(
+                                            Function() As event_comb
+                                                Dim ie As New event_comb(Function() As Boolean
+                                                                             started.mark()
+                                                                             Return waitfor(g1) AndAlso goto_next()
+                                                                         End Function,
+                                                                         Function() As Boolean
+                                                                             Return goto_end()
+                                                                         End Function)
+                                                inner.set(ie)
+                                                Return ie
+                                            End Function)}),
+                    event_comb)
+                assert_begin(outer)
+                assertion.is_true(started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+inner).pending(), 1, 2000))
+                cancel_or_timeout(outer, use_timeout)
+                assertion.is_true(sleep_wait_until(Function() outer.end(), 1, 2000))
+                assertion.is_false(outer.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+inner).end(), 1, 2000))
+                assertion.is_false((+inner).end_result())
+            Finally
+                g1.mark()
+            End Try
+
+            ' 2. _event_comb_extensions.create(Of T) (3-arg) preserves caller ref sentinel.
+            Dim g2 As New osi.root.event.signal_event()
+            Try
+                Dim started As New osi.root.event.signal_event()
+                Dim inner As New ref(Of event_comb)()
+                Dim out_ref As New ref(Of Int32)(55)
+                Dim outer As event_comb = DirectCast(
+                    create_3.Invoke(Nothing,
+                                    New Object() {
+                                        New Func(Of Boolean)(Function() True),
+                                        New Func(Of ref(Of Int32), event_comb)(
+                                            Function(ByVal p As ref(Of Int32)) As event_comb
+                                                Dim ie As New event_comb(Function() As Boolean
+                                                                             started.mark()
+                                                                             Return waitfor(g2) AndAlso goto_next()
+                                                                         End Function,
+                                                                         Function() As Boolean
+                                                                             p.set(99)
+                                                                             Return goto_end()
+                                                                         End Function)
+                                                inner.set(ie)
+                                                Return ie
+                                            End Function),
+                                        out_ref}),
+                    event_comb)
+                assert_begin(outer)
+                assertion.is_true(started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+inner).pending(), 1, 2000))
+                cancel_or_timeout(outer, use_timeout)
+                assertion.is_true(sleep_wait_until(Function() outer.end(), 1, 2000))
+                assertion.is_false(outer.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+inner).end(), 1, 2000))
+                assertion.is_false((+inner).end_result())
+                assertion.equal(+out_ref, 55)
+            Finally
+                g2.mark()
+            End Try
+
+            ' 3. _udpclient.receive ends promptly before UdpClient.Close and preserves sentinels.
+            Dim udp As New Net.Sockets.UdpClient(CInt(rnd_port()))
+            Try
+                Dim data_sentinel() As Byte = {7}
+                Dim ep_sentinel As New Net.IPEndPoint(Net.IPAddress.Loopback, 1)
+                Dim data_ref As New ref(Of Byte())(data_sentinel)
+                Dim ep_ref As New ref(Of Net.IPEndPoint)(ep_sentinel)
+                Dim recv_ec As event_comb = udp.receive(data_ref, ep_ref)
+                assert_begin(recv_ec)
+                assertion.is_true(sleep_wait_until(Function() recv_ec.pending(), 1, 2000))
+                cancel_or_timeout(recv_ec, use_timeout)
+                assertion.is_true(sleep_wait_until(Function() recv_ec.end(), 1, 2000))
+                assertion.is_false(recv_ec.end_result())
+                assertion.reference_equal(+data_ref, data_sentinel)
+                assertion.reference_equal(+ep_ref, ep_sentinel)
+            Finally
+                udp.Close()
+            End Try
+
+            ' 4. _tcplistener.accept_tcp_client (via create(Of T)) ends before Stop and preserves sentinel.
+            Dim listener As New Net.Sockets.TcpListener(Net.IPAddress.Loopback, 0)
+            listener.Start()
+            Try
+                Dim client_ref As New ref(Of Net.Sockets.TcpClient)()
+                Dim acc_ec As event_comb = listener.accept_tcp_client(client_ref)
+                assert_begin(acc_ec)
+                assertion.is_true(sleep_wait_until(Function() acc_ec.pending(), 1, 2000))
+                cancel_or_timeout(acc_ec, use_timeout)
+                assertion.is_true(sleep_wait_until(Function() acc_ec.end(), 1, 2000))
+                assertion.is_false(acc_ec.end_result())
+                assertion.is_true(client_ref.empty())
+            Finally
+                listener.Stop()
+            End Try
+
+            ' 5. _webrequest.get_response(HttpWebRequest, ref(Of HttpWebResponse)).
+            Dim http_listener As New Net.Sockets.TcpListener(Net.IPAddress.Loopback, 0)
+            http_listener.Start()
+            Dim port As Int32 = DirectCast(http_listener.LocalEndpoint, Net.IPEndPoint).Port
+            Using accepted As New Threading.ManualResetEvent(False), release As New Threading.ManualResetEvent(False)
+                Dim srv As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                    Sub()
+                        Try
+                            Using tc As Net.Sockets.TcpClient = http_listener.AcceptTcpClient()
+                                accepted.Set()
+                                release.WaitOne(5000)
+                            End Using
+                        Catch
+                        End Try
+                    End Sub)
+#Disable Warning SYSLIB0014
+                Dim req As Net.HttpWebRequest = DirectCast(Net.WebRequest.Create(strcat("http://127.0.0.1:", port, "/")),
+                                                           Net.HttpWebRequest)
+#Enable Warning SYSLIB0014
+                Try
+                    Dim resp_ref As New ref(Of Net.HttpWebResponse)()
+                    Dim resp_ec As event_comb = req.get_response(resp_ref)
+                    assert_begin(resp_ec)
+                    assertion.is_true(accepted.WaitOne(2000))
+                    assertion.is_true(sleep_wait_until(Function() resp_ec.pending(), 1, 2000))
+                    cancel_or_timeout(resp_ec, use_timeout)
+                    assertion.is_true(sleep_wait_until(Function() resp_ec.end(), 1, 2000))
+                    assertion.is_false(resp_ec.end_result())
+                    assertion.is_true(resp_ref.empty())
+                Finally
+                    req.Abort()
+                    release.Set()
+                    http_listener.Stop()
+                    Try
+                        srv.Wait(5000)
+                    Catch
+                    End Try
+                End Try
+            End Using
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

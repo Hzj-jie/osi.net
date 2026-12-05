@@ -41,28 +41,35 @@ Public Module _webrequest
                                                ByVal r As ref(Of HttpWebResponse)) As event_comb
         Dim ec As event_comb = Nothing
         Dim p As ref(Of WebResponse) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If w Is Nothing OrElse r Is Nothing Then
-                                      Return False
-                                  End If
-                                  p = New ref(Of WebResponse)()
-                                  ec = get_response(w, p)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() OrElse
-                                      (+p) Is Nothing Then
-                                      Return False
-                                  End If
-                                  Dim h As HttpWebResponse = Nothing
-                                  If direct_cast(Of HttpWebResponse)(+p, h) Then
-                                      Return eva(r, h) AndAlso
-                                             goto_end()
-                                  End If
-                                  p.get().Close()
-                                  Return False
-                              End Function)
+        Return New suspending_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If w Is Nothing OrElse r Is Nothing Then
+                        Return False
+                    End If
+                    p = New ref(Of WebResponse)()
+                    ec = get_response(w, p)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() OrElse
+                        (+p) Is Nothing Then
+                        Return False
+                    End If
+                    Dim h As HttpWebResponse = Nothing
+                    If direct_cast(Of HttpWebResponse)(+p, h) Then
+                        Return eva(r, h) AndAlso
+                               goto_end()
+                    End If
+                    p.get().Close()
+                    Return False
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     <Extension()> Public Function get_request_stream(ByVal w As WebRequest,
