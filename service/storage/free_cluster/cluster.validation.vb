@@ -181,10 +181,13 @@ Partial Public Class cluster
     Private Shared Function virtdisk_is_fitting(ByVal vd As virtdisk,
                                                 ByVal offset As UInt64,
                                                 ByVal length As UInt64) As Boolean
-        Return valid_virtdisk(vd) AndAlso
-               vd.size() >= offset AndAlso
+        If Not valid_virtdisk(vd) Then
+            Return False
+        End If
+        Dim sz As UInt64 = vd.size()
+        Return sz >= offset AndAlso
                length <= max_uint64 - STRUCTURE_SIZE AndAlso
-               vd.size() - offset >= total_length(length)
+               sz - offset >= total_length(length)
     End Function
 
     Private Function virtdisk_is_fitting() As Boolean

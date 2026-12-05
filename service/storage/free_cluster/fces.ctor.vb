@@ -5,6 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.service.argument
@@ -35,42 +36,65 @@ Partial Public NotInheritable Class fces
         Dim ec2 As event_comb = Nothing
         Dim f1 As ref(Of free_cluster) = Nothing
         Dim f2 As ref(Of free_cluster) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  f1 = New ref(Of free_cluster)()
-                                  f2 = New ref(Of free_cluster)()
-                                  ec1 = d1(f1)
-                                  ec2 = d2(f2)
-                                  Return waitfor(ec1, ec2) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec1.end_result() AndAlso
-                                     ec2.end_result() Then
-                                      ec1 = ctor(r, +f1, +f2, max_key_count)
-                                      Return waitfor(ec1) AndAlso
-                                             goto_next()
-                                  Else
-                                      If close_on_failure Then
-                                          If ec1.end_result() Then
-                                              f1.get().close()
-                                          End If
-                                          If ec2.end_result() Then
-                                              f2.get().close()
-                                          End If
-                                      End If
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec1.end_result() Then
-                                      Return goto_end()
-                                  End If
-                                  If close_on_failure Then
-                                      f1.get().close()
-                                      f2.get().close()
-                                  End If
-                                  Return False
-                              End Function)
+        Dim local_r As ref(Of fces) = Nothing
+        Dim cancelled As New ref(Of singleentry)()
+        Dim owned As New ref(Of singleentry)()
+        Dim close_opened As Action = Sub()
+                                         If close_on_failure AndAlso owned.p.mark_in_use() Then
+                                             If Not f1 Is Nothing AndAlso Not (+f1) Is Nothing Then
+                                                 f1.get().close()
+                                             End If
+                                             If Not f2 Is Nothing AndAlso Not (+f2) Is Nothing Then
+                                                 f2.get().close()
+                                             End If
+                                         End If
+                                     End Sub
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If cancelled.p.in_use() Then
+                        Return False
+                    End If
+                    f1 = New ref(Of free_cluster)()
+                    f2 = New ref(Of free_cluster)()
+                    ec1 = d1(f1)
+                    ec2 = d2(f2)
+                    Return waitfor(ec1, ec2) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not cancelled.p.in_use() AndAlso
+                       ec1.end_result() AndAlso
+                       ec2.end_result() Then
+                        local_r = New ref(Of fces)()
+                        ec1 = ctor(local_r, +f1, +f2, max_key_count)
+                        ec2 = Nothing
+                        Return waitfor(ec1) AndAlso
+                               goto_next()
+                    End If
+                    close_opened()
+                    Return False
+                End Function,
+                Function() As Boolean
+                    If Not cancelled.p.in_use() AndAlso ec1.end_result() Then
+                        If Not close_on_failure OrElse owned.p.mark_in_use() Then
+                            Return eva(r, +local_r) AndAlso
+                                   goto_end()
+                        End If
+                    End If
+                    close_opened()
+                    Return False
+                End Function},
+            Sub()
+                cancelled.p.mark_in_use()
+                If Not ec1 Is Nothing AndAlso Not ec1.end() Then
+                    ec1.cancel()
+                End If
+                If Not ec2 Is Nothing AndAlso Not ec2.end() Then
+                    ec2.cancel()
+                End If
+                close_opened()
+            End Sub)
     End Function
 
     Private Shared Function ctor(ByVal r As ref(Of istrkeyvt),
@@ -78,17 +102,24 @@ Partial Public NotInheritable Class fces
         assert(Not d Is Nothing)
         Dim f As ref(Of fces) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  f = New ref(Of fces)()
-                                  ec = d(f)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(r, adapt(+f)) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    f = New ref(Of fces)()
+                    ec = d(f)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(r, adapt(+f)) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Shared Function ctor(ByVal r As ref(Of fces),
@@ -97,21 +128,28 @@ Partial Public NotInheritable Class fces
                                 Optional ByVal max_key_count As Int64 = npos) As event_comb
         Dim ec As event_comb = Nothing
         Dim f As fces = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If index Is Nothing OrElse content Is Nothing Then
-                                      Return False
-                                  Else
-                                      f = New fces(index, content, max_key_count)
-                                      ec = f.open()
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(r, f) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If index Is Nothing OrElse content Is Nothing Then
+                        Return False
+                    Else
+                        f = New fces(index, content, max_key_count)
+                        ec = f.open()
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(r, f) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Shared Function ctor(ByVal r As ref(Of istrkeyvt),
@@ -196,42 +234,49 @@ Partial Public NotInheritable Class fces
         Const buff_size As String = "buff-size"
         Const max_key_count As String = "max-key-count"
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If p Is Nothing Then
-                                      Return False
-                                  Else
-                                      p.bind(in_mem,
-                                             buff_size,
-                                             max_key_count)
-                                      Dim bs As Int32 = 0
-                                      Dim mkc As Int64 = 0
-                                      bs = p.value(buff_size).to(Of Int32)(npos)
-                                      mkc = p.value(max_key_count).to(Of Int64)(npos)
-                                      If p.switch(in_mem) Then
-                                          ec = memory_fces(o, mkc)
-                                      ElseIf p.other_values().empty() Then
-                                          Return False
-                                      ElseIf p.other_values().size() = 1 Then
-                                          ec = ctor(o,
-                                                    p.other_values()(0),
-                                                    bs,
-                                                    mkc)
-                                      Else
-                                          ec = ctor(o,
-                                                    p.other_values()(0),
-                                                    p.other_values()(1),
-                                                    bs,
-                                                    mkc)
-                                      End If
-                                      assert(Not ec Is Nothing)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If p Is Nothing Then
+                        Return False
+                    Else
+                        p.bind(in_mem,
+                               buff_size,
+                               max_key_count)
+                        Dim bs As Int32 = 0
+                        Dim mkc As Int64 = 0
+                        bs = p.value(buff_size).to(Of Int32)(npos)
+                        mkc = p.value(max_key_count).to(Of Int64)(npos)
+                        If p.switch(in_mem) Then
+                            ec = memory_fces(o, mkc)
+                        ElseIf p.other_values().empty() Then
+                            Return False
+                        ElseIf p.other_values().size() = 1 Then
+                            ec = ctor(o,
+                                      p.other_values()(0),
+                                      bs,
+                                      mkc)
+                        Else
+                            ec = ctor(o,
+                                      p.other_values()(0),
+                                      p.other_values()(1),
+                                      bs,
+                                      mkc)
+                        End If
+                        assert(Not ec Is Nothing)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Shared Function create(ByVal v As var, ByVal o As ref(Of istrkeyvt)) As event_comb

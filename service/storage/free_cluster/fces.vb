@@ -41,65 +41,79 @@ Partial Public NotInheritable Class fces
     Private Function inject_index(ByVal iid As Int64) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Byte()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = New ref(Of Byte())()
-                                  ec = index.read(iid, r)
-                                  Return waitfor(ec) AndAlso goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      'should not happen, but just return false if it really happened
-                                      Return False
-                                  End If
-                                  Dim key() As Byte = Nothing
-                                  Dim cid As Int64 = 0
-                                  If parse_index(+r, key, cid) Then
-                                      inject_index(key, iid, cid)
-                                      If Not content.seek(cid) Then
-                                          raise_error(error_type.warning,
-                                                      "fail to find content cluster id ",
-                                                      cid,
-                                                      " from content free_cluster ",
-                                                      content.file_name(),
-                                                      ", the following read operation of this key ",
-                                                      "will be treated as not existing")
-                                      End If
-                                  Else
-                                      raise_error(error_type.warning,
-                                                  "fail to parse index from index free_cluster ",
-                                                  index.file_name(),
-                                                  ", ignore")
-                                  End If
-                                  Return goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = New ref(Of Byte())()
+                    ec = index.read(iid, r)
+                    Return waitfor(ec) AndAlso goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        'should not happen, but just return false if it really happened
+                        Return False
+                    End If
+                    Dim key() As Byte = Nothing
+                    Dim cid As Int64 = 0
+                    If parse_index(+r, key, cid) Then
+                        inject_index(key, iid, cid)
+                        If Not content.seek(cid) Then
+                            raise_error(error_type.warning,
+                                        "fail to find content cluster id ",
+                                        cid,
+                                        " from content free_cluster ",
+                                        content.file_name(),
+                                        ", the following read operation of this key ",
+                                        "will be treated as not existing")
+                        End If
+                    Else
+                        raise_error(error_type.warning,
+                                    "fail to parse index from index free_cluster ",
+                                    index.file_name(),
+                                    ", ignore")
+                    End If
+                    Return goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Function open() As event_comb
         Dim hcs As vector(Of Int64) = Nothing
         Dim i As UInt32 = 0
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  m.clear()
-                                  hcs = index.head_clusters()
-                                  If hcs Is Nothing Then
-                                      Return False
-                                  End If
-                                  Return goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If i > 0 Then
-                                      assert(Not ec Is Nothing)
-                                      If Not ec.end_result() Then
-                                          Return False
-                                      End If
-                                  End If
-                                  If i = hcs.size() Then
-                                      Return goto_end()
-                                  End If
-                                  ec = inject_index(hcs(i))
-                                  i += uint32_1
-                                  Return waitfor(ec)
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    m.clear()
+                    hcs = index.head_clusters()
+                    If hcs Is Nothing Then
+                        Return False
+                    End If
+                    Return goto_next()
+                End Function,
+                Function() As Boolean
+                    If i > 0 Then
+                        assert(Not ec Is Nothing)
+                        If Not ec.end_result() Then
+                            Return False
+                        End If
+                    End If
+                    If i = hcs.size() Then
+                        Return goto_end()
+                    End If
+                    ec = inject_index(hcs(i))
+                    i += uint32_1
+                    Return waitfor(ec)
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Sub inject_index(ByVal key() As Byte, ByVal iid As Int64, ByVal cid As Int64)

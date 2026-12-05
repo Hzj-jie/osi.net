@@ -633,4 +633,104 @@ Public NotInheritable Class cluster_data_test
             End If
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub ctor_cancel_and_timeout_do_not_truncate_and_release_handles()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("free_cluster_cancel_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Try
+            Dim file_path As String = Path.Combine(dir, "clusters.dat")
+            Dim seed_fc As New ref(Of free_cluster)()
+            assertion.is_true(async_sync(free_cluster.ctor(seed_fc, file_path)))
+            Dim ids As New vector(Of Int64)()
+            For i As Int32 = 0 To 63
+                Dim id As New ref(Of Int64)()
+                Dim ok As New ref(Of Boolean)()
+                assertion.is_true(async_sync((+seed_fc).alloc(64UI, id)))
+                assertion.is_true(async_sync((+seed_fc).append(+id, New Byte() {CByte(i), CByte(255 - i)}, ok)))
+                assertion.is_true(+ok)
+                ids.emplace_back(+id)
+            Next
+            seed_fc.get().close()
+            Dim orig_len As Int64 = New FileInfo(file_path).Length
+            assertion.more(orig_len, 0L)
+
+            Dim sentinel_ref As New ref(Of free_cluster)()
+            assertion.is_true(async_sync(free_cluster.ctor(sentinel_ref, virtdisk.memory_virtdisk())))
+            Dim sentinel As free_cluster = +sentinel_ref
+
+            ' Pre-cancel before starting must fail cleanly without creating/truncating or touching sentinel.
+            Dim pre_fc As New ref(Of free_cluster)(sentinel)
+            Dim pre_ec As event_comb = free_cluster.ctor(pre_fc, file_path)
+            pre_ec.cancel()
+            assert_begin(pre_ec)
+            assertion.is_true(sleep_wait_until(Function() pre_ec.end(), 1, 2000))
+            assertion.is_false(pre_ec.end_result())
+            assertion.reference_equal(+pre_fc, sentinel)
+            assertion.equal(New FileInfo(file_path).Length, orig_len)
+
+            ' Concurrent cancel and short timeout during multi-cluster reopen preserve data and release handles.
+            For i As Int32 = 0 To 15
+                Dim out_fc As New ref(Of free_cluster)(sentinel)
+                Dim ec As event_comb = free_cluster.ctor(out_fc, file_path)
+                assert_begin(ec)
+                If (i And 1) = 0 Then
+                    ec.cancel()
+                Else
+                    ec.cancellation_control.timeout(1)
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                If ec.end_result() Then
+                    assertion.is_not_null(+out_fc)
+                    out_fc.get().close()
+                Else
+                    assertion.reference_equal(+out_fc, sentinel)
+                End If
+                assertion.equal(New FileInfo(file_path).Length, orig_len)
+            Next
+
+            ' Late cancel after successful ctor must not close the handed-off virtdisk.
+            Dim reopen As New ref(Of free_cluster)()
+            Dim ok_ec As event_comb = free_cluster.ctor(reopen, file_path)
+            assertion.is_true(async_sync(ok_ec))
+            ok_ec.cancel()
+            Try
+                For i As UInt32 = 0 To ids.size() - uint32_1
+                    Dim data As New ref(Of Byte())()
+                    assertion.is_true(async_sync((+reopen).read(ids(i), data)))
+                    assertion.array_equal(+data, New Byte() {CByte(i), CByte(255 - CInt(i))})
+                Next
+            Finally
+                reopen.get().close()
+            End Try
+
+            ' Caller-owned virtdisk remains valid and untruncated when ctor(r, vd) is cancelled.
+            Dim mem_vd As virtdisk = virtdisk.memory_virtdisk()
+            Dim mem_fc As New ref(Of free_cluster)()
+            assertion.is_true(async_sync(free_cluster.ctor(mem_fc, mem_vd)))
+            For i As Int32 = 0 To 31
+                Dim id As New ref(Of Int64)()
+                assertion.is_true(async_sync((+mem_fc).alloc(64UI, id)))
+            Next
+            Dim mem_len As UInt64 = mem_vd.size()
+            For i As Int32 = 0 To 7
+                Dim out_fc As New ref(Of free_cluster)(sentinel)
+                Dim ec As event_comb = free_cluster.ctor(out_fc, mem_vd)
+                assert_begin(ec)
+                ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                If Not ec.end_result() Then
+                    assertion.reference_equal(+out_fc, sentinel)
+                End If
+                assertion.is_true(mem_vd.valid())
+                assertion.equal(mem_vd.size(), mem_len)
+            Next
+            mem_vd.close()
+        Finally
+            If Directory.Exists(dir) Then
+                Directory.Delete(dir, True)
+            End If
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
 End Class

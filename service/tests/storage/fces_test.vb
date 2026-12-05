@@ -531,3 +531,173 @@ Public NotInheritable Class fces_in_mem_switch_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class fces_ctor_cancel_test
+    <test>
+    Private Shared Sub ctor_forwards_cancel_and_timeout_and_respects_close_on_failure()
+        Dim private_ctor As System.Reflection.MethodInfo = Nothing
+        For Each m As System.Reflection.MethodInfo In GetType(fces).GetMethods(
+            System.Reflection.BindingFlags.Static Or System.Reflection.BindingFlags.NonPublic)
+            If m.Name = "ctor" AndAlso m.GetParameters().Length = 5 Then
+                private_ctor = m
+                Exit For
+            End If
+        Next
+        assertion.is_not_null(private_ctor)
+
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("fces_ctor_cancel_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Try
+            ' Deterministic cancel & timeout while d1 already returned an opened disk free_cluster and d2 is pending.
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                For Each close_on_fail As Boolean In New Boolean() {True, False}
+                    Dim idx_file As String = Path.Combine(dir, strcat("idx_", guid_str(), ".dat"))
+                    Dim owned_vd As virtdisk = If(close_on_fail, Nothing, virtdisk.memory_virtdisk())
+                    Dim s1_done As New osi.root.event.signal_event()
+                    Dim s2_started As New osi.root.event.signal_event()
+                    Dim s2_gate As New osi.root.event.signal_event()
+                    Dim ie2 As New ref(Of event_comb)()
+                    Dim opened_fc1 As New ref(Of free_cluster)()
+                    Dim out_f As New ref(Of fces)()
+
+                    Dim d1 As Func(Of ref(Of free_cluster), event_comb) =
+                        Function(ByVal r As ref(Of free_cluster)) As event_comb
+                            Dim inner As event_comb = Nothing
+                            Return New event_comb(Function() As Boolean
+                                                      inner = If(close_on_fail,
+                                                                 free_cluster.ctor(r, idx_file),
+                                                                 free_cluster.ctor(r, owned_vd))
+                                                      Return waitfor(inner) AndAlso goto_next()
+                                                  End Function,
+                                                  Function() As Boolean
+                                                      If inner.end_result() Then
+                                                          opened_fc1.set(+r)
+                                                          s1_done.mark()
+                                                          Return goto_end()
+                                                      End If
+                                                      Return False
+                                                  End Function)
+                        End Function
+                    Dim d2 As Func(Of ref(Of free_cluster), event_comb) =
+                        Function(ByVal r As ref(Of free_cluster)) As event_comb
+                            Dim leaf As New event_comb(Function() As Boolean
+                                                           s2_started.mark()
+                                                           Return waitfor(s2_gate) AndAlso goto_next()
+                                                       End Function,
+                                                       Function() As Boolean
+                                                           Return False
+                                                       End Function)
+                            ie2.set(leaf)
+                            Return leaf
+                        End Function
+
+                    Dim ec As event_comb = DirectCast(
+                        private_ctor.Invoke(Nothing, New Object() {out_f, d1, d2, CLng(npos), close_on_fail}),
+                        event_comb)
+                    Try
+                        assert_begin(ec)
+                        assertion.is_true(s1_done.wait(2000))
+                        assertion.is_true(s2_started.wait(2000))
+                        assertion.is_true(sleep_wait_until(Function() (+ie2).pending(), 1, 2000))
+                        If use_timeout Then
+                            ec.cancellation_control.timeout(30)
+                        Else
+                            ec.cancel()
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                            assertion.is_false(ec.end_result())
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() (+ie2).end(), 1, 2000)) Then
+                            assertion.is_false((+ie2).end_result())
+                        End If
+                        assertion.is_null(+out_f)
+                    Finally
+                        s2_gate.mark()
+                        If Not (+ie2) Is Nothing Then
+                            sleep_wait_until(Function() (+ie2).end(), 1, 2000)
+                        End If
+                    End Try
+
+                    If close_on_fail Then
+                        ' Opened disk free_cluster must already be closed so the file can be reopened for ReadWrite.
+                        Dim reopen As New ref(Of free_cluster)()
+                        assertion.is_true(async_sync(free_cluster.ctor(reopen, idx_file)))
+                        If assertion.is_not_null(+reopen) Then
+                            reopen.get().close()
+                        End If
+                    Else
+                        assertion.is_true(owned_vd.valid())
+                        owned_vd.close()
+                    End If
+                Next
+            Next
+
+            ' Late cancel after successful ctor must NOT close handed-off fces.
+            Dim live_idx As String = Path.Combine(dir, "live_idx.dat")
+            Dim live_cnt As String = Path.Combine(dir, "live_cnt.dat")
+            Dim live_f As New ref(Of fces)()
+            Dim live_ec As event_comb = fces.ctor(live_f, live_idx, live_cnt)
+            assertion.is_true(async_sync(live_ec))
+            live_ec.cancel()
+            If assertion.is_not_null(+live_f) Then
+                Dim ok As New ref(Of Boolean)(False)
+                assertion.is_true(async_sync((+live_f).write_new(str_bytes("k1"), New Byte() {1, 2, 3}, ok)))
+                assertion.is_true(+ok)
+                assertion.is_true(async_sync((+live_f).stop()))
+            End If
+
+            ' Seed populated disk files and cancel/timeout fces.ctor & fces.create without truncating or leaking handles.
+            Dim seed_idx As String = Path.Combine(dir, "seed_idx.dat")
+            Dim seed_cnt As String = Path.Combine(dir, "seed_cnt.dat")
+            Dim seeded As New ref(Of fces)()
+            assertion.is_true(async_sync(fces.ctor(seeded, seed_idx, seed_cnt)))
+            Dim w_ok As New ref(Of Boolean)()
+            For i As Int32 = 0 To 31
+                assertion.is_true(async_sync((+seeded).write_new(str_bytes(strcat("key_", i)), New Byte() {CByte(i), 9}, w_ok)))
+                assertion.is_true(+w_ok)
+            Next
+            assertion.is_true(async_sync((+seeded).stop()))
+            Dim orig_idx_len As Int64 = New FileInfo(seed_idx).Length
+            Dim orig_cnt_len As Int64 = New FileInfo(seed_cnt).Length
+
+            Dim cfg As osi.service.argument.config = osi.service.argument.config.[default]()
+            cfg.switcher_prefix = character.minus_sign
+            For i As Int32 = 0 To 7
+                Dim rf As New ref(Of fces)()
+                Dim cec As event_comb = If((i And 1) = 0,
+                                           fces.ctor(rf, seed_idx, seed_cnt),
+                                           fces.create(New osi.service.argument.var(strcat(seed_idx, " ", seed_cnt), cfg), rf))
+                assert_begin(cec)
+                cec.cancel()
+                assertion.is_true(sleep_wait_until(Function() cec.end(), 1, 5000))
+                If cec.end_result() Then
+                    assertion.is_not_null(+rf)
+                    assertion.is_true(async_sync((+rf).stop()))
+                Else
+                    assertion.is_null(+rf)
+                End If
+                assertion.equal(New FileInfo(seed_idx).Length, orig_idx_len)
+                assertion.equal(New FileInfo(seed_cnt).Length, orig_cnt_len)
+            Next
+
+            Dim verify_f As New ref(Of fces)()
+            assertion.is_true(async_sync(fces.ctor(verify_f, seed_idx, seed_cnt)))
+            Try
+                Dim kc As New ref(Of Int64)()
+                assertion.is_true(async_sync((+verify_f).keycount(kc)))
+                assertion.equal(+kc, 32L)
+            Finally
+                assertion.is_true(async_sync((+verify_f).stop()))
+            End Try
+        Finally
+            If Directory.Exists(dir) Then
+                Directory.Delete(dir, True)
+            End If
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
