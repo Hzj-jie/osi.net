@@ -698,6 +698,204 @@ Public NotInheritable Class fces_ctor_cancel_test
         sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
+    <test>
+    Private Shared Sub istrkeyvt_ctor_and_create_cancel_preserve_sentinel_and_handles()
+        Dim private_kv_ctor As System.Reflection.MethodInfo = Nothing
+        For Each m As System.Reflection.MethodInfo In GetType(fces).GetMethods(
+            System.Reflection.BindingFlags.Static Or System.Reflection.BindingFlags.NonPublic)
+            If m.Name = "ctor" AndAlso m.GetParameters().Length = 3 Then
+                private_kv_ctor = m
+                Exit For
+            End If
+        Next
+        assertion.is_not_null(private_kv_ctor)
+
+        Dim sentinel_kv As istrkeyvt = memory.ctor()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("fces_kv_cancel_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Try
+            ' Deterministic cancel & timeout after inner d(f) already populated f before exiting.
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                For Each close_on_fail As Boolean In New Boolean() {True, False}
+                    Dim idx_file As String = Path.Combine(dir, strcat("kv_idx_", guid_str(), ".dat"))
+                    Dim cnt_file As String = Path.Combine(dir, strcat("kv_cnt_", guid_str(), ".dat"))
+                    Dim owned_idx_vd As virtdisk = If(close_on_fail, Nothing, virtdisk.memory_virtdisk())
+                    Dim owned_cnt_vd As virtdisk = If(close_on_fail, Nothing, virtdisk.memory_virtdisk())
+                    Dim populated As New osi.root.event.signal_event()
+                    Dim gate As New osi.root.event.signal_event()
+                    Dim inner_ec As New ref(Of event_comb)()
+                    Dim out_kv As New ref(Of istrkeyvt)(sentinel_kv)
+
+                    Dim d As Func(Of ref(Of fces), event_comb) =
+                        Function(ByVal r As ref(Of fces)) As event_comb
+                            Dim open_ec As event_comb = Nothing
+                            Dim leaf As New event_comb(Function() As Boolean
+                                                           open_ec = If(close_on_fail,
+                                                                        fces.ctor(r, idx_file, cnt_file),
+                                                                        fces.ctor(r, owned_idx_vd, owned_cnt_vd))
+                                                           Return waitfor(open_ec) AndAlso goto_next()
+                                                       End Function,
+                                                       Function() As Boolean
+                                                           If Not open_ec.end_result() Then
+                                                               Return False
+                                                           End If
+                                                           populated.mark()
+                                                           Return waitfor(gate) AndAlso goto_next()
+                                                       End Function,
+                                                       Function() As Boolean
+                                                           Return goto_end()
+                                                       End Function)
+                            inner_ec.set(leaf)
+                            Return leaf
+                        End Function
+
+                    Dim ec As event_comb = DirectCast(
+                        private_kv_ctor.Invoke(Nothing, New Object() {out_kv, d, close_on_fail}),
+                        event_comb)
+                    Try
+                        assert_begin(ec)
+                        assertion.is_true(populated.wait(2000))
+                        assertion.is_true(sleep_wait_until(Function() (+inner_ec).pending(), 1, 2000))
+                        If use_timeout Then
+                            ec.cancellation_control.timeout(30)
+                        Else
+                            ec.cancel()
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                            assertion.is_false(ec.end_result())
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)) Then
+                            assertion.is_false((+inner_ec).end_result())
+                        End If
+                        assertion.reference_equal(+out_kv, sentinel_kv)
+                    Finally
+                        gate.mark()
+                        If Not (+inner_ec) Is Nothing Then
+                            sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)
+                        End If
+                    End Try
+
+                    If close_on_fail Then
+                        Dim reopen As New ref(Of fces)()
+                        assertion.is_true(async_sync(fces.ctor(reopen, idx_file, cnt_file)))
+                        If assertion.is_not_null(+reopen) Then
+                            assertion.is_true(async_sync((+reopen).stop()))
+                        End If
+                    Else
+                        assertion.is_true(owned_idx_vd.valid())
+                        assertion.is_true(owned_cnt_vd.valid())
+                        owned_idx_vd.close()
+                        owned_cnt_vd.close()
+                    End If
+                Next
+            Next
+
+            ' Public fces.ctor(ref(Of istrkeyvt), idx, cnt) and fces.create(var, ref(Of istrkeyvt)).
+            Dim seed_idx As String = Path.Combine(dir, "seed_kv_idx.dat")
+            Dim seed_cnt As String = Path.Combine(dir, "seed_kv_cnt.dat")
+            Dim seeded As New ref(Of fces)()
+            assertion.is_true(async_sync(fces.ctor(seeded, seed_idx, seed_cnt)))
+            Dim w_ok As New ref(Of Boolean)()
+            For i As Int32 = 0 To 31
+                assertion.is_true(async_sync((+seeded).write_new(str_bytes(strcat("k_", i)), New Byte() {CByte(i), 5}, w_ok)))
+                assertion.is_true(+w_ok)
+            Next
+            assertion.is_true(async_sync((+seeded).stop()))
+            Dim orig_idx_len As Int64 = New FileInfo(seed_idx).Length
+            Dim orig_cnt_len As Int64 = New FileInfo(seed_cnt).Length
+
+            Dim cfg As osi.service.argument.config = osi.service.argument.config.[default]()
+            cfg.switcher_prefix = character.minus_sign
+            For i As Int32 = 0 To 11
+                Dim kv_ref As New ref(Of istrkeyvt)(sentinel_kv)
+                Dim cec As event_comb = If((i And 1) = 0,
+                                           fces.ctor(kv_ref, seed_idx, seed_cnt),
+                                           fces.create(New osi.service.argument.var(strcat(seed_idx, " ", seed_cnt), cfg), kv_ref))
+                assert_begin(cec)
+                If (i Mod 3) = 0 Then
+                    cec.cancellation_control.timeout(1)
+                Else
+                    cec.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() cec.end(), 1, 5000))
+                If cec.end_result() Then
+                    assertion.is_false(Object.ReferenceEquals(+kv_ref, sentinel_kv))
+                    assertion.is_true(async_sync((+kv_ref).stop()))
+                Else
+                    assertion.reference_equal(+kv_ref, sentinel_kv)
+                End If
+                assertion.equal(New FileInfo(seed_idx).Length, orig_idx_len)
+                assertion.equal(New FileInfo(seed_cnt).Length, orig_cnt_len)
+            Next
+
+            ' Late cancel after successful fces.create (both fces and istrkeyvt overloads) must keep instance open.
+            Dim live_f As New ref(Of fces)()
+            Dim live_fec As event_comb = fces.create(New osi.service.argument.var(strcat(seed_idx, " ", seed_cnt), cfg), live_f)
+            assertion.is_true(async_sync(live_fec))
+            live_fec.cancel()
+            Try
+                Dim kc As New ref(Of Int64)()
+                assertion.is_true(async_sync((+live_f).keycount(kc)))
+                assertion.equal(+kc, 32L)
+            Finally
+                assertion.is_true(async_sync((+live_f).stop()))
+            End Try
+
+            Dim live_kv As New ref(Of istrkeyvt)(sentinel_kv)
+            Dim live_kvec As event_comb = fces.create(New osi.service.argument.var(strcat(seed_idx, " ", seed_cnt), cfg), live_kv)
+            assertion.is_true(async_sync(live_kvec))
+            live_kvec.cancel()
+            Try
+                Dim kc As New ref(Of Int64)()
+                assertion.is_true(async_sync((+live_kv).keycount(kc)))
+                assertion.equal(+kc, 16L)
+            Finally
+                assertion.is_true(async_sync((+live_kv).stop()))
+            End Try
+
+            ' Caller-owned virtdisks stay valid when fces.ctor(ref(Of istrkeyvt), vd1, vd2) is cancelled or times out.
+            Dim vd1 As virtdisk = virtdisk.memory_virtdisk()
+            Dim vd2 As virtdisk = virtdisk.memory_virtdisk()
+            Try
+                Dim seed_mem As New ref(Of fces)()
+                assertion.is_true(async_sync(fces.ctor(seed_mem, vd1, vd2)))
+                For i As Int32 = 0 To 15
+                    assertion.is_true(async_sync((+seed_mem).write_new(str_bytes(strcat("m_", i)), New Byte() {CByte(i)}, w_ok)))
+                    assertion.is_true(+w_ok)
+                Next
+                Dim vd1_len As UInt64 = vd1.size()
+                Dim vd2_len As UInt64 = vd2.size()
+                For i As Int32 = 0 To 7
+                    Dim kv_ref As New ref(Of istrkeyvt)(sentinel_kv)
+                    Dim cec As event_comb = fces.ctor(kv_ref, vd1, vd2)
+                    assert_begin(cec)
+                    If (i And 1) = 0 Then
+                        cec.cancel()
+                    Else
+                        cec.cancellation_control.timeout(1)
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() cec.end(), 1, 5000))
+                    If Not cec.end_result() Then
+                        assertion.reference_equal(+kv_ref, sentinel_kv)
+                    End If
+                    assertion.is_true(vd1.valid())
+                    assertion.is_true(vd2.valid())
+                    assertion.equal(vd1.size(), vd1_len)
+                    assertion.equal(vd2.size(), vd2_len)
+                Next
+            Finally
+                vd1.close()
+                vd2.close()
+            End Try
+        Finally
+            assertion.is_true(async_sync(sentinel_kv.stop()))
+            If Directory.Exists(dir) Then
+                Directory.Delete(dir, True)
+            End If
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

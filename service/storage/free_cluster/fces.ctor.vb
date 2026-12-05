@@ -87,10 +87,10 @@ Partial Public NotInheritable Class fces
                 End Function},
             Sub()
                 cancelled.p.mark_in_use()
-                If Not ec1 Is Nothing AndAlso Not ec1.end() Then
+                If Not ec1 Is Nothing Then
                     ec1.cancel()
                 End If
-                If Not ec2 Is Nothing AndAlso Not ec2.end() Then
+                If Not ec2 Is Nothing Then
                     ec2.cancel()
                 End If
                 close_opened()
@@ -98,27 +98,48 @@ Partial Public NotInheritable Class fces
     End Function
 
     Private Shared Function ctor(ByVal r As ref(Of istrkeyvt),
-                                 ByVal d As Func(Of ref(Of fces), event_comb)) As event_comb
+                                 ByVal d As Func(Of ref(Of fces), event_comb),
+                                 ByVal close_on_failure As Boolean) As event_comb
         assert(Not d Is Nothing)
         Dim f As ref(Of fces) = Nothing
         Dim ec As event_comb = Nothing
+        Dim cancelled As New ref(Of singleentry)()
+        Dim owned As New ref(Of singleentry)()
+        Dim close_f As Action = Sub()
+                                    If close_on_failure AndAlso
+                                       Not f Is Nothing AndAlso
+                                       Not (+f) Is Nothing AndAlso
+                                       owned.p.mark_in_use() Then
+                                        f.get().close()
+                                    End If
+                                End Sub
         Return New storage_event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
+                    If cancelled.p.in_use() Then
+                        Return False
+                    End If
                     f = New ref(Of fces)()
                     ec = d(f)
                     Return waitfor(ec) AndAlso
                            goto_next()
                 End Function,
                 Function() As Boolean
-                    Return ec.end_result() AndAlso
-                           eva(r, adapt(+f)) AndAlso
-                           goto_end()
+                    If Not cancelled.p.in_use() AndAlso ec.end_result() Then
+                        If Not close_on_failure OrElse owned.p.mark_in_use() Then
+                            Return eva(r, adapt(+f)) AndAlso
+                                   goto_end()
+                        End If
+                    End If
+                    close_f()
+                    Return False
                 End Function},
             Sub()
-                If Not ec Is Nothing AndAlso Not ec.end() Then
+                cancelled.p.mark_in_use()
+                If Not ec Is Nothing Then
                     ec.cancel()
                 End If
+                close_f()
             End Sub)
     End Function
 
@@ -146,7 +167,7 @@ Partial Public NotInheritable Class fces
                            goto_end()
                 End Function},
             Sub()
-                If Not ec Is Nothing AndAlso Not ec.end() Then
+                If Not ec Is Nothing Then
                     ec.cancel()
                 End If
             End Sub)
@@ -156,7 +177,7 @@ Partial Public NotInheritable Class fces
                                 ByVal index As free_cluster,
                                 ByVal content As free_cluster,
                                 Optional ByVal max_key_count As Int64 = npos) As event_comb
-        Return ctor(r, Function(x) ctor(x, index, content, max_key_count))
+        Return ctor(r, Function(x) ctor(x, index, content, max_key_count), False)
     End Function
 
     Public Shared Function ctor(ByVal r As ref(Of fces),
@@ -174,7 +195,7 @@ Partial Public NotInheritable Class fces
                                 ByVal index_vd As virtdisk,
                                 ByVal content_vd As virtdisk,
                                 Optional ByVal max_key_count As Int64 = npos) As event_comb
-        Return ctor(r, Function(x) ctor(x, index_vd, content_vd, max_key_count))
+        Return ctor(r, Function(x) ctor(x, index_vd, content_vd, max_key_count), False)
     End Function
 
     Public Shared Function ctor(ByVal r As ref(Of fces),
@@ -194,7 +215,7 @@ Partial Public NotInheritable Class fces
                                 ByVal content_file As String,
                                 Optional ByVal buff_size As Int32 = npos,
                                 Optional ByVal max_key_count As Int64 = npos) As event_comb
-        Return ctor(r, Function(x) ctor(x, index_file, content_file, buff_size, max_key_count))
+        Return ctor(r, Function(x) ctor(x, index_file, content_file, buff_size, max_key_count), True)
     End Function
 
     Public Shared Function ctor(ByVal r As ref(Of fces),
@@ -212,7 +233,7 @@ Partial Public NotInheritable Class fces
                                 ByVal file As String,
                                 Optional ByVal buff_size As Int32 = npos,
                                 Optional ByVal max_key_count As Int64 = npos) As event_comb
-        Return ctor(r, Function(x) ctor(x, file, buff_size, max_key_count))
+        Return ctor(r, Function(x) ctor(x, file, buff_size, max_key_count), True)
     End Function
 
     Public Shared Function memory_fces(ByVal r As ref(Of fces),
@@ -226,7 +247,7 @@ Partial Public NotInheritable Class fces
 
     Public Shared Function memory_fces(ByVal r As ref(Of istrkeyvt),
                                        Optional ByVal max_key_count As Int64 = npos) As event_comb
-        Return ctor(r, Function(x) memory_fces(x, max_key_count))
+        Return ctor(r, Function(x) memory_fces(x, max_key_count), True)
     End Function
 
     Public Shared Function create(ByVal p As var, ByVal o As ref(Of fces)) As event_comb
@@ -234,10 +255,20 @@ Partial Public NotInheritable Class fces
         Const buff_size As String = "buff-size"
         Const max_key_count As String = "max-key-count"
         Dim ec As event_comb = Nothing
+        Dim local_o As ref(Of fces) = Nothing
+        Dim cancelled As New ref(Of singleentry)()
+        Dim owned As New ref(Of singleentry)()
+        Dim close_o As Action = Sub()
+                                    If Not local_o Is Nothing AndAlso
+                                       Not (+local_o) Is Nothing AndAlso
+                                       owned.p.mark_in_use() Then
+                                        local_o.get().close()
+                                    End If
+                                End Sub
         Return New storage_event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
-                    If p Is Nothing Then
+                    If cancelled.p.in_use() OrElse p Is Nothing Then
                         Return False
                     Else
                         p.bind(in_mem,
@@ -247,17 +278,18 @@ Partial Public NotInheritable Class fces
                         Dim mkc As Int64 = 0
                         bs = p.value(buff_size).to(Of Int32)(npos)
                         mkc = p.value(max_key_count).to(Of Int64)(npos)
+                        local_o = New ref(Of fces)()
                         If p.switch(in_mem) Then
-                            ec = memory_fces(o, mkc)
+                            ec = memory_fces(local_o, mkc)
                         ElseIf p.other_values().empty() Then
                             Return False
                         ElseIf p.other_values().size() = 1 Then
-                            ec = ctor(o,
+                            ec = ctor(local_o,
                                       p.other_values()(0),
                                       bs,
                                       mkc)
                         Else
-                            ec = ctor(o,
+                            ec = ctor(local_o,
                                       p.other_values()(0),
                                       p.other_values()(1),
                                       bs,
@@ -269,18 +301,24 @@ Partial Public NotInheritable Class fces
                     End If
                 End Function,
                 Function() As Boolean
-                    Return ec.end_result() AndAlso
-                           goto_end()
+                    If Not cancelled.p.in_use() AndAlso ec.end_result() AndAlso owned.p.mark_in_use() Then
+                        Return eva(o, +local_o) AndAlso
+                               goto_end()
+                    End If
+                    close_o()
+                    Return False
                 End Function},
             Sub()
-                If Not ec Is Nothing AndAlso Not ec.end() Then
+                cancelled.p.mark_in_use()
+                If Not ec Is Nothing Then
                     ec.cancel()
                 End If
+                close_o()
             End Sub)
     End Function
 
     Public Shared Function create(ByVal v As var, ByVal o As ref(Of istrkeyvt)) As event_comb
-        Return ctor(o, Function(x) create(v, x))
+        Return ctor(o, Function(x) create(v, x), True)
     End Function
 
     Public Shared Function create_as_istrkeyvt(ByVal v As var) As async_getter(Of istrkeyvt)

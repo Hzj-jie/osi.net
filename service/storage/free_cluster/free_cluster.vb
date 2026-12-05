@@ -59,7 +59,7 @@ Partial Public NotInheritable Class free_cluster
                 End Function},
             Sub()
                 cancelled.p.mark_in_use()
-                If Not ec Is Nothing AndAlso Not ec.end() Then
+                If Not ec Is Nothing Then
                     ec.cancel()
                 End If
             End Sub)
@@ -104,7 +104,7 @@ Partial Public NotInheritable Class free_cluster
                 End Function},
             Sub()
                 cancelled.p.mark_in_use()
-                If Not ec Is Nothing AndAlso Not ec.end() Then
+                If Not ec Is Nothing Then
                     ec.cancel()
                 End If
                 close_vd()
@@ -204,7 +204,7 @@ Partial Public NotInheritable Class free_cluster
                 End Function},
             Sub()
                 cancelled.p.mark_in_use()
-                If Not ec Is Nothing AndAlso Not ec.end() Then
+                If Not ec Is Nothing Then
                     ec.cancel()
                 End If
             End Sub)

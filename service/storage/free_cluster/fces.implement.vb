@@ -212,11 +212,13 @@ Partial Public NotInheritable Class fces
                               End Function)
     End Function
 
+    Friend Sub close()
+        index.close()
+        content.close()
+    End Sub
+
     Public Function [stop]() As event_comb Implements ikeyvalue2(Of store_t.iterator).stop
-        Return sync_async(Sub()
-                              index.close()
-                              content.close()
-                          End Sub)
+        Return sync_async(AddressOf close)
     End Function
 
     Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb _
