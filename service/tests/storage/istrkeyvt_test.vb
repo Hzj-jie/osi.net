@@ -3206,3 +3206,120 @@ Public NotInheritable Class disable_istrkeyvt_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class double_keys_cancel_test
+    <test>
+    Private Shared Sub half_keycount_and_select_list_forward_cancel_and_timeout_and_preserve_sentinels()
+        Dim merged() As Byte = _double_keys.merge_key(New Byte() {10, 20}, CByte(7))
+        assertion.array_equal(merged, New Byte() {7, 10, 20})
+        Dim orig() As Byte = Nothing
+        assertion.is_true(_double_keys.is_merged_key(merged, CByte(7), orig))
+        assertion.array_equal(orig, New Byte() {10, 20})
+        assertion.is_false(_double_keys.is_merged_key(New Byte() {7}, CByte(7), orig))
+
+        Dim empty_out As New ref(Of vector(Of Byte()))()
+        assertion.is_true(async_sync(_double_keys.select_list(
+                                         Function(ByVal r As ref(Of vector(Of Byte()))) As event_comb
+                                             Return sync_async(Sub() eva(r, New vector(Of Byte())()))
+                                         End Function,
+                                         Function(ByVal i() As Byte, ByRef o() As Byte) As Boolean
+                                             o = i
+                                             Return True
+                                         End Function,
+                                         empty_out)))
+        assertion.is_true((+empty_out).empty())
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim s1 As New signal_event()
+            Dim g1 As New signal_event()
+            Dim ie1 As New ref(Of event_comb)()
+            Dim kc_out As New ref(Of Int64)(-77L)
+            Dim ec_kc As event_comb = _double_keys.half_keycount(
+                Function(ByVal r As ref(Of Int64)) As event_comb
+                    Dim ie As New event_comb(Function() As Boolean
+                                                 s1.mark()
+                                                 Return waitfor(g1) AndAlso goto_next()
+                                             End Function,
+                                             Function() As Boolean
+                                                 eva(r, 10L)
+                                                 Return goto_end()
+                                             End Function)
+                    ie1.set(ie)
+                    Return ie
+                End Function,
+                kc_out)
+            Try
+                assert_begin(ec_kc)
+                assertion.is_true(s1.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+ie1).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_kc.cancellation_control.timeout(30)
+                Else
+                    ec_kc.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_kc.end(), 1, 2000)) Then
+                    assertion.is_false(ec_kc.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+ie1).end(), 1, 2000)) Then
+                    assertion.is_false((+ie1).end_result())
+                End If
+                assertion.equal(+kc_out, -77L)
+            Finally
+                g1.mark()
+                If Not (+ie1) Is Nothing Then
+                    sleep_wait_until(Function() (+ie1).end(), 1, 2000)
+                End If
+            End Try
+
+            Dim s2 As New signal_event()
+            Dim g2 As New signal_event()
+            Dim ie2 As New ref(Of event_comb)()
+            Dim list_sentinel As New vector(Of Byte())()
+            Dim list_out As New ref(Of vector(Of Byte()))(list_sentinel)
+            Dim ec_list As event_comb = _double_keys.select_list(
+                Function(ByVal r As ref(Of vector(Of Byte()))) As event_comb
+                    Dim ie As New event_comb(Function() As Boolean
+                                                 s2.mark()
+                                                 Return waitfor(g2) AndAlso goto_next()
+                                             End Function,
+                                             Function() As Boolean
+                                                 eva(r, vector.of(Of Byte())(New Byte() {7, 1}))
+                                                 Return goto_end()
+                                             End Function)
+                    ie2.set(ie)
+                    Return ie
+                End Function,
+                Function(ByVal i() As Byte, ByRef o() As Byte) As Boolean
+                    Return _double_keys.is_merged_key(i, CByte(7), o)
+                End Function,
+                list_out)
+            Try
+                assert_begin(ec_list)
+                assertion.is_true(s2.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+ie2).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_list.cancellation_control.timeout(30)
+                Else
+                    ec_list.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_list.end(), 1, 2000)) Then
+                    assertion.is_false(ec_list.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+ie2).end(), 1, 2000)) Then
+                    assertion.is_false((+ie2).end_result())
+                End If
+                assertion.reference_equal(+list_out, list_sentinel)
+            Finally
+                g2.mark()
+                If Not (+ie2) Is Nothing Then
+                    sleep_wait_until(Function() (+ie2).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
