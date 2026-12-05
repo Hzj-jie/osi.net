@@ -476,6 +476,118 @@ Public NotInheritable Class dataprovider_datawatcher_test
         End Try
     End Sub
 
+    Private NotInheritable Class blocking_trigger_datawatcher
+        Inherits trigger_datawatcher
+
+        Public ReadOnly calls As New atomic_int()
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Sub New(ByVal interval_ms As Int64)
+            MyBase.New(interval_ms)
+        End Sub
+
+        Protected Overrides Function run_watch() As event_comb
+            calls.increment()
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+    End Class
+
+    Private NotInheritable Class blocking_size_time_datawatcher
+        Inherits size_time_datawatcher
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Sub New(ByVal interval_ms As Int64)
+            MyBase.New(interval_ms)
+        End Sub
+
+        Protected Overrides Function info(ByVal sz As ref(Of UInt64), ByVal tm As ref(Of UInt64)) As event_comb
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         eva(sz, 10UL)
+                                         eva(tm, 20UL)
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub trigger_and_size_time_datawatchers_forward_cancel_and_timeout()
+        Dim stopped_exp As expiration_controller.settable = expiration_controller.settable.[New]()
+        stopped_exp.stop()
+        Dim pre_w As New blocking_trigger_datawatcher(1000)
+        assertion.is_false(async_sync(pre_w.watch(stopped_exp)))
+        assertion.equal(+pre_w.calls, 0)
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim tw As New blocking_trigger_datawatcher(seconds_to_milliseconds(60))
+            Dim exp1 As expiration_controller.settable = expiration_controller.settable.[New]()
+            Dim ec1 As event_comb = tw.watch(exp1)
+            Try
+                assert_begin(ec1)
+                assertion.is_true(tw.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+tw.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec1.cancellation_control.timeout(30)
+                Else
+                    ec1.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec1.end(), 1, 2000))
+                assertion.is_false(ec1.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+tw.inner_ec).end(), 1, 2000))
+                assertion.is_false((+tw.inner_ec).end_result())
+            Finally
+                tw.gate.mark()
+                exp1.stop()
+                If Not (+tw.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+tw.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+
+            Dim sw As New blocking_size_time_datawatcher(seconds_to_milliseconds(60))
+            Dim exp2 As expiration_controller.settable = expiration_controller.settable.[New]()
+            Dim ec2 As event_comb = sw.watch(exp2)
+            Try
+                assert_begin(ec2)
+                assertion.is_true(sw.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+sw.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec2.cancellation_control.timeout(30)
+                Else
+                    ec2.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec2.end(), 1, 2000))
+                assertion.is_false(ec2.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+sw.inner_ec).end(), 1, 2000))
+                assertion.is_false((+sw.inner_ec).end_result())
+            Finally
+                sw.gate.mark()
+                exp2.stop()
+                If Not (+sw.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+sw.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

@@ -20,22 +20,29 @@ Public MustInherit Class size_time_datawatcher
         Dim ec As event_comb = Nothing
         Dim sz As ref(Of UInt64) = Nothing
         Dim tm As ref(Of UInt64) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  sz = New ref(Of UInt64)()
-                                  tm = New ref(Of UInt64)()
-                                  ec = info(sz, tm)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      field(size_field, uint64_int64(+sz))
-                                      field(time_field, uint64_int64(+tm))
-                                      Return goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New datawatcher_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    sz = New ref(Of UInt64)()
+                    tm = New ref(Of UInt64)()
+                    ec = info(sz, tm)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        field(size_field, uint64_int64(+sz))
+                        field(time_field, uint64_int64(+tm))
+                        Return goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Protected MustOverride Function info(ByVal sz As ref(Of UInt64), ByVal tm As ref(Of UInt64)) As event_comb
