@@ -78,7 +78,11 @@ Partial Public NotInheritable Class var
             Else
                 Dim i As UInt32 = 0
                 While i < (+it).second.size()
-                    s.Append(c.create_arg((+it).first, (+it).second(i)))
+                    If (+it).second(i) Is Nothing Then
+                        s.Append(c.arg_prefix).Append((+it).first)
+                    Else
+                        s.Append(c.create_arg((+it).first, (+it).second(i)))
+                    End If
                     s.Append(c.argument_separator)
                     i += uint32_1
                 End While

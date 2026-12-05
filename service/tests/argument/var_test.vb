@@ -339,6 +339,37 @@ Public Class var_test
         assertion.equal(dec, 2.5D)
     End Sub
 
+    <test>
+    Private Shared Sub to_string_preserves_bare_valueless_args()
+        Dim bare As New var("--flag")
+        assertion.equal(bare.ToString(), "--flag")
+        Dim bare_rt As New var(bare.ToString())
+        assertion.equal(bare_rt, bare)
+        assertion.is_true(bare_rt.switch("flag"))
+
+        Dim empty_val As New var("--flag=")
+        assertion.equal(empty_val.ToString(), "--flag=")
+        Dim empty_rt As New var(empty_val.ToString())
+        assertion.equal(empty_rt, empty_val)
+        assertion.is_false(empty_rt.switch("flag"))
+
+        Dim mixed As New var("--flag --flag=1 --flag=")
+        assertion.equal(New var(mixed.ToString()), mixed)
+
+        Dim bound As New var("--f")
+        assertion.is_true(bound.bind("flag"))
+        assertion.equal(bound.ToString(), "--flag")
+        assertion.is_true((New var(bound.ToString())).switch("flag"))
+
+        Dim c As config = config.default()
+        c.arg_prefix = "/arg:"
+        Dim custom As New var("/arg:flag", c)
+        assertion.equal(custom.ToString(), "/arg:flag")
+        Dim custom_rt As New var(custom.ToString(), c)
+        assertion.equal(custom_rt, custom)
+        assertion.is_true(custom_rt.switch("flag"))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
