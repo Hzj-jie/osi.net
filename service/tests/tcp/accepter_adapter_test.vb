@@ -176,6 +176,41 @@ Public NotInheritable Class accepter_adapter_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub listener_release_cancels_in_flight_work()
+        Dim listener_type As Type = GetType(accepter).GetNestedType("listener", BindingFlags.NonPublic)
+        assert(Not listener_type Is Nothing)
+        Dim l_obj As Object = Activator.CreateInstance(listener_type,
+                                                       BindingFlags.Instance Or BindingFlags.Public Or BindingFlags.NonPublic,
+                                                       Nothing,
+                                                       New Object() {IPAddress.Loopback, CUShort(0)},
+                                                       Nothing)
+        assert(Not l_obj Is Nothing)
+        Dim valid_field As FieldInfo = listener_type.GetField("valid", BindingFlags.Instance Or BindingFlags.Public)
+        assert(Not valid_field Is Nothing)
+        assertion.is_true(DirectCast(valid_field.GetValue(l_obj), Boolean))
+        Dim l As reference_count_event_comb_1 = DirectCast(l_obj, reference_count_event_comb_1)
+        Dim bound As Boolean = False
+        Try
+            l.bind()
+            bound = True
+            assertion.is_true(sleep_wait_until(Function() l.running(), 1, 2000))
+            sleep(30)
+            Using assertion.timelimited_operation(0, 2000)
+                l.release()
+                bound = False
+                assertion.is_true(l.wait_for_stop(2000))
+                assertion.is_true(l.stopped())
+            End Using
+        Finally
+            If bound Then
+                l.release()
+                l.wait_for_stop(2000)
+            End If
+        End Try
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
