@@ -41,6 +41,17 @@ Partial Public NotInheritable Class dns_cache
         Return ip2h.get(s, result)
     End Function
 
+    Private NotInheritable Class dns_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Private Shared Function operate(ByVal s As String,
                                     ByVal result As ref(Of IPHostEntry),
                                     ByVal c As icache2(Of String, IPHostEntry),
@@ -49,49 +60,59 @@ Partial Public NotInheritable Class dns_cache
         assert(Not c Is Nothing)
         Dim ec As event_comb = Nothing
         Dim r As ref(Of IPHostEntry) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If s.null_or_empty() Then
-                                      Return False
-                                  End If
-                                  Dim add As IPAddress = Nothing
-                                  If Not force_resolve AndAlso
-                                     IPAddress.TryParse(s, add) Then
-                                      Dim he As New IPHostEntry()
-                                      he.AddressList() = {add}
-                                      Return eva(result, he) AndAlso
-                                             goto_end()
-                                  End If
-                                  r = New ref(Of IPHostEntry)()
-                                  ec = c.get(s, r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      Return eva(result, +r) AndAlso
-                                             goto_end()
-                                  End If
-                                  ec = get_host_entry(s, r)
-                                  Return waitfor(ec, timeout_ms) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() OrElse
-                                     r.empty() Then
-                                      raise_error(error_type.warning, "failed to resolve name ", s, " to ip")
-                                      Return False
-                                  End If
-                                  assert_begin(c.set(s, +r))
-                                  assert_begin(h2ip.set((+r).HostName(), +r))
-                                  For i As Int32 = 0 To array_size_i((+r).Aliases()) - 1
-                                      assert_begin(h2ip.set((+r).Aliases()(i), (+r)))
-                                  Next
-                                  For i As Int32 = 0 To array_size_i((+r).AddressList()) - 1
-                                      assert_begin(ip2h.set(Convert.ToString((+r).AddressList()(i)), (+r)))
-                                  Next
-                                  Return eva(result, +r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New dns_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If s.null_or_empty() Then
+                        Return False
+                    End If
+                    Dim add As IPAddress = Nothing
+                    If Not force_resolve AndAlso
+                       IPAddress.TryParse(s, add) Then
+                        Dim he As New IPHostEntry()
+                        he.AddressList() = {add}
+                        Return eva(result, he) AndAlso
+                               goto_end()
+                    End If
+                    r = New ref(Of IPHostEntry)()
+                    ec = c.get(s, r)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        Return eva(result, +r) AndAlso
+                               goto_end()
+                    End If
+                    ec = get_host_entry(s, r)
+                    Return waitfor(ec, timeout_ms) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end() Then
+                        ec.cancel()
+                    End If
+                    If Not ec.end_result() OrElse
+                       r.empty() Then
+                        raise_error(error_type.warning, "failed to resolve name ", s, " to ip")
+                        Return False
+                    End If
+                    assert_begin(c.set(s, +r))
+                    assert_begin(h2ip.set((+r).HostName(), +r))
+                    For i As Int32 = 0 To array_size_i((+r).Aliases()) - 1
+                        assert_begin(h2ip.set((+r).Aliases()(i), (+r)))
+                    Next
+                    For i As Int32 = 0 To array_size_i((+r).AddressList()) - 1
+                        assert_begin(ip2h.set(Convert.ToString((+r).AddressList()(i)), (+r)))
+                    Next
+                    Return eva(result, +r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Shared Function ipv4_selector(ByVal address As IPAddress) As Boolean
@@ -114,24 +135,31 @@ Partial Public NotInheritable Class dns_cache
                                    Optional ByVal selector As Func(Of IPAddress, Boolean) = Nothing) As event_comb
         Dim p As ref(Of IPHostEntry) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of IPHostEntry)()
-                                  ec = resolve(hostname_or_address, p, timeout_ms)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      assert(Not +p Is Nothing)
-                                      For i As Int32 = 0 To array_size_i((+p).AddressList()) - 1
-                                          If selector Is Nothing OrElse selector((+p).AddressList()(i)) Then
-                                              Return eva(result, (+p).AddressList()(i)) AndAlso
-                                                     goto_end()
-                                          End If
-                                      Next
-                                  End If
-                                  Return False
-                              End Function)
+        Return New dns_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of IPHostEntry)()
+                    ec = resolve(hostname_or_address, p, timeout_ms)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        assert(Not +p Is Nothing)
+                        For i As Int32 = 0 To array_size_i((+p).AddressList()) - 1
+                            If selector Is Nothing OrElse selector((+p).AddressList()(i)) Then
+                                Return eva(result, (+p).AddressList()(i)) AndAlso
+                                       goto_end()
+                            End If
+                        Next
+                    End If
+                    Return False
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Shared Function resolve_ipv4(ByVal hostname_or_address As String,
@@ -152,21 +180,28 @@ Partial Public NotInheritable Class dns_cache
                                    Optional ByVal selector As Func(Of IPAddress, Boolean) = Nothing) As event_comb
         Dim p As ref(Of IPAddress) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of IPAddress)()
-                                  ec = resolve(hostname_or_address, p, timeout_ms, selector)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      assert(Not +p Is Nothing)
-                                      Return eva(result, Convert.ToString(+p)) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New dns_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of IPAddress)()
+                    ec = resolve(hostname_or_address, p, timeout_ms, selector)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        assert(Not +p Is Nothing)
+                        Return eva(result, Convert.ToString(+p)) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Shared Function resolve_ipv4(ByVal hostname_or_address As String,
@@ -199,29 +234,36 @@ Partial Public NotInheritable Class dns_cache
                                           Optional ByVal selector As Func(Of String, Boolean) = Nothing) As event_comb
         Dim p As ref(Of IPHostEntry) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of IPHostEntry)()
-                                  ec = reverse_lookup(address, p, timeout_ms)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      assert(Not +p Is Nothing)
-                                      If selector Is Nothing OrElse selector((+p).HostName()) Then
-                                          Return eva(result, (+p).HostName()) AndAlso
-                                                 goto_end()
-                                      End If
-                                      assert(Not selector Is Nothing)
-                                      For i As Int32 = 0 To array_size_i((+p).Aliases()) - 1
-                                          If selector((+p).Aliases()(i)) Then
-                                              Return eva(result, (+p).Aliases()(i)) AndAlso
-                                                     goto_end()
-                                          End If
-                                      Next
-                                  End If
-                                  Return False
-                              End Function)
+        Return New dns_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of IPHostEntry)()
+                    ec = reverse_lookup(address, p, timeout_ms)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        assert(Not +p Is Nothing)
+                        If selector Is Nothing OrElse selector((+p).HostName()) Then
+                            Return eva(result, (+p).HostName()) AndAlso
+                                   goto_end()
+                        End If
+                        assert(Not selector Is Nothing)
+                        For i As Int32 = 0 To array_size_i((+p).Aliases()) - 1
+                            If selector((+p).Aliases()(i)) Then
+                                Return eva(result, (+p).Aliases()(i)) AndAlso
+                                       goto_end()
+                            End If
+                        Next
+                    End If
+                    Return False
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Shared Function reverse_lookup(ByVal address As IPAddress,
