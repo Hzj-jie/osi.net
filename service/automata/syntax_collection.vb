@@ -94,8 +94,7 @@ Public NotInheritable Class syntax_collection
     End Sub
 
     Public Function define(ByVal name As String, ByRef o As UInt32) As Boolean
-        assert(Not token_type(name, uint32_0))
-        If Not characters.valid_type_str(name) Then
+        If Not characters.valid_type_str(name) OrElse token_type(name, uint32_0) Then
             Return False
         End If
         Dim it As unordered_map(Of String, UInt32).iterator = syntax_str_type.find(name)

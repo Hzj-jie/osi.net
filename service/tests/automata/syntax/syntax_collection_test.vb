@@ -127,6 +127,40 @@ Namespace syntaxer
             assertion.reference_equal(o(0), valid_s)
         End Sub
 
+        <test>
+        Private Shared Sub define_rejects_existing_token_name_without_mutating_state()
+            Dim c As New syntax_collection({"tok0", "tok1"}, Nothing)
+            Dim id As UInt32 = 99UI
+            assertion.is_false(c.define("tok0", id))
+            assertion.equal(id, 99UI)
+
+            Dim st_id As UInt32 = 77UI
+            assertion.is_false(c.syntax_type("tok0", st_id))
+            assertion.equal(st_id, 77UI)
+
+            Dim id2 As UInt32 = 0UI
+            assertion.is_true(c.define("s", id2))
+            assertion.equal(id2, CUInt(2))
+
+            Dim valid_s As syntax = Nothing
+            assertion.is_true(syntax.create("s", "tok1", c, valid_s))
+            Dim s_out As syntax = valid_s
+            assertion.is_false(syntax.create("tok0", "tok1", c, s_out))
+            assertion.reference_equal(s_out, valid_s)
+
+            Dim r1 As New osi.service.automata.syntaxer.rule(New syntax_collection({"tok0", "tok1"}, Nothing))
+            assertion.is_false(r1.parse_content("ROOT_TYPES tok0" & vbLf & "tok0 tok1"))
+
+            Dim r2 As New osi.service.automata.syntaxer.rule(New syntax_collection({"tok0", "tok1"}, Nothing))
+            assertion.is_false(r2.parse_content("ROOT_TYPES s" & vbLf & "s tok1" & vbLf & "tok0 tok1"))
+
+            Dim sentinel_nlp As nlp = Nothing
+            assertion.is_true(nlp.of("tok0 a" & vbLf & "tok1 b", "ROOT_TYPES s" & vbLf & "s tok0", sentinel_nlp))
+            Dim p As nlp = sentinel_nlp
+            assertion.is_false(nlp.of("tok0 a" & vbLf & "tok1 b", "ROOT_TYPES tok0" & vbLf & "tok0 tok1", p))
+            assertion.reference_equal(p, sentinel_nlp)
+        End Sub
+
         Private Sub New()
         End Sub
     End Class
