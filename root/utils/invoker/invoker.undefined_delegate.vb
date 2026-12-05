@@ -74,7 +74,7 @@ Public NotInheritable Class invoker
     End Function
 
     Public Overrides Function post_bind(ByVal obj As Object, ByRef d As Func(Of Object(), Object)) As Boolean
-        If post_binding() Then
+        If Not obj Is Nothing AndAlso post_binding() Then
             d = Function(ByVal params() As Object) As Object
                     Return impl.invoke(obj, params)
                 End Function

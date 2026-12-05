@@ -374,6 +374,26 @@ Public NotInheritable Class invoker_test2
         assertion.equal(rs, "hello")
     End Sub
 
+    <test>
+    Private Shared Sub undefined_delegate_post_bind_rejects_null_object()
+        Dim f As invoker = Nothing
+        assertion.is_true(invoker.of(f).
+                          with_type(Of stateful_instance)().
+                          with_binding_flags(binding_flags.instance_public_method).
+                          with_name("echo").
+                          build(f))
+        assertion.is_true(f.post_binding())
+        Dim sentinel As Func(Of Object(), Object) = Function(ByVal params() As Object) As Object
+                                                        Return "sentinel"
+                                                    End Function
+        Dim d As Func(Of Object(), Object) = sentinel
+        assertion.is_false(f.post_bind(Nothing, d))
+        assertion.reference_equal(d, sentinel)
+
+        assertion.is_true(f.post_bind(New stateful_instance("ok"), d))
+        assertion.equal(direct_cast(Of String)(d({5})), "ok:5")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
