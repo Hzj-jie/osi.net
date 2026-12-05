@@ -82,21 +82,28 @@ Public MustInherit Class itoken_defender(Of COLLECTION As Class, CONNECTION)
                                                 ByVal r As ref(Of COLLECTION)) As event_comb
         Dim ec As event_comb = Nothing
         Dim h As herald = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ' The responder is created from a random powerpoint, so the timeout setting
-                                  ' may be different.
-                                  If info.create_responder_herald(p, c, h) Then
-                                      ec = verify_token(c, h, p, r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New accept_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ' The responder is created from a random powerpoint, so the timeout setting
+                    ' may be different.
+                    If info.create_responder_herald(p, c, h) Then
+                        ec = verify_token(c, h, p, r)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Protected Function search_for_token(ByVal match As Func(Of COLLECTION, Boolean),
@@ -133,31 +140,38 @@ Public MustInherit Class itoken_defender(Of COLLECTION As Class, CONNECTION)
         assert(Not r Is Nothing)
         Dim p As COLLECTION = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If bypass_empty_token() AndAlso search_for_token(piece.blank, r) Then
-                                      Return goto_end()
-                                  Else
-                                      If powerpoints.get(uint32_0, p) Then
-                                          ec = verify_token(c, p, r)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      Else
-                                          Return False
-                                      End If
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If (+r) Is Nothing AndAlso info.trace(p) Then
-                                          raise_error("cannot find the assosiated powerpoint ",
-                                                      "to insert the connection, close the connection ",
-                                                      info.identity(c))
-                                      End If
-                                      Return goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New accept_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If bypass_empty_token() AndAlso search_for_token(piece.blank, r) Then
+                        Return goto_end()
+                    Else
+                        If powerpoints.get(uint32_0, p) Then
+                            ec = verify_token(c, p, r)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        Else
+                            Return False
+                        End If
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If (+r) Is Nothing AndAlso info.trace(p) Then
+                            raise_error("cannot find the assosiated powerpoint ",
+                                        "to insert the connection, close the connection ",
+                                        info.identity(c))
+                        End If
+                        Return goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private NotInheritable Class accept_event_comb

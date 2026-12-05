@@ -493,9 +493,11 @@ Public NotInheritable Class itoken_defender_cancel_test
         Dim s1 As New osi.root.event.signal_event()
         Dim g1 As New osi.root.event.signal_event()
         Dim d1 As New osi.root.event.signal_event()
+        Dim c1_ec As event_comb = Nothing
         Dim s4 As New osi.root.event.signal_event()
         Dim g4 As New osi.root.event.signal_event()
         Dim d4 As New osi.root.event.signal_event()
+        Dim c4_ec As event_comb = Nothing
         Dim d As New stub_defender(ti,
                                    uint32_1,
                                    1000,
@@ -505,29 +507,31 @@ Public NotInheritable Class itoken_defender_cancel_test
                                        verify_calls.increment()
                                        Select Case c
                                            Case "c1"
-                                               Return New event_comb(Function() As Boolean
-                                                                         s1.mark()
-                                                                         Return waitfor(g1) AndAlso goto_next()
-                                                                     End Function,
-                                                                     Function() As Boolean
-                                                                         r.set(matched)
-                                                                         d1.mark()
-                                                                         Return goto_end()
-                                                                     End Function)
+                                               c1_ec = New event_comb(Function() As Boolean
+                                                                          s1.mark()
+                                                                          Return waitfor(g1) AndAlso goto_next()
+                                                                      End Function,
+                                                                      Function() As Boolean
+                                                                          r.set(matched)
+                                                                          d1.mark()
+                                                                          Return goto_end()
+                                                                      End Function)
+                                               Return c1_ec
                                            Case "c3"
                                                Return sync_async(Sub()
                                                                      r.set(matched)
                                                                  End Sub)
                                            Case "c4"
-                                               Return New event_comb(Function() As Boolean
-                                                                         s4.mark()
-                                                                         Return waitfor(g4) AndAlso goto_next()
-                                                                     End Function,
-                                                                     Function() As Boolean
-                                                                         r.set(matched)
-                                                                         d4.mark()
-                                                                         Return goto_end()
-                                                                     End Function)
+                                               c4_ec = New event_comb(Function() As Boolean
+                                                                          s4.mark()
+                                                                          Return waitfor(g4) AndAlso goto_next()
+                                                                      End Function,
+                                                                      Function() As Boolean
+                                                                          r.set(matched)
+                                                                          d4.mark()
+                                                                          Return goto_end()
+                                                                      End Function)
+                                               Return c4_ec
                                            Case "c5"
                                                Return Nothing
                                            Case "c6"
@@ -559,11 +563,16 @@ Public NotInheritable Class itoken_defender_cancel_test
             ec1.cancel()
             assertion.is_true(sleep_wait_until(Function() ec1.end(), 1, seconds_to_milliseconds(5)))
             assertion.is_false(ec1.end_result())
+            assertion.is_true(sleep_wait_until(Function() c1_ec.end(), 1, seconds_to_milliseconds(5)))
+            assertion.is_false(c1_ec.end_result())
+            assertion.is_false(d1.marked())
             assertion.equal(+ti.c1_shutdowns, 1)
             assertion.reference_equal(+r1, sentinel)
         Finally
             g1.mark()
-            assertion.is_true(d1.wait(seconds_to_milliseconds(5)))
+            If Not c1_ec Is Nothing Then
+                sleep_wait_until(Function() c1_ec.end(), 1, seconds_to_milliseconds(5))
+            End If
         End Try
         sleep(20)
         assertion.equal(+ti.c1_shutdowns, 1)
@@ -584,11 +593,16 @@ Public NotInheritable Class itoken_defender_cancel_test
             ec4.cancellation_control.timeout(30)
             assertion.is_true(sleep_wait_until(Function() ec4.end(), 1, seconds_to_milliseconds(5)))
             assertion.is_false(ec4.end_result())
+            assertion.is_true(sleep_wait_until(Function() c4_ec.end(), 1, seconds_to_milliseconds(5)))
+            assertion.is_false(c4_ec.end_result())
+            assertion.is_false(d4.marked())
             assertion.equal(+ti.c4_shutdowns, 1)
             assertion.reference_equal(+r4, sentinel)
         Finally
             g4.mark()
-            assertion.is_true(d4.wait(seconds_to_milliseconds(5)))
+            If Not c4_ec Is Nothing Then
+                sleep_wait_until(Function() c4_ec.end(), 1, seconds_to_milliseconds(5))
+            End If
         End Try
         sleep(20)
         assertion.equal(+ti.c4_shutdowns, 1)
@@ -1061,6 +1075,47 @@ Public NotInheritable Class concrete_token_cancel_test
                     Dim ec As event_comb = DirectCast(v2_verify.Invoke(df, New Object() {"d2", h, ppt, out_ppt}), event_comb)
                     trigger_and_assert(ec, h, use_timeout, stage = "send")
                     assertion.is_true(out_ppt.empty())
+                Finally
+                    release_and_wait(h)
+                End Try
+            Next
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub public_accept_forwards_cancel_and_timeout_to_concrete_defenders()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim ppt As New mock_ppt()
+            Dim sentinel_ppt As New mock_ppt()
+
+            For Each stage As String In New String() {"sense", "receive"}
+                Dim h As New blocking_token_herald(stage)
+                Dim ti As New test_info() With {.h = h}
+                Dim ppts As New object_unique_set(Of mock_ppt)()
+                assertion.is_true(ppts.insert(ppt))
+                Try
+                    Dim out_ppt As New ref(Of mock_ppt)(sentinel_ppt)
+                    Dim df As token_defender(Of mock_ppt, String) = token_defender.[New](ppts, ti)
+                    trigger_and_assert(df("v1_" & stage, out_ppt), h, use_timeout, True)
+                    assertion.reference_equal(+out_ppt, sentinel_ppt)
+                    assertion.equal(+ti.shutdown_count, 1)
+                Finally
+                    release_and_wait(h)
+                End Try
+            Next
+
+            For Each stage As String In New String() {"send", "sense", "receive"}
+                Dim h As New blocking_token_herald(stage)
+                Dim ti As New test_info() With {.h = h}
+                Dim ppts As New object_unique_set(Of mock_ppt)()
+                assertion.is_true(ppts.insert(ppt))
+                Try
+                    Dim out_ppt As New ref(Of mock_ppt)(sentinel_ppt)
+                    Dim df As token2_defender(Of mock_ppt, String) = token2_defender.[New](ppts, ti)
+                    trigger_and_assert(df("v2_" & stage, out_ppt), h, use_timeout, True)
+                    assertion.reference_equal(+out_ppt, sentinel_ppt)
+                    assertion.equal(+ti.shutdown_count, 1)
                 Finally
                     release_and_wait(h)
                 End Try
