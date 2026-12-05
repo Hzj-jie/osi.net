@@ -39,18 +39,18 @@ Public Class async_getter_flow
                          ByVal offset As UInt32,
                          ByVal count As UInt32,
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
-        Return _do(Function(x) x.send(buff, offset, count, sent))
+        Return _do(Function(ByVal x As flow, ByVal r As ref(Of UInt32)) x.send(buff, offset, count, r), sent)
     End Function
 
     Public Function receive(ByVal buff() As Byte,
                             ByVal offset As UInt32,
                             ByVal count As UInt32,
                             ByVal result As ref(Of UInt32)) As event_comb Implements flow_pump.receive
-        Return _do(Function(x) x.receive(buff, offset, count, result))
+        Return _do(Function(ByVal x As flow, ByVal r As ref(Of UInt32)) x.receive(buff, offset, count, r), result)
     End Function
 
     Public Function sense(ByVal pending As ref(Of Boolean),
                           ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
-        Return _do(Function(x) x.sense(pending, timeout_ms))
+        Return _do(Function(ByVal x As flow, ByVal r As ref(Of Boolean)) x.sense(r, timeout_ms), pending)
     End Function
 End Class

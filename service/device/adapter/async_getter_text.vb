@@ -42,11 +42,11 @@ Public Class async_getter_text
     End Function
 
     Public Function receive(ByVal result As ref(Of String)) As event_comb Implements text_pump.receive
-        Return _do(Function(x) x.receive(result))
+        Return _do(Function(ByVal x As text, ByVal r As ref(Of String)) x.receive(r), result)
     End Function
 
     Public Function sense(ByVal pending As ref(Of Boolean),
                           ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
-        Return _do(Function(x) x.sense(pending, timeout_ms))
+        Return _do(Function(ByVal x As text, ByVal r As ref(Of Boolean)) x.sense(r, timeout_ms), pending)
     End Function
 End Class

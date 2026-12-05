@@ -39,15 +39,15 @@ Public Class async_getter_datagram
                          ByVal offset As UInt32,
                          ByVal count As UInt32,
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
-        Return _do(Function(x) x.send(buff, offset, count, sent))
+        Return _do(Function(ByVal x As datagram, ByVal r As ref(Of UInt32)) x.send(buff, offset, count, r), sent)
     End Function
 
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
-        Return _do(Function(x) x.receive(result))
+        Return _do(Function(ByVal x As datagram, ByVal r As ref(Of Byte())) x.receive(r), result)
     End Function
 
     Public Function sense(ByVal pending As ref(Of Boolean),
                           ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
-        Return _do(Function(x) x.sense(pending, timeout_ms))
+        Return _do(Function(ByVal x As datagram, ByVal r As ref(Of Boolean)) x.sense(r, timeout_ms), pending)
     End Function
 End Class

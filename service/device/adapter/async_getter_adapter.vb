@@ -1,4 +1,6 @@
 
+Option Explicit On
+Option Infer Off
 Option Strict On
 
 Imports System.Threading
@@ -130,6 +132,34 @@ Public Class async_getter_adapter(Of T)
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         goto_end()
+                              End Function)
+    End Function
+
+    Protected Function _do(Of RT)(ByVal d As Func(Of T, ref(Of RT), event_comb), ByVal r As ref(Of RT)) As event_comb
+        assert(Not d Is Nothing)
+        Dim ec As event_comb = Nothing
+        Dim p As ref(Of T) = Nothing
+        Dim local_r As ref(Of RT) = Nothing
+        Return New event_comb(Function() As Boolean
+                                  p = New ref(Of T)()
+                                  ec = dev.get(p)
+                                  Return waitfor(ec) AndAlso
+                                         goto_next()
+                              End Function,
+                              Function() As Boolean
+                                  If ec.end_result() AndAlso Not p.empty() Then
+                                      local_r = New ref(Of RT)()
+                                      ec = d(+p, local_r)
+                                      Return waitfor(ec) AndAlso
+                                             goto_next()
+                                  Else
+                                      Return False
+                                  End If
+                              End Function,
+                              Function() As Boolean
+                                  Return ec.end_result() AndAlso
+                                         eva(r, +local_r) AndAlso
                                          goto_end()
                               End Function)
     End Function
