@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.utils
@@ -7,7 +11,6 @@ Public Module _tagparser
     Private ReadOnly attribute_surrounding() As pair(Of String, String)
 
     Sub New()
-        ReDim attribute_surrounding(1)
         attribute_surrounding = {pair.emplace_of(constants.value_leading_str,
                                                    constants.value_final_str),
                                  pair.emplace_of(constants.value_leading_2_str,
@@ -73,10 +76,14 @@ Public Module _tagparser
                             parsed_close_tag = True
                             line = strright(line, strlen(line) - constants.tag_close_mark_len)
                         End If
+                        If line.null_or_empty() Then
+                            Return False
+                        End If
                         line = line.Trim()
-                        If strstartwith(line, constants.tag_close_mark_str) OrElse
+                        If line.null_or_empty() OrElse
+                           strstartwith(line, constants.tag_close_mark_str) OrElse
                            strendwith(line, constants.tag_close_mark_str) Then
-                            'line = <// abc> or <abc //>
+                            'line = <// abc> or <abc //> or </ > or < />
                             Return False
                         Else
                             Dim v As vector(Of String) = Nothing
@@ -85,10 +92,10 @@ Public Module _tagparser
                                Not v.empty() Then
                                 Dim parsed_tag As String = v(0)
                                 Dim parsed_attrs As New vector(Of pair(Of String, String))()
-                                For i As Int32 = 1 To v.size() - 1
+                                For i As Int32 = 1 To CInt(v.size()) - 1
                                     Dim f As String = Nothing
                                     Dim s As String = Nothing
-                                    If strsep(v(i), f, s, constants.attribute_separator_str, False) AndAlso
+                                    If strsep(v(CUInt(i)), f, s, constants.attribute_separator_str, False) AndAlso
                                        Not f Is Nothing Then
                                         f = f.Trim()
                                         If Not s Is Nothing Then

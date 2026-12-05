@@ -113,8 +113,12 @@ Public Class xml_tagparser_test
                                        vector.of(pair.emplace_of("k", "")),
                                        False,
                                        False),
-                            New case_t("<  // abc>", False, Nothing, Nothing, False, False),
-                            New case_t("< / a / >", False, Nothing, Nothing, False, False),
+                            New case_t("</>", False, Nothing, Nothing, False, False),
+                            New case_t("< / >", False, Nothing, Nothing, False, False),
+                            New case_t("< />", False, Nothing, Nothing, False, False),
+                            New case_t("</ >", False, Nothing, Nothing, False, False),
+                            New case_t("<>", False, Nothing, Nothing, False, False),
+                            New case_t("<   >", False, Nothing, Nothing, False, False),
                             New case_t("<a k1=v1 bad>", False, Nothing, Nothing, False, False),
                             New case_t("<a k1=v1 =v2>", False, Nothing, Nothing, False, False)}
     End Sub
