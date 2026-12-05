@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Threading
 Imports osi.root
 Imports osi.root.connector
 Imports osi.root.procedure
@@ -71,4 +72,68 @@ Public NotInheritable Class event_comb_cancel_test
                                   End Function)
         End Function
     End Class
+End Class
+
+<attributes.test>
+Public NotInheritable Class event_comb_async_operation_cancel_test
+    <attributes.test>
+    Private Shared Sub cancel_during_end_callback_preserves_caller_result_sentinel()
+        Using end_entered As New ManualResetEvent(False),
+              allow_end As New ManualResetEvent(False),
+              end_exited As New ManualResetEvent(False)
+            Dim out_ref As New ref(Of Int32)(123)
+            Dim ec As event_comb = event_comb_async_operation.ctor(
+                Function(ByVal ac As AsyncCallback) As IAsyncResult
+                    managed_thread_pool.push(Sub() ac(Nothing))
+                    Return Nothing
+                End Function,
+                Function(ByVal ar As IAsyncResult) As Int32
+                    Try
+                        end_entered.Set()
+                        allow_end.WaitOne(5000)
+                        Return 999
+                    Finally
+                        end_exited.Set()
+                    End Try
+                End Function,
+                out_ref)
+            Try
+                assert_begin(ec)
+                assertion.is_true(end_entered.WaitOne(5000))
+                ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                assertion.is_false(ec.end_result())
+            Finally
+                allow_end.Set()
+                assertion.is_true(end_exited.WaitOne(5000))
+                sleep(20)
+            End Try
+            assertion.equal(+out_ref, 123)
+        End Using
+
+        Dim ok_ref As New ref(Of Int32)(123)
+        assertion.is_true(async_sync(event_comb_async_operation.ctor(
+            Function(ByVal ac As AsyncCallback) As IAsyncResult
+                managed_thread_pool.push(Sub() ac(Nothing))
+                Return Nothing
+            End Function,
+            Function(ByVal ar As IAsyncResult) As Int32
+                Return 456
+            End Function,
+            ok_ref)))
+        assertion.equal(+ok_ref, 456)
+
+        assertion.is_true(async_sync(event_comb_async_operation.ctor(
+            Function(ByVal ac As AsyncCallback) As IAsyncResult
+                managed_thread_pool.push(Sub() ac(Nothing))
+                Return Nothing
+            End Function,
+            Function(ByVal ar As IAsyncResult) As Int32
+                Return 789
+            End Function,
+            Nothing)))
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

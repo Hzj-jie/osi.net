@@ -14,7 +14,6 @@ Public Class event_comb_async_operation
     Inherits event_comb
 
     Private Shared ReadOnly UNFINISHED_IASYNCRESULT As Int64 = counter.register_counter("UNFINISHED_IASYNCRESULT")
-    Private finished As singleentry
     Private end_suc As Boolean = False
 
     Private Shared Shadows Function current() As event_comb_async_operation
@@ -25,8 +24,9 @@ Public Class event_comb_async_operation
 
     <Runtime.CompilerServices.MethodImpl(Runtime.CompilerServices.MethodImplOptions.NoInlining)>
     Private Sub New(ByVal begin As Func(Of AsyncCallback, IAsyncResult),
-                    ByVal [end] As Action(Of Boolean, IAsyncResult),
-                    ByVal original_end As [Delegate])
+                    ByVal [end] As Action(Of IAsyncResult),
+                    ByVal original_end As [Delegate],
+                    Optional ByVal on_success As Action = Nothing)
         MyBase.New(New Func(Of Boolean)() _
                    {Function() As Boolean
                         Dim w As Action = wait()
@@ -40,7 +40,7 @@ Public Class event_comb_async_operation
                         Try
                             begin(Sub(a As IAsyncResult)
                                       Try
-                                          [end](Not c.finished.mark_in_use(), a)
+                                          [end](a)
                                           c.end_suc = True
                                       Catch ex As Exception
                                           If event_comb_trace Then
@@ -78,17 +78,21 @@ Public Class event_comb_async_operation
                         Return goto_next()
                     End Function,
                     Function() As Boolean
-                        Return current().end_suc AndAlso
-                               goto_end()
+                        If Not current().end_suc Then
+                            Return False
+                        End If
+                        If Not on_success Is Nothing Then
+                            on_success()
+                        End If
+                        Return goto_end()
                     End Function})
-        attach_suspending(Sub() finished.mark_in_use())
     End Sub
 
     <Runtime.CompilerServices.MethodImpl(Runtime.CompilerServices.MethodImplOptions.NoInlining)> _
     Public Sub New(ByVal begin As Func(Of AsyncCallback, IAsyncResult),
                    ByVal [end] As Action(Of IAsyncResult))
         Me.New(begin,
-               Sub(e As Boolean, ar As IAsyncResult)
+               Sub(ar As IAsyncResult)
                    assert(Not [end] Is Nothing)
                    [end](ar)
                End Sub,
@@ -102,16 +106,16 @@ Public Class event_comb_async_operation
         If use_promise_for_event_comb_async_operation Then
             Return event_comb.from(promise.[New](begin, [end]), result)
         Else
+            Dim r As T = Nothing
             Return New event_comb_async_operation(begin,
-                                              Sub(e As Boolean, ar As IAsyncResult)
-                                                  Dim r As T = Nothing
-                                                  assert(Not [end] Is Nothing)
-                                                  r = [end](ar)
-                                                  If Not e Then
+                                                  Sub(ar As IAsyncResult)
+                                                      assert(Not [end] Is Nothing)
+                                                      r = [end](ar)
+                                                  End Sub,
+                                                  [end],
+                                                  Sub()
                                                       eva(result, r)
-                                                  End If
-                                              End Sub,
-                                              [end])
+                                                  End Sub)
         End If
     End Function
 End Class
