@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.procedure
@@ -18,7 +22,8 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
 
     Private Function if_existing(ByVal key() As Byte,
                                  ByVal existing_do As Func(Of SEEK_RESULT, event_comb),
-                                 ByVal not_existing_do As Func(Of event_comb)) As event_comb
+                                 ByVal not_existing_do As Func(Of event_comb),
+                                 Optional ByVal on_success As Action = Nothing) As event_comb
         assert(Not existing_do Is Nothing)
         assert(Not not_existing_do Is Nothing)
         Dim ec As event_comb = Nothing
@@ -46,8 +51,13 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                   End If
                               End Function,
                               Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
+                                  If Not ec.end_result() Then
+                                      Return False
+                                  End If
+                                  If Not on_success Is Nothing Then
+                                      on_success()
+                                  End If
+                                  Return goto_end()
                               End Function)
     End Function
 
@@ -69,13 +79,12 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
         assert(Not delete_existing Is Nothing)
         assert(Not write_new Is Nothing)
         Dim ec As event_comb = Nothing
+        Dim r As ref(Of Boolean) = Nothing
         Dim old_v As ref(Of VT) = Nothing
         Dim restored As ref(Of Boolean) = Nothing
         Dim write_ok As Boolean = False
         Return New event_comb(Function() As Boolean
-                                  If result Is Nothing Then
-                                      result = New ref(Of Boolean)()
-                                  End If
+                                  r = New ref(Of Boolean)()
                                   old_v = New ref(Of VT)()
                                   ec = read_existing(sr, old_v)
                                   Return waitfor(ec) AndAlso
@@ -83,7 +92,7 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() Then
-                                      ec = delete_existing(sr, result)
+                                      ec = delete_existing(sr, r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -91,8 +100,8 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                   End If
                               End Function,
                               Function() As Boolean
-                                  If ec.end_result() AndAlso (+result) Then
-                                      ec = write_new(key, v, result)
+                                  If ec.end_result() AndAlso (+r) Then
+                                      ec = write_new(key, v, r)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -101,8 +110,9 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                               End Function,
                               Function() As Boolean
                                   write_ok = ec.end_result()
-                                  If write_ok AndAlso (+result) Then
-                                      Return goto_end()
+                                  If write_ok AndAlso (+r) Then
+                                      Return eva(result, True) AndAlso
+                                             goto_end()
                                   End If
                                   restored = New ref(Of Boolean)()
                                   ec = write_new(key, +old_v, restored)
@@ -113,6 +123,7 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                   Return ec.end_result() AndAlso
                                          (+restored) AndAlso
                                          write_ok AndAlso
+                                         eva(result, False) AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -225,13 +236,15 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                                                        Byte(),
                                                        ref(Of Boolean),
                                                        event_comb)) As event_comb
+        Dim local_r As New ref(Of Boolean)()
         Return if_existing(key,
                            Function(sr As SEEK_RESULT) As event_comb
-                               Return amuw_existing(sr, key, value, ts, result, existing_do)
+                               Return amuw_existing(sr, key, value, ts, local_r, existing_do)
                            End Function,
                            Function() As event_comb
-                               Return amuw_new(key, value, ts, result)
-                           End Function)
+                               Return amuw_new(key, value, ts, local_r)
+                           End Function,
+                           Sub() eva(result, +local_r))
     End Function
 
     Public Function append(ByVal key() As Byte,
@@ -278,14 +291,16 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
 
     Public Function delete(ByVal key() As Byte,
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).delete
+        Dim local_r As New ref(Of Boolean)()
         Return if_existing(key,
                            Function(sr As SEEK_RESULT) As event_comb
-                               Return delete_existing(sr, result)
+                               Return delete_existing(sr, local_r)
                            End Function,
                            Function() As event_comb
                                assert(eva(result, False))
                                Return Nothing
-                           End Function)
+                           End Function,
+                           Sub() eva(result, +local_r))
     End Function
 
     Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).empty
@@ -352,15 +367,21 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
     Public Function read(ByVal key() As Byte,
                          ByVal result As ref(Of Byte()),
                          ByVal ts As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).read
+        Dim local_r As New ref(Of Byte())()
+        Dim local_ts As New ref(Of Int64)()
         Return if_existing(key,
                            Function(sr As SEEK_RESULT) As event_comb
-                               Return read_existing(sr, result, ts)
+                               Return read_existing(sr, local_r, local_ts)
                            End Function,
                            Function() As event_comb
                                assert(eva(result, DirectCast(Nothing, Byte())))
                                assert(eva(ts, npos))
                                Return Nothing
-                           End Function)
+                           End Function,
+                           Sub()
+                               eva(result, +local_r)
+                               eva(ts, +local_ts)
+                           End Sub)
     End Function
 
     Public Function retire() As event_comb Implements ikeyvt(Of _false).retire
@@ -374,14 +395,16 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
 
     Public Function sizeof(ByVal key() As Byte,
                            ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt(Of _false).sizeof
+        Dim local_r As New ref(Of Int64)()
         Return if_existing(key,
                            Function(sr As SEEK_RESULT) As event_comb
-                               Return impl.sizeof_existing(sr, result)
+                               Return impl.sizeof_existing(sr, local_r)
                            End Function,
                            Function() As event_comb
                                assert(eva(result, npos))
                                Return Nothing
-                           End Function)
+                           End Function,
+                           Sub() eva(result, +local_r))
     End Function
 
     Public Function [stop]() As event_comb Implements ikeyvt(Of _false).stop

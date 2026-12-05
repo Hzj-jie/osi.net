@@ -1,6 +1,7 @@
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.template
@@ -271,6 +272,238 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         assertion.is_true(async_sync(kv2.list(keys)))
         assertion.equal((+keys).size(), uint32_1)
         assertion.is_true(async_sync(kv2.stop()))
+    End Sub
+
+    Private NotInheritable Class delayed_mutating_ikeyvt2
+        Implements ikeyvt2(Of Int32)
+
+        Public key_exists As Boolean = True
+        Public fail_op As Boolean = False
+        Public fail_write_new_with_mutation As Boolean = False
+        Public reject_write_new_once As Boolean = False
+        Public restore_called As Boolean = False
+        Public started As signal_event
+        Public allow As signal_event
+        Public done As signal_event
+
+        Private Function run_op(ByVal mutate As Action) As event_comb
+            Dim s As signal_event = started
+            Dim a As signal_event = allow
+            Dim d As signal_event = done
+            Dim should_fail As Boolean = fail_op
+            Return New event_comb(Function() As Boolean
+                                      If Not s Is Nothing Then
+                                          s.mark()
+                                      End If
+                                      If Not a Is Nothing Then
+                                          Return waitfor(a) AndAlso goto_next()
+                                      End If
+                                      Return goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      If Not mutate Is Nothing Then
+                                          mutate()
+                                      End If
+                                      If Not d Is Nothing Then
+                                          d.mark()
+                                      End If
+                                      If should_fail Then
+                                          Return False
+                                      End If
+                                      Return goto_end()
+                                  End Function)
+        End Function
+
+        Public Function append_existing(ByVal key As Int32, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of Int32).append_existing
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt2(Of Int32).capacity
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function delete_existing(ByVal key As Int32, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of Int32).delete_existing
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function delete_existing_timestamp(ByVal key As Int32, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of Int32).delete_existing_timestamp
+            Return sync_async(Sub() eva(result, True))
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of Int32).empty
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of Int32).full
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function heartbeat() As event_comb Implements ikeyvt2(Of Int32).heartbeat
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt2(Of Int32).keycount
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvt2(Of Int32).list
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function read_existing(ByVal key As Int32, ByVal result As ref(Of Byte())) As event_comb Implements ikeyvt2(Of Int32).read_existing
+            Return run_op(Sub() eva(result, New Byte() {3, 4}))
+        End Function
+
+        Public Function read_existing_timestamp(ByVal key As Int32, ByVal ts As ref(Of Int64)) As event_comb Implements ikeyvt2(Of Int32).read_existing_timestamp
+            Return sync_async(Sub() eva(ts, 555L))
+        End Function
+
+        Public Function retire() As event_comb Implements ikeyvt2(Of Int32).retire
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function seek(ByVal key() As Byte, ByVal r As ref(Of Int32), ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of Int32).seek
+            Dim ex As Boolean = key_exists
+            Return sync_async(Sub()
+                                  eva(r, 1)
+                                  eva(result, ex)
+                              End Sub)
+        End Function
+
+        Public Function sizeof_existing(ByVal key As Int32, ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt2(Of Int32).sizeof_existing
+            Return run_op(Sub() eva(result, 64L))
+        End Function
+
+        Public Function [stop]() As event_comb Implements ikeyvt2(Of Int32).stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt2(Of Int32).valuesize
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function write_new(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of Int32).write_new
+            If fail_write_new_with_mutation Then
+                fail_write_new_with_mutation = False
+                Return sync_async(Function() As Boolean
+                                      eva(result, True)
+                                      Return False
+                                  End Function)
+            End If
+            If reject_write_new_once Then
+                reject_write_new_once = False
+                Return sync_async(Sub() eva(result, False))
+            End If
+            If memcmp(value, New Byte() {3, 4}) = 0 Then
+                restore_called = True
+            End If
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function write_new_timestamp(ByVal key() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of Int32).write_new_timestamp
+            Return sync_async(Sub() eva(result, True))
+        End Function
+    End Class
+
+    Private Shared Sub verify_staged(ByVal backend As delayed_mutating_ikeyvt2,
+                                     ByVal key_exists As Boolean,
+                                     ByVal invoke As Func(Of event_comb),
+                                     ByVal reset_sentinel As Action,
+                                     ByVal assert_sentinel As Action,
+                                     ByVal assert_committed As Action)
+        backend.key_exists = key_exists
+        backend.started = Nothing
+        backend.allow = Nothing
+        backend.done = Nothing
+        backend.fail_op = True
+        reset_sentinel()
+        assertion.is_false(async_sync(invoke()))
+        assert_sentinel()
+
+        backend.fail_op = False
+        Dim s As New signal_event()
+        Dim a As New signal_event()
+        Dim d As New signal_event()
+        backend.started = s
+        backend.allow = a
+        backend.done = d
+        reset_sentinel()
+        Dim ec As event_comb = invoke()
+        Try
+            assert_begin(ec)
+            assertion.is_true(s.wait(5000))
+            ec.cancel()
+            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+            assertion.is_false(ec.end_result())
+        Finally
+            a.mark()
+            assertion.is_true(d.wait(5000))
+            sleep(20)
+        End Try
+        assert_sentinel()
+
+        backend.started = Nothing
+        backend.allow = Nothing
+        backend.done = Nothing
+        reset_sentinel()
+        assertion.is_true(async_sync(invoke()))
+        assert_committed()
+    End Sub
+
+    <test>
+    Private Shared Sub key_ops_and_delete_then_write_stage_output_refs_on_failure_and_cancel()
+        Dim backend As New delayed_mutating_ikeyvt2()
+        Dim kv As New ikeyvt2_ikeyvt_false(Of Int32)(backend)
+        Dim k() As Byte = {1}
+        Dim br As New ref(Of Boolean)()
+        Dim sentinel_bytes() As Byte = {9}
+        Dim vr As New ref(Of Byte())()
+        Dim tr As New ref(Of Int64)()
+        Dim sr As New ref(Of Int64)()
+
+        verify_staged(backend, True, Function() kv.append(k, k, 10L, br),
+                      Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(backend, False, Function() kv.append(k, k, 10L, br),
+                      Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(backend, True, Function() kv.delete(k, br),
+                      Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(backend, True, Function() kv.modify(k, k, 10L, br),
+                      Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(backend, False, Function() kv.modify(k, k, 10L, br),
+                      Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(backend, True, Function() kv.read(k, vr, tr),
+                      Sub()
+                          vr.set(sentinel_bytes)
+                          tr.set(-12L)
+                      End Sub,
+                      Sub()
+                          assertion.reference_equal(+vr, sentinel_bytes)
+                          assertion.equal(+tr, -12L)
+                      End Sub,
+                      Sub()
+                          assertion.array_equal(+vr, New Byte() {3, 4})
+                          assertion.equal(+tr, 555L)
+                      End Sub)
+        verify_staged(backend, True, Function() kv.sizeof(k, sr),
+                      Sub() sr.set(-88L), Sub() assertion.equal(+sr, -88L), Sub() assertion.equal(+sr, 64L))
+        verify_staged(backend, False, Function() kv.unique_write(k, k, 10L, br),
+                      Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+
+        backend.key_exists = True
+        backend.restore_called = False
+        backend.fail_write_new_with_mutation = True
+        br.set(False)
+        assertion.is_false(async_sync(kv.modify(k, New Byte() {7, 8}, 10L, br)))
+        assertion.is_false(+br)
+        assertion.is_true(backend.restore_called)
+
+        backend.restore_called = False
+        backend.reject_write_new_once = True
+        br.set(True)
+        assertion.is_true(async_sync(kv.modify(k, New Byte() {7, 8}, 10L, br)))
+        assertion.is_false(+br)
+        assertion.is_true(backend.restore_called)
+        assertion.is_true(async_sync(kv.stop()))
     End Sub
 
     Private Sub New()
