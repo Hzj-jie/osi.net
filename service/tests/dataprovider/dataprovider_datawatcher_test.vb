@@ -107,6 +107,81 @@ Public NotInheritable Class dataprovider_datawatcher_test
     End Sub
 
     <test>
+    Private Shared Sub pre_valid_providers_trigger_on_construction()
+        ' Invalid providers must not trigger on construction (including single-provider with trigger_rule.all).
+        Dim inv1 As New fake_dataprovider()
+        Dim inv2 As New fake_dataprovider()
+        assertion.is_false(wait_watch_trigger(New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.one, inv1, inv2), 60))
+        assertion.is_false(wait_watch_trigger(New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.all, inv1, inv2), 60))
+        assertion.is_false(wait_watch_trigger(New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.all, inv1), 60))
+
+        ' Single pre-valid provider triggers once under both trigger_rule.one and trigger_rule.all.
+        Dim single_valid As New fake_dataprovider()
+        single_valid.fire(10)
+        Dim ws_one As New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.one, single_valid)
+        assertion.is_true(wait_watch_trigger(ws_one, 5000))
+        assertion.is_false(wait_watch_trigger(ws_one, 60))
+        Dim ws_all As New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.all, single_valid)
+        assertion.is_true(wait_watch_trigger(ws_all, 5000))
+        assertion.is_false(wait_watch_trigger(ws_all, 60))
+
+        ' trigger_rule.one with one or both providers pre-valid triggers once immediately.
+        Dim o1 As New fake_dataprovider()
+        Dim o2 As New fake_dataprovider()
+        o1.fire(10)
+        Dim w_one_partial As New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.one, o1, o2)
+        assertion.is_true(wait_watch_trigger(w_one_partial, 5000))
+        assertion.is_false(wait_watch_trigger(w_one_partial, 60))
+        o2.fire(20)
+        Dim w_one_both As New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.one, o1, o2)
+        assertion.is_true(wait_watch_trigger(w_one_both, 5000))
+        assertion.is_false(wait_watch_trigger(w_one_both, 60))
+
+        ' trigger_rule.all with only one pre-valid provider does not trigger until the other fires.
+        Dim ap1 As New fake_dataprovider()
+        Dim ap2 As New fake_dataprovider()
+        ap1.fire(10)
+        Dim w_all_partial As New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.all, ap1, ap2)
+        assertion.is_false(wait_watch_trigger(w_all_partial, 60))
+        ap2.fire(15)
+        assertion.is_true(wait_watch_trigger(w_all_partial, 5000))
+
+        ' trigger_rule.all with all providers pre-valid triggers once and requires all inputs to advance past max tick.
+        Dim a1 As New fake_dataprovider()
+        Dim a2 As New fake_dataprovider()
+        a1.fire(10)
+        a2.fire(20)
+        Dim w_all_ready As New dataprovider_datawatcher(dataprovider_datawatcher.trigger_rule.all, a1, a2)
+        assertion.is_true(wait_watch_trigger(w_all_ready, 5000))
+        assertion.is_false(wait_watch_trigger(w_all_ready, 60))
+        a1.fire(30)
+        assertion.is_false(wait_watch_trigger(w_all_ready, 60))
+        a2.fire(20)
+        assertion.is_false(wait_watch_trigger(w_all_ready, 60))
+        a2.fire(40)
+        assertion.is_true(wait_watch_trigger(w_all_ready, 5000))
+
+        ' combine_dataprovider over already-valid providers becomes valid without a second update.
+        For Each r As dataprovider_datawatcher.trigger_rule In {dataprovider_datawatcher.trigger_rule.one,
+                                                                dataprovider_datawatcher.trigger_rule.all}
+            Dim cdp As New combine_dataprovider(Of String)(
+                r,
+                Function(ByVal dps() As idataprovider) As String
+                    Return strcat(dps(0).last_updated_ticks(), ":", dps(1).last_updated_ticks())
+                End Function,
+                a1,
+                a2)
+            Try
+                assertion.is_true(sleep_wait_until(Function() cdp.valid(), 1, 5000))
+                assertion.equal(cdp.get(), "30:40")
+            Finally
+                cdp.expire()
+                cdp.waitfor_stop()
+            End Try
+        Next
+    End Sub
+
+    <test>
     Private Shared Sub trigger_datawatcher_concurrent_watch_does_not_double_release()
         Dim r As New ref(Of singleentry)()
         assertion.is_false(r.mark_not_in_use())

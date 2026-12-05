@@ -25,6 +25,16 @@ Public Class dataprovider_datawatcher
             assert(Not dps(i) Is Nothing)
             dps(i).register_update_event(Me, Sub(x) x.rule_trigger(rule, wdps))
         Next
+        If rule = trigger_rule.one OrElse dps.Length() = 1 Then
+            For i As Int32 = 0 To dps.Length() - 1
+                If dps(i).valid() Then
+                    trigger()
+                    Exit For
+                End If
+            Next
+        Else
+            rule_trigger(rule, wdps)
+        End If
     End Sub
 
     Private Sub rule_trigger(ByVal rule As trigger_rule, ByVal dps() As weak_ref(Of idataprovider))
