@@ -32,52 +32,65 @@ Public Module _event_comb_lock
         Public Sub New(ByVal inner As event_comb,
                        ByVal cancelled As ref(Of singleentry),
                        ByVal done As signal_event,
-                       ByVal res As ref(Of Boolean))
+                       ByVal res As ref(Of Boolean),
+                       Optional ByVal commit As Action = Nothing)
             MyBase.New({Function() As Boolean
                             inner.[do]()
                             If done.marked() Then
-                                Return (+res) AndAlso
-                                       goto_end()
+                                If (+res) AndAlso Not cancelled.p.in_use() Then
+                                    If Not commit Is Nothing Then
+                                        commit()
+                                    End If
+                                    Return goto_end()
+                                End If
+                                Return False
                             End If
                             Return waitfor(done) AndAlso
                                    goto_next()
                         End Function,
                         Function() As Boolean
-                            Return (+res) AndAlso
-                                   goto_end()
+                            If (+res) AndAlso Not cancelled.p.in_use() Then
+                                If Not commit Is Nothing Then
+                                    commit()
+                                End If
+                                Return goto_end()
+                            End If
+                            Return False
                         End Function})
             attach_suspending(Sub() cancelled.p.mark_in_use())
         End Sub
     End Class
 
-    <MethodImpl(method_impl_options.aggressive_inlining)>
-    <Extension()> Public Function locked(ByVal i As ref(Of event_comb_lock),
-                                         ByVal d As Func(Of event_comb)) As event_comb
-        assert(Not i Is Nothing)
+    Private Function locked(ByVal acquire As Func(Of Boolean),
+                            ByVal release As Action,
+                            ByVal d As Func(Of event_comb),
+                            Optional ByVal commit As Action = Nothing) As event_comb
+        assert(Not acquire Is Nothing)
+        assert(Not release Is Nothing)
         assert(Not d Is Nothing)
         Dim cancelled As New ref(Of singleentry)()
         Dim done As New signal_event()
         Dim res As New ref(Of Boolean)()
         Dim ec As event_comb = Nothing
         Dim inner As New event_comb(Function() As Boolean
-                                        Return waitfor(i) AndAlso
+                                        Return acquire() AndAlso
                                                goto_next()
                                     End Function,
                                     Function() As Boolean
                                         If cancelled.p.in_use() Then
-                                            i.release()
+                                            release()
                                             done.mark()
                                             Return False
                                         End If
                                         Try
                                             ec = d()
                                         Catch
-                                            i.release()
+                                            release()
                                             done.mark()
                                             Throw
                                         End Try
                                         If Not waitfor(ec) Then
-                                            i.release()
+                                            release()
                                             done.mark()
                                             Return False
                                         End If
@@ -85,13 +98,42 @@ Public Module _event_comb_lock
                                     End Function,
                                     Function() As Boolean
                                         Dim r As Boolean = ec.end_result()
-                                        i.release()
+                                        release()
                                         res.set(r)
                                         done.mark()
                                         Return r AndAlso
                                                goto_end()
                                     End Function)
-        Return New locked_event_comb(inner, cancelled, done, res)
+        Return New locked_event_comb(inner, cancelled, done, res, commit)
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    <Extension()> Public Function locked(ByVal i As ref(Of event_comb_lock),
+                                         ByVal d As Func(Of event_comb)) As event_comb
+        assert(Not i Is Nothing)
+        Return locked(Function() As Boolean
+                          Return waitfor(i)
+                      End Function,
+                      Sub()
+                          i.release()
+                      End Sub,
+                      d)
+    End Function
+
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    <Extension()> Public Function locked(Of T)(ByVal i As multilock(Of event_comb_lock),
+                                               ByVal key As T,
+                                               ByVal d As Func(Of event_comb),
+                                               Optional ByVal commit As Action = Nothing) As event_comb
+        assert(Not i Is Nothing)
+        Return locked(Function() As Boolean
+                          Return waitfor(i, key)
+                      End Function,
+                      Sub()
+                          i.release(key)
+                      End Sub,
+                      d,
+                      commit)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

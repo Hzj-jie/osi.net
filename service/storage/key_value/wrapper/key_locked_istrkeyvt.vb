@@ -1,9 +1,14 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.constants
 Imports osi.root.lock
 Imports osi.root.formation
 Imports osi.root.connector
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.service.argument
 Imports osi.service.device
 
@@ -29,33 +34,23 @@ Public Class key_locked_istrkeyvt
     End Sub
 
     Private Function locked(ByVal key As String,
-                            ByVal d As Func(Of event_comb)) As event_comb
-        assert(Not d Is Nothing)
-        Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Return lock(key) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  ec = d()
-                                  If Not waitfor(ec) Then
-                                      release(key)
-                                      Return False
-                                  End If
-                                  Return goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  release(key)
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+                            ByVal d As Func(Of event_comb),
+                            Optional ByVal commit As Action = Nothing) As event_comb
+        Return locks.locked(key, d, commit)
     End Function
 
     Public Function append(ByVal key As String,
                            ByVal value() As Byte,
                            ByVal ts As Int64,
                            ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
-        Return locked(key, Function() impl.append(key, value, ts, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return locked(key,
+                      Function() As event_comb
+                          Return impl.append(key, value, ts, local_r)
+                      End Function,
+                      Sub()
+                          eva(result, +local_r)
+                      End Sub)
     End Function
 
     Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
@@ -64,7 +59,14 @@ Public Class key_locked_istrkeyvt
 
     Public Function delete(ByVal key As String,
                            ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
-        Return locked(key, Function() impl.delete(key, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return locked(key,
+                      Function() As event_comb
+                          Return impl.delete(key, local_r)
+                      End Function,
+                      Sub()
+                          eva(result, +local_r)
+                      End Sub)
     End Function
 
     Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
@@ -91,13 +93,29 @@ Public Class key_locked_istrkeyvt
                            ByVal value() As Byte,
                            ByVal ts As Int64,
                            ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
-        Return locked(key, Function() impl.modify(key, value, ts, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return locked(key,
+                      Function() As event_comb
+                          Return impl.modify(key, value, ts, local_r)
+                      End Function,
+                      Sub()
+                          eva(result, +local_r)
+                      End Sub)
     End Function
 
     Public Function read(ByVal key As String,
                          ByVal result As ref(Of Byte()),
                          ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
-        Return locked(key, Function() impl.read(key, result, ts))
+        Dim local_r As New ref(Of Byte())()
+        Dim local_ts As New ref(Of Int64)()
+        Return locked(key,
+                      Function() As event_comb
+                          Return impl.read(key, local_r, local_ts)
+                      End Function,
+                      Sub()
+                          eva(result, +local_r)
+                          eva(ts, +local_ts)
+                      End Sub)
     End Function
 
     Public Function retire() As event_comb Implements istrkeyvt.retire
@@ -106,12 +124,26 @@ Public Class key_locked_istrkeyvt
 
     Public Function seek(ByVal key As String,
                          ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
-        Return locked(key, Function() impl.seek(key, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return locked(key,
+                      Function() As event_comb
+                          Return impl.seek(key, local_r)
+                      End Function,
+                      Sub()
+                          eva(result, +local_r)
+                      End Sub)
     End Function
 
     Public Function sizeof(ByVal key As String,
                            ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
-        Return locked(key, Function() impl.sizeof(key, result))
+        Dim local_r As New ref(Of Int64)()
+        Return locked(key,
+                      Function() As event_comb
+                          Return impl.sizeof(key, local_r)
+                      End Function,
+                      Sub()
+                          eva(result, +local_r)
+                      End Sub)
     End Function
 
     Public Function [stop]() As event_comb Implements istrkeyvt.stop
@@ -122,7 +154,14 @@ Public Class key_locked_istrkeyvt
                                  ByVal value() As Byte,
                                  ByVal ts As Int64,
                                  ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
-        Return locked(key, Function() impl.unique_write(key, value, ts, result))
+        Dim local_r As New ref(Of Boolean)()
+        Return locked(key,
+                      Function() As event_comb
+                          Return impl.unique_write(key, value, ts, local_r)
+                      End Function,
+                      Sub()
+                          eva(result, +local_r)
+                      End Sub)
     End Function
 
     Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize

@@ -9,6 +9,7 @@ Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.event
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utt
 
@@ -228,6 +229,129 @@ Public NotInheritable Class event_comb_lock_release_test
             If assertion.is_true(sleep_wait_until(Function() ec_second.end(), 1, 5000)) Then
                 assertion.is_true(ec_second.end_result())
             End If
+        End Using
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub multilock_locked_cancelling_queued_skips_delegate_and_commit_and_keeps_other_keys_concurrent()
+        Dim ml As New multilock(Of event_comb_lock)()
+        Using entered As New ManualResetEventSlim(False),
+              other_entered As New ManualResetEventSlim(False)
+            Dim release_hold As New signal_event()
+            Dim skipped_delegate As Boolean = False
+            Dim skipped_commit As Boolean = False
+            Dim next_ran As Boolean = False
+            Dim next_committed As Boolean = False
+            Dim ec_hold As event_comb = ml.locked("k1",
+                                                  Function() As event_comb
+                                                      entered.Set()
+                                                      Return New event_comb(Function() As Boolean
+                                                                                Return waitfor(release_hold) AndAlso
+                                                                                       goto_end()
+                                                                            End Function)
+                                                  End Function)
+            Dim ec_cancel As event_comb = ml.locked("k1",
+                                                    Function() As event_comb
+                                                        skipped_delegate = True
+                                                        Return event_comb.succeeded()
+                                                    End Function,
+                                                    Sub()
+                                                        skipped_commit = True
+                                                    End Sub)
+            Dim ec_next As event_comb = ml.locked("k1",
+                                                  Function() As event_comb
+                                                      next_ran = True
+                                                      Return event_comb.succeeded()
+                                                  End Function,
+                                                  Sub()
+                                                      next_committed = True
+                                                  End Sub)
+            Dim ec_other As event_comb = ml.locked("k2",
+                                                   Function() As event_comb
+                                                       other_entered.Set()
+                                                       Return event_comb.succeeded()
+                                                   End Function)
+            Try
+                assert_begin(ec_hold)
+                assertion.is_true(entered.Wait(5000))
+
+                assert_begin(ec_other)
+                assertion.is_true(other_entered.Wait(5000))
+                assertion.is_true(sleep_wait_until(Function() ec_other.end(), 1, 5000))
+                assertion.is_true(ec_other.end_result())
+
+                assert_begin(ec_cancel)
+                assertion.is_true(sleep_wait_until(Function() ec_cancel.pending(), 1, 5000))
+                assert_begin(ec_next)
+                assertion.is_true(sleep_wait_until(Function() ec_next.pending(), 1, 5000))
+
+                ec_cancel.cancel()
+                assertion.is_true(sleep_wait_until(Function() ec_cancel.end(), 1, 5000))
+                assertion.is_false(ec_cancel.end_result())
+            Finally
+                release_hold.mark()
+            End Try
+
+            If assertion.is_true(sleep_wait_until(Function() ec_hold.end() AndAlso ec_next.end(), 1, 5000)) Then
+                assertion.is_true(ec_hold.end_result())
+                assertion.is_true(ec_next.end_result())
+            End If
+            assertion.is_false(skipped_delegate)
+            assertion.is_false(skipped_commit)
+            assertion.is_true(next_ran)
+            assertion.is_true(next_committed)
+        End Using
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub multilock_locked_cancelling_inflight_preserves_exclusion_skips_commit_and_releases()
+        Dim ml As New multilock(Of event_comb_lock)()
+        Using entered As New ManualResetEventSlim(False),
+              next_entered As New ManualResetEventSlim(False)
+            Dim release_inner As New signal_event()
+            Dim committed As Boolean = False
+            Dim next_committed As Boolean = False
+            Dim ec_first As event_comb = ml.locked("k1",
+                                                   Function() As event_comb
+                                                       entered.Set()
+                                                       Return New event_comb(Function() As Boolean
+                                                                                 Return waitfor(release_inner) AndAlso
+                                                                                        goto_end()
+                                                                             End Function)
+                                                   End Function,
+                                                   Sub()
+                                                       committed = True
+                                                   End Sub)
+            Dim ec_second As event_comb = ml.locked("k1",
+                                                    Function() As event_comb
+                                                        next_entered.Set()
+                                                        Return event_comb.succeeded()
+                                                    End Function,
+                                                    Sub()
+                                                        next_committed = True
+                                                    End Sub)
+            Try
+                assert_begin(ec_first)
+                assertion.is_true(entered.Wait(5000))
+                assert_begin(ec_second)
+                assertion.is_true(sleep_wait_until(Function() ec_second.pending(), 1, 5000))
+
+                ec_first.cancel()
+                If assertion.is_true(sleep_wait_until(Function() ec_first.end(), 1, 5000)) Then
+                    assertion.is_false(ec_first.end_result())
+                End If
+                assertion.is_false(next_entered.Wait(40))
+                assertion.is_false(ec_second.end())
+            Finally
+                release_inner.mark()
+            End Try
+
+            assertion.is_true(next_entered.Wait(5000))
+            If assertion.is_true(sleep_wait_until(Function() ec_second.end(), 1, 5000)) Then
+                assertion.is_true(ec_second.end_result())
+            End If
+            assertion.is_false(committed)
+            assertion.is_true(next_committed)
         End Using
     End Sub
 
