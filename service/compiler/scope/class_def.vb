@@ -189,6 +189,9 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
 
         Public Function with_funcs(ByVal n As typed_node) As class_def
             assert(Not n Is Nothing)
+            If scope(Of T).current().features().with_type_alias() Then
+                scope(Of T).current().type_alias().remove(name.fully_qualified_name())
+            End If
             Dim has_constructor As Boolean = False
             Dim has_destructor As Boolean = False
             n.children_of("class-function").
