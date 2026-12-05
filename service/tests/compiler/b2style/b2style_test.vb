@@ -2029,6 +2029,51 @@ Public MustInherit Class b2style_test_runner
                         executor.error_type.heap_access_out_of_boundary)
     End Sub
 
+    <test>
+    Private Sub std_vector_construct_zero_reserve_and_destruct()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <assert.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "#include <std/vector>", character.newline,
+                                   "void main() {", character.newline,
+                                   "  std::vector<int> v(0);", character.newline,
+                                   "  ::assert(v.size() == 0, ""init size"");", character.newline,
+                                   "  ::assert(v.capacity() == 0, ""init cap"");", character.newline,
+                                   "  v.reserve(0);", character.newline,
+                                   "  ::assert(v.capacity() == 0, ""reserve 0"");", character.newline,
+                                   "  for (int i = 0; i < 6; i++) {", character.newline,
+                                   "    v.push_back((i * 10) + 1);", character.newline,
+                                   "  }", character.newline,
+                                   "  ::assert(v.size() == 6, ""size after push"");", character.newline,
+                                   "  int cap = v.capacity();", character.newline,
+                                   "  ::assert(cap >= 6, ""cap after push"");", character.newline,
+                                   "  v.reserve(2);", character.newline,
+                                   "  v.reserve(0);", character.newline,
+                                   "  v.reserve(cap);", character.newline,
+                                   "  ::assert(v.capacity() == cap, ""reserve noop cap"");", character.newline,
+                                   "  ::assert(v.size() == 6, ""reserve noop size"");", character.newline,
+                                   "  v.reserve(20);", character.newline,
+                                   "  ::assert(v.capacity() == 20, ""reserve grow cap"");", character.newline,
+                                   "  ::assert(v.size() == 6, ""reserve grow size"");", character.newline,
+                                   "  for (int i = 0; i < 6; i++) {", character.newline,
+                                   "    ::assert(v.get(i) == ((i * 10) + 1), ""elem intact"");", character.newline,
+                                   "  }", character.newline,
+                                   "  v.destruct();", character.newline,
+                                   "  ::assert(v.size() == 0, ""destruct size"");", character.newline,
+                                   "  ::assert(v.capacity() == 0, ""destruct cap"");", character.newline,
+                                   "  v.push_back(77);", character.newline,
+                                   "  ::assert(v.size() == 1, ""reuse size"");", character.newline,
+                                   "  ::assert(v.get(0) == 77, ""reuse elem"");", character.newline,
+                                   "  b2style::std_out(""ok"");", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "ok")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class
