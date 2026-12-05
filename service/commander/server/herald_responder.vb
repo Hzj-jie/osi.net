@@ -49,39 +49,57 @@ Public Class herald_responder(Of CONTINUOUS As _boolean)
         Me.New(h, pending_request_timeout_ms, e, Nothing)
     End Sub
 
+    Private NotInheritable Class responder_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Private Function execute(ByVal i As command, ByVal o As command) As event_comb
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If o Is Nothing Then
-                                      Return False
-                                  Else
-                                      If i Is Nothing OrElse
-                                         i.empty() Then
-                                          o.attach(constants.response.invalid_request)
-                                          Return goto_end()
-                                      ElseIf i.action_is(constants.action.ping) Then
-                                          o.attach(constants.response.success)
-                                          Return goto_end()
-                                      Else
-                                          ec = e.execute(i, o)
-                                          If Not waitfor(ec) Then
-                                              If Not o.has_action() Then
-                                                  o.attach(constants.response.failure)
-                                              End If
-                                              Return goto_end()
-                                          End If
-                                          Return goto_next()
-                                      End If
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If Not o.has_action() Then
-                                      o.attach(If(ec.end_result(),
-                                                  constants.response.success,
-                                                  constants.response.failure))
-                                  End If
-                                  Return goto_end()
-                              End Function)
+        Return New responder_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If o Is Nothing Then
+                        Return False
+                    Else
+                        If i Is Nothing OrElse
+                           i.empty() Then
+                            o.attach(constants.response.invalid_request)
+                            Return goto_end()
+                        ElseIf i.action_is(constants.action.ping) Then
+                            o.attach(constants.response.success)
+                            Return goto_end()
+                        Else
+                            ec = e.execute(i, o)
+                            If Not waitfor(ec) Then
+                                If Not o.has_action() Then
+                                    o.attach(constants.response.failure)
+                                End If
+                                Return goto_end()
+                            End If
+                            Return goto_next()
+                        End If
+                    End If
+                End Function,
+                Function() As Boolean
+                    If Not o.has_action() Then
+                        o.attach(If(ec.end_result(),
+                                    constants.response.success,
+                                    constants.response.failure))
+                    End If
+                    Return goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Function respond_once() As event_comb
@@ -89,65 +107,79 @@ Public Class herald_responder(Of CONTINUOUS As _boolean)
         Dim ec As event_comb = Nothing
         Dim i As ref(Of command) = Nothing
         Dim o As command = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = instance.sense(pending_request_timeout_ms)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      i = New ref(Of command)()
-                                      ec = instance.receive(i)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      o = New command()
-                                      ec = execute(+i, o)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      assert(Not o.empty())
-                                      ec = instance.send(o)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New responder_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = instance.sense(pending_request_timeout_ms)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        i = New ref(Of command)()
+                        ec = instance.receive(i)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        o = New command()
+                        ec = execute(+i, o)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        assert(Not o.empty())
+                        ec = instance.send(o)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public NotOverridable Overrides Function respond() As event_comb
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = respond_once()
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If continuous AndAlso Not expired() Then
-                                          Return goto_begin()
-                                      Else
-                                          Return goto_end()
-                                      End If
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New responder_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = respond_once()
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If continuous AndAlso Not expired() Then
+                            Return goto_begin()
+                        Else
+                            Return goto_end()
+                        End If
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public NotOverridable Overrides Function respond_one_of() As event_comb

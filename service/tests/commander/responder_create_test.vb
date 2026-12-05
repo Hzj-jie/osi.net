@@ -500,6 +500,136 @@ Public NotInheritable Class responder_create_test
         End Try
     End Sub
 
+    <type_attribute()>
+    Private NotInheritable Class blocking_cancel_herald
+        Implements herald
+
+        Shared Sub New()
+            type_attribute.of(Of blocking_cancel_herald)().set(
+                osi.service.transmitter.trait.[New]().with_transmit_mode(osi.service.transmitter.trait.mode_t.duplex))
+        End Sub
+
+        Public ReadOnly block_stage As String
+        Public ReadOnly req_action() As Byte
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+        Public recv_calls As Int32
+
+        Public Sub New(ByVal block_stage As String, ByVal req_action() As Byte)
+            Me.block_stage = block_stage
+            Me.req_action = req_action
+        End Sub
+
+        Private Function make_block() As event_comb
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements osi.service.transmitter.sensor.sense
+            If block_stage = "sense" Then
+                Return make_block()
+            End If
+            Return sync_async(Sub() pending.set(True))
+        End Function
+
+        Public Function receive(ByVal o As ref(Of command)) As event_comb _
+                               Implements osi.service.transmitter.T_pump(Of command).receive
+            recv_calls += 1
+            If block_stage = "receive" OrElse (block_stage = "receive2" AndAlso recv_calls = 2) Then
+                Return make_block()
+            End If
+            Return sync_async(Sub() o.set(command.[New]().attach(req_action)))
+        End Function
+
+        Public Function send(ByVal i As command) As event_comb _
+                            Implements osi.service.transmitter.T_injector(Of command).send
+            If block_stage = "send" Then
+                Return make_block()
+            End If
+            Return event_comb.succeeded()
+        End Function
+    End Class
+
+    Private NotInheritable Class direct_executor
+        Implements executor
+
+        Private ReadOnly fn As Func(Of command, command, event_comb)
+
+        Public Sub New(ByVal fn As Func(Of command, command, event_comb))
+            Me.fn = fn
+        End Sub
+
+        Public Function execute(ByVal i As command, ByVal o As command) As event_comb Implements executor.execute
+            Return fn(i, o)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub herald_responder_forwards_cancel_and_timeout()
+        Dim action() As Byte = {31, 32, 33}
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each stage As String In New String() {"sense", "receive", "execute", "send", "receive2"}
+                Dim h As New blocking_cancel_herald(stage, action)
+                Dim exec_started As New signal_event()
+                Dim exec_gate As New signal_event()
+                Dim exec_inner As New ref(Of event_comb)()
+                Dim exec As executor = New direct_executor(
+                    Function(ByVal i As command, ByVal o As command) As event_comb
+                        If stage = "execute" Then
+                            Dim ie As New event_comb(Function() As Boolean
+                                                         exec_started.mark()
+                                                         Return waitfor(exec_gate) AndAlso goto_next()
+                                                     End Function,
+                                                     Function() As Boolean
+                                                         Return goto_end()
+                                                     End Function)
+                            exec_inner.set(ie)
+                            Return ie
+                        End If
+                        Return event_comb.succeeded()
+                    End Function)
+                Dim i_ref As ref(Of event_comb) = If(stage = "execute", exec_inner, h.inner_ec)
+                Try
+                    Dim outer As event_comb =
+                        If(stage = "receive2",
+                           (New herald_responder(Of _true)(h, 5000, exec, Function() False)).respond(),
+                           (New herald_responder(Of _false)(h, 5000, exec)).respond())
+                    Dim s_ev As signal_event = If(stage = "execute", exec_started, h.started)
+                    assert_begin(outer)
+                    assertion.is_true(s_ev.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() (+i_ref).pending(), 1, 2000))
+                    If use_timeout Then
+                        outer.cancellation_control.timeout(30)
+                    Else
+                        outer.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() outer.end(), 1, 2000))
+                    assertion.is_false(outer.end_result())
+                    If stage <> "sense" Then
+                        assertion.is_true(sleep_wait_until(Function() (+i_ref).end(), 1, 2000))
+                        assertion.is_false((+i_ref).end_result())
+                    End If
+                Finally
+                    h.gate.mark()
+                    exec_gate.mark()
+                    If Not (+i_ref) Is Nothing Then
+                        assertion.is_true(sleep_wait_until(Function() (+i_ref).end(), 1, 2000))
+                    End If
+                End Try
+            Next
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
