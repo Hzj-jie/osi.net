@@ -218,18 +218,27 @@ Partial Public NotInheritable Class unordered_map(Of KEY_T, VALUE_T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Overloads Function Equals(ByVal that As unordered_map(Of KEY_T, VALUE_T)) As Boolean _
             Implements IEquatable(Of unordered_map(Of KEY_T, VALUE_T)).Equals
-        If that Is Nothing Then
+        Dim cmp As Int32 = 0
+        If object_compare(Me, that, cmp) Then
+            Return cmp = 0
+        End If
+        If Not Me.GetType() Is that.GetType() OrElse size() <> that.size() Then
             Return False
         End If
-        If that.empty() Then
-            Return empty()
-        End If
-        Return exclude(that).empty() AndAlso that.exclude(Me).empty()
+        Dim it As unordered_map(Of KEY_T, VALUE_T).iterator = begin()
+        While it <> [end]()
+            Dim tit As unordered_map(Of KEY_T, VALUE_T).iterator = that.find((+it).first)
+            If tit = that.end() OrElse Not equal((+it).second, (+tit).second) Then
+                Return False
+            End If
+            it += 1
+        End While
+        Return True
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Overrides Function Equals(ByVal that As Object) As Boolean
-        Return Equals(cast(Of unordered_map(Of KEY_T, VALUE_T))(that, False))
+        Return Equals(TryCast(that, unordered_map(Of KEY_T, VALUE_T)))
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>

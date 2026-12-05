@@ -168,3 +168,169 @@ Public NotInheritable Class binary_tree_equality_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class map_equals_readonly_test
+    Private NotInheritable Class move_box
+        Implements ICloneable, ICloneable(Of move_box), IEquatable(Of move_box)
+
+        Public Shared clone_count As Int32
+        Public value As String
+
+        Public Sub New(ByVal value As String)
+            Me.value = value
+        End Sub
+
+        Public Function Clone() As Object Implements ICloneable.Clone
+            Return CloneT()
+        End Function
+
+        Public Function CloneT() As move_box Implements ICloneable(Of move_box).Clone
+            clone_count += 1
+            Dim r As New move_box(Me.value)
+            Me.value = Nothing
+            Return r
+        End Function
+
+        Public Overloads Function Equals(ByVal other As move_box) As Boolean Implements IEquatable(Of move_box).Equals
+            Return Not other Is Nothing AndAlso String.Equals(Me.value, other.value, StringComparison.Ordinal)
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, move_box))
+        End Function
+
+        Public Overrides Function GetHashCode() As Int32
+            Return If(value Is Nothing, 0, value.GetHashCode())
+        End Function
+    End Class
+
+    Private Shared Sub verify_map_unique_ptr(Of M)(ByVal factory As Func(Of M),
+                                                   ByVal emplace_fn As Action(Of M, Int32, unique_ptr(Of String)),
+                                                   ByVal get_fn As Func(Of M, Int32, unique_ptr(Of String)),
+                                                   ByVal eq_typed As Func(Of M, M, Boolean))
+        Dim a As M = factory()
+        Dim b As M = factory()
+        Dim c As M = factory()
+        Dim p1 As New unique_ptr(Of String)("one")
+        Dim p2 As New unique_ptr(Of String)("two")
+        Dim p3 As New unique_ptr(Of String)("one")
+        emplace_fn(a, 1, p1)
+        emplace_fn(a, 2, p2)
+        emplace_fn(b, 1, p3)
+        emplace_fn(b, 2, New unique_ptr(Of String)("other"))
+        emplace_fn(c, 1, New unique_ptr(Of String)("one"))
+
+        assertion.is_true(eq_typed(a, a))
+        assertion.is_true(CObj(a).Equals(CObj(a)))
+        assertion.is_false(eq_typed(a, b))
+        assertion.is_false(CObj(a).Equals(CObj(b)))
+        assertion.is_false(eq_typed(a, c))
+        assertion.is_false(eq_typed(a, Nothing))
+        assertion.is_false(CObj(a).Equals(Nothing))
+        assertion.is_false(CObj(a).Equals("unrelated"))
+        assertion.is_false(CObj(a).Equals(42))
+
+        assertion.is_false(get_fn(a, 1).empty())
+        assertion.equal(get_fn(a, 1).get(), "one")
+        assertion.is_false(get_fn(a, 2).empty())
+        assertion.equal(get_fn(a, 2).get(), "two")
+        assertion.is_false(get_fn(b, 1).empty())
+        assertion.equal(get_fn(b, 1).get(), "one")
+        assertion.is_false(get_fn(b, 2).empty())
+        assertion.equal(get_fn(b, 2).get(), "other")
+    End Sub
+
+    Private Shared Sub verify_map_move_box(Of M)(ByVal factory As Func(Of M),
+                                                 ByVal emplace_fn As Action(Of M, Int32, move_box),
+                                                 ByVal get_fn As Func(Of M, Int32, move_box),
+                                                 ByVal eq_typed As Func(Of M, M, Boolean))
+        Dim a As M = factory()
+        Dim b As M = factory()
+        Dim diff_val As M = factory()
+        Dim diff_key As M = factory()
+        emplace_fn(a, 1, New move_box("alpha"))
+        emplace_fn(a, 2, New move_box("beta"))
+        emplace_fn(b, 2, New move_box("beta"))
+        emplace_fn(b, 1, New move_box("alpha"))
+        emplace_fn(diff_val, 1, New move_box("alpha"))
+        emplace_fn(diff_val, 2, New move_box("gamma"))
+        emplace_fn(diff_key, 1, New move_box("alpha"))
+        emplace_fn(diff_key, 3, New move_box("beta"))
+
+        Dim before As Int32 = move_box.clone_count
+        assertion.is_true(eq_typed(a, b))
+        assertion.is_true(eq_typed(b, a))
+        assertion.is_true(CObj(a).Equals(CObj(b)))
+        assertion.is_false(eq_typed(a, diff_val))
+        assertion.is_false(eq_typed(a, diff_key))
+        assertion.equal(move_box.clone_count, before)
+        assertion.equal(get_fn(a, 1).value, "alpha")
+        assertion.equal(get_fn(a, 2).value, "beta")
+        assertion.equal(get_fn(b, 1).value, "alpha")
+        assertion.equal(get_fn(b, 2).value, "beta")
+        assertion.equal(get_fn(diff_val, 2).value, "gamma")
+        assertion.equal(get_fn(diff_key, 3).value, "beta")
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub map_variants_equals_is_readonly_and_preserves_unique_ptr_and_type_symmetry()
+        verify_map_unique_ptr(Function() New map(Of Int32, unique_ptr(Of String))(),
+                              Sub(m, k, v) assertion.is_true(m.emplace(k, v).second),
+                              Function(m, k) (+m.find(k)).second,
+                              Function(x, y) x.Equals(y))
+        verify_map_unique_ptr(Function() New bmap(Of Int32, unique_ptr(Of String))(),
+                              Sub(m, k, v) assertion.is_true(m.emplace(k, v).second),
+                              Function(m, k) (+m.find(k)).second,
+                              Function(x, y) x.Equals(y))
+        verify_map_unique_ptr(Function() New omap(Of Int32, unique_ptr(Of String))(),
+                              Sub(m, k, v) assertion.is_true(m.emplace(k, v).second),
+                              Function(m, k) (+m.find(k)).second,
+                              Function(x, y) x.Equals(y))
+        verify_map_unique_ptr(Function() New smap(Of Int32, unique_ptr(Of String))(),
+                              Sub(m, k, v) assertion.is_true(m.emplace(k, v).second),
+                              Function(m, k) (+m.find(k)).second,
+                              Function(x, y) x.Equals(y))
+        verify_map_unique_ptr(Function() New unordered_map(Of Int32, unique_ptr(Of String))(),
+                              Sub(m, k, v) assertion.is_true(m.emplace(k, v).second),
+                              Function(m, k) (+m.find(k)).second,
+                              Function(x, y) x.Equals(y))
+
+        verify_map_move_box(Function() New map(Of Int32, move_box)(),
+                            Sub(m, k, v) assertion.is_true(m.emplace(k, v).second),
+                            Function(m, k) (+m.find(k)).second,
+                            Function(x, y) x.Equals(y))
+        verify_map_move_box(Function() New bmap(Of Int32, move_box)(),
+                            Sub(m, k, v) assertion.is_true(m.emplace(k, v).second),
+                            Function(m, k) (+m.find(k)).second,
+                            Function(x, y) x.Equals(y))
+        verify_map_move_box(Function() New omap(Of Int32, move_box)(),
+                            Sub(m, k, v) assertion.is_true(m.emplace(k, v).second),
+                            Function(m, k) (+m.find(k)).second,
+                            Function(x, y) x.Equals(y))
+        verify_map_move_box(Function() New smap(Of Int32, move_box)(),
+                            Sub(m, k, v) assertion.is_true(m.emplace(k, v).second),
+                            Function(m, k) (+m.find(k)).second,
+                            Function(x, y) x.Equals(y))
+        verify_map_move_box(Function() New unordered_map(Of Int32, move_box)(),
+                            Sub(m, k, v) assertion.is_true(m.emplace(k, v).second),
+                            Function(m, k) (+m.find(k)).second,
+                            Function(x, y) x.Equals(y))
+
+        Dim m1 As New map(Of Int32, Int32)()
+        Dim bm1 As New bmap(Of Int32, Int32)()
+        Dim om1 As New omap(Of Int32, Int32)()
+        Dim sm1 As New smap(Of Int32, Int32)()
+        Dim um1 As New unordered_map(Of Int32, Int32)()
+        m1(1) = 10 : bm1(1) = 10 : om1(1) = 10 : sm1(1) = 10 : um1(1) = 10
+        Dim all() As Object = {m1, bm1, om1, sm1, um1}
+        For i As Int32 = 0 To all.Length - 1
+            For j As Int32 = 0 To all.Length - 1
+                assertion.equal(all(i).Equals(all(j)), i = j)
+            Next
+        Next
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
