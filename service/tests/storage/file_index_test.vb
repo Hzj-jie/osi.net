@@ -597,3 +597,139 @@ Public NotInheritable Class file_index_seek_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class file_index_ctor_cancel_test
+    <test>
+    Private Shared Sub ctor_and_create_reject_empty_dir_and_handle_cancel_without_handle_leak()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("file_index_ctor_cancel_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Dim sentinel_fi As New file_index(adapter.ikeyvalue2_ikeyvalue(adapter.isynckeyvalue2_ikeyvalue2(New memory2())), dir)
+        Dim sentinel_kv As istrkeyvt = adapt(adapter.isynckeyvalue2_ikeyvalue2(New memory2()))
+        Try
+            For Each bad_dir As String In New String() {Nothing, String.Empty}
+                Dim fi_bad As New ref(Of file_index)(sentinel_fi)
+                assertion.is_false(async_sync(file_index.ctor(fi_bad, bad_dir)))
+                assertion.reference_equal(+fi_bad, sentinel_fi)
+
+                Dim kv_bad As New ref(Of istrkeyvt)(sentinel_kv)
+                assertion.is_false(async_sync(file_index.ctor(kv_bad, bad_dir)))
+                assertion.reference_equal(+kv_bad, sentinel_kv)
+            Next
+
+            Dim fi_null As New ref(Of file_index)(sentinel_fi)
+            assertion.is_false(async_sync(file_index.create(Nothing, fi_null)))
+            assertion.reference_equal(+fi_null, sentinel_fi)
+            Dim kv_null As New ref(Of istrkeyvt)(sentinel_kv)
+            assertion.is_false(async_sync(file_index.create(Nothing, kv_null)))
+            assertion.reference_equal(+kv_null, sentinel_kv)
+
+            Dim seed_kv As New ref(Of istrkeyvt)()
+            assertion.is_true(async_sync(file_index.ctor(seed_kv, dir)))
+            Dim ok As New ref(Of Boolean)()
+            For i As Int32 = 0 To 15
+                assertion.is_true(async_sync((+seed_kv).modify(strcat("k_", i), New Byte() {CByte(i), 7}, CLng(i + 1), ok)))
+                assertion.is_true(+ok)
+            Next
+            assertion.is_true(async_sync((+seed_kv).stop()))
+
+            Dim cfg As osi.service.argument.config = osi.service.argument.config.[default]()
+            cfg.switcher_prefix = character.minus_sign
+
+            For i As Int32 = 0 To 15
+                Dim fi_r As New ref(Of file_index)(sentinel_fi)
+                Dim fi_ec As event_comb = If((i And 1) = 0,
+                                             file_index.ctor(fi_r, dir),
+                                             file_index.create(New osi.service.argument.var(dir, cfg), fi_r))
+                If i < 4 Then
+                    fi_ec.cancel()
+                    assert_begin(fi_ec)
+                Else
+                    assert_begin(fi_ec)
+                    If (i Mod 3) = 0 Then
+                        fi_ec.cancellation_control.timeout(1)
+                    Else
+                        fi_ec.cancel()
+                    End If
+                End If
+                assertion.is_true(sleep_wait_until(Function() fi_ec.end(), 1, 5000))
+                If i < 4 Then
+                    assertion.is_false(fi_ec.end_result())
+                End If
+                If fi_ec.end_result() Then
+                    assertion.is_false(Object.ReferenceEquals(+fi_r, sentinel_fi))
+                    assertion.is_true(async_sync((+fi_r).stop()))
+                Else
+                    assertion.reference_equal(+fi_r, sentinel_fi)
+                End If
+
+                Dim kv_r As New ref(Of istrkeyvt)(sentinel_kv)
+                Dim kv_ec As event_comb = If((i And 1) = 0,
+                                             file_index.ctor(kv_r, dir),
+                                             file_index.create(New osi.service.argument.var(dir, cfg), kv_r))
+                If i < 4 Then
+                    kv_ec.cancel()
+                    assert_begin(kv_ec)
+                Else
+                    assert_begin(kv_ec)
+                    If (i Mod 3) = 0 Then
+                        kv_ec.cancellation_control.timeout(1)
+                    Else
+                        kv_ec.cancel()
+                    End If
+                End If
+                assertion.is_true(sleep_wait_until(Function() kv_ec.end(), 1, 5000))
+                If i < 4 Then
+                    assertion.is_false(kv_ec.end_result())
+                End If
+                If kv_ec.end_result() Then
+                    assertion.is_false(Object.ReferenceEquals(+kv_r, sentinel_kv))
+                    assertion.is_true(async_sync((+kv_r).stop()))
+                Else
+                    assertion.reference_equal(+kv_r, sentinel_kv)
+                End If
+            Next
+
+            ' Late cancel after successful ctor/create must keep the handed-off instance open.
+            For Each use_create As Boolean In {False, True}
+                Dim live_fi As New ref(Of file_index)()
+                Dim ok_fi_ec As event_comb = If(use_create,
+                                                file_index.create(New osi.service.argument.var(dir, cfg), live_fi),
+                                                file_index.ctor(live_fi, dir))
+                assertion.is_true(async_sync(ok_fi_ec))
+                ok_fi_ec.cancel()
+                Try
+                    Dim kc As New ref(Of Int64)()
+                    assertion.is_true(async_sync((+live_fi).keycount(kc)))
+                    assertion.equal(+kc, 16L)
+                Finally
+                    assertion.is_true(async_sync((+live_fi).stop()))
+                End Try
+
+                Dim live_kv As New ref(Of istrkeyvt)()
+                Dim ok_kv_ec As event_comb = If(use_create,
+                                                file_index.create(New osi.service.argument.var(dir, cfg), live_kv),
+                                                file_index.ctor(live_kv, dir))
+                assertion.is_true(async_sync(ok_kv_ec))
+                ok_kv_ec.cancel()
+                Try
+                    Dim kc As New ref(Of Int64)()
+                    assertion.is_true(async_sync((+live_kv).keycount(kc)))
+                    assertion.equal(+kc, 16L)
+                Finally
+                    assertion.is_true(async_sync((+live_kv).stop()))
+                End Try
+            Next
+        Finally
+            assertion.is_true(async_sync(sentinel_fi.stop()))
+            assertion.is_true(async_sync(sentinel_kv.stop()))
+            If Directory.Exists(dir) Then
+                Directory.Delete(dir, True)
+            End If
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
