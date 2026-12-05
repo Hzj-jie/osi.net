@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Net
 Imports System.Net.Sockets
 Imports osi.root.constants
@@ -53,26 +57,47 @@ Partial Public Class delegator_datagram_adapter
         Me.timeout = timeout
     End Sub
 
+    Private NotInheritable Class adapter_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
         Dim ec As event_comb = Nothing
         Dim p As ref(Of IPEndPoint) = Nothing
         Dim local_result As ref(Of Byte()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of IPEndPoint)()
-                                  local_result = New ref(Of Byte())()
-                                  ec = c.receive(local_result, p)
-                                  Return waitfor(ec, timeout.receive_timeout_ms_or_npos(max_packet_size)) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      last_target = +p
-                                      Return eva(result, +local_result) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New adapter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of IPEndPoint)()
+                    local_result = New ref(Of Byte())()
+                    ec = c.receive(local_result, p)
+                    Return waitfor(ec, timeout.receive_timeout_ms_or_npos(max_packet_size)) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If Not ec.end() Then
+                        ec.cancel()
+                    End If
+                    If ec.end_result() Then
+                        last_target = +p
+                        Return eva(result, +local_result) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function send(ByVal buff() As Byte,
@@ -82,31 +107,41 @@ Partial Public Class delegator_datagram_adapter
         Dim ec As event_comb = Nothing
         Dim l As UInt32 = uint32_0
         Dim local_sent As ref(Of UInt32) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
-                                      Return False
-                                  End If
-                                  If count = uint32_0 Then
-                                      Return eva(sent, uint32_0) AndAlso goto_end()
-                                  End If
-                                  Dim p As piece = Nothing
-                                  If piece.create(buff, offset, min(count, max_packet_size), p) Then
-                                      local_sent = New ref(Of UInt32)()
-                                      Dim b() As Byte = Nothing
-                                      b = p.export(l)
-                                      ec = c.send(b, l, last_target, local_sent)
-                                      Return waitfor(ec, timeout.send_timeout_ms_or_npos(l)) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         (+local_sent) = l AndAlso
-                                         eva(sent, +local_sent) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New adapter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
+                        Return False
+                    End If
+                    If count = uint32_0 Then
+                        Return eva(sent, uint32_0) AndAlso goto_end()
+                    End If
+                    Dim p As piece = Nothing
+                    If piece.create(buff, offset, min(count, max_packet_size), p) Then
+                        local_sent = New ref(Of UInt32)()
+                        Dim b() As Byte = Nothing
+                        b = p.export(l)
+                        ec = c.send(b, l, last_target, local_sent)
+                        Return waitfor(ec, timeout.send_timeout_ms_or_npos(l)) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    If Not ec.end() Then
+                        ec.cancel()
+                    End If
+                    Return ec.end_result() AndAlso
+                           (+local_sent) = l AndAlso
+                           eva(sent, +local_sent) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function sense(ByVal pending As ref(Of Boolean),

@@ -324,6 +324,71 @@ Public NotInheritable Class delegator_bidirectional_send_test
             d2.dispose()
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub adapter_external_cancel_and_timeout_preserve_sentinels_and_do_not_deadlock()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim l As New IPEndPoint(IPAddress.Loopback, rnd_port())
+            Dim r As New IPEndPoint(IPAddress.Loopback, rnd_port())
+            Dim c1 As New UdpClient(l.Port())
+            Dim c2 As New UdpClient(r.Port())
+            Try
+                Dim a1 As New delegator_datagram_adapter(c1, Nothing, r, New transceive_timeout(1024, 1024, 10240))
+                Dim a2 As New delegator_datagram_adapter(c2, Nothing, l, New transceive_timeout(1024, 1024, 10240))
+                Dim sentinel() As Byte = {9, 8, 7}
+                Dim res As New ref(Of Byte())(sentinel)
+                Dim recv_ec As event_comb = a2.receive(res)
+                Using assertion.timelimited_operation(0, 2000)
+                    assert_begin(recv_ec)
+                    assertion.is_true(sleep_wait_until(Function() recv_ec.pending(), 1, 2000))
+                    If use_timeout Then
+                        recv_ec.cancellation_control.timeout(30)
+                    Else
+                        recv_ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() recv_ec.end(), 1, 2000))
+                    assertion.is_false(recv_ec.end_result())
+                End Using
+                assertion.reference_equal(+res, sentinel)
+
+                ' Drain the pending BeginReceive and verify subsequent receive and send succeed cleanly.
+                Dim delayed() As Byte = {1, 2, 3, 4}
+                c1.Send(delayed, delayed.Length)
+                sleep(50)
+                assertion.reference_equal(+res, sentinel)
+
+                Dim sent As New ref(Of UInt32)(99UI)
+                Dim second() As Byte = {5, 6, 7, 8}
+                assertion.is_true(async_sync(a1.send(second, 0UI, array_size(second), sent), 5000))
+                assertion.equal(+sent, array_size(second))
+                Dim next_res As New ref(Of Byte())()
+                assertion.is_true(async_sync(a2.receive(next_res), 5000))
+                assertion.array_equal(+next_res, second)
+                assertion.reference_equal(+res, sentinel)
+
+                For i As Int32 = 0 To 7
+                    sent.set(99UI)
+                    Dim send_ec As event_comb = a1.send(second, 0UI, array_size(second), sent)
+                    assert_begin(send_ec)
+                    If use_timeout Then
+                        send_ec.cancellation_control.timeout(10)
+                    Else
+                        send_ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() send_ec.end(), 1, 2000))
+                    If send_ec.end_result() Then
+                        assertion.equal(+sent, array_size(second))
+                    Else
+                        assertion.equal(+sent, 99UI)
+                    End If
+                Next
+            Finally
+                c1.Close()
+                c2.Close()
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
 End Class
 
 Public Class delegator_datagram_adapter_fix_source_test
