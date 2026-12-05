@@ -5,8 +5,10 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.commander
@@ -329,6 +331,74 @@ Public NotInheritable Class receivers_test
         assertion.equal(first.received, vector.of("first"))
         assertion.equal(second.received, vector.of("second"))
         assertion.is_true(rs.ignore(second))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class receivers_cancel_test
+    Private NotInheritable Class blocking_receiver
+        Implements ireceiver(Of String)
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function receive(ByVal c As String) As event_comb Implements ireceiver(Of String).receive
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub send_forwards_cancel_and_timeout_to_all_receivers()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim r1 As New blocking_receiver()
+            Dim r2 As New blocking_receiver()
+            Dim rs As New receivers(Of String)()
+            assertion.is_true(rs.notice(r1))
+            assertion.is_true(rs.notice(r2))
+            Dim ec As event_comb = rs.send("hello")
+            Try
+                assert_begin(ec)
+                assertion.is_true(r1.started.wait(2000))
+                assertion.is_true(r2.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+r1.inner_ec).pending() AndAlso (+r2.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                    assertion.is_false(ec.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+r1.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+r1.inner_ec).end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+r2.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+r2.inner_ec).end_result())
+                End If
+            Finally
+                r1.gate.mark()
+                r2.gate.mark()
+                If Not (+r1.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+r1.inner_ec).end(), 1, 2000)
+                End If
+                If Not (+r2.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+r2.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()
