@@ -139,6 +139,25 @@ Public NotInheritable Class async_preparer_publication_test
         End Using
     End Sub
 
+    <attributes.test>
+    Private Shared Sub throwing_preparer_fails_without_deadlocking()
+        Using assertion.timelimited_operation(0, 5000)
+            Dim p As New async_preparer(Of String)(
+                Function(ByVal r As ref(Of String)) As event_comb
+                    Throw New InvalidOperationException("injected_async_preparer_error")
+                End Function)
+            assertion.is_true(p.initialized_wait_handle().WaitOne(2000))
+            p.wait_until_initialized()
+            assertion.equal(p.alive(), ternary.false)
+            Dim out_ref As New ref(Of String)("sentinel")
+            assertion.is_false(async_sync(p.get(out_ref)))
+            assertion.equal(+out_ref, "sentinel")
+            Dim v As String = "keep"
+            assertion.is_false(p.get(v))
+            assertion.equal(v, "keep")
+        End Using
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

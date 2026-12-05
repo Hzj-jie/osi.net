@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.formation
@@ -50,6 +54,13 @@ Public Class async_preparer(Of T)
         Return d(p)
     End Function
 
+    Private Sub fail_init()
+        Thread.MemoryBarrier()
+        state = False
+        finish_get.mark()
+        assert(inited.Set())
+    End Sub
+
     Private Sub start_prepare()
         assert(state.unknown_())
         assert(Not finish_get Is Nothing)
@@ -58,12 +69,14 @@ Public Class async_preparer(Of T)
         Dim r As ref(Of T) = Nothing
         assert_begin(New event_comb(Function() As Boolean
                                         r = New ref(Of T)()
-                                        ec = prepare(r)
+                                        Try
+                                            ec = prepare(r)
+                                        Catch
+                                            fail_init()
+                                            Throw
+                                        End Try
                                         If Not waitfor(ec) Then
-                                            Thread.MemoryBarrier()
-                                            state = False
-                                            finish_get.mark()
-                                            assert(inited.Set())
+                                            fail_init()
                                             Return False
                                         End If
                                         Return goto_next()
