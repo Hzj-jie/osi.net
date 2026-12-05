@@ -952,3 +952,172 @@ Public NotInheritable Class block_piece_dev_adapter_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class flow_block_adapter_cancel_test
+    <type_attribute()>
+    Private NotInheritable Class scripted_flow
+        Implements flow
+
+        Shared Sub New()
+            type_attribute.of(Of scripted_flow)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Private ReadOnly header_bytes() As Byte
+        Private recv_calls As Int32
+        Public ReadOnly captured As New MemoryStream()
+        Public ReadOnly record_send As Boolean
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Sub New(Optional ByVal header_bytes() As Byte = Nothing,
+                       Optional ByVal record_send As Boolean = False)
+            Me.header_bytes = header_bytes
+            Me.record_send = record_send
+        End Sub
+
+        Public Function send(ByVal buff() As Byte,
+                             ByVal offset As UInt32,
+                             ByVal count As UInt32,
+                             ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
+            If record_send Then
+                Return sync_async(Sub()
+                                      captured.Write(buff, CInt(offset), CInt(count))
+                                      eva(sent, count)
+                                  End Sub)
+            End If
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         eva(sent, count)
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function receive(ByVal buff() As Byte,
+                                ByVal offset As UInt32,
+                                ByVal count As UInt32,
+                                ByVal result As ref(Of UInt32)) As event_comb Implements flow_pump.receive
+            recv_calls += 1
+            If Not header_bytes Is Nothing AndAlso recv_calls = 1 Then
+                Return sync_async(Sub()
+                                      System.Array.Copy(header_bytes, 0, buff, CInt(offset), CInt(count))
+                                      eva(result, count)
+                                  End Sub)
+            End If
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         eva(result, count)
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub receive_header_body_and_send_forward_cancel_and_timeout_and_preserve_sentinel()
+        Dim rec As New scripted_flow(record_send:=True)
+        assertion.is_true(async_sync(flow_block_adapter.[New](rec).send(New Byte() {1, 2, 3, 4}, 0UI, 4UI)))
+        Dim wire() As Byte = rec.captured.ToArray()
+        Dim sentinel() As Byte = {9, 9}
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            ' Receive cancelled during header step.
+            Dim f_head As New scripted_flow()
+            Dim res_head As New ref(Of Byte())(sentinel)
+            Dim ec_head As event_comb = flow_block_adapter.[New](f_head).receive(res_head)
+            Try
+                assert_begin(ec_head)
+                assertion.is_true(f_head.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+f_head.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_head.cancellation_control.timeout(30)
+                Else
+                    ec_head.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_head.end(), 1, 2000)) Then
+                    assertion.is_false(ec_head.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+f_head.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+f_head.inner_ec).end_result())
+                End If
+                assertion.reference_equal(+res_head, sentinel)
+            Finally
+                f_head.gate.mark()
+                If Not (+f_head.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+f_head.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+
+            ' Receive cancelled during body step.
+            Dim f_body As New scripted_flow(header_bytes:=wire)
+            Dim res_body As New ref(Of Byte())(sentinel)
+            Dim ec_body As event_comb = flow_block_adapter.[New](f_body).receive(res_body)
+            Try
+                assert_begin(ec_body)
+                assertion.is_true(f_body.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+f_body.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_body.cancellation_control.timeout(30)
+                Else
+                    ec_body.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_body.end(), 1, 2000)) Then
+                    assertion.is_false(ec_body.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+f_body.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+f_body.inner_ec).end_result())
+                End If
+                assertion.reference_equal(+res_body, sentinel)
+            Finally
+                f_body.gate.mark()
+                If Not (+f_body.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+f_body.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+
+            ' Send cancelled.
+            Dim f_send As New scripted_flow()
+            Dim ec_send As event_comb = flow_block_adapter.[New](f_send).send(New Byte() {1, 2, 3, 4}, 0UI, 4UI)
+            Try
+                assert_begin(ec_send)
+                assertion.is_true(f_send.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+f_send.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_send.cancellation_control.timeout(30)
+                Else
+                    ec_send.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_send.end(), 1, 2000)) Then
+                    assertion.is_false(ec_send.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+f_send.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+f_send.inner_ec).end_result())
+                End If
+            Finally
+                f_send.gate.mark()
+                If Not (+f_send.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+f_send.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
