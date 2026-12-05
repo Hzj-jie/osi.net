@@ -29,6 +29,17 @@ End Class
 Public Class async_getter_adapter(Of T)
     Implements type_attribute.signal, async_getter(Of T)
 
+    Private NotInheritable Class adapter_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Private ReadOnly dev As async_getter(Of T)
     Private ReadOnly attr As type_attribute
 
@@ -72,20 +83,27 @@ Public Class async_getter_adapter(Of T)
                        Function(r As ref(Of T)) As event_comb
                            Dim p As ref(Of IT) = Nothing
                            Dim ec As event_comb = Nothing
-                           Return New event_comb(Function() As Boolean
-                                                     p = New ref(Of IT)()
-                                                     ec = i.get(p)
-                                                     Return waitfor(ec) AndAlso
-                                                            goto_next()
-                                                 End Function,
-                                                 Function() As Boolean
-                                                     If ec.end_result() AndAlso Not p.empty() Then
-                                                         Return eva(r, c(+p)) AndAlso
-                                                                goto_end()
-                                                     Else
-                                                         Return False
-                                                     End If
-                                                 End Function)
+                           Return New adapter_event_comb(
+                               New Func(Of Boolean)() {
+                                   Function() As Boolean
+                                       p = New ref(Of IT)()
+                                       ec = i.get(p)
+                                       Return waitfor(ec) AndAlso
+                                              goto_next()
+                                   End Function,
+                                   Function() As Boolean
+                                       If ec.end_result() AndAlso Not p.empty() Then
+                                           Return eva(r, c(+p)) AndAlso
+                                                  goto_end()
+                                       Else
+                                           Return False
+                                       End If
+                                   End Function},
+                               Sub()
+                                   If Not ec Is Nothing Then
+                                       ec.cancel()
+                                   End If
+                               End Sub)
                        End Function),
                    find_type_attribute(Of IT, OT)(i, c))
     End Function
@@ -115,25 +133,32 @@ Public Class async_getter_adapter(Of T)
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of T) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of T)()
-                                  ec = dev.get(p)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() AndAlso Not p.empty() Then
-                                      ec = d(+p)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New adapter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of T)()
+                    ec = dev.get(p)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() AndAlso Not p.empty() Then
+                        ec = d(+p)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Protected Function _do(Of RT)(ByVal d As Func(Of T, ref(Of RT), event_comb), ByVal r As ref(Of RT)) As event_comb
@@ -141,27 +166,34 @@ Public Class async_getter_adapter(Of T)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of T) = Nothing
         Dim local_r As ref(Of RT) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  p = New ref(Of T)()
-                                  ec = dev.get(p)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() AndAlso Not p.empty() Then
-                                      local_r = New ref(Of RT)()
-                                      ec = d(+p, local_r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(r, +local_r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New adapter_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    p = New ref(Of T)()
+                    ec = dev.get(p)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() AndAlso Not p.empty() Then
+                        local_r = New ref(Of RT)()
+                        ec = d(+p, local_r)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(r, +local_r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function attribute() As type_attribute Implements type_attribute.signal.attribute

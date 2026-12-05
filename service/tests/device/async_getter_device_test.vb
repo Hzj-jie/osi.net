@@ -309,6 +309,54 @@ End Class
 
 <attributes.test>
 Public NotInheritable Class async_getter_adapter_staging_test
+    Private NotInheritable Class op_ctrl
+        Public started As signal_event
+        Public gate As signal_event
+        Public done As signal_event
+        Public fail_op As Boolean
+        Public wrap_nested As Boolean
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function run_op(Of RT)(ByVal r As ref(Of RT), ByVal v As RT) As event_comb
+            Dim s As signal_event = started
+            Dim g As signal_event = gate
+            Dim d As signal_event = done
+            Dim f As Boolean = fail_op
+            Dim make_inner As Func(Of event_comb) =
+                Function() As event_comb
+                    Dim ie As New event_comb(Function() As Boolean
+                                                 If Not s Is Nothing Then
+                                                     s.mark()
+                                                 End If
+                                                 If Not g Is Nothing Then
+                                                     Return waitfor(g) AndAlso goto_next()
+                                                 End If
+                                                 Return goto_next()
+                                             End Function,
+                                             Function() As Boolean
+                                                 eva(r, v)
+                                                 If Not d Is Nothing Then
+                                                     d.mark()
+                                                 End If
+                                                 Return Not f AndAlso goto_end()
+                                             End Function)
+                    inner_ec.set(ie)
+                    Return ie
+                End Function
+            If wrap_nested Then
+                Dim nested As event_comb = Nothing
+                Return New event_comb(Function() As Boolean
+                                          nested = make_inner()
+                                          Return waitfor(nested) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return nested.end_result() AndAlso goto_end()
+                                      End Function)
+            End If
+            Return make_inner()
+        End Function
+    End Class
+
     <type_attribute()>
     Private NotInheritable Class stub_dev_T
         Implements dev_T(Of String)
@@ -317,45 +365,19 @@ Public NotInheritable Class async_getter_adapter_staging_test
             type_attribute.of(Of stub_dev_T)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
         End Sub
 
-        Public started As signal_event
-        Public gate As signal_event
-        Public done As signal_event
-        Public fail_op As Boolean
-
-        Private Function run_op(Of RT)(ByVal r As ref(Of RT), ByVal v As RT) As event_comb
-            Dim s As signal_event = started
-            Dim g As signal_event = gate
-            Dim d As signal_event = done
-            Dim f As Boolean = fail_op
-            Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not g Is Nothing Then
-                                          Return waitfor(g) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      eva(r, v)
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      Return Not f AndAlso goto_end()
-                                  End Function)
-        End Function
+        Public ReadOnly ctrl As New op_ctrl()
 
         Public Function send(ByVal i As String) As event_comb Implements T_injector(Of String).send
-            Return event_comb.succeeded()
+            Return ctrl.run_op(New ref(Of String)(), i)
         End Function
 
         Public Function receive(ByVal result As ref(Of String)) As event_comb Implements T_pump(Of String).receive
-            Return run_op(result, "new")
+            Return ctrl.run_op(result, "new")
         End Function
 
         Public Function sense(ByVal pending As ref(Of Boolean),
                               ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
-            Return run_op(pending, True)
+            Return ctrl.run_op(pending, True)
         End Function
     End Class
 
@@ -367,51 +389,25 @@ Public NotInheritable Class async_getter_adapter_staging_test
             type_attribute.of(Of stub_flow)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
         End Sub
 
-        Public started As signal_event
-        Public gate As signal_event
-        Public done As signal_event
-        Public fail_op As Boolean
-
-        Private Function run_op(Of RT)(ByVal r As ref(Of RT), ByVal v As RT) As event_comb
-            Dim s As signal_event = started
-            Dim g As signal_event = gate
-            Dim d As signal_event = done
-            Dim f As Boolean = fail_op
-            Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not g Is Nothing Then
-                                          Return waitfor(g) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      eva(r, v)
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      Return Not f AndAlso goto_end()
-                                  End Function)
-        End Function
+        Public ReadOnly ctrl As New op_ctrl()
 
         Public Function send(ByVal buff() As Byte,
                              ByVal offset As UInt32,
                              ByVal count As UInt32,
                              ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
-            Return run_op(sent, 4UI)
+            Return ctrl.run_op(sent, 4UI)
         End Function
 
         Public Function receive(ByVal buff() As Byte,
                                 ByVal offset As UInt32,
                                 ByVal count As UInt32,
                                 ByVal result As ref(Of UInt32)) As event_comb Implements flow_pump.receive
-            Return run_op(result, 3UI)
+            Return ctrl.run_op(result, 3UI)
         End Function
 
         Public Function sense(ByVal pending As ref(Of Boolean),
                               ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
-            Return run_op(pending, True)
+            Return ctrl.run_op(pending, True)
         End Function
     End Class
 
@@ -423,33 +419,7 @@ Public NotInheritable Class async_getter_adapter_staging_test
             type_attribute.of(Of stub_block)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
         End Sub
 
-        Public started As signal_event
-        Public gate As signal_event
-        Public done As signal_event
-        Public fail_op As Boolean
-
-        Private Function run_op(Of RT)(ByVal r As ref(Of RT), ByVal v As RT) As event_comb
-            Dim s As signal_event = started
-            Dim g As signal_event = gate
-            Dim d As signal_event = done
-            Dim f As Boolean = fail_op
-            Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not g Is Nothing Then
-                                          Return waitfor(g) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      eva(r, v)
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      Return Not f AndAlso goto_end()
-                                  End Function)
-        End Function
+        Public ReadOnly ctrl As New op_ctrl()
 
         Public Function send(ByVal buff() As Byte,
                              ByVal offset As UInt32,
@@ -458,12 +428,12 @@ Public NotInheritable Class async_getter_adapter_staging_test
         End Function
 
         Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
-            Return run_op(result, New Byte() {1, 2})
+            Return ctrl.run_op(result, New Byte() {1, 2})
         End Function
 
         Public Function sense(ByVal pending As ref(Of Boolean),
                               ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
-            Return run_op(pending, True)
+            Return ctrl.run_op(pending, True)
         End Function
     End Class
 
@@ -475,48 +445,22 @@ Public NotInheritable Class async_getter_adapter_staging_test
             type_attribute.of(Of stub_datagram)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
         End Sub
 
-        Public started As signal_event
-        Public gate As signal_event
-        Public done As signal_event
-        Public fail_op As Boolean
-
-        Private Function run_op(Of RT)(ByVal r As ref(Of RT), ByVal v As RT) As event_comb
-            Dim s As signal_event = started
-            Dim g As signal_event = gate
-            Dim d As signal_event = done
-            Dim f As Boolean = fail_op
-            Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not g Is Nothing Then
-                                          Return waitfor(g) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      eva(r, v)
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      Return Not f AndAlso goto_end()
-                                  End Function)
-        End Function
+        Public ReadOnly ctrl As New op_ctrl()
 
         Public Function send(ByVal buff() As Byte,
                              ByVal offset As UInt32,
                              ByVal count As UInt32,
                              ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
-            Return run_op(sent, 5UI)
+            Return ctrl.run_op(sent, 5UI)
         End Function
 
         Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
-            Return run_op(result, New Byte() {3, 4})
+            Return ctrl.run_op(result, New Byte() {3, 4})
         End Function
 
         Public Function sense(ByVal pending As ref(Of Boolean),
                               ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
-            Return run_op(pending, True)
+            Return ctrl.run_op(pending, True)
         End Function
     End Class
 
@@ -528,45 +472,19 @@ Public NotInheritable Class async_getter_adapter_staging_test
             type_attribute.of(Of stub_stream_text)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
         End Sub
 
-        Public started As signal_event
-        Public gate As signal_event
-        Public done As signal_event
-        Public fail_op As Boolean
-
-        Private Function run_op(Of RT)(ByVal r As ref(Of RT), ByVal v As RT) As event_comb
-            Dim s As signal_event = started
-            Dim g As signal_event = gate
-            Dim d As signal_event = done
-            Dim f As Boolean = fail_op
-            Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not g Is Nothing Then
-                                          Return waitfor(g) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      eva(r, v)
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      Return Not f AndAlso goto_end()
-                                  End Function)
-        End Function
+        Public ReadOnly ctrl As New op_ctrl()
 
         Public Function send(ByVal s As IO.Stream, ByVal len As UInt32) As event_comb Implements stream_injector.send
             Return event_comb.succeeded()
         End Function
 
         Public Function receive(ByVal result As ref(Of String)) As event_comb Implements text_pump.receive
-            Return run_op(result, "st")
+            Return ctrl.run_op(result, "st")
         End Function
 
         Public Function sense(ByVal pending As ref(Of Boolean),
                               ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
-            Return run_op(pending, True)
+            Return ctrl.run_op(pending, True)
         End Function
     End Class
 
@@ -578,33 +496,7 @@ Public NotInheritable Class async_getter_adapter_staging_test
             type_attribute.of(Of stub_text)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
         End Sub
 
-        Public started As signal_event
-        Public gate As signal_event
-        Public done As signal_event
-        Public fail_op As Boolean
-
-        Private Function run_op(Of RT)(ByVal r As ref(Of RT), ByVal v As RT) As event_comb
-            Dim s As signal_event = started
-            Dim g As signal_event = gate
-            Dim d As signal_event = done
-            Dim f As Boolean = fail_op
-            Return New event_comb(Function() As Boolean
-                                      If Not s Is Nothing Then
-                                          s.mark()
-                                      End If
-                                      If Not g Is Nothing Then
-                                          Return waitfor(g) AndAlso goto_next()
-                                      End If
-                                      Return goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      eva(r, v)
-                                      If Not d Is Nothing Then
-                                          d.mark()
-                                      End If
-                                      Return Not f AndAlso goto_end()
-                                  End Function)
-        End Function
+        Public ReadOnly ctrl As New op_ctrl()
 
         Public Function send(ByVal s As String,
                              ByVal offset As UInt32,
@@ -613,12 +505,12 @@ Public NotInheritable Class async_getter_adapter_staging_test
         End Function
 
         Public Function receive(ByVal result As ref(Of String)) As event_comb Implements text_pump.receive
-            Return run_op(result, "tx")
+            Return ctrl.run_op(result, "tx")
         End Function
 
         Public Function sense(ByVal pending As ref(Of Boolean),
                               ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
-            Return run_op(pending, True)
+            Return ctrl.run_op(pending, True)
         End Function
     End Class
 
@@ -630,37 +522,70 @@ Public NotInheritable Class async_getter_adapter_staging_test
                                                   End Function)
     End Function
 
-    Private Shared Sub verify_staged(ByVal set_ctrl As Action(Of signal_event, signal_event, signal_event, Boolean),
+    Private Shared Sub verify_staged(ByVal ctrl As op_ctrl,
                                      ByVal invoke As Func(Of event_comb),
                                      ByVal reset_sentinel As Action,
                                      ByVal assert_sentinel As Action,
                                      ByVal assert_committed As Action)
-        set_ctrl(Nothing, Nothing, Nothing, True)
+        ctrl.started = Nothing : ctrl.gate = Nothing : ctrl.done = Nothing : ctrl.fail_op = True : ctrl.wrap_nested = False
         reset_sentinel()
         assertion.is_false(async_sync(invoke()))
         assert_sentinel()
 
-        Dim s As New signal_event()
-        Dim g As New signal_event()
-        Dim d As New signal_event()
-        set_ctrl(s, g, d, False)
+        ' Direct inner operation must be promptly cancelled on both cancel and timeout without opening gate.
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim s As New signal_event()
+            Dim g As New signal_event()
+            Dim d As New signal_event()
+            ctrl.started = s : ctrl.gate = g : ctrl.done = d : ctrl.fail_op = False : ctrl.wrap_nested = False
+            ctrl.inner_ec.clear()
+            reset_sentinel()
+            Dim ec As event_comb = invoke()
+            Try
+                assert_begin(ec)
+                assertion.is_true(s.wait(seconds_to_milliseconds(5)))
+                assertion.is_true(sleep_wait_until(Function() (+ctrl.inner_ec).pending(), 1, seconds_to_milliseconds(5)))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5)))
+                assertion.is_false(ec.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+ctrl.inner_ec).end(), 1, seconds_to_milliseconds(5)))
+                assertion.is_false((+ctrl.inner_ec).end_result())
+                assertion.is_false(d.marked())
+                assert_sentinel()
+            Finally
+                g.mark()
+                If Not (+ctrl.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+ctrl.inner_ec).end(), 1, seconds_to_milliseconds(5))
+                End If
+            End Try
+        Next
+
+        ' Non-cancelling nested event_comb completing late must still not overwrite caller sentinels.
+        Dim ns As New signal_event()
+        Dim ng As New signal_event()
+        Dim nd As New signal_event()
+        ctrl.started = ns : ctrl.gate = ng : ctrl.done = nd : ctrl.fail_op = False : ctrl.wrap_nested = True
         reset_sentinel()
-        Dim ec As event_comb = invoke()
+        Dim nec As event_comb = invoke()
         Try
-            assert_begin(ec)
-            assertion.is_true(s.wait(seconds_to_milliseconds(5)))
-            ec.cancel()
-            assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5)))
-            assertion.is_false(ec.end_result())
+            assert_begin(nec)
+            assertion.is_true(ns.wait(seconds_to_milliseconds(5)))
+            nec.cancel()
+            assertion.is_true(sleep_wait_until(Function() nec.end(), 1, seconds_to_milliseconds(5)))
+            assertion.is_false(nec.end_result())
             assert_sentinel()
         Finally
-            g.mark()
-            assertion.is_true(d.wait(seconds_to_milliseconds(5)))
+            ng.mark()
+            assertion.is_true(nd.wait(seconds_to_milliseconds(5)))
         End Try
         sleep(20)
         assert_sentinel()
 
-        set_ctrl(Nothing, Nothing, Nothing, False)
+        ctrl.started = Nothing : ctrl.gate = Nothing : ctrl.done = Nothing : ctrl.fail_op = False : ctrl.wrap_nested = False
         reset_sentinel()
         assertion.is_true(async_sync(invoke()))
         assert_committed()
@@ -677,59 +602,171 @@ Public NotInheritable Class async_getter_adapter_staging_test
 
         Dim dt As New stub_dev_T()
         Dim ag_dt As async_getter_dev_T(Of String) = async_getter_dev_T(Of String).[New](ready_getter(dt), Function(x As stub_dev_T) x)
-        Dim dt_ctrl As Action(Of signal_event, signal_event, signal_event, Boolean) =
-            Sub(s, g, d, f)
-                dt.started = s : dt.gate = g : dt.done = d : dt.fail_op = f
-            End Sub
-        verify_staged(dt_ctrl, Function() ag_dt.receive(sr), Sub() sr.set("keep"), Sub() assertion.equal(+sr, "keep"), Sub() assertion.equal(+sr, "new"))
-        verify_staged(dt_ctrl, Function() ag_dt.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(dt.ctrl, Function() ag_dt.receive(sr), Sub() sr.set("keep"), Sub() assertion.equal(+sr, "keep"), Sub() assertion.equal(+sr, "new"))
+        verify_staged(dt.ctrl, Function() ag_dt.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
 
         Dim fl As New stub_flow()
         Dim ag_fl As async_getter_flow = async_getter_flow.[New](ready_getter(fl), Function(x As stub_flow) x)
-        Dim fl_ctrl As Action(Of signal_event, signal_event, signal_event, Boolean) =
-            Sub(s, g, d, f)
-                fl.started = s : fl.gate = g : fl.done = d : fl.fail_op = f
-            End Sub
-        verify_staged(fl_ctrl, Function() ag_fl.send(buf, 0UI, 4UI, ur), Sub() ur.set(99UI), Sub() assertion.equal(+ur, 99UI), Sub() assertion.equal(+ur, 4UI))
-        verify_staged(fl_ctrl, Function() ag_fl.receive(buf, 0UI, 4UI, ur), Sub() ur.set(99UI), Sub() assertion.equal(+ur, 99UI), Sub() assertion.equal(+ur, 3UI))
-        verify_staged(fl_ctrl, Function() ag_fl.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(fl.ctrl, Function() ag_fl.send(buf, 0UI, 4UI, ur), Sub() ur.set(99UI), Sub() assertion.equal(+ur, 99UI), Sub() assertion.equal(+ur, 4UI))
+        verify_staged(fl.ctrl, Function() ag_fl.receive(buf, 0UI, 4UI, ur), Sub() ur.set(99UI), Sub() assertion.equal(+ur, 99UI), Sub() assertion.equal(+ur, 3UI))
+        verify_staged(fl.ctrl, Function() ag_fl.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
 
         Dim bl As New stub_block()
         Dim ag_bl As async_getter_block = async_getter_block.[New](ready_getter(bl), Function(x As stub_block) x)
-        Dim bl_ctrl As Action(Of signal_event, signal_event, signal_event, Boolean) =
-            Sub(s, g, d, f)
-                bl.started = s : bl.gate = g : bl.done = d : bl.fail_op = f
-            End Sub
-        verify_staged(bl_ctrl, Function() ag_bl.receive(byr), Sub() byr.set(sentinel_bytes), Sub() assertion.reference_equal(+byr, sentinel_bytes), Sub() assertion.array_equal(+byr, New Byte() {1, 2}))
-        verify_staged(bl_ctrl, Function() ag_bl.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(bl.ctrl, Function() ag_bl.receive(byr), Sub() byr.set(sentinel_bytes), Sub() assertion.reference_equal(+byr, sentinel_bytes), Sub() assertion.array_equal(+byr, New Byte() {1, 2}))
+        verify_staged(bl.ctrl, Function() ag_bl.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
 
         Dim dg As New stub_datagram()
         Dim ag_dg As async_getter_datagram = async_getter_datagram.[New](ready_getter(dg), Function(x As stub_datagram) x)
-        Dim dg_ctrl As Action(Of signal_event, signal_event, signal_event, Boolean) =
-            Sub(s, g, d, f)
-                dg.started = s : dg.gate = g : dg.done = d : dg.fail_op = f
-            End Sub
-        verify_staged(dg_ctrl, Function() ag_dg.send(buf, 0UI, 4UI, ur), Sub() ur.set(99UI), Sub() assertion.equal(+ur, 99UI), Sub() assertion.equal(+ur, 5UI))
-        verify_staged(dg_ctrl, Function() ag_dg.receive(byr), Sub() byr.set(sentinel_bytes), Sub() assertion.reference_equal(+byr, sentinel_bytes), Sub() assertion.array_equal(+byr, New Byte() {3, 4}))
-        verify_staged(dg_ctrl, Function() ag_dg.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(dg.ctrl, Function() ag_dg.send(buf, 0UI, 4UI, ur), Sub() ur.set(99UI), Sub() assertion.equal(+ur, 99UI), Sub() assertion.equal(+ur, 5UI))
+        verify_staged(dg.ctrl, Function() ag_dg.receive(byr), Sub() byr.set(sentinel_bytes), Sub() assertion.reference_equal(+byr, sentinel_bytes), Sub() assertion.array_equal(+byr, New Byte() {3, 4}))
+        verify_staged(dg.ctrl, Function() ag_dg.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
 
         Dim st As New stub_stream_text()
         Dim ag_st As async_getter_stream_text = async_getter_stream_text.[New](ready_getter(st), Function(x As stub_stream_text) x)
-        Dim st_ctrl As Action(Of signal_event, signal_event, signal_event, Boolean) =
-            Sub(s, g, d, f)
-                st.started = s : st.gate = g : st.done = d : st.fail_op = f
-            End Sub
-        verify_staged(st_ctrl, Function() ag_st.receive(sr), Sub() sr.set("keep"), Sub() assertion.equal(+sr, "keep"), Sub() assertion.equal(+sr, "st"))
-        verify_staged(st_ctrl, Function() ag_st.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(st.ctrl, Function() ag_st.receive(sr), Sub() sr.set("keep"), Sub() assertion.equal(+sr, "keep"), Sub() assertion.equal(+sr, "st"))
+        verify_staged(st.ctrl, Function() ag_st.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
 
         Dim tx As New stub_text()
         Dim ag_tx As async_getter_text = async_getter_text.[New](ready_getter(tx), Function(x As stub_text) x)
-        Dim tx_ctrl As Action(Of signal_event, signal_event, signal_event, Boolean) =
-            Sub(s, g, d, f)
-                tx.started = s : tx.gate = g : tx.done = d : tx.fail_op = f
-            End Sub
-        verify_staged(tx_ctrl, Function() ag_tx.receive(sr), Sub() sr.set("keep"), Sub() assertion.equal(+sr, "keep"), Sub() assertion.equal(+sr, "tx"))
-        verify_staged(tx_ctrl, Function() ag_tx.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        verify_staged(tx.ctrl, Function() ag_tx.receive(sr), Sub() sr.set("keep"), Sub() assertion.equal(+sr, "keep"), Sub() assertion.equal(+sr, "tx"))
+        verify_staged(tx.ctrl, Function() ag_tx.sense(br, 100), Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
+        sleep_wait_until(Function() queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
+    <type_attribute()>
+    Private NotInheritable Class blocking_async_getter(Of T)
+        Implements async_getter(Of T)
+
+        Shared Sub New()
+            type_attribute.of(Of blocking_async_getter(Of T))().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+        Private ReadOnly wh As New ManualResetEvent(False)
+
+        Public Function initialized_wait_handle() As WaitHandle Implements async_getter(Of T).initialized_wait_handle
+            Return wh
+        End Function
+
+        Public Function alive() As ternary Implements async_getter(Of T).alive
+            Return ternary.unknown
+        End Function
+
+        Public Function [get](ByRef r As T) As Boolean Implements async_getter(Of T).get
+            Return False
+        End Function
+
+        Public Function [get](ByVal r As ref(Of T)) As event_comb Implements async_getter(Of T).get
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return False
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub do_and_convert_forward_cancel_and_timeout_to_dev_get_and_action()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            ' _do(d) cancels dev.get(p) when waiting for device initialization.
+            Dim bg As New blocking_async_getter(Of stub_dev_T)()
+            Dim ag_dt As async_getter_dev_T(Of String, stub_dev_T) =
+                async_getter_dev_T(Of String, stub_dev_T).[New](bg)
+            Dim ec_get As event_comb = ag_dt.send("hi")
+            Try
+                assert_begin(ec_get)
+                assertion.is_true(bg.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+bg.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_get.cancellation_control.timeout(30)
+                Else
+                    ec_get.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec_get.end(), 1, 2000))
+                assertion.is_false(ec_get.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+bg.inner_ec).end(), 1, 2000))
+                assertion.is_false((+bg.inner_ec).end_result())
+            Finally
+                bg.gate.mark()
+                If Not (+bg.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+bg.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+
+            ' _do(d) cancels inner d(+p) after device initialization.
+            Dim dt As New stub_dev_T()
+            Dim s As New signal_event()
+            Dim g As New signal_event()
+            dt.ctrl.started = s : dt.ctrl.gate = g
+            Dim ag_ready As async_getter_dev_T(Of String) =
+                async_getter_dev_T(Of String).[New](ready_getter(dt), Function(x As stub_dev_T) x)
+            Dim ec_act As event_comb = ag_ready.send("hi")
+            Try
+                assert_begin(ec_act)
+                assertion.is_true(s.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+dt.ctrl.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_act.cancellation_control.timeout(30)
+                Else
+                    ec_act.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec_act.end(), 1, 2000))
+                assertion.is_false(ec_act.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+dt.ctrl.inner_ec).end(), 1, 2000))
+                assertion.is_false((+dt.ctrl.inner_ec).end_result())
+            Finally
+                g.mark()
+                If Not (+dt.ctrl.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+dt.ctrl.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+
+            ' convert(i, c) inner adapter_event_comb forwards cancel to i.get(p).
+            Dim conv_bg As New blocking_async_getter(Of stub_dev_T)()
+            Dim converted As async_getter_adapter(Of Object) =
+                async_getter_adapter.[New](conv_bg, Function(ByVal x As stub_dev_T) As Object
+                                                        Return x
+                                                    End Function)
+            Dim dev_field As Reflection.FieldInfo =
+                GetType(async_getter_adapter(Of Object)).GetField("dev",
+                                                                  Reflection.BindingFlags.Instance Or
+                                                                  Reflection.BindingFlags.NonPublic)
+            Dim lazier As Object = dev_field.GetValue(converted)
+            Dim d_field As Reflection.FieldInfo =
+                lazier.GetType().GetField("d", Reflection.BindingFlags.Instance Or Reflection.BindingFlags.NonPublic)
+            Dim factory As Func(Of ref(Of Object), event_comb) =
+                DirectCast(d_field.GetValue(lazier), Func(Of ref(Of Object), event_comb))
+            Dim conv_out As New ref(Of Object)()
+            Dim conv_ec As event_comb = factory(conv_out)
+            Try
+                assert_begin(conv_ec)
+                assertion.is_true(conv_bg.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+conv_bg.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    conv_ec.cancellation_control.timeout(30)
+                Else
+                    conv_ec.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() conv_ec.end(), 1, 2000))
+                assertion.is_false(conv_ec.end_result())
+                assertion.is_true(sleep_wait_until(Function() (+conv_bg.inner_ec).end(), 1, 2000))
+                assertion.is_false((+conv_bg.inner_ec).end_result())
+                assertion.is_true(conv_out.empty())
+            Finally
+                conv_bg.gate.mark()
+                If Not (+conv_bg.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+conv_bg.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()
