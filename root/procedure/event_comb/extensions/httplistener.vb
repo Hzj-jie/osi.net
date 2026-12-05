@@ -15,7 +15,7 @@ Public Module _httplistener
                                  listener.IsListening() AndAlso
                                  Not ctx Is Nothing
                       End Function,
-                      Function() As event_comb
+                      Function(ByVal p As ref(Of HttpListenerContext)) As event_comb
                           Return event_comb_async_operation.ctor(
                                         Function(ac As AsyncCallback) As IAsyncResult
                                             Return listener.BeginGetContext(ac, Nothing)
@@ -23,7 +23,8 @@ Public Module _httplistener
                                         Function(ar As IAsyncResult) As HttpListenerContext
                                             Return listener.EndGetContext(ar)
                                         End Function,
-                                        ctx)
-                      End Function)
+                                        p)
+                      End Function,
+                      ctx)
     End Function
 End Module

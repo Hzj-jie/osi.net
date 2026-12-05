@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Runtime.CompilerServices
 Imports System.Net
 Imports System.Net.Sockets
@@ -14,15 +18,16 @@ Public Module _udpclient
         Return create(Function() As Boolean
                           Return Not this Is Nothing
                       End Function,
-                      Function() As event_comb
+                      Function(ByVal p As ref(Of UInt32)) As event_comb
                           Return event_comb_async_operation.ctor(Function(ac As AsyncCallback) As IAsyncResult
                                                                      Return s(ac)
                                                                  End Function,
                                                                  Function(ar As IAsyncResult) As UInt32
                                                                      Return CUInt(this.EndSend(ar))
                                                                  End Function,
-                                                                 r)
-                      End Function)
+                                                                 p)
+                      End Function,
+                      r)
     End Function
 
     <Extension()> Public Function send(ByVal this As UdpClient,
@@ -30,7 +35,7 @@ Public Module _udpclient
                                        ByVal len As UInt32,
                                        ByVal remote_endpoint As IPEndPoint,
                                        Optional ByVal r As ref(Of UInt32) = Nothing) As event_comb
-        Return send(this, Function(ac) this.BeginSend(d, len, remote_endpoint, ac, Nothing), r)
+        Return send(this, Function(ac) this.BeginSend(d, CInt(len), remote_endpoint, ac, Nothing), r)
     End Function
 
     <Extension()> Public Function send(ByVal this As UdpClient,
@@ -59,7 +64,7 @@ Public Module _udpclient
                                        ByVal host As String,
                                        ByVal port As UInt16,
                                        Optional ByVal r As ref(Of UInt32) = Nothing) As event_comb
-        Return send(this, Function(ac) this.BeginSend(d, len, host, CInt(port), ac, Nothing), r)
+        Return send(this, Function(ac) this.BeginSend(d, CInt(len), host, CInt(port), ac, Nothing), r)
     End Function
 
     <Extension()> Public Function send(ByVal this As UdpClient,

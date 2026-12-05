@@ -389,6 +389,110 @@ Public NotInheritable Class event_comb_predefined_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub predefined_extensions_stage_output_refs_on_null_and_timeout()
+        Dim resp_ref As New ref(Of Net.WebResponse)()
+        assertion.is_false(async_sync(DirectCast(Nothing, Net.WebRequest).get_response(resp_ref)))
+        assertion.is_null(+resp_ref)
+
+        Dim req_stream_sentinel As New MemoryStream()
+        Try
+            Dim stream_ref As New ref(Of Stream)(req_stream_sentinel)
+            assertion.is_false(async_sync(DirectCast(Nothing, Net.WebRequest).get_request_stream(stream_ref)))
+            assertion.reference_equal(+stream_ref, req_stream_sentinel)
+        Finally
+            req_stream_sentinel.Dispose()
+        End Try
+
+        Dim ctx_ref As New ref(Of Net.HttpListenerContext)()
+        assertion.is_false(async_sync(DirectCast(Nothing, Net.HttpListener).get_context(ctx_ref)))
+        assertion.is_null(+ctx_ref)
+
+        Dim sent_ref As New ref(Of UInt32)(77UI)
+        assertion.is_false(async_sync(DirectCast(Nothing, Net.Sockets.UdpClient).send(New Byte() {1, 2, 3}, sent_ref)))
+        assertion.equal(+sent_ref, 77UI)
+
+        Using sentinel_client As New Net.Sockets.TcpClient(),
+              sentinel_socket As New Net.Sockets.Socket(Net.Sockets.AddressFamily.InterNetwork,
+                                                        Net.Sockets.SocketType.Stream,
+                                                        Net.Sockets.ProtocolType.Tcp)
+            Dim client_ref As New ref(Of Net.Sockets.TcpClient)(sentinel_client)
+            Dim socket_ref As New ref(Of Net.Sockets.Socket)(sentinel_socket)
+            assertion.is_false(async_sync(DirectCast(Nothing, Net.Sockets.TcpListener).accept_tcp_client(client_ref)))
+            assertion.reference_equal(+client_ref, sentinel_client)
+            assertion.is_false(async_sync(DirectCast(Nothing, Net.Sockets.TcpListener).accept_socket(socket_ref)))
+            assertion.reference_equal(+socket_ref, sentinel_socket)
+
+            Dim port1 As UInt16 = rnd_port()
+            Dim listener1 As New Net.Sockets.TcpListener(Net.IPAddress.Loopback, CInt(port1))
+            listener1.Start()
+            Try
+                assertion.is_false(async_sync(listener1.accept_tcp_client(client_ref), 30))
+                assertion.reference_equal(+client_ref, sentinel_client)
+                Using trigger_client As New Net.Sockets.TcpClient()
+                    trigger_client.Connect(Net.IPAddress.Loopback, CInt(port1))
+                    sleep(80)
+                End Using
+                assertion.reference_equal(+client_ref, sentinel_client)
+
+                Dim accepted_ref As New ref(Of Net.Sockets.TcpClient)()
+                Dim accept_ec As event_comb = listener1.accept_tcp_client(accepted_ref)
+                assert_begin(accept_ec)
+                Using ok_client As New Net.Sockets.TcpClient()
+                    ok_client.Connect(Net.IPAddress.Loopback, CInt(port1))
+                    assertion.is_true(sleep_wait_until(Function() accept_ec.end(), 1, 5000))
+                    assertion.is_true(accept_ec.end_result())
+                    If assertion.is_not_null(+accepted_ref) Then
+                        accepted_ref.get().Close()
+                    End If
+                End Using
+            Finally
+                listener1.Stop()
+            End Try
+
+            Dim port2 As UInt16 = rnd_port()
+            Dim listener2 As New Net.Sockets.TcpListener(Net.IPAddress.Loopback, CInt(port2))
+            listener2.Start()
+            Try
+                assertion.is_false(async_sync(listener2.accept_socket(socket_ref), 30))
+                assertion.reference_equal(+socket_ref, sentinel_socket)
+                Using trigger_client As New Net.Sockets.TcpClient()
+                    trigger_client.Connect(Net.IPAddress.Loopback, CInt(port2))
+                    sleep(80)
+                End Using
+                assertion.reference_equal(+socket_ref, sentinel_socket)
+
+                Dim accepted_sock_ref As New ref(Of Net.Sockets.Socket)()
+                Dim accept_sock_ec As event_comb = listener2.accept_socket(accepted_sock_ref)
+                assert_begin(accept_sock_ec)
+                Using ok_client As New Net.Sockets.TcpClient()
+                    ok_client.Connect(Net.IPAddress.Loopback, CInt(port2))
+                    assertion.is_true(sleep_wait_until(Function() accept_sock_ec.end(), 1, 5000))
+                    assertion.is_true(accept_sock_ec.end_result())
+                    If assertion.is_not_null(+accepted_sock_ref) Then
+                        accepted_sock_ref.get().Close()
+                    End If
+                End Using
+            Finally
+                listener2.Stop()
+            End Try
+        End Using
+
+        Dim udp_recv_port As UInt16 = rnd_port()
+        Dim udp_send_port As UInt16 = rnd_port()
+        Dim u_recv As New Net.Sockets.UdpClient(CInt(udp_recv_port))
+        Dim u_send As New Net.Sockets.UdpClient(CInt(udp_send_port))
+        Try
+            Dim ep As New Net.IPEndPoint(Net.IPAddress.Loopback, CInt(udp_recv_port))
+            assertion.is_true(async_sync(u_send.send(New Byte() {1, 2, 3}, 3UI, ep, sent_ref), 2000))
+            assertion.equal(+sent_ref, 3UI)
+            assertion.is_true(async_sync(u_send.send(New Byte() {4, 5}, 2UI, "127.0.0.1", udp_recv_port, Nothing), 2000))
+        Finally
+            u_send.Close()
+            u_recv.Close()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

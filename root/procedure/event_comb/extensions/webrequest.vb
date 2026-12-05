@@ -16,7 +16,7 @@ Public Module _webrequest
         Return create(Function() As Boolean
                           Return Not w Is Nothing AndAlso Not r Is Nothing
                       End Function,
-                      Function() As event_comb
+                      Function(ByVal p As ref(Of WebResponse)) As event_comb
                           Return event_comb_async_operation.ctor(
                                         Function(ac As AsyncCallback) As IAsyncResult
                                             Return w.BeginGetResponse(ac, Nothing)
@@ -32,8 +32,9 @@ Public Module _webrequest
                                                 End If
                                             End Try
                                         End Function,
-                                        r)
-                      End Function)
+                                        p)
+                      End Function,
+                      r)
     End Function
 
     <Extension()> Public Function get_response(ByVal w As HttpWebRequest,
@@ -69,7 +70,7 @@ Public Module _webrequest
         Return create(Function() As Boolean
                           Return Not w Is Nothing AndAlso Not r Is Nothing
                       End Function,
-                      Function() As event_comb
+                      Function(ByVal p As ref(Of Stream)) As event_comb
                           Return event_comb_async_operation.ctor(
                                         Function(ac As AsyncCallback) As IAsyncResult
                                             Return w.BeginGetRequestStream(ac, Nothing)
@@ -77,7 +78,8 @@ Public Module _webrequest
                                         Function(ar As IAsyncResult) As Stream
                                             Return w.EndGetRequestStream(ar)
                                         End Function,
-                                        r)
-                      End Function)
+                                        p)
+                      End Function,
+                      r)
     End Function
 End Module
