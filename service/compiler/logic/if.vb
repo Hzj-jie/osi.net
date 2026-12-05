@@ -44,22 +44,23 @@ Partial Public NotInheritable Class logic
                 If Not variable.of(v, o, var) Then
                     Return False
                 End If
-                Dim var_ref As String = var.ToString()
-
-                Dim true_o As New vector(Of String)()
-                If Not true_path.build(true_o) Then
+                o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(2), var.ToString()))
+                Dim false_jump_pos As UInt32 = o.size()
+                o.emplace_back("")
+                If Not true_path.build(o) Then
                     Return False
                 End If
-
-                Dim false_o As New vector(Of String)()
-                If Not false_path Is Nothing AndAlso Not false_path.build(false_o) Then
-                    Return False
+                If false_path Is Nothing Then
+                    o(false_jump_pos) = instruction_builder.str(command.jump, data_ref.rel(o.size() - false_jump_pos))
+                Else
+                    Dim end_jump_pos As UInt32 = o.size()
+                    o.emplace_back("")
+                    o(false_jump_pos) = instruction_builder.str(command.jump, data_ref.rel(o.size() - false_jump_pos))
+                    If Not false_path.build(o) Then
+                        Return False
+                    End If
+                    o(end_jump_pos) = instruction_builder.str(command.jump, data_ref.rel(o.size() - end_jump_pos))
                 End If
-                false_o.emplace_back(instruction_builder.str(command.jump, data_ref.rel(true_o.size() + uint32_1)))
-
-                o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(false_o.size() + uint32_1), var_ref))
-                assert(o.emplace_back(false_o))
-                assert(o.emplace_back(true_o))
 
                 Return True
             End Using

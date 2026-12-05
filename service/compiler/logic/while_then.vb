@@ -31,16 +31,15 @@ Partial Public NotInheritable Class logic
                 If Not variable.of(v, o, var) Then
                     Return False
                 End If
-                Dim var_ref As String = var.ToString()
-                Dim po As New vector(Of String)()
-                If Not p.build(po) Then
+                Dim loop_start As UInt32 = o.size()
+                o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(2), var.ToString()))
+                Dim exit_jump_pos As UInt32 = o.size()
+                o.emplace_back("")
+                If Not p.build(o) Then
                     Return False
                 End If
-
-                o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(2), var_ref))
-                o.emplace_back(instruction_builder.str(command.jump, data_ref.rel(po.size() + 2)))
-                assert(o.emplace_back(po))
-                o.emplace_back(instruction_builder.str(command.jump, data_ref.rel(-po.size() - 2)))
+                o.emplace_back(instruction_builder.str(command.jump, data_ref.rel(CLng(loop_start) - o.size())))
+                o(exit_jump_pos) = instruction_builder.str(command.jump, data_ref.rel(o.size() - exit_jump_pos))
                 Return True
             End If
 
@@ -59,15 +58,14 @@ Partial Public NotInheritable Class logic
                         Return False
                     End If
                 End Using
-                Dim po As New vector(Of String)()
-                If Not p.build(po) Then
+                o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(2), cond))
+                Dim exit_jump_pos As UInt32 = o.size()
+                o.emplace_back("")
+                If Not p.build(o) Then
                     Return False
                 End If
-
-                o.emplace_back(instruction_builder.str(command.jumpif, data_ref.rel(2), cond))
-                o.emplace_back(instruction_builder.str(command.jump, data_ref.rel(po.size() + 2)))
-                assert(o.emplace_back(po))
                 o.emplace_back(instruction_builder.str(command.jump, data_ref.rel(CLng(start) - o.size())))
+                o(exit_jump_pos) = instruction_builder.str(command.jump, data_ref.rel(o.size() - exit_jump_pos))
                 Return True
             End Using
         End Function

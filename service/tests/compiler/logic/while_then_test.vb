@@ -280,4 +280,116 @@ Namespace logic
         Private Sub New()
         End Sub
     End Class
+
+    <test>
+    Public NotInheritable Class control_flow_callee_anchor_test
+        <test>
+        Private Shared Sub callee_inside_if_else_and_while_then_records_valid_abs_anchors()
+            Dim code As String = String.Join(Environment.NewLine, New String() {
+                "type int 4",
+                "type bool 1",
+                "define pad int",
+                "copy_const pad i1",
+                "copy_const pad i2",
+                "define out_if int",
+                "define out_else int",
+                "define out_while_stack int",
+                "define out_while_heap int",
+                "define out_nested int",
+                "define cond_t bool",
+                "copy_const cond_t a01",
+                "define cond_f bool",
+                "copy_const cond_f a00",
+                "callee_ref fn_t int ( int )",
+                "define arg int",
+                "copy_const arg i5",
+                "if cond_t {",
+                "callee f_if int ( x int ) {",
+                "define ten int",
+                "copy_const ten i10",
+                "add x x ten",
+                "return f_if x",
+                "}",
+                "define d_if fn_t",
+                "address_of d_if f_if",
+                "caller_ref d_if out_if ( arg )",
+                "} else {",
+                "callee f_else_unused int ( x int ) {",
+                "return f_else_unused x",
+                "}",
+                "}",
+                "if cond_f {",
+                "copy_const out_else i99",
+                "} else {",
+                "callee f_else int ( x int ) {",
+                "define twenty int",
+                "copy_const twenty i20",
+                "add x x twenty",
+                "return f_else x",
+                "}",
+                "caller f_else out_else ( arg )",
+                "}",
+                "define ws bool",
+                "copy_const ws a01",
+                "while_then ws {",
+                "callee f_ws int ( x int ) {",
+                "define thirty int",
+                "copy_const thirty i30",
+                "add x x thirty",
+                "return f_ws x",
+                "}",
+                "define d_ws fn_t",
+                "address_of d_ws f_ws",
+                "caller_ref d_ws out_while_stack ( arg )",
+                "copy_const ws a00",
+                "}",
+                "define hlen int",
+                "copy_const hlen i1",
+                "define_heap hcond bool hlen",
+                "define hidx int",
+                "copy_const hidx i0",
+                "start_scope {",
+                "copy_const hcond[hidx] a01",
+                "}",
+                "while_then hcond[hidx] {",
+                "callee f_wh int ( x int ) {",
+                "define forty int",
+                "copy_const forty i40",
+                "add x x forty",
+                "return f_wh x",
+                "}",
+                "caller f_wh out_while_heap ( arg )",
+                "if cond_t {",
+                "callee f_nested int ( x int ) {",
+                "define fifty int",
+                "copy_const fifty i50",
+                "add x x fifty",
+                "return f_nested x",
+                "}",
+                "define d_n fn_t",
+                "address_of d_n f_nested",
+                "caller_ref d_n out_nested ( arg )",
+                "}",
+                "start_scope {",
+                "copy_const hcond[hidx] a00",
+                "}",
+                "}",
+                "stop"})
+            Dim e As executor = Nothing
+            If assertion.is_true(New importer().import(code, e)) AndAlso
+               assertion.is_not_null(e) Then
+                e.execute()
+                assertion.is_false(e.halt(), lazier.of(AddressOf e.halt_error))
+                Dim sim As simulator = direct_cast(Of simulator)(e)
+                assertion.equal(sim.access_as_uint32(data_ref.abs(1)), CUInt(15))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(2)), CUInt(25))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(3)), CUInt(35))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(4)), CUInt(45))
+                assertion.equal(sim.access_as_uint32(data_ref.abs(5)), CUInt(55))
+            End If
+        End Sub
+
+        Private Sub New()
+        End Sub
+    End Class
 End Namespace
