@@ -83,7 +83,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             assert(s Is Nothing OrElse Not s.empty_or_whitespace())
             If Not s Is Nothing Then
                 Using If(name.namespace().empty_or_whitespace(),
-                         empty_idisposable.instance,
+                         scope(Of T).current().current_namespace().define_global(),
                          scope(Of T).current().current_namespace().define(name.namespace()))
                     If Not code_build(s, scope(Of T).current().root_type_injector().current()) Then
                         Return ternary.false

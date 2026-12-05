@@ -26,6 +26,15 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
                             End Sub)
         End Function
 
+        Public Function define_global() As IDisposable
+            assert(current().features().with_namespace())
+            s.emplace("")
+            Return defer.to(Sub()
+                                assert(Not s.empty())
+                                s.pop()
+                            End Sub)
+        End Function
+
         Public Const namespace_separator As String = "::"
 
         Public Shared Function [of](ByVal i As String) As String
@@ -38,7 +47,7 @@ Partial Public Class scope(Of WRITER As {lazy_list_writer, New},
             End If
             Dim n As String = Nothing
             Dim s As stack(Of String) = current().current_namespace().s
-            If Not s.empty() Then
+            If Not s.empty() AndAlso Not s.back().null_or_empty() Then
                 n = s.back()
             End If
             assert(n Is Nothing OrElse n.StartsWith(namespace_separator))

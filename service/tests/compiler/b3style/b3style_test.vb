@@ -925,6 +925,42 @@ Public NotInheritable Class b3style_test
         End If
     End Sub
 
+    <test>
+    Private Shared Sub global_template_instantiated_from_namespace()
+        Dim src As String = strcat("#include <b2style.h>", character.newline,
+                                   "#include <b2style/stdio.h>", character.newline,
+                                   "template <T> class Box {", character.newline,
+                                   "  T v;", character.newline,
+                                   "  T get() { return this.v; }", character.newline,
+                                   "};", character.newline,
+                                   "template <T> T id(T x) { return x; }", character.newline,
+                                   "namespace N {", character.newline,
+                                   "  class NBox : ::Box<::int> {", character.newline,
+                                   "  };", character.newline,
+                                   "  ::void run() {", character.newline,
+                                   "    NBox b;", character.newline,
+                                   "    b.v = ::id<::int>(42);", character.newline,
+                                   "    ::b2style::std_out(b.get());", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline,
+                                   "class GBox : Box<int> {", character.newline,
+                                   "};", character.newline,
+                                   "void main() {", character.newline,
+                                   "  N::run();", character.newline,
+                                   "  b2style::std_out("","");", character.newline,
+                                   "  GBox g;", character.newline,
+                                   "  g.v = id<int>(7);", character.newline,
+                                   "  b2style::std_out(g.get());", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(b3style.with_functions(New interrupts(+io)).compile(src, e)) AndAlso
+           assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "42,7")
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
