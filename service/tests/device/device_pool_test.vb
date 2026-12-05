@@ -636,3 +636,47 @@ Public NotInheritable Class device_pool_output_preservation_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class get_all_throwing_callback_test
+    <attributes.test>
+    Private Shared Sub release_device_when_async_callback_throws()
+        Dim pool As delay_generate_device_pool(Of Object) =
+            delay_generate_device_pool.[New](delegate_device_creator.[New](Function() As Object
+                                                                               Return New Object()
+                                                                           End Function),
+                                             uint32_1,
+                                             guid_str())
+        Try
+            Dim called As New atomic_int()
+            Dim seen As idevice(Of Object) = Nothing
+            assertion.is_true(pool.get_all(
+                Function(ByVal c As idevice(Of Object)) As event_comb
+                    seen = c
+                    called.increment()
+                    Throw New InvalidOperationException("injected_get_all_error")
+                End Function,
+                Function() As Boolean
+                    Return (+called) > 0
+                End Function))
+            assertion.is_true(sleep_wait_until(Function() (+called) = 1 AndAlso pool.free_count() = uint32_1, 1, 3000))
+            assertion.equal(pool.total_count(), uint32_1)
+
+            Dim reacquired As idevice(Of Object) = Nothing
+            assertion.is_true(pool.get(reacquired))
+            assertion.reference_equal(reacquired, seen)
+            assertion.is_true(pool.release(reacquired))
+            Using assertion.timelimited_operation(0, 2000)
+                pool.close()
+            End Using
+            assertion.is_true(pool.expired())
+            assertion.equal(pool.total_count(), uint32_0)
+        Finally
+            pool.close()
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+

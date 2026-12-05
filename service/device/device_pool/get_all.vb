@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports System.Runtime.CompilerServices
 Imports osi.root.lock
 Imports osi.root.envs
@@ -100,7 +104,12 @@ Public Module _get_all
             Return this.get_all(Sub(c As idevice(Of T))
                                     Dim ec As event_comb = Nothing
                                     assert_begin(New event_comb(Function() As Boolean
-                                                                    ec = v(c)
+                                                                    Try
+                                                                        ec = v(c)
+                                                                    Catch
+                                                                        this.release(c)
+                                                                        Throw
+                                                                    End Try
                                                                     If Not waitfor(ec) Then
                                                                         this.release(c)
                                                                         Return False
