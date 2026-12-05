@@ -173,6 +173,73 @@ Public NotInheritable Class speaker_send_zero_count_test
         assertion.equal(+sent, 99UI)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub send_overloads_preserve_sent_sentinel_on_failure_and_cancel_and_commit_on_success()
+        Dim payload() As Byte = {1, 2, 3, 4}
+        Dim dst_port As UInt16 = rnd_port()
+        Dim dst_ep As New IPEndPoint(IPAddress.Loopback, dst_port)
+
+        Dim closed_c As New System.Net.Sockets.UdpClient(rnd_port())
+        Dim closed_sp As New speaker(closed_c)
+        closed_c.Close()
+        Dim sent As New ref(Of UInt32)(99UI)
+        assertion.is_false(async_sync(closed_sp.send(dst_ep, payload, 0UI, 4UI, sent)))
+        assertion.equal(+sent, 99UI)
+        assertion.is_false(async_sync(closed_sp.send(IPAddress.Loopback, dst_port, payload, 0UI, 4UI, sent)))
+        assertion.equal(+sent, 99UI)
+        assertion.is_false(async_sync(closed_sp.send("127.0.0.1", dst_port, payload, 0UI, 4UI, sent)))
+        assertion.equal(+sent, 99UI)
+
+        Dim c As New System.Net.Sockets.UdpClient(rnd_port())
+        Dim recv_c As New System.Net.Sockets.UdpClient(dst_port)
+        Try
+            Dim sp As New speaker(c)
+            sent.set(99UI)
+            assertion.is_false(async_sync(sp.send(DirectCast(Nothing, IPEndPoint), payload, 0UI, 4UI, sent)))
+            assertion.equal(+sent, 99UI)
+            assertion.is_false(async_sync(sp.send(DirectCast(Nothing, IPAddress), dst_port, payload, 0UI, 4UI, sent)))
+            assertion.equal(+sent, 99UI)
+            assertion.is_false(async_sync(sp.send(dst_ep, payload, 5UI, 1UI, sent)))
+            assertion.equal(+sent, 99UI)
+            assertion.is_false(async_sync(sp.send("", dst_port, payload, 0UI, 4UI, sent)))
+            assertion.equal(+sent, 99UI)
+
+            Dim invoke_all() As Func(Of ref(Of UInt32), event_comb) = {
+                Function(ByVal s As ref(Of UInt32)) As event_comb
+                    Return sp.send(dst_ep, payload, 0UI, 4UI, s)
+                End Function,
+                Function(ByVal s As ref(Of UInt32)) As event_comb
+                    Return sp.send(IPAddress.Loopback, dst_port, payload, 0UI, 4UI, s)
+                End Function,
+                Function(ByVal s As ref(Of UInt32)) As event_comb
+                    Return sp.send("127.0.0.1", dst_port, payload, 0UI, 4UI, s)
+                End Function
+            }
+            For Each invoke As Func(Of ref(Of UInt32), event_comb) In invoke_all
+                For i As Int32 = 0 To 15
+                    sent.set(99UI)
+                    Dim ec As event_comb = invoke(sent)
+                    assert_begin(ec)
+                    ec.cancel()
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                    If ec.end_result() Then
+                        assertion.equal(+sent, 4UI)
+                    Else
+                        assertion.equal(+sent, 99UI)
+                    End If
+                Next
+                sleep(20)
+                sent.set(99UI)
+                assertion.is_true(async_sync(invoke(sent), 5000))
+                assertion.equal(+sent, 4UI)
+                assertion.is_true(async_sync(invoke(Nothing), 5000))
+            Next
+        Finally
+            c.Close()
+            recv_c.Close()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

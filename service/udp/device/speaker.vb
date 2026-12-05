@@ -51,6 +51,7 @@ Public Class speaker
                          ByVal count As UInt32,
                          Optional ByVal sent As ref(Of UInt32) = Nothing) As event_comb
         Dim ec As event_comb = Nothing
+        Dim local_sent As ref(Of UInt32) = Nothing
         Return New event_comb(Function() As Boolean
                                   Dim p As piece = Nothing
                                   If remote Is Nothing OrElse Not piece.create(b, offset, count, p) Then
@@ -60,17 +61,19 @@ Public Class speaker
                                       Return eva(sent, uint32_0) AndAlso goto_end()
                                   End If
                                   b = p.export(count)
+                                  local_sent = New ref(Of UInt32)()
                                   ec = c.send(b,
                                               min(count, If(c.Client().ipv4(),
                                                             constants.ipv4_packet_size,
                                                             constants.ipv6_packet_size)),
                                               remote,
-                                              sent)
+                                              local_sent)
                                   Return waitfor(ec) AndAlso
                                          goto_next()
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(sent, +local_sent) AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -95,21 +98,24 @@ Public Class speaker
                          ByVal count As UInt32,
                          Optional ByVal sent As ref(Of UInt32) = Nothing) As event_comb
         Dim ec As event_comb = Nothing
+        Dim local_sent As ref(Of UInt32) = Nothing
         Return New event_comb(Function() As Boolean
                                   If remote_host Is Nothing Then
                                       Return False
                                   Else
+                                      local_sent = New ref(Of UInt32)()
                                       ec = send(New IPEndPoint(remote_host, remote_port),
                                                 b,
                                                 offset,
                                                 count,
-                                                sent)
+                                                local_sent)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End If
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(sent, +local_sent) AndAlso
                                          goto_end()
                               End Function)
     End Function
@@ -137,6 +143,7 @@ Public Class speaker
                          Optional ByVal sent As ref(Of UInt32) = Nothing) As event_comb
         Dim ec As event_comb = Nothing
         Dim p As ref(Of IPAddress) = Nothing
+        Dim local_sent As ref(Of UInt32) = Nothing
         Return New event_comb(Function() As Boolean
                                   p = New ref(Of IPAddress)()
                                   If c.Client().ipv4() Then
@@ -151,7 +158,8 @@ Public Class speaker
                               End Function,
                               Function() As Boolean
                                   If ec.end_result() AndAlso Not p.empty() Then
-                                      ec = send(+p, remote_port, b, offset, count, sent)
+                                      local_sent = New ref(Of UInt32)()
+                                      ec = send(+p, remote_port, b, offset, count, local_sent)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   Else
@@ -160,6 +168,7 @@ Public Class speaker
                               End Function,
                               Function() As Boolean
                                   Return ec.end_result() AndAlso
+                                         eva(sent, +local_sent) AndAlso
                                          goto_end()
                               End Function)
     End Function
