@@ -181,6 +181,7 @@ Public NotInheritable Class utt_diff
                 Dim nv_usage As Double = If(it2 = right.end(), 0, (+it2).second.usage)
                 If Not left_first Then
                     swap(base, nv)
+                    swap(base_usage, nv_usage)
                 End If
                 If it2 <> right.end() OrElse miss_only Then
                     output((+it).first, base, nv, base_usage, nv_usage)
@@ -223,7 +224,7 @@ Public NotInheritable Class utt_diff
         End If
         If v.size() > 4 Then
             strsep(v(4), v(4), Nothing, character.comma)
-            If Not Double.TryParse(v(4), u) OrElse u = Double.NaN Then
+            If Not Double.TryParse(v(4), u) OrElse Double.IsNaN(u) OrElse Double.IsInfinity(u) Then
                 u = 0
             End If
         End If

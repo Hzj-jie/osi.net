@@ -154,6 +154,7 @@
     <Compile Include="selfhealth\running_myself_test.vb" />
     <Compile Include="selfhealth\selfhealth.vb" />
     <Compile Include="selfhealth\utt_diff.vb" />
+    <Compile Include="selfhealth\utt_diff_test.vb" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="My Project\Resources.resx">
