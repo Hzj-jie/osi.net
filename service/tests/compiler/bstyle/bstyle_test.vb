@@ -806,6 +806,47 @@ Public MustInherit Class bstyle_test_runner
         End If
     End Sub
 
+    <test>
+    Private Sub struct_heap_declaration_shadowing_length()
+        Dim src As String = strcat("#include <bstyle.h>", character.newline,
+                                   "#include <stdio.h>", character.newline,
+                                   "struct S { int v; };", character.newline,
+                                   "struct Pair { int x; int y; };", character.newline,
+                                   "void main() {", character.newline,
+                                   "  int n;", character.newline,
+                                   "  n = 3;", character.newline,
+                                   "  {", character.newline,
+                                   "    S n[n];", character.newline,
+                                   "    n.v[2] = 65;", character.newline,
+                                   "    putchar(n.v[2]);", character.newline,
+                                   "  }", character.newline,
+                                   "  Pair a;", character.newline,
+                                   "  a.x = 3;", character.newline,
+                                   "  a.y = 99;", character.newline,
+                                   "  {", character.newline,
+                                   "    Pair a[a.x];", character.newline,
+                                   "    a.x[0] = 66;", character.newline,
+                                   "    a.y[2] = 67;", character.newline,
+                                   "    putchar(a.x[0]);", character.newline,
+                                   "    putchar(a.y[2]);", character.newline,
+                                   "    a.x[0] = 3;", character.newline,
+                                   "    {", character.newline,
+                                   "      Pair a[a.x[0]];", character.newline,
+                                   "      a.x[2] = 68;", character.newline,
+                                   "      a.y[2] = 69;", character.newline,
+                                   "      putchar(a.x[2]);", character.newline,
+                                   "      putchar(a.y[2]);", character.newline,
+                                   "    }", character.newline,
+                                   "  }", character.newline,
+                                   "}", character.newline)
+        Dim io As New console_io.test_wrapper()
+        Dim e As executor = Nothing
+        If assertion.is_true(parse(io, src, e)) AndAlso assertion.is_not_null(e) Then
+            e.assert_execute_without_errors()
+            assertion.equal(io.output(), "ABCDE")
+        End If
+    End Sub
+
     Protected Sub New()
     End Sub
 End Class

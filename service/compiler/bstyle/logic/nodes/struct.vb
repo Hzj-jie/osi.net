@@ -163,24 +163,40 @@ Partial Public NotInheritable Class bstyle
             Dim type As String = scope.type_name.of(type_node)
             Dim name As String = scope.variable_name.of(name_node)
             Dim v As scope.struct_def = Nothing
-            If Not scope.current().structs().resolve(type, name, v) OrElse Not define(type, name, v) Then
+            If Not scope.current().structs().resolve(type, name, v) Then
                 Return False
             End If
             assert(Not v Is Nothing)
-            Return heap_name.build(length,
-                                   o,
-                                   Function(ByVal len_name As String) As Boolean
-                                       assert(Not v Is Nothing)
-                                       Return v.for_each_primitive(
-                                                  Function(ByVal m As builders.parameter) As Boolean
-                                                      assert(Not m Is Nothing)
-                                                      Return heap_declaration.
-                                                                 declare_primitive_type(m.non_ref_type(),
-                                                                                        m.name,
-                                                                                        len_name,
-                                                                                        o)
-                                                  End Function)
-                                   End Function)
+            Return heap_name.build(
+                       length,
+                       o,
+                       Function(ByVal len_name As String) As Boolean
+                           assert(Not v Is Nothing)
+                           If Not define(type, name, v) Then
+                               Return False
+                           End If
+                           Dim effective_len As String = len_name
+                           Dim snapshot As Boolean = (v.primitive_count() > 1)
+                           If snapshot Then
+                               effective_len = scope.current().temp_logic_name().variable()
+                               If Not builders.of_define(effective_len,
+                                                         compiler.logic.scope.type_t.variable_type).to(o) OrElse
+                                  Not builders.of_copy(effective_len, len_name).to(o) Then
+                                   Return False
+                               End If
+                           End If
+                           If Not v.for_each_primitive(
+                                      Function(ByVal m As builders.parameter) As Boolean
+                                          assert(Not m Is Nothing)
+                                          Return heap_declaration.declare_primitive_type(m.non_ref_type(),
+                                                                                         m.name,
+                                                                                         effective_len,
+                                                                                         o)
+                                      End Function) Then
+                               Return False
+                           End If
+                           Return Not snapshot OrElse builders.of_undefine(effective_len).to(o)
+                       End Function)
         End Function
 
         Public Shared Function dealloc_from_heap(ByVal name As String, ByVal o As logic_writer) As Boolean
