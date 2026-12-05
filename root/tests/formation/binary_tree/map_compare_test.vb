@@ -334,3 +334,124 @@ Public NotInheritable Class map_equals_readonly_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class set_equals_readonly_test
+    Private NotInheritable Class move_key
+        Implements ICloneable, ICloneable(Of move_key), IComparable, IComparable(Of move_key), IEquatable(Of move_key)
+
+        Public Shared clone_count As Int32
+        Public value As String
+
+        Public Sub New(ByVal value As String)
+            Me.value = value
+        End Sub
+
+        Public Function Clone() As Object Implements ICloneable.Clone
+            Return CloneT()
+        End Function
+
+        Public Function CloneT() As move_key Implements ICloneable(Of move_key).Clone
+            clone_count += 1
+            Dim r As New move_key(Me.value)
+            Me.value = Nothing
+            Return r
+        End Function
+
+        Public Function CompareTo(ByVal other As move_key) As Int32 Implements IComparable(Of move_key).CompareTo
+            If other Is Nothing Then
+                Return 1
+            End If
+            Return String.CompareOrdinal(Me.value, other.value)
+        End Function
+
+        Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
+            Return CompareTo(TryCast(obj, move_key))
+        End Function
+
+        Public Overloads Function Equals(ByVal other As move_key) As Boolean Implements IEquatable(Of move_key).Equals
+            Return Not other Is Nothing AndAlso String.Equals(Me.value, other.value, StringComparison.Ordinal)
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return Equals(TryCast(obj, move_key))
+        End Function
+
+        Public Overrides Function GetHashCode() As Int32
+            Return If(value Is Nothing, 0, value.GetHashCode())
+        End Function
+    End Class
+
+    Private Shared Sub verify_set(Of S)(ByVal factory As Func(Of S),
+                                        ByVal emplace_fn As Action(Of S, move_key),
+                                        ByVal eq_typed As Func(Of S, S, Boolean))
+        Dim a As S = factory()
+        Dim b As S = factory()
+        Dim diff As S = factory()
+        Dim shorter As S = factory()
+        Dim k1 As New move_key("alpha")
+        Dim k2 As New move_key("beta")
+        Dim k3 As New move_key("beta")
+        Dim k4 As New move_key("alpha")
+        Dim k5 As New move_key("alpha")
+        Dim k6 As New move_key("gamma")
+        Dim k7 As New move_key("alpha")
+        emplace_fn(a, k1)
+        emplace_fn(a, k2)
+        emplace_fn(b, k3)
+        emplace_fn(b, k4)
+        emplace_fn(diff, k5)
+        emplace_fn(diff, k6)
+        emplace_fn(shorter, k7)
+
+        Dim before As Int32 = move_key.clone_count
+        assertion.is_true(eq_typed(a, a))
+        assertion.is_true(eq_typed(a, b))
+        assertion.is_true(eq_typed(b, a))
+        assertion.is_true(CObj(a).Equals(CObj(b)))
+        assertion.is_false(eq_typed(a, diff))
+        assertion.is_false(CObj(a).Equals(CObj(diff)))
+        assertion.is_false(eq_typed(a, shorter))
+        assertion.is_false(eq_typed(a, Nothing))
+        assertion.is_false(CObj(a).Equals(Nothing))
+        assertion.is_false(CObj(a).Equals("unrelated"))
+        assertion.is_false(CObj(a).Equals(42))
+        assertion.equal(move_key.clone_count, before)
+        assertion.equal(k1.value, "alpha")
+        assertion.equal(k2.value, "beta")
+        assertion.equal(k3.value, "beta")
+        assertion.equal(k4.value, "alpha")
+        assertion.equal(k6.value, "gamma")
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub set_variants_equals_is_readonly_and_preserves_type_symmetry()
+        verify_set(Function() New [set](Of move_key)(),
+                   Sub(s, k) assertion.is_true(s.emplace(k).second),
+                   Function(x, y) x.Equals(y))
+        verify_set(Function() New bset(Of move_key)(),
+                   Sub(s, k) assertion.is_true(s.emplace(k).second),
+                   Function(x, y) x.Equals(y))
+        verify_set(Function() New unordered_set(Of move_key)(),
+                   Sub(s, k) assertion.is_true(s.emplace(k).second),
+                   Function(x, y) x.Equals(y))
+
+        Dim s1 As New [set](Of Int32)()
+        Dim bs1 As New bset(Of Int32)()
+        Dim us1 As New unordered_set(Of Int32)()
+        Dim os1 As New oset(Of Int32)()
+        assertion.is_true(s1.insert(1).second)
+        assertion.is_true(bs1.insert(1).second)
+        assertion.is_true(us1.insert(1).second)
+        assertion.is_true(os1.insert(1).second)
+        Dim all() As Object = {s1, bs1, us1, os1}
+        For i As Int32 = 0 To all.Length - 1
+            For j As Int32 = 0 To all.Length - 1
+                assertion.equal(all(i).Equals(all(j)), i = j)
+            Next
+        Next
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

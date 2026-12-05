@@ -76,18 +76,26 @@ Public NotInheritable Class [bset](Of T)
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Overloads Function Equals(ByVal that As [bset](Of T)) As Boolean _
             Implements IEquatable(Of [bset](Of T)).Equals
-        If that Is Nothing Then
+        Dim cmp As Int32 = 0
+        If object_compare(Me, that, cmp) Then
+            Return cmp = 0
+        End If
+        If Not Me.GetType() Is that.GetType() OrElse size() <> that.size() Then
             Return False
         End If
-        If that.empty() Then
-            Return empty()
-        End If
-        Return exclude(that).empty() AndAlso that.exclude(Me).empty()
+        Dim it As [bset](Of T).iterator = begin()
+        While it <> [end]()
+            If that.find(+it) = that.end() Then
+                Return False
+            End If
+            it += 1
+        End While
+        Return True
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Public Overrides Function Equals(ByVal that As Object) As Boolean
-        Return Equals(cast(Of [bset](Of T))(that, False))
+        Return Equals(TryCast(that, [bset](Of T)))
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
