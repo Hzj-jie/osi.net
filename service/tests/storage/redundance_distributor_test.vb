@@ -922,6 +922,248 @@ Public NotInheritable Class redundance_distributor_list_test
         End Try
     End Sub
 
+    Private NotInheritable Class delayed_read_list_istrkeyvt
+        Implements istrkeyvt
+
+        Private ReadOnly impl As istrkeyvt
+        Public read_started As signal_event
+        Public allow_read As signal_event
+        Public read_done As signal_event
+        Public list_started As signal_event
+        Public allow_list As signal_event
+        Public list_done As signal_event
+
+        Public Sub New(ByVal impl As istrkeyvt)
+            Me.impl = impl
+        End Sub
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            Return impl.append(key, value, ts, result)
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return impl.capacity(result)
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return impl.delete(key, result)
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return impl.empty(result)
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return impl.full(result)
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return impl.heartbeat()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return impl.keycount(result)
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Dim started As signal_event = list_started
+            Dim allow As signal_event = allow_list
+            Dim done As signal_event = list_done
+            If allow Is Nothing Then
+                Return impl.list(result)
+            End If
+            Dim ec As event_comb = Nothing
+            Return New event_comb(Function() As Boolean
+                                      If Not started Is Nothing Then
+                                          started.mark()
+                                      End If
+                                      Return waitfor(allow) AndAlso goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      ec = impl.list(result)
+                                      Return waitfor(ec) AndAlso goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      If Not done Is Nothing Then
+                                          done.mark()
+                                      End If
+                                      Return ec.end_result() AndAlso goto_end()
+                                  End Function)
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return impl.modify(key, value, ts, result)
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            Dim started As signal_event = read_started
+            Dim allow As signal_event = allow_read
+            Dim done As signal_event = read_done
+            If allow Is Nothing Then
+                Return impl.read(key, result, ts)
+            End If
+            Dim ec As event_comb = Nothing
+            Return New event_comb(Function() As Boolean
+                                      If Not started Is Nothing Then
+                                          started.mark()
+                                      End If
+                                      Return waitfor(allow) AndAlso goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      ec = impl.read(key, result, ts)
+                                      Return waitfor(ec) AndAlso goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      If Not done Is Nothing Then
+                                          done.mark()
+                                      End If
+                                      Return ec.end_result() AndAlso goto_end()
+                                  End Function)
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return impl.retire()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Return impl.seek(key, result)
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return impl.sizeof(key, result)
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            Return impl.stop()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return impl.unique_write(key, value, ts, result)
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return impl.valuesize(result)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub cancelled_read_and_list_preserve_caller_sentinels()
+        Dim m0 As istrkeyvt = memory.ctor()
+        Dim m1 As istrkeyvt = memory.ctor()
+        Dim ok As New ref(Of Boolean)()
+        Dim stored() As Byte = {11, 22, 33}
+        For Each node As istrkeyvt In {m0, m1}
+            assertion.is_true(async_sync(node.modify("k1", stored, 555L, ok)))
+            assertion.is_true(+ok)
+            assertion.is_true(async_sync(node.modify("k2", New Byte() {44}, 666L, ok)))
+            assertion.is_true(+ok)
+        Next
+
+        Dim b0 As New delayed_read_list_istrkeyvt(m0)
+        Dim b1 As New delayed_read_list_istrkeyvt(m1)
+        Dim d As istrkeyvt = redundance_distributor.ctor(
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(DirectCast(b0, istrkeyvt), "n0"),
+                                  pair.emplace_of(DirectCast(b1, istrkeyvt), "n1"))))
+        Dim raw_rd As istrkeyvt =
+            DirectCast(GetType(key_locked_istrkeyvt).GetField("impl",
+                                                              BindingFlags.Instance Or BindingFlags.NonPublic).GetValue(d),
+                       istrkeyvt)
+        Try
+            Dim r_started0 As New signal_event()
+            Dim r_started1 As New signal_event()
+            Dim r_allow As New signal_event()
+            Dim r_done0 As New signal_event()
+            Dim r_done1 As New signal_event()
+            b0.read_started = r_started0
+            b0.allow_read = r_allow
+            b0.read_done = r_done0
+            b1.read_started = r_started1
+            b1.allow_read = r_allow
+            b1.read_done = r_done1
+
+            Dim sentinel_val() As Byte = {99}
+            Dim val_ref As New ref(Of Byte())(sentinel_val)
+            Dim ts_ref As New ref(Of Int64)(987654L)
+            Dim read_ec As event_comb = raw_rd.read("k1", val_ref, ts_ref)
+            Try
+                assert_begin(read_ec)
+                assertion.is_true(r_started0.wait(5000))
+                assertion.is_true(r_started1.wait(5000))
+                read_ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() read_ec.end(), 1, 5000))
+                assertion.is_false(read_ec.end_result())
+            Finally
+                r_allow.mark()
+                assertion.is_true(r_done0.wait(5000))
+                assertion.is_true(r_done1.wait(5000))
+                sleep(30)
+            End Try
+            assertion.reference_equal(+val_ref, sentinel_val)
+            assertion.equal(+ts_ref, 987654L)
+            b0.allow_read = Nothing
+            b1.allow_read = Nothing
+
+            assertion.is_true(async_sync(raw_rd.read("k1", val_ref, ts_ref)))
+            assertion.array_equal(+val_ref, stored)
+            assertion.equal(+ts_ref, 555L)
+
+            Dim l_started0 As New signal_event()
+            Dim l_started1 As New signal_event()
+            Dim l_allow As New signal_event()
+            Dim l_done0 As New signal_event()
+            Dim l_done1 As New signal_event()
+            b0.list_started = l_started0
+            b0.allow_list = l_allow
+            b0.list_done = l_done0
+            b1.list_started = l_started1
+            b1.allow_list = l_allow
+            b1.list_done = l_done1
+
+            Dim sentinel_list As vector(Of String) = vector.of("keep")
+            Dim list_ref As New ref(Of vector(Of String))(sentinel_list)
+            Dim list_ec As event_comb = d.list(list_ref)
+            Try
+                assert_begin(list_ec)
+                assertion.is_true(l_started0.wait(5000))
+                assertion.is_true(l_started1.wait(5000))
+                list_ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() list_ec.end(), 1, 5000))
+                assertion.is_false(list_ec.end_result())
+            Finally
+                l_allow.mark()
+                assertion.is_true(l_done0.wait(5000))
+                assertion.is_true(l_done1.wait(5000))
+                sleep(30)
+            End Try
+            assertion.reference_equal(+list_ref, sentinel_list)
+            b0.allow_list = Nothing
+            b1.allow_list = Nothing
+
+            Dim cancelled_lists As New vector(Of ref(Of vector(Of String)))()
+            For i As Int32 = 0 To 15
+                Dim lr As New ref(Of vector(Of String))(sentinel_list)
+                Dim ec As event_comb = d.list(lr)
+                assert_begin(ec)
+                ec.cancel()
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                If Not ec.end_result() Then
+                    assertion.reference_equal(+lr, sentinel_list)
+                    cancelled_lists.emplace_back(lr)
+                End If
+            Next
+            sleep(50)
+            For i As Int32 = 0 To CInt(cancelled_lists.size()) - 1
+                assertion.reference_equal(+(cancelled_lists(CUInt(i))), sentinel_list)
+            Next
+
+            assertion.is_true(async_sync(d.list(list_ref)))
+            assertion.equal((+list_ref).size(), uint32_2)
+        Finally
+            assertion.is_true(async_sync(d.stop()))
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

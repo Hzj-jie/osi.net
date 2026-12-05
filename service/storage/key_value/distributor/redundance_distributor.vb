@@ -320,6 +320,7 @@ Partial Public Class redundance_distributor
             Dim nr() As ref(Of vector(Of String)) = Nothing
             Dim ecs() As event_comb = Nothing
             Dim ec As event_comb = Nothing
+            Dim local_r As ref(Of vector(Of String)) = Nothing
             Return New event_comb(Function() As Boolean
                                       ReDim nr(container.size() - 1)
                                       ReDim ecs(container.size() - 1)
@@ -335,7 +336,8 @@ Partial Public Class redundance_distributor
                                       Dim has_fail As Boolean = False
                                       event_comb_result(ecs, has_suc, has_fail)
                                       If has_suc Then
-                                          ec = list_result(ecs, nr, result)
+                                          local_r = New ref(Of vector(Of String))()
+                                          ec = list_result(ecs, nr, local_r)
                                           Return waitfor(ec) AndAlso
                                                  goto_next()
                                       Else
@@ -344,6 +346,7 @@ Partial Public Class redundance_distributor
                                   End Function,
                                   Function() As Boolean
                                       Return ec.end_result() AndAlso
+                                             eva(result, +local_r) AndAlso
                                              goto_end()
                                   End Function)
         Else
@@ -364,9 +367,13 @@ Partial Public Class redundance_distributor
         If need_verify() Then
             Dim nr As ref(Of Boolean()) = Nothing
             Dim ec As event_comb = Nothing
+            Dim local_r As ref(Of Byte()) = Nothing
+            Dim local_ts As ref(Of Int64) = Nothing
             Return New event_comb(Function() As Boolean
                                       nr = New ref(Of Boolean())()
-                                      ec = read(key, result, ts, nr)
+                                      local_r = New ref(Of Byte())()
+                                      local_ts = New ref(Of Int64)()
+                                      ec = read(key, local_r, local_ts, nr)
                                       Return waitfor(ec) AndAlso
                                              goto_next()
                                   End Function,
@@ -378,7 +385,9 @@ Partial Public Class redundance_distributor
                                                   Exit For
                                               End If
                                           Next
-                                          Return goto_end()
+                                          Return eva(result, +local_r) AndAlso
+                                                 eva(ts, +local_ts) AndAlso
+                                                 goto_end()
                                       Else
                                           'cannot read from any node, do not try to sync
                                           Return False
