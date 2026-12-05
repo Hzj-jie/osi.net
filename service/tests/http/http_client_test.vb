@@ -1,10 +1,18 @@
 
+Imports System.IO
+Imports System.Net
+Imports System.Net.Sockets
+Imports System.Text
+Imports System.Threading
 Imports osi.root.constants
 Imports osi.root.connector
+Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.utt
+Imports osi.root.utt.attributes
 Imports osi.root.formation
 Imports osi.service.http
+Imports osi.service.http.constants
 
 Public Class http_client_test
     Inherits [case]
@@ -123,4 +131,221 @@ Public Class http_client_test
                random_case() AndAlso
                failure_case()
     End Function
+End Class
+
+<test>
+Public NotInheritable Class http_client_cancel_test
+    Private NotInheritable Class notifying_memory_stream
+        Inherits MemoryStream
+
+        Private ReadOnly wrote As ManualResetEvent
+
+        Public Sub New(ByVal wrote As ManualResetEvent)
+            Me.wrote = wrote
+        End Sub
+
+        Public Overrides Sub Write(ByVal buffer() As Byte, ByVal offset As Int32, ByVal count As Int32)
+            MyBase.Write(buffer, offset, count)
+            If count > 0 Then
+                wrote.Set()
+            End If
+        End Sub
+    End Class
+
+    Private Shared Function wait_peer_close(ByVal ns As NetworkStream) As Boolean
+        Dim buf(255) As Byte
+        Try
+            While ns.Read(buf, 0, buf.Length) > 0
+            End While
+            Return True
+        Catch ex As IOException
+            Dim se As SocketException = TryCast(ex.InnerException, SocketException)
+            Return Not se Is Nothing AndAlso se.SocketErrorCode <> SocketError.TimedOut
+        End Try
+    End Function
+
+    Private Shared Sub read_headers(ByVal ns As NetworkStream)
+        Dim sb As New StringBuilder()
+        Dim buf(255) As Byte
+        While sb.ToString().IndexOf(vbCrLf & vbCrLf, StringComparison.Ordinal) < 0
+            Dim n As Int32 = ns.Read(buf, 0, buf.Length)
+            If n <= 0 Then
+                Return
+            End If
+            sb.Append(Encoding.ASCII.GetString(buf, 0, n))
+        End While
+    End Sub
+
+    Private Shared Sub verify_stalled_headers_cancel(ByVal start_ec As Func(Of String, link_status, event_comb),
+                                                     ByVal use_timeout As Boolean)
+        Dim listener As New TcpListener(IPAddress.Loopback, 0)
+        listener.Start()
+        Dim port As Int32 = DirectCast(listener.LocalEndpoint, IPEndPoint).Port
+        Using accepted As New ManualResetEvent(False),
+              release_server As New ManualResetEvent(False)
+            Dim server_task As Tasks.Task = Tasks.Task.Run(
+                Sub()
+                    Using c As TcpClient = listener.AcceptTcpClient()
+                        c.ReceiveTimeout = 5000
+                        Dim ns As NetworkStream = c.GetStream()
+                        read_headers(ns)
+                        accepted.Set()
+                        release_server.WaitOne(5000)
+                        Try
+                            Dim late_resp() As Byte = Encoding.ASCII.GetBytes(
+                                strcat("HTTP/1.1 200 OK", vbCrLf,
+                                       "Content-Length: 2", vbCrLf,
+                                       vbCrLf,
+                                       "ok"))
+                            ns.Write(late_resp, 0, late_resp.Length)
+                            ns.Flush()
+                        Catch
+                        End Try
+                    End Using
+                End Sub)
+            Try
+                Dim ls As New link_status(2500)
+                Dim ec As event_comb = start_ec(strcat("http://127.0.0.1:", port, "/"), ls)
+                Using assertion.timelimited_operation(0, 1500)
+                    assert_begin(ec)
+                    assertion.is_true(accepted.WaitOne(1000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 1000))
+                    assertion.is_false(ec.end_result())
+                End Using
+                release_server.Set()
+                assertion.is_true(server_task.Wait(5000))
+                sleep(20)
+            Finally
+                release_server.Set()
+                listener.Stop()
+                Try
+                    server_task.Wait(5000)
+                Catch
+                End Try
+            End Try
+        End Using
+    End Sub
+
+    <test>
+    Private Shared Sub cancel_and_timeout_abort_stalled_response_stream_and_spider()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim resp_ref As New ref(Of HttpWebResponse)()
+            verify_stalled_headers_cancel(
+                Function(ByVal url As String, ByVal ls As link_status) As event_comb
+                    Return client.request(url, request_method.GET, Nothing, Nothing, 0UL, resp_ref, ls, ls)
+                End Function,
+                use_timeout)
+            assertion.is_true(resp_ref.empty())
+
+            Dim stream_dst As New MemoryStream()
+            Dim stream_resp As New client.stream_response(stream_dst)
+            verify_stalled_headers_cancel(
+                Function(ByVal url As String, ByVal ls As link_status) As event_comb
+                    Return client.request(url,
+                                          request_method.GET,
+                                          Nothing,
+                                          Nothing,
+                                          0UL,
+                                          stream_resp,
+                                          ls,
+                                          ls)
+                End Function,
+                use_timeout)
+            assertion.equal(stream_dst.Length(), 0L)
+            assertion.is_null(stream_resp.headers())
+
+            Dim spider_nc As New client.response()
+            verify_stalled_headers_cancel(
+                Function(ByVal url As String, ByVal ls As link_status) As event_comb
+                    Return client.spider(url,
+                                         request_method.GET,
+                                         Nothing,
+                                         Nothing,
+                                         0UL,
+                                         spider_nc,
+                                         ls,
+                                         ls,
+                                         consume_data:=False)
+                End Function,
+                use_timeout)
+            assertion.is_null(spider_nc.headers())
+
+            Dim spider_c As New client.response()
+            verify_stalled_headers_cancel(
+                Function(ByVal url As String, ByVal ls As link_status) As event_comb
+                    Return client.spider(url,
+                                         request_method.GET,
+                                         Nothing,
+                                         Nothing,
+                                         0UL,
+                                         spider_c,
+                                         ls,
+                                         ls,
+                                         consume_data:=True)
+                End Function,
+                use_timeout)
+            assertion.is_null(spider_c.headers())
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 3000)
+    End Sub
+
+    <test>
+    Private Shared Sub cancel_closes_response_while_reading_stalled_body()
+        Dim listener As New TcpListener(IPAddress.Loopback, 0)
+        listener.Start()
+        Dim port As Int32 = DirectCast(listener.LocalEndpoint, IPEndPoint).Port
+        Using body_started As New ManualResetEvent(False)
+            Dim server_task As Tasks.Task(Of Boolean) = Tasks.Task.Run(
+                Function() As Boolean
+                    Using c As TcpClient = listener.AcceptTcpClient()
+                        c.ReceiveTimeout = 5000
+                        Dim ns As NetworkStream = c.GetStream()
+                        read_headers(ns)
+                        Dim partial_resp() As Byte = Encoding.ASCII.GetBytes(
+                            strcat("HTTP/1.1 200 OK", vbCrLf,
+                                   "Content-Length: 100", vbCrLf,
+                                   vbCrLf,
+                                   "hello"))
+                        ns.Write(partial_resp, 0, partial_resp.Length)
+                        ns.Flush()
+                        Return wait_peer_close(ns)
+                    End Using
+                End Function)
+            Try
+                Dim ls As New link_status(2500)
+                Dim dst As New notifying_memory_stream(body_started)
+                Dim ec As event_comb = client.request(strcat("http://127.0.0.1:", port, "/"),
+                                                      request_method.GET,
+                                                      Nothing,
+                                                      Nothing,
+                                                      0UL,
+                                                      New client.stream_response(dst),
+                                                      ls,
+                                                      ls)
+                Using assertion.timelimited_operation(0, 5000)
+                    assert_begin(ec)
+                    assertion.is_true(body_started.WaitOne(5000))
+                    ec.cancel()
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                    assertion.is_false(ec.end_result())
+                    assertion.is_true(server_task.GetAwaiter().GetResult())
+                End Using
+            Finally
+                listener.Stop()
+                Try
+                    server_task.Wait(5000)
+                Catch
+                End Try
+            End Try
+        End Using
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 3000)
+    End Sub
+
+    Private Sub New()
+    End Sub
 End Class

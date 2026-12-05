@@ -7,6 +7,7 @@ Imports System.IO
 Imports System.Net
 Imports osi.root.connector
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.service.http.constants
@@ -85,6 +86,17 @@ Partial Public NotInheritable Class client
         End Function
     End Class
 
+    Private NotInheritable Class suspending_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Public Shared Function request(ByVal url As String,
                                    ByVal request_method As request_method,
                                    ByVal request_headers As map(Of String, vector(Of String)),
@@ -95,78 +107,102 @@ Partial Public NotInheritable Class client
                                    Optional ByVal response_comm As link_status = Nothing) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As HttpWebRequest = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If url.null_or_empty() Then
-                                      Return False
-                                  Else
-                                      If request_comm Is Nothing Then
-                                          request_comm = link_status.request
-                                      End If
-                                      If response_comm Is Nothing Then
-                                          response_comm = link_status.response
-                                      End If
-                                      If request_method = request_method.POST AndAlso request_body Is Nothing Then
-                                          request_body = Stream.Null
-                                          request_length = 0
-                                      End If
-                                      If try_create_http_web_request(url, r) Then
-                                          r.Method() = request_method.str()
-                                          If Not request_headers.null_or_empty Then
-                                              Dim it As map(Of String, vector(Of String)).iterator = request_headers.begin()
-                                              While it <> request_headers.end()
-                                                  If Not (+it).second Is Nothing AndAlso Not (+it).second.empty() Then
-                                                      For i As UInt32 = 0 To CUInt((+it).second.size() - 1)
-                                                          r.Headers().unsafe_add_header((+it).first,
-                                                                                        (+it).second(i))
-                                                      Next
-                                                  End If
-                                                  it += 1
-                                              End While
-                                          End If
-                                          If Not request_body Is Nothing Then
-                                              If request_length = undefined_content_length Then
-                                                  ec = r.write_request_body(request_body,
-                                                                            request_comm,
-                                                                            response_comm,
-                                                                            False)
-                                              Else
-                                                  ec = r.write_request_body(request_body,
-                                                                            request_length,
-                                                                            request_comm,
-                                                                            response_comm,
-                                                                            False)
-                                              End If
-                                              Return waitfor(ec) AndAlso
-                                                     goto_next()
-                                          Else
-                                              ec = Nothing
-                                              Return goto_next()
-                                          End If
-                                      Else
-                                          Return False
-                                      End If
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  assert(Not r Is Nothing)
-                                  If ec.end_result_or_null() Then
-                                      ec = r.get_response(response)
-                                      Return waitfor(ec, response_comm.timeout_ms) AndAlso
-                                             goto_next()
-                                  Else
-                                      r.Abort()
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      Return goto_end()
-                                  Else
-                                      assert(Not r Is Nothing)
-                                      r.Abort()
-                                      Return False
-                                  End If
-                              End Function)
+        Dim local_response As ref(Of HttpWebResponse) = Nothing
+        Dim cancelled As New ref(Of singleentry)()
+        Dim cleaned As New ref(Of singleentry)()
+        Dim abort_and_close As Action = Sub()
+                                            If cleaned.p.mark_in_use() Then
+                                                If Not r Is Nothing Then
+                                                    Try
+                                                        r.Abort()
+                                                    Catch
+                                                    End Try
+                                                End If
+                                                If Not local_response Is Nothing Then
+                                                    Try
+                                                        local_response.close()
+                                                    Catch
+                                                    End Try
+                                                End If
+                                            End If
+                                        End Sub
+        Return New suspending_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If url.null_or_empty() Then
+                        Return False
+                    End If
+                    If request_comm Is Nothing Then
+                        request_comm = link_status.request
+                    End If
+                    If response_comm Is Nothing Then
+                        response_comm = link_status.response
+                    End If
+                    If request_method = request_method.POST AndAlso request_body Is Nothing Then
+                        request_body = Stream.Null
+                        request_length = 0
+                    End If
+                    If try_create_http_web_request(url, r) Then
+                        r.Method() = request_method.str()
+                        If Not request_headers.null_or_empty Then
+                            Dim it As map(Of String, vector(Of String)).iterator = request_headers.begin()
+                            While it <> request_headers.end()
+                                If Not (+it).second Is Nothing AndAlso Not (+it).second.empty() Then
+                                    For i As UInt32 = 0 To CUInt((+it).second.size() - 1)
+                                        r.Headers().unsafe_add_header((+it).first,
+                                                                      (+it).second(i))
+                                    Next
+                                End If
+                                it += 1
+                            End While
+                        End If
+                        If Not request_body Is Nothing Then
+                            If request_length = undefined_content_length Then
+                                ec = r.write_request_body(request_body,
+                                                          request_comm,
+                                                          response_comm,
+                                                          False)
+                            Else
+                                ec = r.write_request_body(request_body,
+                                                          request_length,
+                                                          request_comm,
+                                                          response_comm,
+                                                          False)
+                            End If
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        End If
+                        ec = Nothing
+                        Return goto_next()
+                    End If
+                    Return False
+                End Function,
+                Function() As Boolean
+                    assert(Not r Is Nothing)
+                    If ec.end_result_or_null() Then
+                        local_response = New ref(Of HttpWebResponse)()
+                        ec = r.get_response(local_response)
+                        Return waitfor(ec, response_comm.timeout_ms) AndAlso
+                               goto_next()
+                    End If
+                    abort_and_close()
+                    Return False
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() AndAlso Not cancelled.p.in_use() Then
+                        Return eva(response, +local_response) AndAlso
+                               goto_end()
+                    End If
+                    abort_and_close()
+                    Return False
+                End Function},
+            Sub()
+                cancelled.p.mark_in_use()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+                abort_and_close()
+            End Sub)
     End Function
 
     Private Sub New()
