@@ -5,9 +5,11 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.template
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 Imports osi.service.transmitter
@@ -63,6 +65,112 @@ Public NotInheritable Class dev_piece_datagram_adapter_test
         Dim received As New ref(Of Byte())()
         assertion.is_true(async_sync(receiver.receive(received)))
         assertion.array_equal(+received, New Byte() {2, 3})
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class dev_piece_block_adapter_cancel_test
+    <type_attribute()>
+    Private NotInheritable Class blocking_piece_dev_T
+        Implements dev_T(Of piece)
+
+        Shared Sub New()
+            type_attribute.of(Of blocking_piece_dev_T)().set(trait.[New]().with_transmit_mode(trait.mode_t.duplex))
+        End Sub
+
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function send(ByVal i As piece) As event_comb Implements T_injector(Of piece).send
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function receive(ByVal o As ref(Of piece)) As event_comb Implements T_pump(Of piece).receive
+            Dim ie As New event_comb(Function() As Boolean
+                                         started.mark()
+                                         Return waitfor(gate) AndAlso goto_next()
+                                     End Function,
+                                     Function() As Boolean
+                                         eva(o, New piece(New Byte() {7, 8}))
+                                         Return goto_end()
+                                     End Function)
+            inner_ec.set(ie)
+            Return ie
+        End Function
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub send_and_receive_forward_cancel_and_timeout_and_preserve_sentinel()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim d_send As New blocking_piece_dev_T()
+            Dim ec_send As event_comb = (New dev_piece_block_adapter(d_send)).send(New Byte() {1, 2, 3, 4}, 0UI, 4UI)
+            Try
+                assert_begin(ec_send)
+                assertion.is_true(d_send.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+d_send.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_send.cancellation_control.timeout(30)
+                Else
+                    ec_send.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_send.end(), 1, 2000)) Then
+                    assertion.is_false(ec_send.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+d_send.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+d_send.inner_ec).end_result())
+                End If
+            Finally
+                d_send.gate.mark()
+                If Not (+d_send.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+d_send.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+
+            Dim d_recv As New blocking_piece_dev_T()
+            Dim sentinel() As Byte = {9, 9}
+            Dim res As New ref(Of Byte())(sentinel)
+            Dim ec_recv As event_comb = (New dev_piece_block_adapter(d_recv)).receive(res)
+            Try
+                assert_begin(ec_recv)
+                assertion.is_true(d_recv.started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+d_recv.inner_ec).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_recv.cancellation_control.timeout(30)
+                Else
+                    ec_recv.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_recv.end(), 1, 2000)) Then
+                    assertion.is_false(ec_recv.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+d_recv.inner_ec).end(), 1, 2000)) Then
+                    assertion.is_false((+d_recv.inner_ec).end_result())
+                End If
+                assertion.reference_equal(+res, sentinel)
+            Finally
+                d_recv.gate.mark()
+                If Not (+d_recv.inner_ec) Is Nothing Then
+                    sleep_wait_until(Function() (+d_recv.inner_ec).end(), 1, 2000)
+                End If
+            End Try
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()
