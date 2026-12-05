@@ -5,8 +5,10 @@ Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.template
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.service.device
+Imports osi.service.selector
 
 Public Class device_test
     Inherits [case]
@@ -619,6 +621,128 @@ Public NotInheritable Class container_value_type_test
             device_manager(Of Int32).retire(dev_key)
             manager(Of Int32).erase(zero_key)
             manager(Of Int32).erase(val_key)
+        End Try
+    End Sub
+
+    <type_attribute()>
+    Private NotInheritable Class adapt_src
+        Shared Sub New()
+            type_attribute.of(Of adapt_src)().set(New Object())
+        End Sub
+    End Class
+
+    Private NotInheritable Class stub_async_creator
+        Implements iasync_device_creator(Of adapt_src)
+
+        Public next_result As Boolean
+        Public next_dev As idevice(Of async_getter(Of adapt_src))
+
+        Public Function create(ByRef o As idevice(Of async_getter(Of adapt_src))) As Boolean _
+                              Implements idevice_creator(Of async_getter(Of adapt_src)).create
+            o = next_dev
+            Return next_result
+        End Function
+    End Class
+
+    Private NotInheritable Class tracking_src_device
+        Implements idevice(Of async_getter(Of adapt_src))
+
+        Private ReadOnly ag As async_getter(Of adapt_src)
+        Public close_count As Int32
+
+        Public Event closing() Implements idevice.closing
+
+        Public Sub New(ByVal ag As async_getter(Of adapt_src))
+            Me.ag = ag
+        End Sub
+
+        Public Sub close() Implements idevice.close
+            close_count += 1
+            RaiseEvent closing()
+        End Sub
+
+        Public Function closed() As Boolean Implements idevice.closed
+            Return close_count > 0
+        End Function
+
+        Public Function identity() As String Implements idevice.identity
+            Return "tracking-src"
+        End Function
+
+        Public Function is_valid() As Boolean Implements idevice.is_valid
+            Return Not closed()
+        End Function
+
+        Public Sub check() Implements idevice.check
+        End Sub
+
+        Public Function [get]() As async_getter(Of adapt_src) Implements idevice(Of async_getter(Of adapt_src)).get
+            Return ag
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub iasync_device_creator_adapter_rejects_null_and_closes_on_adapt_failure()
+        Dim src As New stub_async_creator()
+        Dim adapter As idevice_creator(Of String) =
+            device_creator_adapter.[New](Of adapt_src, String)(
+                src,
+                Function(ByVal x As adapt_src) As String
+                    Return "ok"
+                End Function,
+                Function(ByVal g As async_getter(Of String)) As String
+                    Return "adapted"
+                End Function)
+        Dim sentinel As idevice(Of String) = "keep".make_device()
+        Try
+            Dim out_dev As idevice(Of String) = sentinel
+            src.next_result = True
+            src.next_dev = Nothing
+            assertion.is_false(adapter.create(out_dev))
+            assertion.reference_equal(out_dev, sentinel)
+
+            Dim null_ag_dev As New tracking_src_device(Nothing)
+            src.next_dev = null_ag_dev
+            assertion.is_false(adapter.create(out_dev))
+            assertion.equal(null_ag_dev.close_count, 1)
+            assertion.reference_equal(out_dev, sentinel)
+
+            Dim throwing_adapter As idevice_creator(Of String) =
+                device_creator_adapter.[New](Of adapt_src, String)(
+                    src,
+                    Function(ByVal x As adapt_src) As String
+                        Return "ok"
+                    End Function,
+                    Function(ByVal g As async_getter(Of String)) As String
+                        Throw New InvalidOperationException("injected_adapt_error")
+                    End Function)
+            Dim valid_ag As async_getter(Of adapt_src) =
+                New async_thread_safe_lazier(Of adapt_src)(Function(ByVal r As ref(Of adapt_src)) As osi.root.procedure.event_comb
+                                                               Return osi.root.procedure.sync_async(Sub()
+                                                                                                        r.set(New adapt_src())
+                                                                                                    End Sub)
+                                                           End Function)
+            Dim throw_dev As New tracking_src_device(valid_ag)
+            src.next_dev = throw_dev
+            Dim threw As Boolean = False
+            Try
+                throwing_adapter.create(out_dev)
+            Catch ex As InvalidOperationException
+                threw = (ex.Message() = "injected_adapt_error")
+            End Try
+            assertion.is_true(threw)
+            assertion.equal(throw_dev.close_count, 1)
+            assertion.reference_equal(out_dev, sentinel)
+
+            Dim ok_dev As New tracking_src_device(valid_ag)
+            src.next_dev = ok_dev
+            assertion.is_true(adapter.create(out_dev))
+            assertion.equal(ok_dev.close_count, 0)
+            assertion.equal(out_dev.get(), "adapted")
+            out_dev.close()
+            assertion.equal(ok_dev.close_count, 1)
+        Finally
+            sentinel.close()
         End Try
     End Sub
 

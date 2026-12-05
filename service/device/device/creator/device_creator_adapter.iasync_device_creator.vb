@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.connector
 Imports osi.service.selector
 
@@ -22,17 +26,31 @@ Partial Public Class device_creator_adapter(Of IT, OT)
 
         Public Function create(ByRef o As idevice(Of OT)) As Boolean Implements idevice_creator(Of OT).create
             Dim it As idevice(Of async_getter(Of IT)) = Nothing
-            If i.create(it) Then
-                Return async_device_device_converter.adapt(
-                           device_adapter.[New](Of async_getter(Of IT), async_getter(Of OT)) _
-                                               (it, Function(i As async_getter(Of IT)) As async_getter(Of OT)
-                                                        Return async_getter_adapter.[New](i, c)
-                                                    End Function),
-                           o,
-                           c2)
-            Else
+            If Not i.create(it) OrElse it Is Nothing Then
                 Return False
             End If
+            Dim local_o As idevice(Of OT) = Nothing
+            Dim adapted As Boolean = False
+            Try
+                If Not it.get() Is Nothing Then
+                    adapted = async_device_device_converter.adapt(
+                                  device_adapter.[New](Of async_getter(Of IT), async_getter(Of OT)) _
+                                                      (it, Function(x As async_getter(Of IT)) As async_getter(Of OT)
+                                                               Return async_getter_adapter.[New](x, c)
+                                                           End Function),
+                                  local_o,
+                                  c2)
+                End If
+            Catch
+                it.close()
+                Throw
+            End Try
+            If Not adapted Then
+                it.close()
+                Return False
+            End If
+            o = local_o
+            Return True
         End Function
     End Class
 End Class
