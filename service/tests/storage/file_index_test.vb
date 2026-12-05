@@ -486,6 +486,45 @@ Public NotInheritable Class file_index_seek_test
     End Sub
 
     <test>
+    Private Shared Sub write_new_normalizes_null_value_to_empty_without_orphans()
+        Dim dir As String = Path.Combine(deploys.temp_folder, strcat("file_index_null_val_", guid_str()))
+        Directory.CreateDirectory(dir)
+        Using defer.to(Sub()
+                           If Directory.Exists(dir) Then
+                               Directory.Delete(dir, True)
+                           End If
+                       End Sub)
+            Dim fi As New file_index(New controllable_index_kv(), dir)
+            Try
+                Dim key() As Byte = str_bytes("null_key")
+                Dim ok As New ref(Of Boolean)(False)
+                assertion.is_true(async_sync(fi.write_new(key, Nothing, ok)))
+                assertion.is_true(+ok)
+                ok.set(False)
+                assertion.is_true(async_sync(fi.write_new_timestamp(key, 100L, ok)))
+                assertion.is_true(+ok)
+
+                Dim a As New ref(Of file_index.atom)()
+                Dim found As New ref(Of Boolean)()
+                assertion.is_true(async_sync(fi.seek(key, a, found)))
+                If assertion.is_true(+found) AndAlso assertion.is_not_null(+a) Then
+                    Dim read_out As New ref(Of Byte())()
+                    assertion.is_true(async_sync(fi.read_existing(+a, read_out)))
+                    assertion.is_not_null(+read_out)
+                    assertion.equal(array_size(+read_out), uint32_0)
+
+                    ok.set(False)
+                    assertion.is_true(async_sync(fi.delete_existing(+a, ok)))
+                    assertion.is_true(+ok)
+                End If
+                assertion.equal(Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length, 0)
+            Finally
+                assertion.is_true(async_sync(fi.stop()))
+            End Try
+        End Using
+    End Sub
+
+    <test>
     Private Shared Sub delete_existing_stages_result_and_preserves_caller_ref_on_failure()
         Dim dir As String = Path.Combine(deploys.temp_folder, strcat("file_index_delete_test_", guid_str()))
         Directory.CreateDirectory(dir)

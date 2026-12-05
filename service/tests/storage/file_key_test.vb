@@ -152,6 +152,77 @@ Public NotInheritable Class localfile_test
     End Sub
 
     <test>
+    Private Shared Sub write_file_and_file_key_normalize_null_value_to_empty()
+        Dim tmp_file As String = Path.Combine(osi.root.utils.deploys.temp_folder, guid_str())
+        Dim tmp_dir As String = Path.Combine(osi.root.utils.deploys.temp_folder, guid_str())
+        Directory.CreateDirectory(tmp_dir)
+        Try
+            Dim write_ok As New ref(Of Boolean)(False)
+            assertion.is_true(async_sync(_localfile.write_file(tmp_file, Nothing, write_ok, False)))
+            assertion.is_true(+write_ok)
+            assertion.equal((New FileInfo(tmp_file)).Length(), 0L)
+
+            Dim read_out As New ref(Of Byte())()
+            assertion.is_true(async_sync(_localfile.read_file(tmp_file, read_out)))
+            assertion.is_not_null(+read_out)
+            assertion.equal(array_size(+read_out), uint32_0)
+
+            write_ok.set(False)
+            assertion.is_true(async_sync(_localfile.write_file(tmp_file, New Byte() {1, 2, 3}, write_ok, False)))
+            assertion.is_true(+write_ok)
+            write_ok.set(False)
+            assertion.is_true(async_sync(_localfile.write_file(tmp_file, Nothing, write_ok, True)))
+            assertion.is_true(+write_ok)
+            read_out.clear()
+            assertion.is_true(async_sync(_localfile.read_file(tmp_file, read_out)))
+            assertion.array_equal(+read_out, New Byte() {1, 2, 3})
+
+            Dim raw_fk As New file_key(tmp_dir)
+            Dim ok As New ref(Of Boolean)(False)
+            Dim null_key() As Byte = str_bytes("null_key")
+            assertion.is_true(async_sync(raw_fk.write_new(null_key, Nothing, ok)))
+            assertion.is_true(+ok)
+
+            Dim key_path As New ref(Of String)()
+            Dim exists As New ref(Of Boolean)()
+            assertion.is_true(async_sync(raw_fk.seek(null_key, key_path, exists)))
+            assertion.is_true(+exists)
+            read_out.clear()
+            assertion.is_true(async_sync(raw_fk.read_existing(+key_path, read_out)))
+            assertion.is_not_null(+read_out)
+            assertion.equal(array_size(+read_out), uint32_0)
+
+            ok.set(False)
+            assertion.is_true(async_sync(raw_fk.append_existing(+key_path, Nothing, ok)))
+            assertion.is_true(+ok)
+            read_out.clear()
+            assertion.is_true(async_sync(raw_fk.read_existing(+key_path, read_out)))
+            assertion.is_not_null(+read_out)
+            assertion.equal(array_size(+read_out), uint32_0)
+
+            Dim nonempty_key() As Byte = str_bytes("nonempty_key")
+            ok.set(False)
+            assertion.is_true(async_sync(raw_fk.write_new(nonempty_key, New Byte() {4, 5}, ok)))
+            assertion.is_true(+ok)
+            assertion.is_true(async_sync(raw_fk.seek(nonempty_key, key_path, exists)))
+            assertion.is_true(+exists)
+            ok.set(False)
+            assertion.is_true(async_sync(raw_fk.append_existing(+key_path, Nothing, ok)))
+            assertion.is_true(+ok)
+            read_out.clear()
+            assertion.is_true(async_sync(raw_fk.read_existing(+key_path, read_out)))
+            assertion.array_equal(+read_out, New Byte() {4, 5})
+        Finally
+            If File.Exists(tmp_file) Then
+                File.Delete(tmp_file)
+            End If
+            If Directory.Exists(tmp_dir) Then
+                Directory.Delete(tmp_dir, True)
+            End If
+        End Try
+    End Sub
+
+    <test>
     Private Shared Sub file_exists_async_stages_output_ref()
         Dim tmp_file As String = Path.Combine(osi.root.utils.deploys.temp_folder, guid_str())
         Dim missing_file As String = Path.Combine(osi.root.utils.deploys.temp_folder, guid_str())

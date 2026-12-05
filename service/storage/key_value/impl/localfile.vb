@@ -202,7 +202,8 @@ Public Module _localfile
                                     ex.Message())
                         Return False
                     End Try
-                    ec = fs.send(value, 0, array_size(value), close_when_finish:=False, close_when_fail:=False)
+                    Dim buf() As Byte = If(value, default_array(Of Byte).empty)
+                    ec = fs.send(buf, 0, array_size(buf), close_when_finish:=False, close_when_fail:=False)
                     If Not waitfor(ec) Then
                         close_fs_once()
                         Return False
