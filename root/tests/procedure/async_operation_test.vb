@@ -7,6 +7,8 @@ Imports System.Runtime.CompilerServices
 Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.delegates
+Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utils
@@ -182,6 +184,115 @@ Public NotInheritable Class async_operation_test
         assertion.is_false(+after_flag)
         assertion.equal(+r5, 123)
         assertion.equal(async_operation_count(), baseline)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<test>
+Public NotInheritable Class sync_async_null_ref_test
+    <test>
+    Private Shared Sub sync_async_overloads_accept_null_ref_and_preserve_sentinel_on_failure()
+        Dim ran As Int32 = 0
+        Dim ec As event_comb = Nothing
+
+        ' _do(Of T, Boolean) with Nothing ref (ByRef ec and direct return).
+        assertion.is_true(sync_async(Function(ByRef x As Int32) As Boolean
+                                         assertion.equal(x, 7)
+                                         x = 42
+                                         ran += 1
+                                         Return True
+                                     End Function,
+                                     DirectCast(Nothing, ref(Of Int32)),
+                                     ec,
+                                     7))
+        assertion.is_true(async_sync(ec))
+        assertion.equal(ran, 1)
+
+        assertion.is_true(async_sync(sync_async(Function(ByRef x As Int32) As Boolean
+                                                    x = 55
+                                                    ran += 1
+                                                    Return True
+                                                End Function,
+                                                DirectCast(Nothing, ref(Of Int32)))))
+        assertion.equal(ran, 2)
+
+        assertion.is_false(async_sync(sync_async(Function(ByRef x As Int32) As Boolean
+                                                     x = 99
+                                                     ran += 1
+                                                     Return False
+                                                 End Function,
+                                                 DirectCast(Nothing, ref(Of Int32)))))
+        assertion.equal(ran, 3)
+
+        ' _do(Of T, Boolean) with non-null ref: failure preserves sentinel, success commits.
+        Dim out_i As New ref(Of Int32)(-13)
+        assertion.is_false(async_sync(sync_async(Function(ByRef x As Int32) As Boolean
+                                                     x = 123
+                                                     Return False
+                                                 End Function,
+                                                 out_i)))
+        assertion.equal(+out_i, -13)
+        assertion.is_true(async_sync(sync_async(Function(ByRef x As Int32) As Boolean
+                                                    x = 123
+                                                    Return True
+                                                End Function,
+                                                out_i)))
+        assertion.equal(+out_i, 123)
+
+        ' Func(Of T) with Nothing ref and non-null ref.
+        assertion.is_true(sync_async(Function() As String
+                                         ran += 1
+                                         Return "ignored"
+                                     End Function,
+                                     DirectCast(Nothing, ref(Of String)),
+                                     ec))
+        assertion.is_true(async_sync(ec))
+        assertion.equal(ran, 4)
+
+        assertion.is_true(async_sync(sync_async(Function() As String
+                                                    ran += 1
+                                                    Return "ignored2"
+                                                End Function,
+                                                DirectCast(Nothing, ref(Of String)))))
+        assertion.equal(ran, 5)
+
+        Dim out_s As New ref(Of String)("init")
+        assertion.is_true(async_sync(sync_async(Function() As String
+                                                    Return "ok"
+                                                End Function,
+                                                out_s)))
+        assertion.equal(+out_s, "ok")
+
+        ' void(Of T) with Nothing ref and non-null ref.
+        Dim v_del As void(Of Int32) = Sub(ByRef x As Int32)
+                                          x += 10
+                                          ran += 1
+                                      End Sub
+        assertion.is_true(sync_async(v_del, DirectCast(Nothing, ref(Of Int32)), ec, 5))
+        assertion.is_true(async_sync(ec))
+        assertion.equal(ran, 6)
+        assertion.is_true(async_sync(sync_async(v_del, DirectCast(Nothing, ref(Of Int32)), 5)))
+        assertion.equal(ran, 7)
+
+        out_i.set(0)
+        assertion.is_true(async_sync(sync_async(v_del, out_i, 5)))
+        assertion.equal(+out_i, 15)
+
+        ' Null delegates still return False on ByRef ec overloads without clobbering ec.
+        Dim sentinel_ec As event_comb = event_comb.succeeded()
+        ec = sentinel_ec
+        assertion.is_false(sync_async(DirectCast(Nothing, _do(Of Int32, Boolean)), out_i, ec))
+        assertion.reference_equal(ec, sentinel_ec)
+        assertion.is_false(sync_async(DirectCast(Nothing, _do(Of Int32, Boolean)),
+                                      DirectCast(Nothing, ref(Of Int32)),
+                                      ec))
+        assertion.reference_equal(ec, sentinel_ec)
+        assertion.is_false(sync_async(DirectCast(Nothing, Func(Of Int32)), out_i, ec))
+        assertion.reference_equal(ec, sentinel_ec)
+        assertion.is_false(sync_async(DirectCast(Nothing, void(Of Int32)), out_i, ec))
+        assertion.reference_equal(ec, sentinel_ec)
     End Sub
 
     Private Sub New()

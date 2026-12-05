@@ -395,3 +395,84 @@ Public NotInheritable Class fces_key_isolation_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class storage_null_ref_sync_async_test
+    Private Shared Sub verify_kv2_null_refs(Of SR)(ByVal kv2 As ikeyvalue2(Of SR), ByVal k() As Byte)
+        Try
+            assertion.is_true(async_sync(kv2.write_new(k, New Byte() {1, 2}, Nothing)))
+            Dim sr_ref As New ref(Of SR)()
+            Dim found As New ref(Of Boolean)()
+            assertion.is_true(async_sync(kv2.seek(k, sr_ref, found)))
+            assertion.is_true(+found)
+            assertion.is_true(async_sync(kv2.seek(k, Nothing, Nothing)))
+            assertion.is_true(async_sync(kv2.read_existing(+sr_ref, Nothing)))
+            assertion.is_true(async_sync(kv2.append_existing(+sr_ref, New Byte() {3}, Nothing)))
+            assertion.is_true(async_sync(kv2.sizeof_existing(+sr_ref, Nothing)))
+            assertion.is_true(async_sync(kv2.capacity(Nothing)))
+            assertion.is_true(async_sync(kv2.empty(Nothing)))
+            assertion.is_true(async_sync(kv2.full(Nothing)))
+            assertion.is_true(async_sync(kv2.keycount(Nothing)))
+            assertion.is_true(async_sync(kv2.valuesize(Nothing)))
+            assertion.is_true(async_sync(kv2.list(Nothing)))
+            assertion.is_true(async_sync(kv2.delete_existing(+sr_ref, Nothing)))
+        Finally
+            assertion.is_true(async_sync(kv2.stop()))
+        End Try
+    End Sub
+
+    <test>
+    Private Shared Sub fces_and_sync_keyvalue_adapters_accept_null_output_refs()
+        Dim f As New ref(Of fces)()
+        assertion.is_true(async_sync(fces.memory_fces(f)))
+        Try
+            assertion.is_true(async_sync((+f).capacity(Nothing)))
+            assertion.is_true(async_sync((+f).empty(Nothing)))
+            assertion.is_true(async_sync((+f).full(Nothing)))
+            assertion.is_true(async_sync((+f).keycount(Nothing)))
+            assertion.is_true(async_sync((+f).list(Nothing)))
+        Finally
+            assertion.is_true(async_sync((+f).stop()))
+        End Try
+
+        Dim k() As Byte = str_bytes("k")
+        verify_kv2_null_refs(adapter.isynckeyvalue2_ikeyvalue2(New memory2()), k)
+
+        Dim kv As ikeyvalue = DirectCast(
+            Activator.CreateInstance(GetType(ikeyvalue).Assembly.GetType("osi.service.storage.isynckeyvalue_ikeyvalue", True),
+                                     New Object() {DirectCast(New memory(), isynckeyvalue)}),
+            ikeyvalue)
+        Try
+            assertion.is_true(async_sync(kv.modify(k, New Byte() {4, 5}, Nothing)))
+            assertion.is_true(async_sync(kv.append(k, New Byte() {6}, Nothing)))
+            assertion.is_true(async_sync(kv.seek(k, Nothing)))
+            assertion.is_true(async_sync(kv.read(k, Nothing)))
+            assertion.is_true(async_sync(kv.sizeof(k, Nothing)))
+            assertion.is_true(async_sync(kv.capacity(Nothing)))
+            assertion.is_true(async_sync(kv.empty(Nothing)))
+            assertion.is_true(async_sync(kv.full(Nothing)))
+            assertion.is_true(async_sync(kv.keycount(Nothing)))
+            assertion.is_true(async_sync(kv.valuesize(Nothing)))
+            assertion.is_true(async_sync(kv.list(Nothing)))
+            assertion.is_true(async_sync(kv.delete(k, Nothing)))
+        Finally
+            assertion.is_true(async_sync(kv.stop()))
+        End Try
+
+        Dim adapted As istrkeyvt = adapt(New memory())
+        Try
+            assertion.is_false(async_sync(adapted.modify("k", New Byte() {7}, 1L, Nothing)))
+            assertion.is_false(async_sync(adapted.read("k", Nothing, Nothing)))
+            assertion.is_false(async_sync(adapted.capacity(Nothing)))
+            assertion.is_false(async_sync(adapted.empty(Nothing)))
+            assertion.is_false(async_sync(adapted.full(Nothing)))
+            assertion.is_false(async_sync(adapted.keycount(Nothing)))
+            assertion.is_false(async_sync(adapted.list(Nothing)))
+        Finally
+            assertion.is_true(async_sync(adapted.stop()))
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

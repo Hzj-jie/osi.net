@@ -25,7 +25,7 @@ Public Module _sync_async
                                      ByVal p As ref(Of T),
                                      ByRef ec As event_comb,
                                      Optional ByVal default_value As T = Nothing) As Boolean
-        If d Is Nothing OrElse p Is Nothing Then
+        If d Is Nothing Then
             Return False
         Else
             Return sync_async(Function() As Boolean
