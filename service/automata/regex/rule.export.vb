@@ -65,7 +65,11 @@ Partial Public NotInheritable Class rlexer
                 Dim str_type As New vector(Of String)()
                 If Not i.words.empty() Then
                     For j As UInt32 = 0 To i.words.size() - uint32_1
-                        Dim s As String = m.expand(i.words(j).second)
+                        Dim s As String = Nothing
+                        If Not m.expand(i.words(j).second, s) Then
+                            raise_error(error_type.user, "failed to expand macros in ", i.words(j).second)
+                            Return False
+                        End If
                         Dim word As regex = Nothing
                         If Not regex.create(s, word) Then
                             raise_error(error_type.user, "failed to parse regex ", s)

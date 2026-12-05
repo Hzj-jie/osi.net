@@ -61,6 +61,51 @@ Namespace rlexer
                 assertion.equal(exported(0).first, "k")
                 assertion.equal(exported(0).second, "second")
             End If
+
+            Dim o As String = "keep"
+            Dim self_cycle As New macros()
+            self_cycle.define("a", "\a")
+            assertion.is_false(self_cycle.expand("\a", o))
+            assertion.equal(o, "keep")
+
+            Dim growing_cycle As New macros()
+            growing_cycle.define("a", "x\a")
+            assertion.is_false(growing_cycle.expand("\a", o))
+            assertion.equal(o, "keep")
+
+            Dim two_cycle As New macros()
+            two_cycle.define("a", "\b")
+            two_cycle.define("b", "\a")
+            assertion.is_false(two_cycle.expand("\a", o))
+            assertion.equal(o, "keep")
+
+            Dim prefix_cycle As New macros()
+            prefix_cycle.define("a", "\ab")
+            prefix_cycle.define("ab", "\a")
+            assertion.is_false(prefix_cycle.expand("\a", o))
+            assertion.equal(o, "keep")
+
+            Dim repeated As New macros()
+            repeated.define("a", "X")
+            assertion.is_true(repeated.expand("\a\a", o))
+            assertion.equal(o, "XX")
+
+            Dim dag As New macros()
+            dag.define("a", "\b\b")
+            dag.define("b", "\c")
+            dag.define("c", "Z")
+            assertion.is_true(dag.expand("\a", o))
+            assertion.equal(o, "ZZ")
+
+            Dim mixed As New macros()
+            mixed.define("c1", "\c2")
+            mixed.define("c2", "\c1")
+            mixed.define("ok", "Y")
+            assertion.is_true(mixed.expand("\ok", o))
+            assertion.equal(o, "Y")
+            o = "keep"
+            assertion.is_false(mixed.expand("\c1", o))
+            assertion.equal(o, "keep")
             Return True
         End Function
     End Class

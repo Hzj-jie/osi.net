@@ -142,11 +142,53 @@ Namespace rlexer
             Return True
         End Function
 
+        Private Shared Function cyclic_macro_define_case() As Boolean
+            Dim seed_rule As New rule()
+            assertion.is_true(seed_rule.parse_content("id [a]+"))
+            Dim sentinel_e As rule.exporter = Nothing
+            Dim sentinel_m As macros = Nothing
+            If Not assertion.is_true(seed_rule.export(sentinel_e, sentinel_m)) Then
+                Return False
+            End If
+
+            For Each content As String In {"DEFINE a \a" & vbLf & "id \a",
+                                           "DEFINE a x\a" & vbLf & "id \a",
+                                           "DEFINE a \b" & vbLf & "DEFINE b \a" & vbLf & "id \a"}
+                Dim r As New rule()
+                assertion.is_true(r.parse_content(content), content)
+                Dim e As rule.exporter = sentinel_e
+                Dim m As macros = sentinel_m
+                assertions.of(error_event.capture_log(
+                    error_type.user,
+                    Sub()
+                        assertion.is_false(r.export(e, m), content)
+                    End Sub)).contains("failed to expand macros")
+                assertion.reference_equal(e, sentinel_e, content)
+                assertion.reference_equal(m, sentinel_m, content)
+            Next
+
+            Dim sentinel_rlp As rlp = Nothing
+            assertion.is_true(rlp.create_from_content("word a", "ROOT_TYPES s" & vbLf & "s word", sentinel_rlp))
+            assertion.is_not_null(sentinel_rlp)
+            Dim p As rlp = sentinel_rlp
+            assertions.of(error_event.capture_log(
+                error_type.user,
+                Sub()
+                    assertion.is_false(rlp.create_from_content(
+                        "DEFINE a \b" & vbLf & "DEFINE b \a" & vbLf & "word \a",
+                        "ROOT_TYPES s" & vbLf & "s word",
+                        p))
+                End Sub)).contains("failed to expand macros")
+            assertion.reference_equal(p, sentinel_rlp)
+            Return True
+        End Function
+
         Public Overrides Function run() As Boolean
             If Not invalid_define_case() OrElse
                Not prefix_overlapping_define_case() OrElse
                Not export_preserves_outputs_on_failure_case() OrElse
-               Not duplicate_word_names_case() Then
+               Not duplicate_word_names_case() OrElse
+               Not cyclic_macro_define_case() Then
                 Return False
             End If
 

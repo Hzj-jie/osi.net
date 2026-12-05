@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Text
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
@@ -75,16 +76,17 @@ Partial Public Class rlexer
             define(+v)
         End Sub
 
-        Public Function expand(ByVal s As String) As String
-            If s.null_or_empty() OrElse vs.empty() Then
-                Return s
-            End If
-            Dim matched As Int32 = 0
-            While True
-                matched = npos
+        Private Function expand(ByVal s As String,
+                                ByVal active As unordered_set(Of UInt32),
+                                ByVal sb As StringBuilder) As Boolean
+            assert(Not active Is Nothing)
+            assert(Not sb Is Nothing)
+            Dim pos As UInt32 = 0
+            While pos < strlen(s)
+                Dim matched As Int32 = npos
                 Dim id As UInt32 = 0
                 For i As UInt32 = 0 To vs.size() - uint32_1
-                    Dim x As Int32 = strindexof(s, vs(i).first)
+                    Dim x As Int32 = s.IndexOf(vs(i).first, CInt(pos), StringComparison.Ordinal)
                     If x <> npos AndAlso
                        (matched = npos OrElse
                         x < matched OrElse
@@ -94,11 +96,42 @@ Partial Public Class rlexer
                     End If
                 Next
                 If matched = npos Then
+                    sb.Append(s, CInt(pos), s.Length() - CInt(pos))
                     Exit While
                 End If
-                strrplc(s, CUInt(matched), strlen(vs(id).first), vs(id).second)
+                If matched > CInt(pos) Then
+                    sb.Append(s, CInt(pos), matched - CInt(pos))
+                End If
+                If active.find(id) <> active.end() Then
+                    Return False
+                End If
+                assert(active.emplace(id).second())
+                If Not expand(vs(id).second, active, sb) Then
+                    Return False
+                End If
+                assert(active.erase(id))
+                pos = CUInt(matched) + strlen(vs(id).first)
             End While
-            Return s
+            Return True
+        End Function
+
+        Public Function expand(ByVal s As String, ByRef o As String) As Boolean
+            If s.null_or_empty() OrElse vs.empty() Then
+                o = s
+                Return True
+            End If
+            Dim sb As New StringBuilder()
+            If Not expand(s, New unordered_set(Of UInt32)(), sb) Then
+                Return False
+            End If
+            o = sb.ToString()
+            Return True
+        End Function
+
+        Public Function expand(ByVal s As String) As String
+            Dim o As String = Nothing
+            assert(expand(s, o))
+            Return o
         End Function
 
         Public Function export() As vector(Of pair(Of String, String))
