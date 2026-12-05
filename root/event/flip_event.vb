@@ -59,6 +59,10 @@ Public Class flip_event
         End If
     End Sub
 
+    Public Function is_cancelled() As Boolean
+        Return cancelled_flag.in_use()
+    End Function
+
     Public Sub cancel()
         atomic.eva(Of Action)(to_high, Nothing)
         atomic.eva(Of Action)(to_low, Nothing)

@@ -14,7 +14,7 @@ Partial Public NotInheritable Class flip_events
         Private ReadOnly f As ref_counted_flip_event
         Private ReadOnly sync As New Object()
         Private ReadOnly children As New vector(Of flip_event)()
-        Private is_cancelled As Boolean
+        Private Shadows is_cancelled As Boolean
 
         Public Sub New(ByVal e As events)
             MyBase.New(e)
