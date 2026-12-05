@@ -255,6 +255,84 @@ Public NotInheritable Class udp_dev_receive_buffer_accounting_test
             sleep(osi.service.selector.constants.default_sense_timeout_ms)
         End Try
     End Sub
+
+    <test>
+    Private Shared Sub close_and_cancel_terminate_waiting_receive_and_sense_without_leaks()
+        Dim p As powerpoint = powerpoint.creator.[New]().
+            with_host_or_ip(Convert.ToString(IPAddress.Loopback)).
+            with_local_port(rnd_port()).
+            with_remote_port(rnd_port()).
+            with_accept_new_connection(False).create()
+        Try
+            Dim u As New ref(Of udp_dev)()
+            assertion.is_true(async_sync(p.udp_dev_device().get().get(u)))
+            assertion.is_false(u.empty())
+
+            Dim sentinel() As Byte = {42}
+            Dim recv_ref As New ref(Of Byte())(sentinel)
+            Dim pending_ref As New ref(Of Boolean)(True)
+            Dim recv_ec As event_comb = (+u).receive(recv_ref)
+            Dim sense_ec As event_comb = (+u).sense(pending_ref, osi.root.constants.npos)
+            assert_begin(recv_ec)
+            assert_begin(sense_ec)
+            assertion.is_true(sleep_wait_until(Function() recv_ec.pending() AndAlso sense_ec.pending(), 1, 2000))
+
+            Using assertion.timelimited_operation(0, 2000)
+                p.udp_dev_device().close()
+                assertion.is_true(sleep_wait_until(Function() recv_ec.end() AndAlso sense_ec.end(), 1, 2000))
+            End Using
+            assertion.is_false(recv_ec.end_result())
+            assertion.is_false(sense_ec.end_result())
+            assertion.reference_equal(+recv_ref, sentinel)
+            assertion.is_true(+pending_ref)
+        Finally
+            p.udp_dev_device().close()
+            assertion.is_true(listeners.[New](p).wait_for_stop(seconds_to_milliseconds(1)))
+            sleep(osi.service.selector.constants.default_sense_timeout_ms)
+        End Try
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim pc As powerpoint = powerpoint.creator.[New]().
+                with_host_or_ip(Convert.ToString(IPAddress.Loopback)).
+                with_local_port(rnd_port()).
+                with_remote_port(rnd_port()).
+                with_accept_new_connection(False).create()
+            Try
+                Dim u As New ref(Of udp_dev)()
+                assertion.is_true(async_sync(pc.udp_dev_device().get().get(u)))
+                assertion.is_false(u.empty())
+
+                Dim sentinel() As Byte = {43}
+                Dim recv_ref As New ref(Of Byte())(sentinel)
+                Dim pending_ref As New ref(Of Boolean)(True)
+                Dim recv_ec As event_comb = (+u).receive(recv_ref)
+                Dim sense_ec As event_comb = (+u).sense(pending_ref, osi.root.constants.npos)
+                assert_begin(recv_ec)
+                assert_begin(sense_ec)
+                assertion.is_true(sleep_wait_until(Function() recv_ec.pending() AndAlso sense_ec.pending(), 1, 2000))
+
+                Using assertion.timelimited_operation(0, 2000)
+                    If use_timeout Then
+                        recv_ec.cancellation_control.timeout(30)
+                        sense_ec.cancellation_control.timeout(30)
+                    Else
+                        recv_ec.cancel()
+                        sense_ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() recv_ec.end() AndAlso sense_ec.end(), 1, 2000))
+                End Using
+                assertion.is_false(recv_ec.end_result())
+                assertion.is_false(sense_ec.end_result())
+                assertion.reference_equal(+recv_ref, sentinel)
+                assertion.is_true(+pending_ref)
+            Finally
+                pc.udp_dev_device().close()
+                assertion.is_true(listeners.[New](pc).wait_for_stop(seconds_to_milliseconds(1)))
+                sleep(osi.service.selector.constants.default_sense_timeout_ms)
+            End Try
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
 End Class
 
 Public Class udp_dev_test

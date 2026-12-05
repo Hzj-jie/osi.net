@@ -21,6 +21,18 @@ Imports osi.service.transmitter
 Public Class udp_dev
     Implements datagram
 
+    Private NotInheritable Class udp_dev_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
+    Private Event closing As Action
     Private ReadOnly p As powerpoint
     Private ReadOnly local_port As UInt16   ' If this udp_dev is valid, this local_port is always valid.
     Private ReadOnly s As speaker
@@ -89,21 +101,54 @@ Public Class udp_dev
         If local_port <> socket_invalid_port AndAlso closed.mark_in_use() Then
             assert(listeners.[New](p, local_port).detach(accepter))
             RemoveHandler accepter.received, AddressOf push_queue
+            RaiseEvent closing()
         End If
     End Sub
 
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
-        Return New event_comb(Function() As Boolean
-                                  If Not valid() Then
-                                      Return False
-                                  End If
-                                  Dim r() As Byte = Nothing
-                                  If pop_queue(r) Then
-                                      Return eva(result, r) AndAlso
-                                             goto_end()
-                                  End If
-                                  Return waitfor(receiver.sense())
-                              End Function)
+        Dim ec As event_comb = Nothing
+        Dim self As udp_dev_event_comb = Nothing
+        Dim on_close As Action = Sub()
+                                     If Not self Is Nothing Then
+                                         self.cancel()
+                                     End If
+                                 End Sub
+        self = New udp_dev_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If Not valid() Then
+                        Return False
+                    End If
+                    Dim r() As Byte = Nothing
+                    If pop_queue(r) Then
+                        Return eva(result, r) AndAlso
+                               goto_end()
+                    End If
+                    AddHandler closing, on_close
+                    If Not valid() Then
+                        RemoveHandler closing, on_close
+                        Return False
+                    End If
+                    ec = receiver.sense()
+                    If waitfor(ec) Then
+                        Return goto_next()
+                    End If
+                    RemoveHandler closing, on_close
+                    Return False
+                End Function,
+                Function() As Boolean
+                    RemoveHandler closing, on_close
+                    Return valid() AndAlso
+                           ec.end_result() AndAlso
+                           goto_begin()
+                End Function},
+            Sub()
+                RemoveHandler closing, on_close
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
+        Return self
     End Function
 
     Public Function send(ByVal buff() As Byte,
@@ -112,47 +157,78 @@ Public Class udp_dev
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
         Dim ec As event_comb = Nothing
         Dim local_sent As ref(Of UInt32) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If valid() Then
-                                      Dim remote As IPEndPoint = Nothing
-                                      If accepter.first_source(remote) Then
-                                          local_sent = New ref(Of UInt32)()
-                                          ec = s.send(remote, buff, offset, count, local_sent)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      Else
-                                          Return False
-                                      End If
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(sent, +local_sent) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New udp_dev_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If valid() Then
+                        Dim remote As IPEndPoint = Nothing
+                        If accepter.first_source(remote) Then
+                            local_sent = New ref(Of UInt32)()
+                            ec = s.send(remote, buff, offset, count, local_sent)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        Else
+                            Return False
+                        End If
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(sent, +local_sent) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function sense(ByVal pending As ref(Of Boolean),
                           ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
         Dim ec As event_comb = Nothing
         Dim local_pending As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If valid() Then
-                                      local_pending = New ref(Of Boolean)()
-                                      ec = receiver.sense(local_pending, timeout_ms)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(pending, +local_pending) AndAlso
-                                         goto_end()
-                              End Function)
+        Dim self As udp_dev_event_comb = Nothing
+        Dim on_close As Action = Sub()
+                                     If Not self Is Nothing Then
+                                         self.cancel()
+                                     End If
+                                 End Sub
+        self = New udp_dev_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If Not valid() Then
+                        Return False
+                    End If
+                    AddHandler closing, on_close
+                    If Not valid() Then
+                        RemoveHandler closing, on_close
+                        Return False
+                    End If
+                    local_pending = New ref(Of Boolean)()
+                    ec = receiver.sense(local_pending, timeout_ms)
+                    If waitfor(ec) Then
+                        Return goto_next()
+                    End If
+                    RemoveHandler closing, on_close
+                    Return False
+                End Function,
+                Function() As Boolean
+                    RemoveHandler closing, on_close
+                    Return valid() AndAlso
+                           ec.end_result() AndAlso
+                           eva(pending, +local_pending) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                RemoveHandler closing, on_close
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
+        Return self
     End Function
 
     Private Shared Function validator(ByVal i As udp_dev) As Boolean
