@@ -2765,3 +2765,316 @@ Public NotInheritable Class istrkeyvt_dispatcher_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class list_extension_cancel_test
+    Private NotInheritable Class scripted_istrkeyvt
+        Implements istrkeyvt
+
+        Public read_handler As Func(Of String, ref(Of Byte()), ref(Of Int64), event_comb)
+        Public append_handler As Func(Of String, Byte(), Int64, ref(Of Boolean), event_comb)
+
+        Public Function append(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.append
+            If Not append_handler Is Nothing Then
+                Return append_handler(key, value, ts, result)
+            End If
+            Return event_comb.failed()
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.capacity
+            Return event_comb.failed()
+        End Function
+
+        Public Function delete(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.delete
+            Return event_comb.failed()
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.empty
+            Return event_comb.failed()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.full
+            Return event_comb.failed()
+        End Function
+
+        Public Function heartbeat() As event_comb Implements istrkeyvt.heartbeat
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.keycount
+            Return event_comb.failed()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
+            Return event_comb.failed()
+        End Function
+
+        Public Function modify(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.modify
+            Return event_comb.failed()
+        End Function
+
+        Public Function read(ByVal key As String, ByVal result As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb Implements istrkeyvt.read
+            If Not read_handler Is Nothing Then
+                Return read_handler(key, result, ts)
+            End If
+            Return event_comb.failed()
+        End Function
+
+        Public Function retire() As event_comb Implements istrkeyvt.retire
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function seek(ByVal key As String, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.seek
+            Return event_comb.failed()
+        End Function
+
+        Public Function sizeof(ByVal key As String, ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.sizeof
+            Return event_comb.failed()
+        End Function
+
+        Public Function [stop]() As event_comb Implements istrkeyvt.stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function unique_write(ByVal key As String, ByVal value() As Byte, ByVal ts As Int64, ByVal result As ref(Of Boolean)) As event_comb Implements istrkeyvt.unique_write
+            Return event_comb.failed()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements istrkeyvt.valuesize
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub read_contains_and_unique_push_back_forward_cancel_and_stage_ts()
+        ' Preserve null-this returning Nothing.
+        Dim null_kv As istrkeyvt = Nothing
+        assertion.is_null(osi.service.storage._list.read(null_kv, "k", New ref(Of vector(Of Byte()))(), New ref(Of Int64)()))
+        assertion.is_null(osi.service.storage._list.read(null_kv, "k", New ref(Of vector(Of Byte()))()))
+
+        ' Mutating-on-failure backing store must not clobber caller ts or result sentinels.
+        Dim fail_kv As New scripted_istrkeyvt()
+        fail_kv.read_handler = Function(ByVal k As String, ByVal r As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb
+                                   Return sync_async(Function() As Boolean
+                                                         eva(r, chunk.from_bytes(str_bytes("bad")))
+                                                         eva(ts, 999L)
+                                                         Return False
+                                                     End Function)
+                               End Function
+        Dim b_sentinel As New vector(Of Byte())()
+        Dim b_out As New ref(Of vector(Of Byte()))(b_sentinel)
+        Dim ts_out As New ref(Of Int64)(-55L)
+        assertion.is_false(async_sync(osi.service.storage._list.read(fail_kv, "k", b_out, ts_out)))
+        assertion.reference_equal(+b_out, b_sentinel)
+        assertion.equal(+ts_out, -55L)
+
+        Dim s_sentinel As New vector(Of String)()
+        Dim s_out As New ref(Of vector(Of String))(s_sentinel)
+        assertion.is_false(async_sync(osi.service.storage._list.read(fail_kv, "k", s_out, ts_out)))
+        assertion.reference_equal(+s_out, s_sentinel)
+        assertion.equal(+ts_out, -55L)
+
+        ' Success commits ts for both null-chunk and populated lists.
+        Dim ok_kv As New scripted_istrkeyvt()
+        ok_kv.read_handler = Function(ByVal k As String, ByVal r As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb
+                                 Return sync_async(Sub()
+                                                       eva(r, DirectCast(Nothing, Byte()))
+                                                       eva(ts, 123L)
+                                                   End Sub)
+                             End Function
+        ts_out.set(-55L)
+        assertion.is_true(async_sync(osi.service.storage._list.read(ok_kv, "k", s_out, ts_out)))
+        assertion.is_null(+s_out)
+        assertion.equal(+ts_out, 123L)
+
+        ok_kv.read_handler = Function(ByVal k As String, ByVal r As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb
+                                 Return sync_async(Sub()
+                                                       eva(r, chunk.from_bytes(str_bytes("ok")))
+                                                       eva(ts, 456L)
+                                                   End Sub)
+                             End Function
+        ts_out.set(-55L)
+        assertion.is_true(async_sync(osi.service.storage._list.read(ok_kv, "k", s_out, ts_out)))
+        assertion.equal((+s_out).size(), uint32_1)
+        assertion.equal((+s_out)(0), "ok")
+        assertion.equal(+ts_out, 456L)
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim verify_read_cancel As Action(Of Func(Of istrkeyvt, event_comb), Action) =
+                Sub(ByVal invoke As Func(Of istrkeyvt, event_comb), ByVal assert_sentinels As Action)
+                    Dim started As New signal_event()
+                    Dim gate As New signal_event()
+                    Dim inner_ec As New ref(Of event_comb)()
+                    Dim kv As New scripted_istrkeyvt()
+                    kv.read_handler = Function(ByVal k As String, ByVal r As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb
+                                          Dim ie As New event_comb(Function() As Boolean
+                                                                       started.mark()
+                                                                       Return waitfor(gate) AndAlso goto_next()
+                                                                   End Function,
+                                                                   Function() As Boolean
+                                                                       eva(r, chunk.from_bytes(str_bytes("late")))
+                                                                       eva(ts, 999L)
+                                                                       Return goto_end()
+                                                                   End Function)
+                                          inner_ec.set(ie)
+                                          Return ie
+                                      End Function
+                    Dim ec As event_comb = invoke(kv)
+                    Try
+                        assert_begin(ec)
+                        assertion.is_true(started.wait(2000))
+                        assertion.is_true(sleep_wait_until(Function() (+inner_ec).pending(), 1, 2000))
+                        If use_timeout Then
+                            ec.cancellation_control.timeout(30)
+                        Else
+                            ec.cancel()
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                            assertion.is_false(ec.end_result())
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)) Then
+                            assertion.is_false((+inner_ec).end_result())
+                        End If
+                        assert_sentinels()
+                    Finally
+                        gate.mark()
+                        If Not (+inner_ec) Is Nothing Then
+                            sleep_wait_until(Function() (+inner_ec).end(), 1, 2000)
+                        End If
+                    End Try
+                End Sub
+
+            b_out.set(b_sentinel)
+            ts_out.set(-55L)
+            verify_read_cancel(Function(ByVal kv As istrkeyvt) osi.service.storage._list.read(kv, "k", b_out, ts_out),
+                               Sub()
+                                   assertion.reference_equal(+b_out, b_sentinel)
+                                   assertion.equal(+ts_out, -55L)
+                               End Sub)
+
+            s_out.set(s_sentinel)
+            ts_out.set(-55L)
+            verify_read_cancel(Function(ByVal kv As istrkeyvt) osi.service.storage._list.read(kv, "k", s_out, ts_out),
+                               Sub()
+                                   assertion.reference_equal(+s_out, s_sentinel)
+                                   assertion.equal(+ts_out, -55L)
+                               End Sub)
+
+            Dim flag_out As New ref(Of Boolean)(True)
+            verify_read_cancel(Function(ByVal kv As istrkeyvt) osi.service.storage._list.contains(kv, "k", New Byte() {1}, flag_out),
+                               Sub() assertion.is_true(+flag_out))
+
+            flag_out.set(True)
+            verify_read_cancel(Function(ByVal kv As istrkeyvt) osi.service.storage._list.unique_push_back(kv, "k", New Byte() {1}, flag_out),
+                               Sub() assertion.is_true(+flag_out))
+
+            ' unique_push_back cancelled during push_back (append) step.
+            Dim a_started As New signal_event()
+            Dim a_gate As New signal_event()
+            Dim a_inner As New ref(Of event_comb)()
+            Dim app_kv As New scripted_istrkeyvt()
+            app_kv.read_handler = Function(ByVal k As String, ByVal r As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb
+                                      Return sync_async(Sub() eva(r, DirectCast(Nothing, Byte())))
+                                  End Function
+            app_kv.append_handler = Function(ByVal k As String, ByVal v() As Byte, ByVal ts As Int64, ByVal r As ref(Of Boolean)) As event_comb
+                                        Dim ie As New event_comb(Function() As Boolean
+                                                                     a_started.mark()
+                                                                     Return waitfor(a_gate) AndAlso goto_next()
+                                                                 End Function,
+                                                                 Function() As Boolean
+                                                                     eva(r, True)
+                                                                     Return goto_end()
+                                                                 End Function)
+                                        a_inner.set(ie)
+                                        Return ie
+                                    End Function
+            flag_out.set(True)
+            Dim ec_app As event_comb = osi.service.storage._list.unique_push_back(app_kv, "k", New Byte() {1}, flag_out)
+            Try
+                assert_begin(ec_app)
+                assertion.is_true(a_started.wait(2000))
+                assertion.is_true(sleep_wait_until(Function() (+a_inner).pending(), 1, 2000))
+                If use_timeout Then
+                    ec_app.cancellation_control.timeout(30)
+                Else
+                    ec_app.cancel()
+                End If
+                If assertion.is_true(sleep_wait_until(Function() ec_app.end(), 1, 2000)) Then
+                    assertion.is_false(ec_app.end_result())
+                End If
+                If assertion.is_true(sleep_wait_until(Function() (+a_inner).end(), 1, 2000)) Then
+                    assertion.is_false((+a_inner).end_result())
+                End If
+                assertion.is_true(+flag_out)
+            Finally
+                a_gate.mark()
+                If Not (+a_inner) Is Nothing Then
+                    sleep_wait_until(Function() (+a_inner).end(), 1, 2000)
+                End If
+            End Try
+
+            ' Late-completing cancel-ignoring nested read does not clobber ts sentinel on either overload.
+            For Each string_mode As Boolean In New Boolean() {False, True}
+                Dim n_started As New signal_event()
+                Dim n_gate As New signal_event()
+                Dim n_done As New signal_event()
+                Dim nested_ec As event_comb = Nothing
+                Dim late_kv As New scripted_istrkeyvt()
+                late_kv.read_handler = Function(ByVal k As String, ByVal r As ref(Of Byte()), ByVal ts As ref(Of Int64)) As event_comb
+                                           Return New event_comb(Function() As Boolean
+                                                                     nested_ec = New event_comb(Function() As Boolean
+                                                                                                    n_started.mark()
+                                                                                                    Return waitfor(n_gate) AndAlso goto_next()
+                                                                                                End Function,
+                                                                                                Function() As Boolean
+                                                                                                    eva(r, chunk.from_bytes(str_bytes("late")))
+                                                                                                    eva(ts, 888L)
+                                                                                                    n_done.mark()
+                                                                                                    Return goto_end()
+                                                                                                End Function)
+                                                                     Return waitfor(nested_ec) AndAlso goto_next()
+                                                                 End Function,
+                                                                 Function() As Boolean
+                                                                     Return nested_ec.end_result() AndAlso goto_end()
+                                                                 End Function)
+                                       End Function
+                b_out.set(b_sentinel)
+                s_out.set(s_sentinel)
+                ts_out.set(-55L)
+                Dim ec_late As event_comb = If(string_mode,
+                                               osi.service.storage._list.read(late_kv, "k", s_out, ts_out),
+                                               osi.service.storage._list.read(late_kv, "k", b_out, ts_out))
+                Try
+                    assert_begin(ec_late)
+                    assertion.is_true(n_started.wait(2000))
+                    If use_timeout Then
+                        ec_late.cancellation_control.timeout(30)
+                    Else
+                        ec_late.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec_late.end(), 1, 2000)) Then
+                        assertion.is_false(ec_late.end_result())
+                    End If
+                    n_gate.mark()
+                    assertion.is_true(n_done.wait(2000))
+                    assertion.is_true(sleep_wait_until(Function() nested_ec.end(), 1, 2000))
+                    assertion.equal(+ts_out, -55L)
+                    If string_mode Then
+                        assertion.reference_equal(+s_out, s_sentinel)
+                    Else
+                        assertion.reference_equal(+b_out, b_sentinel)
+                    End If
+                Finally
+                    n_gate.mark()
+                    If Not nested_ec Is Nothing Then
+                        sleep_wait_until(Function() nested_ec.end(), 1, 2000)
+                    End If
+                End Try
+            Next
+        Next
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
