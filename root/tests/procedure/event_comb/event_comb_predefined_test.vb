@@ -745,3 +745,69 @@ Public NotInheritable Class event_comb_chain_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class resource_export_cancel_test
+    Private Shared Function can_open_exclusive(ByVal p As String) As Boolean
+        Try
+            Using fs As FileStream = File.Open(p, FileMode.Open, FileAccess.ReadWrite, FileShare.None)
+                GC.KeepAlive(fs)
+            End Using
+            Return True
+        Catch ex As IOException
+            Return False
+        End Try
+    End Function
+
+    <test>
+    Private Shared Sub export_and_export_exec_round_trip_and_release_handle_on_cancel_or_timeout()
+        Dim tmp_dir As String = Path.Combine(osi.root.utils.deploys.temp_folder, strcat("res_export_", guid_str()))
+        Directory.CreateDirectory(tmp_dir)
+        Try
+            Dim ok_file As String = Path.Combine(tmp_dir, "ok.bin")
+            Dim small() As Byte = {1, 2, 3, 4, 5}
+            assertion.is_false(async_sync((New Byte() {}).export(ok_file, True)))
+            assertion.is_true(async_sync(small.export(ok_file, True)))
+            assertion.array_equal(File.ReadAllBytes(ok_file), small)
+            Using fs As FileStream = File.Open(ok_file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)
+                assertion.equal(fs.Length, CLng(small.Length))
+            End Using
+
+            Dim exec_file As String = Path.Combine(tmp_dir, "ok_exec.bin")
+            assertion.is_true(async_sync(small.export_exec(exec_file, True)))
+            assertion.array_equal(File.ReadAllBytes(exec_file), small)
+
+            Dim big(1024 * 1024 - 1) As Byte
+            big(0) = 7
+            big(big.Length - 1) = 9
+            For Each use_exec As Boolean In New Boolean() {False, True}
+                For Each use_timeout As Boolean In New Boolean() {False, True}
+                    For i As Int32 = 0 To 3
+                        Dim target As String = Path.Combine(tmp_dir, strcat("c_", use_exec, "_", use_timeout, "_", i, ".bin"))
+                        Dim ec As event_comb = If(use_exec, big.export_exec(target, True), big.export(target, True))
+                        assert_begin(ec)
+                        If use_timeout Then
+                            ec.cancellation_control.timeout(1)
+                        Else
+                            ec.cancel()
+                        End If
+                        assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
+                        If File.Exists(target) Then
+                            assertion.is_true(sleep_wait_until(Function() can_open_exclusive(target), 5, 2000))
+                            File.Delete(target)
+                        End If
+                    Next
+                Next
+            Next
+        Finally
+            If Directory.Exists(tmp_dir) Then
+                Directory.Delete(tmp_dir, True)
+            End If
+        End Try
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
