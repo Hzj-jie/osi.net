@@ -202,37 +202,67 @@ Public Class buffered_flower(Of T)
     Protected Overrides Function flow() As event_comb
         Dim ec1 As event_comb = Nothing
         Dim ec2 As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim in_ec As event_comb = Nothing
-                                  ec1 = New event_comb(Function() As Boolean
-                                                           in_ec = (+input_flower)
-                                                           Return waitfor(in_ec) AndAlso
-                                                                  goto_next()
-                                                       End Function,
-                                                       Function() As Boolean
-                                                           output_flower.stop()
-                                                           Return in_ec.end_result() AndAlso
-                                                                  goto_end()
-                                                       End Function)
-                                  Dim out_ec As event_comb = Nothing
-                                  ec2 = New event_comb(Function() As Boolean
-                                                           out_ec = (+output_flower)
-                                                           Return waitfor(out_ec) AndAlso
-                                                                  goto_next()
-                                                       End Function,
-                                                       Function() As Boolean
-                                                           output_stopped.mark_in_use()
-                                                           input_flower.stop()
-                                                           Return out_ec.end_result() AndAlso
-                                                                  goto_end()
-                                                       End Function)
-                                  Return waitfor(ec1, ec2) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Return ec1.end_result() AndAlso
-                                         ec2.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New streamer_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim in_ec As event_comb = Nothing
+                    ec1 = New streamer_event_comb(
+                        New Func(Of Boolean)() {
+                            Function() As Boolean
+                                in_ec = (+input_flower)
+                                Return waitfor(in_ec) AndAlso
+                                       goto_next()
+                            End Function,
+                            Function() As Boolean
+                                output_flower.stop()
+                                Return in_ec.end_result() AndAlso
+                                       goto_end()
+                            End Function},
+                        Sub()
+                            output_flower.stop()
+                            If Not in_ec Is Nothing Then
+                                in_ec.cancel()
+                            End If
+                        End Sub)
+                    Dim out_ec As event_comb = Nothing
+                    ec2 = New streamer_event_comb(
+                        New Func(Of Boolean)() {
+                            Function() As Boolean
+                                out_ec = (+output_flower)
+                                Return waitfor(out_ec) AndAlso
+                                       goto_next()
+                            End Function,
+                            Function() As Boolean
+                                output_stopped.mark_in_use()
+                                input_flower.stop()
+                                Return out_ec.end_result() AndAlso
+                                       goto_end()
+                            End Function},
+                        Sub()
+                            output_stopped.mark_in_use()
+                            input_flower.stop()
+                            If Not out_ec Is Nothing Then
+                                out_ec.cancel()
+                            End If
+                        End Sub)
+                    Return waitfor(ec1, ec2) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Return ec1.end_result() AndAlso
+                           ec2.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                output_stopped.mark_in_use()
+                input_flower.stop()
+                output_flower.stop()
+                If Not ec1 Is Nothing Then
+                    ec1.cancel()
+                End If
+                If Not ec2 Is Nothing Then
+                    ec2.cancel()
+                End If
+            End Sub)
     End Function
 End Class

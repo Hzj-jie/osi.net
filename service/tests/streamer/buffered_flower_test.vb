@@ -5,6 +5,7 @@ Option Strict On
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utt
@@ -166,6 +167,65 @@ Public NotInheritable Class buffered_flower_behavior_test
             End Using
             assertion.is_true(broken_pipe.in_use())
         Next
+    End Sub
+
+    Private NotInheritable Class stalled_counting_receiver
+        Implements T_receiver(Of Int32)
+
+        Public ReadOnly sense_calls As New atomic_int()
+        Public ReadOnly started As New signal_event()
+        Public ReadOnly gate As New signal_event()
+
+        Public Function sense(ByVal pending As ref(Of Boolean),
+                              ByVal timeout_ms As Int64) As event_comb Implements T_receiver(Of Int32).sense
+            Return New event_comb(Function() As Boolean
+                                      sense_calls.increment()
+                                      started.mark()
+                                      Return waitfor(gate) AndAlso goto_next()
+                                  End Function,
+                                  Function() As Boolean
+                                      pending.set(False)
+                                      Return goto_end()
+                                  End Function)
+        End Function
+
+        Public Function receive(ByVal o As ref(Of Int32)) As event_comb Implements T_receiver(Of Int32).receive
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub cancel_and_timeout_stop_buffered_flower_and_halt_polling()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim recv As New stalled_counting_receiver()
+            Dim f As New buffered_flower(Of Int32)(recv,
+                                                   New mock_dev_int(),
+                                                   sense_timeout_ms:=100,
+                                                   broken_pipe:=Nothing,
+                                                   idle_timeout_ms:=npos,
+                                                   treat_no_flow_as_failure:=False)
+            Dim ec As event_comb = +f
+            Try
+                assert_begin(ec)
+                assertion.is_true(recv.started.wait(seconds_to_milliseconds(5)))
+                If use_timeout Then
+                    ec.cancellation_control.timeout(30)
+                Else
+                    ec.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(5)))
+                assertion.is_false(ec.end_result())
+                assertion.is_true(f.stopped())
+                assertion.is_true(f.input_flower.stopped())
+                assertion.is_true(f.output_flower.stopped())
+                Dim calls_at_stop As Int32 = +recv.sense_calls
+                sleep(60)
+                assertion.equal(+recv.sense_calls, calls_at_stop)
+            Finally
+                recv.gate.mark()
+            End Try
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 1000)
     End Sub
 
     Private Sub New()

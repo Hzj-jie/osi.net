@@ -115,52 +115,60 @@ Public Class direct_flower(Of T)
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
         Dim p As ref(Of T) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  eva(transfered, False)
-                                  eva(eos, False)
-                                  r = New ref(Of Boolean)()
-                                  ec = input.sense(r, sense_timeout_ms)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If (+r) Then
-                                          p = New ref(Of T)()
-                                          ec = input.receive(p)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      Else
-                                          Return goto_end()
-                                      End If
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If is_eos(+p) Then
-                                          Return eva(eos, True) AndAlso
-                                                 goto_end()
-                                      Else
-                                          ec = output.send(+p)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      End If
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If Not ec.end_result() Then
-                                      Return False
-                                  End If
-                                  If Not result Is Nothing Then
-                                      result.add(1)
-                                  End If
-                                  Return eva(transfered, True) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New streamer_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    eva(transfered, False)
+                    eva(eos, False)
+                    r = New ref(Of Boolean)()
+                    ec = input.sense(r, sense_timeout_ms)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If (+r) Then
+                            p = New ref(Of T)()
+                            ec = input.receive(p)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        Else
+                            Return goto_end()
+                        End If
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If is_eos(+p) Then
+                            Return eva(eos, True) AndAlso
+                                   goto_end()
+                        Else
+                            ec = output.send(+p)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        End If
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    If Not ec.end_result() Then
+                        Return False
+                    End If
+                    If Not result Is Nothing Then
+                        result.add(1)
+                    End If
+                    Return eva(transfered, True) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                broken_pipe.mark_in_use()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Private Function flow_once(ByVal transfered As ref(Of Boolean),
@@ -174,57 +182,65 @@ Public Class direct_flower(Of T)
         Dim transfered_times As UInt32 = 0
         Dim eos As ref(Of Boolean) = Nothing
         Dim last_active_ms As Int64 = 0
-        Return New event_comb(Function() As Boolean
-                                  transfered = New ref(Of Boolean)()
-                                  eos = New ref(Of Boolean)()
-                                  last_active_ms = nowadays.milliseconds()
-                                  Return goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  ec = flow_once(transfered, eos)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If (+transfered) Then
-                                          transfered_times += uint32_1
-                                          last_active_ms = nowadays.milliseconds()
-                                      End If
-                                      If broken_pipe.in_use() Then
-                                          Return goto_next()
-                                      ElseIf (+eos) OrElse
-                                             idle_timeout_ms <= nowadays.milliseconds() - last_active_ms Then
-                                          broken_pipe.mark_in_use()
-                                          Return (transfered_times > 0 OrElse
-                                                  Not treat_no_flow_as_failure) AndAlso
-                                                 goto_end()
-                                      End If
-                                      Return goto_prev()
-                                  Else
-                                      broken_pipe.mark_in_use()
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  transfered.renew()
-                                  ec = flow_once(0, transfered, Nothing)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If (+transfered) Then
-                                          transfered_times += uint32_1
-                                          Return goto_prev()
-                                      Else
-                                          Return (transfered_times > 0 OrElse
-                                                  Not treat_no_flow_as_failure) AndAlso
-                                                 goto_end()
-                                      End If
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New streamer_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    transfered = New ref(Of Boolean)()
+                    eos = New ref(Of Boolean)()
+                    last_active_ms = nowadays.milliseconds()
+                    Return goto_next()
+                End Function,
+                Function() As Boolean
+                    ec = flow_once(transfered, eos)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If (+transfered) Then
+                            transfered_times += uint32_1
+                            last_active_ms = nowadays.milliseconds()
+                        End If
+                        If broken_pipe.in_use() Then
+                            Return goto_next()
+                        ElseIf (+eos) OrElse
+                               idle_timeout_ms <= nowadays.milliseconds() - last_active_ms Then
+                            broken_pipe.mark_in_use()
+                            Return (transfered_times > 0 OrElse
+                                    Not treat_no_flow_as_failure) AndAlso
+                                   goto_end()
+                        End If
+                        Return goto_prev()
+                    Else
+                        broken_pipe.mark_in_use()
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    transfered.renew()
+                    ec = flow_once(0, transfered, Nothing)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If (+transfered) Then
+                            transfered_times += uint32_1
+                            Return goto_prev()
+                        Else
+                            Return (transfered_times > 0 OrElse
+                                    Not treat_no_flow_as_failure) AndAlso
+                                   goto_end()
+                        End If
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                broken_pipe.mark_in_use()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 End Class
