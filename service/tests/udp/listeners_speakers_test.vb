@@ -243,3 +243,47 @@ Public NotInheritable Class speaker_send_zero_count_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class listener_receiver_cancel_test
+    <attributes.test>
+    Private Shared Sub receive_forwards_cancel_and_timeout_and_preserves_sentinel()
+        Dim recv_type As Type = GetType(listener).GetNestedType("receiver", System.Reflection.BindingFlags.NonPublic)
+        assert(Not recv_type Is Nothing)
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim c As New System.Net.Sockets.UdpClient(New IPEndPoint(IPAddress.Loopback, rnd_port()))
+            Try
+                Dim r As osi.service.transmitter.T_receiver(Of pair(Of Byte(), IPEndPoint)) =
+                    DirectCast(Activator.CreateInstance(
+                                   recv_type,
+                                   System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.Public Or System.Reflection.BindingFlags.NonPublic,
+                                   Nothing,
+                                   New Object() {c},
+                                   Nothing),
+                               osi.service.transmitter.T_receiver(Of pair(Of Byte(), IPEndPoint)))
+                Dim sentinel As pair(Of Byte(), IPEndPoint) =
+                    pair.emplace_of(New Byte() {7}, New IPEndPoint(IPAddress.Loopback, 1))
+                Dim out_ref As New ref(Of pair(Of Byte(), IPEndPoint))(sentinel)
+                Dim ec As event_comb = r.receive(out_ref)
+                Using assertion.timelimited_operation(0, 2000)
+                    assert_begin(ec)
+                    assertion.is_true(sleep_wait_until(Function() ec.pending(), 1, 2000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000))
+                    assertion.is_false(ec.end_result())
+                End Using
+                assertion.reference_equal(+out_ref, sentinel)
+            Finally
+                c.Close()
+            End Try
+        Next
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

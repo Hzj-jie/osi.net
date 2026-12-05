@@ -51,68 +51,93 @@ Public Class udp_bytes_dev
         Me.s = New indicator_sensor_adapter(New sync_indicator_indicator_adapter(New indicator(d)))
     End Sub
 
+    Private NotInheritable Class dev_event_comb
+        Inherits event_comb
+
+        Public Sub New(ByVal steps() As Func(Of Boolean),
+                       ByVal on_suspend As Action)
+            MyBase.New(steps)
+            assert(Not on_suspend Is Nothing)
+            attach_suspending(Sub() on_suspend())
+        End Sub
+    End Class
+
     Public Function receive(ByVal o As ref(Of pair(Of Byte(), const_pair(Of String, UInt16)))) As event_comb _
                            Implements T_pump(Of pair(Of Byte(), const_pair(Of String, UInt16))).receive
         Dim ec As event_comb = Nothing
         Dim buff As ref(Of Byte()) = Nothing
         Dim remote As ref(Of IPEndPoint) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim udp_client As UdpClient = Nothing
-                                  If d.get(udp_client) Then
-                                      assert(Not udp_client Is Nothing)
-                                      buff = New ref(Of Byte())()
-                                      remote = New ref(Of IPEndPoint)()
-                                      ec = udp_client.receive(buff, remote)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         assert(Not buff.empty()) AndAlso
-                                         assert(Not remote.empty()) AndAlso
-                                         eva(o, pair.emplace_of(+buff, (+remote).to_string_const_pair())) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New dev_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim udp_client As UdpClient = Nothing
+                    If d.get(udp_client) Then
+                        assert(Not udp_client Is Nothing)
+                        buff = New ref(Of Byte())()
+                        remote = New ref(Of IPEndPoint)()
+                        ec = udp_client.receive(buff, remote)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           assert(Not buff.empty()) AndAlso
+                           assert(Not remote.empty()) AndAlso
+                           eva(o, pair.emplace_of(+buff, (+remote).to_string_const_pair())) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function send(ByVal i As pair(Of Byte(), const_pair(Of String, UInt16))) As event_comb _
                         Implements T_injector(Of pair(Of Byte(), const_pair(Of String, UInt16))).send
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If i Is Nothing OrElse i.second Is Nothing OrElse i.second.first Is Nothing Then
-                                      Return False
-                                  ElseIf isemptyarray(i.first) Then
-                                      Return goto_end()
-                                  Else
-                                      Dim udp_client As UdpClient = Nothing
-                                      If d.get(udp_client) Then
-                                          assert(Not udp_client Is Nothing)
-                                          ec = complete_io_3(i.first,
-                                                             uint32_0,
-                                                             array_size(i.first),
-                                                             Function(ByVal buff() As Byte,
-                                                                      ByVal count As UInt32,
-                                                                      ByVal result As ref(Of UInt32)) As event_comb
-                                                                 Return udp_client.send(buff,
-                                                                                        count,
-                                                                                        i.second.first,
-                                                                                        i.second.second,
-                                                                                        result)
-                                                             End Function)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      Else
-                                          Return False
-                                      End If
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         goto_end()
-                              End Function)
+        Return New dev_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If i Is Nothing OrElse i.second Is Nothing OrElse i.second.first Is Nothing Then
+                        Return False
+                    ElseIf isemptyarray(i.first) Then
+                        Return goto_end()
+                    Else
+                        Dim udp_client As UdpClient = Nothing
+                        If d.get(udp_client) Then
+                            assert(Not udp_client Is Nothing)
+                            ec = complete_io_3(i.first,
+                                               uint32_0,
+                                               array_size(i.first),
+                                               Function(ByVal buff() As Byte,
+                                                        ByVal count As UInt32,
+                                                        ByVal result As ref(Of UInt32)) As event_comb
+                                                   Return udp_client.send(buff,
+                                                                          count,
+                                                                          i.second.first,
+                                                                          i.second.second,
+                                                                          result)
+                                               End Function)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        Else
+                            Return False
+                        End If
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function sense(ByVal pending As ref(Of Boolean), ByVal timeout_ms As Int64) As event_comb _

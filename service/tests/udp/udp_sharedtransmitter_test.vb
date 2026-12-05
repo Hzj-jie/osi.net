@@ -183,3 +183,83 @@ Public NotInheritable Class udp_sharedtransmitter_test
 End Class
 
 #End If
+
+<osi.root.utt.attributes.test>
+Public NotInheritable Class udp_bytes_dev_cancel_test
+    Private NotInheritable Class udp_client_getter
+        Implements osi.root.formation.getter(Of System.Net.Sockets.UdpClient)
+
+        Private ReadOnly c As System.Net.Sockets.UdpClient
+
+        Public Sub New(ByVal c As System.Net.Sockets.UdpClient)
+            Me.c = c
+        End Sub
+
+        Public Function [get](ByRef r As System.Net.Sockets.UdpClient) As Boolean _
+                             Implements osi.root.formation.getter(Of System.Net.Sockets.UdpClient).get
+            r = c
+            Return Not c Is Nothing
+        End Function
+    End Class
+
+    <osi.root.utt.attributes.test>
+    Private Shared Sub receive_and_send_forward_cancel_and_timeout()
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            Dim c As New System.Net.Sockets.UdpClient(
+                New System.Net.IPEndPoint(System.Net.IPAddress.Loopback, osi.root.utt.rnd_port()))
+            Try
+                Dim dev As New osi.service.udp.udp_bytes_dev(New udp_client_getter(c))
+                Dim sentinel As osi.root.formation.pair(Of Byte(), osi.root.formation.const_pair(Of String, UInt16)) =
+                    osi.root.formation.pair.emplace_of(
+                        New Byte() {9},
+                        osi.root.formation.const_pair.emplace_of("127.0.0.1", CUShort(1)))
+                Dim out_ref As New osi.root.connector.ref(Of osi.root.formation.pair(Of Byte(), osi.root.formation.const_pair(Of String, UInt16)))(sentinel)
+                Dim ec As osi.root.procedure.event_comb = dev.receive(out_ref)
+                Using osi.root.utt.assertion.timelimited_operation(0, 2000)
+                    osi.root.procedure.assert_begin(ec)
+                    osi.root.utt.assertion.is_true(
+                        osi.root.connector.sleep_wait_until(Function() ec.pending(), 1, 2000))
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    osi.root.utt.assertion.is_true(
+                        osi.root.connector.sleep_wait_until(Function() ec.end(), 1, 2000))
+                    osi.root.utt.assertion.is_false(ec.end_result())
+                End Using
+                osi.root.utt.assertion.reference_equal(+out_ref, sentinel)
+            Finally
+                c.Close()
+            End Try
+        Next
+
+        Dim send_c As New System.Net.Sockets.UdpClient(
+            New System.Net.IPEndPoint(System.Net.IPAddress.Loopback, osi.root.utt.rnd_port()))
+        Dim dst_c As New System.Net.Sockets.UdpClient(
+            New System.Net.IPEndPoint(System.Net.IPAddress.Loopback, osi.root.utt.rnd_port()))
+        Try
+            Dim dst_port As UInt16 = CUShort(DirectCast(dst_c.Client.LocalEndPoint, System.Net.IPEndPoint).Port)
+            Dim dev As New osi.service.udp.udp_bytes_dev(New udp_client_getter(send_c))
+            Dim msg As osi.root.formation.pair(Of Byte(), osi.root.formation.const_pair(Of String, UInt16)) =
+                osi.root.formation.pair.emplace_of(
+                    New Byte() {1, 2, 3, 4},
+                    osi.root.formation.const_pair.emplace_of("127.0.0.1", dst_port))
+            For i As Int32 = 0 To 7
+                Dim ec As osi.root.procedure.event_comb = dev.send(msg)
+                osi.root.procedure.assert_begin(ec)
+                ec.cancel()
+                osi.root.utt.assertion.is_true(
+                    osi.root.connector.sleep_wait_until(Function() ec.end(), 1, 2000))
+            Next
+        Finally
+            send_c.Close()
+            dst_c.Close()
+        End Try
+        osi.root.connector.sleep_wait_until(
+            Function() osi.root.utils.queue_runner.size() <= osi.root.constants.uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

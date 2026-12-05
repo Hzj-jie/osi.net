@@ -66,26 +66,44 @@ Partial Public Class listener
             Return s.sense(pending, timeout_ms)
         End Function
 
+        Private NotInheritable Class receiver_event_comb
+            Inherits event_comb
+
+            Public Sub New(ByVal steps() As Func(Of Boolean),
+                           ByVal on_suspend As Action)
+                MyBase.New(steps)
+                assert(Not on_suspend Is Nothing)
+                attach_suspending(Sub() on_suspend())
+            End Sub
+        End Class
+
         Public Function receive(ByVal o As ref(Of pair(Of Byte(), IPEndPoint))) As event_comb Implements _
                                T_pump(Of pair(Of Byte(), IPEndPoint)).receive
             Dim ec As event_comb = Nothing
             Dim result As ref(Of Byte()) = Nothing
             Dim source As ref(Of IPEndPoint) = Nothing
-            Return New event_comb(Function() As Boolean
-                                      result.renew()
-                                      source.renew()
-                                      ec = c.receive(result, source)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End Function,
-                                  Function() As Boolean
-                                      If ec.end_result() AndAlso Not result.empty() AndAlso Not source.empty() Then
-                                          Return eva(o, pair.emplace_of(+result, +source)) AndAlso
-                                                 goto_end()
-                                      Else
-                                          Return False
-                                      End If
-                                  End Function)
+            Return New receiver_event_comb(
+                New Func(Of Boolean)() {
+                    Function() As Boolean
+                        result.renew()
+                        source.renew()
+                        ec = c.receive(result, source)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End Function,
+                    Function() As Boolean
+                        If ec.end_result() AndAlso Not result.empty() AndAlso Not source.empty() Then
+                            Return eva(o, pair.emplace_of(+result, +source)) AndAlso
+                                   goto_end()
+                        Else
+                            Return False
+                        End If
+                    End Function},
+                Sub()
+                    If Not ec Is Nothing Then
+                        ec.cancel()
+                    End If
+                End Sub)
         End Function
     End Class
 End Class
