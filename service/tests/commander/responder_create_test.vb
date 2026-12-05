@@ -630,6 +630,64 @@ Public NotInheritable Class responder_create_test
         sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
+    Private NotInheritable Class throwing_herald_device
+        Implements idevice(Of herald)
+
+        Public Event closing() Implements idevice(Of herald).closing
+        Private is_closed As Boolean
+
+        Public Function [get]() As herald Implements idevice(Of herald).get
+            Throw New InvalidOperationException("injected_pool_responder_error")
+        End Function
+
+        Public Sub close() Implements idevice(Of herald).close
+            If Not is_closed Then
+                is_closed = True
+                RaiseEvent closing()
+            End If
+        End Sub
+
+        Public Function closed() As Boolean Implements idevice(Of herald).closed
+            Return is_closed
+        End Function
+
+        Public Function identity() As String Implements idevice(Of herald).identity
+            Return "throwing_herald_device"
+        End Function
+
+        Public Function is_valid() As Boolean Implements idevice(Of herald).is_valid
+            Return Not is_closed
+        End Function
+
+        Public Sub check() Implements idevice(Of herald).check
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub pool_responder_respond_one_of_releases_device_when_create_throws()
+        Dim dev As New throwing_herald_device()
+        Dim pool As delay_generate_device_pool(Of herald) =
+            delay_generate_device_pool.[New](
+                delegate_device_creator.[New](Of herald)(Function() As idevice(Of herald)
+                                                             Return dev
+                                                         End Function),
+                uint32_1)
+        Dim r As New pool_responder(Of _false)(pool, seconds_to_milliseconds(5), New dispatcher())
+        Try
+            assertion.is_false(async_sync(r.respond_one_of()))
+            assertion.equal(pool.free_count(), uint32_1)
+            assertion.equal(pool.total_count(), uint32_1)
+            Using assertion.timelimited_operation(0, 2000)
+                pool.close()
+            End Using
+            assertion.is_true(pool.expired())
+        Finally
+            If Not pool.expired() Then
+                pool.close()
+            End If
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

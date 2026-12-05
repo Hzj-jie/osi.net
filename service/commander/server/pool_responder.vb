@@ -54,7 +54,12 @@ Public Class pool_responder(Of CONTINUOUS As _boolean)
                                                              If Not p.get(d) Then
                                                                  Return False
                                                              End If
-                                                             ec = create(d).respond()
+                                                             Try
+                                                                 ec = create(d).respond()
+                                                             Catch
+                                                                 p.release(d)
+                                                                 Throw
+                                                             End Try
                                                              If waitfor(ec) Then
                                                                  Return goto_next()
                                                              End If
