@@ -3624,3 +3624,180 @@ Public NotInheritable Class distributor_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class ikeyvalue2_ikeyvt2_cancel_test
+    Private NotInheritable Class stub_ikeyvalue2
+        Implements ikeyvalue2(Of Int32)
+
+        Public started As signal_event
+        Public gate As signal_event
+        Public done As signal_event
+        Public wrap_nested As Boolean
+        Public fail_read As Boolean
+        Public payload() As Byte
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+
+        Public Function append_existing(ByVal r As Int32, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue2(Of Int32).append_existing
+            Return event_comb.failed()
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue2(Of Int32).capacity
+            Return event_comb.failed()
+        End Function
+
+        Public Function delete_existing(ByVal r As Int32, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue2(Of Int32).delete_existing
+            Return event_comb.failed()
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue2(Of Int32).empty
+            Return event_comb.failed()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue2(Of Int32).full
+            Return event_comb.failed()
+        End Function
+
+        Public Function heartbeat() As event_comb Implements ikeyvalue2(Of Int32).heartbeat
+            Return event_comb.failed()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue2(Of Int32).keycount
+            Return event_comb.failed()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvalue2(Of Int32).list
+            Return event_comb.failed()
+        End Function
+
+        Public Function read_existing(ByVal r As Int32, ByVal value As ref(Of Byte())) As event_comb Implements ikeyvalue2(Of Int32).read_existing
+            Dim s As signal_event = started
+            Dim g As signal_event = gate
+            Dim d As signal_event = done
+            Dim f As Boolean = fail_read
+            Dim b() As Byte = payload
+            Dim leaf As New event_comb(Function() As Boolean
+                                           If Not s Is Nothing Then
+                                               s.mark()
+                                           End If
+                                           If Not g Is Nothing Then
+                                               Return waitfor(g) AndAlso goto_next()
+                                           End If
+                                           Return goto_next()
+                                       End Function,
+                                       Function() As Boolean
+                                           eva(value, b)
+                                           If Not d Is Nothing Then
+                                               d.mark()
+                                           End If
+                                           Return Not f AndAlso goto_end()
+                                       End Function)
+            inner_ec.set(leaf)
+            If wrap_nested Then
+                Return New event_comb(Function() As Boolean
+                                          Return waitfor(leaf) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return leaf.end_result() AndAlso goto_end()
+                                      End Function)
+            End If
+            Return leaf
+        End Function
+
+        Public Function retire() As event_comb Implements ikeyvalue2(Of Int32).retire
+            Return event_comb.failed()
+        End Function
+
+        Public Function seek(ByVal key() As Byte, ByVal r As ref(Of Int32), ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue2(Of Int32).seek
+            Return event_comb.failed()
+        End Function
+
+        Public Function sizeof_existing(ByVal r As Int32, ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue2(Of Int32).sizeof_existing
+            Return event_comb.failed()
+        End Function
+
+        Public Function [stop]() As event_comb Implements ikeyvalue2(Of Int32).stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue2(Of Int32).valuesize
+            Return event_comb.failed()
+        End Function
+
+        Public Function write_new(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue2(Of Int32).write_new
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub read_existing_timestamp_forwards_cancel_and_timeout_and_preserves_sentinel()
+        Dim d_store As New stub_ikeyvalue2()
+        Dim t_store As New stub_ikeyvalue2()
+        Dim kv As New ikeyvalue2_ikeyvt2(Of Int32)(d_store, t_store)
+        Dim key As pair(Of Int32, Int32) = pair.of(1, 2)
+        t_store.payload = 123456L.to_bytes()
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each nested As Boolean In New Boolean() {False, True}
+                Dim s As New signal_event()
+                Dim g As New signal_event()
+                Dim dn As New signal_event()
+                t_store.started = s
+                t_store.gate = g
+                t_store.done = dn
+                t_store.wrap_nested = nested
+                t_store.fail_read = False
+                t_store.inner_ec.clear()
+                Dim ts_ref As New ref(Of Int64)(-91L)
+                Dim ec As event_comb = kv.read_existing_timestamp(key, ts_ref)
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(s.wait(2000))
+                    If Not nested Then
+                        assertion.is_true(sleep_wait_until(Function() (+t_store.inner_ec).pending(), 1, 2000))
+                    End If
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                        assertion.is_false(ec.end_result())
+                    End If
+                    If Not nested Then
+                        If assertion.is_true(sleep_wait_until(Function() (+t_store.inner_ec).end(), 1, 2000)) Then
+                            assertion.is_false((+t_store.inner_ec).end_result())
+                        End If
+                    End If
+                Finally
+                    g.mark()
+                    If nested Then
+                        assertion.is_true(dn.wait(5000))
+                        sleep(20)
+                    ElseIf Not (+t_store.inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+t_store.inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+                assertion.equal(+ts_ref, -91L)
+            Next
+        Next
+
+        t_store.started = Nothing
+        t_store.gate = Nothing
+        t_store.done = Nothing
+        t_store.wrap_nested = False
+        t_store.fail_read = True
+        Dim fail_ts As New ref(Of Int64)(-92L)
+        assertion.is_false(async_sync(kv.read_existing_timestamp(key, fail_ts)))
+        assertion.equal(+fail_ts, -92L)
+
+        t_store.fail_read = False
+        Dim ok_ts As New ref(Of Int64)(-93L)
+        assertion.is_true(async_sync(kv.read_existing_timestamp(key, ok_ts)))
+        assertion.equal(+ok_ts, 123456L)
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

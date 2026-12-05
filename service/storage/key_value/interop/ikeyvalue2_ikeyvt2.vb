@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.connector
@@ -102,19 +106,26 @@ Public Class ikeyvalue2_ikeyvt2(Of SEEK_RESULT)
                                                                          SEEK_RESULT)).read_existing_timestamp
         Dim b As ref(Of Byte()) = Nothing
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  b = New ref(Of Byte())()
-                                  ec = t.read_existing(timestamp_seek_result(key), b)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  Dim r As Int64 = 0
-                                  Return ec.end_result() AndAlso
-                                         to_timestamp(+b, r) AndAlso
-                                         eva(ts, r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    b = New ref(Of Byte())()
+                    ec = t.read_existing(timestamp_seek_result(key), b)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    Dim r As Int64 = 0
+                    Return ec.end_result() AndAlso
+                           to_timestamp(+b, r) AndAlso
+                           eva(ts, r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function retire() As event_comb Implements ikeyvt2(Of pair(Of SEEK_RESULT, SEEK_RESULT)).retire
