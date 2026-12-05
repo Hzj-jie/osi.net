@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.connector
@@ -25,21 +29,28 @@ Partial Friend Class cached_ikeyvalue
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = New ref(Of Boolean)()
-                                  ec = impl.append(key, value, r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      cache.append_set(key, value, +r)
-                                      Return eva(result, +r) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = New ref(Of Boolean)()
+                    ec = impl.append(key, value, r)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        cache.append_set(key, value, +r)
+                        Return eva(result, +r) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.capacity
@@ -50,26 +61,33 @@ Partial Friend Class cached_ikeyvalue
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.delete
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  If cache.havenot(key) Then
-                                      Return eva(result, False) AndAlso
-                                             goto_end()
-                                  Else
-                                      r = New ref(Of Boolean)()
-                                      ec = impl.delete(key, r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      cache.delete_set(key, +r)
-                                      Return eva(result, +r) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    If cache.havenot(key) Then
+                        Return eva(result, False) AndAlso
+                               goto_end()
+                    Else
+                        r = New ref(Of Boolean)()
+                        ec = impl.delete(key, r)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        cache.delete_set(key, +r)
+                        Return eva(result, +r) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.empty
@@ -82,19 +100,26 @@ Partial Friend Class cached_ikeyvalue
 
     Public Function heartbeat() As event_comb Implements ikeyvalue.heartbeat
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = impl.heartbeat()
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      cache.heartbeat_set()
-                                      Return goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = impl.heartbeat()
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        cache.heartbeat_set()
+                        Return goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.keycount
@@ -110,119 +135,154 @@ Partial Friend Class cached_ikeyvalue
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.modify
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = New ref(Of Boolean)()
-                                  ec = impl.modify(key, value, r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      cache.modify_set(key, value, +r)
-                                      Return eva(result, +r) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = New ref(Of Boolean)()
+                    ec = impl.modify(key, value, r)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        cache.modify_set(key, value, +r)
+                        Return eva(result, +r) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function read(ByVal key() As Byte,
                          ByVal value As ref(Of Byte())) As event_comb Implements ikeyvalue.read
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Byte()) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim t() As Byte = Nothing
-                                  If cache.read_get(key, t) Then
-                                      Return eva(value, t) AndAlso
-                                             goto_end()
-                                  Else
-                                      r = New ref(Of Byte())()
-                                      ec = impl.read(key, r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      cache.read_set(key, +r)
-                                      Return eva(value, +r) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim t() As Byte = Nothing
+                    If cache.read_get(key, t) Then
+                        Return eva(value, t) AndAlso
+                               goto_end()
+                    Else
+                        r = New ref(Of Byte())()
+                        ec = impl.read(key, r)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        cache.read_set(key, +r)
+                        Return eva(value, +r) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function retire() As event_comb Implements ikeyvalue.retire
         Dim ec As event_comb = Nothing
-        Return New event_comb(Function() As Boolean
-                                  ec = impl.retire()
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      cache.retire_set()
-                                      Return goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ec = impl.retire()
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        cache.retire_set()
+                        Return goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function seek(ByVal key() As Byte,
                          ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.seek
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim t As Boolean = False
-                                  If cache.seek_get(key, t) Then
-                                      Return eva(result, t) AndAlso
-                                             goto_end()
-                                  Else
-                                      r = New ref(Of Boolean)()
-                                      ec = impl.seek(key, r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      cache.seek_set(key, +r)
-                                      Return eva(result, +r) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim t As Boolean = False
+                    If cache.seek_get(key, t) Then
+                        Return eva(result, t) AndAlso
+                               goto_end()
+                    Else
+                        r = New ref(Of Boolean)()
+                        ec = impl.seek(key, r)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        cache.seek_set(key, +r)
+                        Return eva(result, +r) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function sizeof(ByVal key() As Byte,
                            ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.sizeof
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Int64) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  Dim t As Int64 = 0
-                                  If cache.sizeof_get(key, t) Then
-                                      Return eva(result, t) AndAlso
-                                             goto_end()
-                                  Else
-                                      r = New ref(Of Int64)()
-                                      ec = impl.sizeof(key, r)
-                                      Return waitfor(ec) AndAlso
-                                             goto_next()
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      cache.sizeof_set(key, +r)
-                                      Return eva(result, +r) AndAlso
-                                             goto_end()
-                                  Else
-                                      Return False
-                                  End If
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    Dim t As Int64 = 0
+                    If cache.sizeof_get(key, t) Then
+                        Return eva(result, t) AndAlso
+                               goto_end()
+                    Else
+                        r = New ref(Of Int64)()
+                        ec = impl.sizeof(key, r)
+                        Return waitfor(ec) AndAlso
+                               goto_next()
+                    End If
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        cache.sizeof_set(key, +r)
+                        Return eva(result, +r) AndAlso
+                               goto_end()
+                    Else
+                        Return False
+                    End If
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function [stop]() As event_comb Implements ikeyvalue.stop

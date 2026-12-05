@@ -1,7 +1,11 @@
 
 Imports osi.root.connector
+Imports osi.root.constants
+Imports osi.root.event
 Imports osi.root.formation
+Imports osi.root.lock
 Imports osi.root.procedure
+Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.service.storage
 
@@ -445,6 +449,258 @@ Public NotInheritable Class cached_ikeyvalue_large_value_test
         assertion.is_true(backing.seek(k_empty, backing_exists))
         assertion.is_false(backing_exists)
         assertion.is_true(async_sync(kv.stop()))
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<attributes.test>
+Public NotInheritable Class cached_ikeyvalue_cancel_test
+    Private NotInheritable Class blocking_ikeyvalue
+        Implements ikeyvalue
+
+        Public started As signal_event
+        Public gate As signal_event
+        Public done As signal_event
+        Public wrap_nested As Boolean
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+        Public ReadOnly read_calls As New atomic_int()
+        Public ReadOnly seek_calls As New atomic_int()
+        Public ReadOnly sizeof_calls As New atomic_int()
+
+        Private Function run_op(ByVal mutate As Action) As event_comb
+            Dim s As signal_event = started
+            Dim g As signal_event = gate
+            Dim d As signal_event = done
+            Dim leaf As New event_comb(Function() As Boolean
+                                           If Not s Is Nothing Then
+                                               s.mark()
+                                           End If
+                                           If Not g Is Nothing Then
+                                               Return waitfor(g) AndAlso goto_next()
+                                           End If
+                                           Return goto_next()
+                                       End Function,
+                                       Function() As Boolean
+                                           If Not mutate Is Nothing Then
+                                               mutate()
+                                           End If
+                                           If Not d Is Nothing Then
+                                               d.mark()
+                                           End If
+                                           Return goto_end()
+                                       End Function)
+            inner_ec.set(leaf)
+            If wrap_nested Then
+                Return New event_comb(Function() As Boolean
+                                          Return waitfor(leaf) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return leaf.end_result() AndAlso goto_end()
+                                      End Function)
+            End If
+            Return leaf
+        End Function
+
+        Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.capacity
+            Return sync_async(Sub() eva(result, 1024L))
+        End Function
+
+        Public Function delete(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.delete
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.empty
+            Return sync_async(Sub() eva(result, False))
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.full
+            Return sync_async(Sub() eva(result, False))
+        End Function
+
+        Public Function heartbeat() As event_comb Implements ikeyvalue.heartbeat
+            Return run_op(Nothing)
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.keycount
+            Return sync_async(Sub() eva(result, 1L))
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvalue.list
+            Return sync_async(Sub() eva(result, New vector(Of Byte())()))
+        End Function
+
+        Public Function modify(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.modify
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function read(ByVal key() As Byte, ByVal result As ref(Of Byte())) As event_comb Implements ikeyvalue.read
+            read_calls.increment()
+            Return run_op(Sub() eva(result, New Byte() {9, 8}))
+        End Function
+
+        Public Function retire() As event_comb Implements ikeyvalue.retire
+            Return run_op(Nothing)
+        End Function
+
+        Public Function seek(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.seek
+            seek_calls.increment()
+            Return run_op(Sub() eva(result, True))
+        End Function
+
+        Public Function sizeof(ByVal key() As Byte, ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.sizeof
+            sizeof_calls.increment()
+            Return run_op(Sub() eva(result, 2L))
+        End Function
+
+        Public Function [stop]() As event_comb Implements ikeyvalue.stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.valuesize
+            Return sync_async(Sub() eva(result, 2L))
+        End Function
+    End Class
+
+    Private Shared Sub verify_cancel_and_timeout(ByVal backend As blocking_ikeyvalue,
+                                                 ByVal invoke As Func(Of event_comb),
+                                                 ByVal reset_sentinel As Action,
+                                                 ByVal assert_sentinel As Action)
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each nested As Boolean In New Boolean() {False, True}
+                Dim s As New signal_event()
+                Dim g As New signal_event()
+                Dim d As New signal_event()
+                backend.started = s
+                backend.gate = g
+                backend.done = d
+                backend.wrap_nested = nested
+                backend.inner_ec.clear()
+                reset_sentinel()
+                Dim ec As event_comb = invoke()
+                Try
+                    assert_begin(ec)
+                    assertion.is_true(s.wait(2000))
+                    If Not nested Then
+                        assertion.is_true(sleep_wait_until(Function() (+backend.inner_ec).pending(), 1, 2000))
+                    End If
+                    If use_timeout Then
+                        ec.cancellation_control.timeout(30)
+                    Else
+                        ec.cancel()
+                    End If
+                    If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 2000)) Then
+                        assertion.is_false(ec.end_result())
+                    End If
+                    If Not nested Then
+                        If assertion.is_true(sleep_wait_until(Function() (+backend.inner_ec).end(), 1, 2000)) Then
+                            assertion.is_false((+backend.inner_ec).end_result())
+                        End If
+                    End If
+                Finally
+                    g.mark()
+                    If nested Then
+                        assertion.is_true(d.wait(5000))
+                        sleep(20)
+                    ElseIf Not (+backend.inner_ec) Is Nothing Then
+                        sleep_wait_until(Function() (+backend.inner_ec).end(), 1, 2000)
+                    End If
+                End Try
+                assert_sentinel()
+            Next
+        Next
+        backend.started = Nothing
+        backend.gate = Nothing
+        backend.done = Nothing
+        backend.wrap_nested = False
+    End Sub
+
+    <attributes.test>
+    Private Shared Sub all_async_wrappers_forward_cancel_and_timeout_without_corrupting_cache()
+        Dim backend As New blocking_ikeyvalue()
+        Dim kv As ikeyvalue = adapter.cached(backend, CULng(16), CULng(64))
+        Try
+            Dim k_cached() As Byte = str_bytes("k_cached")
+            Dim initial_val() As Byte = {1, 2, 3}
+            Dim ok As New ref(Of Boolean)()
+            assertion.is_true(async_sync(kv.modify(k_cached, initial_val, ok)))
+            assertion.is_true(+ok)
+
+            Dim br As New ref(Of Boolean)()
+            Dim sentinel_bytes() As Byte = {7}
+            Dim vr As New ref(Of Byte())()
+            Dim sr As New ref(Of Int64)()
+
+            ' append, delete, modify, heartbeat, retire on cached key leave cache intact.
+            verify_cancel_and_timeout(backend,
+                                      Function() kv.append(k_cached, New Byte() {4}, br),
+                                      Sub() br.set(False),
+                                      Sub() assertion.is_false(+br))
+            verify_cancel_and_timeout(backend,
+                                      Function() kv.delete(k_cached, br),
+                                      Sub() br.set(False),
+                                      Sub() assertion.is_false(+br))
+            verify_cancel_and_timeout(backend,
+                                      Function() kv.modify(k_cached, New Byte() {5}, br),
+                                      Sub() br.set(False),
+                                      Sub() assertion.is_false(+br))
+            verify_cancel_and_timeout(backend,
+                                      Function() kv.heartbeat(),
+                                      Sub()
+                                      End Sub,
+                                      Sub()
+                                      End Sub)
+            verify_cancel_and_timeout(backend,
+                                      Function() kv.retire(),
+                                      Sub()
+                                      End Sub,
+                                      Sub()
+                                      End Sub)
+
+            backend.read_calls.exchange(0)
+            assertion.is_true(async_sync(kv.read(k_cached, vr)))
+            assertion.array_equal(+vr, initial_val)
+            assertion.equal(+backend.read_calls, 0)
+
+            ' read, seek, sizeof on uncached keys forward cancel/timeout and do not populate cache.
+            Dim k_read() As Byte = str_bytes("k_read")
+            verify_cancel_and_timeout(backend,
+                                      Function() kv.read(k_read, vr),
+                                      Sub() vr.set(sentinel_bytes),
+                                      Sub() assertion.reference_equal(+vr, sentinel_bytes))
+            backend.read_calls.exchange(0)
+            assertion.is_true(async_sync(kv.read(k_read, vr)))
+            assertion.equal(+backend.read_calls, 1)
+            assertion.array_equal(+vr, New Byte() {9, 8})
+
+            Dim k_seek() As Byte = str_bytes("k_seek")
+            verify_cancel_and_timeout(backend,
+                                      Function() kv.seek(k_seek, br),
+                                      Sub() br.set(False),
+                                      Sub() assertion.is_false(+br))
+            backend.seek_calls.exchange(0)
+            assertion.is_true(async_sync(kv.seek(k_seek, br)))
+            assertion.equal(+backend.seek_calls, 1)
+            assertion.is_true(+br)
+
+            Dim k_sizeof() As Byte = str_bytes("k_sizeof")
+            verify_cancel_and_timeout(backend,
+                                      Function() kv.sizeof(k_sizeof, sr),
+                                      Sub() sr.set(-33L),
+                                      Sub() assertion.equal(+sr, -33L))
+            backend.sizeof_calls.exchange(0)
+            assertion.is_true(async_sync(kv.sizeof(k_sizeof, sr)))
+            assertion.equal(+backend.sizeof_calls, 1)
+            assertion.equal(+sr, 2L)
+        Finally
+            assertion.is_true(async_sync(kv.stop()))
+        End Try
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
     Private Sub New()
