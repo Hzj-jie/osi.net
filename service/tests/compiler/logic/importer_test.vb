@@ -442,6 +442,42 @@ Namespace logic
             Next
         End Sub
 
+        <test>
+        Private Shared Sub inline_comments_preserve_line_breaks_as_separators()
+            For Each ok_src As String In {
+                "type int 4##comment" & vbLf & "define x int",
+                "type int 4##comment" & vbCrLf & "define x int",
+                "type int 4" & vbLf & "define x int##eof",
+                "type int 4##c1" & vbLf & "##c2" & vbLf & "define x int",
+                "type int 4##c1" & vbCrLf & "##c2" & vbCrLf & "define x int##eof"
+            }
+                Dim e As executor = Nothing
+                assertion.is_true(New importer().import(ok_src, e), ok_src)
+                assertion.is_not_null(e, ok_src)
+            Next
+
+            Dim exec_src As String = "type int 4##t" & vbLf &
+                                     "define x int##d" & vbCrLf &
+                                     "copy_const x i42##eof"
+            Dim exec As executor = Nothing
+            If assertion.is_true(New importer().import(exec_src, exec)) AndAlso
+               assertion.is_not_null(exec) Then
+                exec.execute()
+                assertion.is_false(exec.halt(), lazier.of(AddressOf exec.halt_error))
+                assertion.array_equal(+exec.access(data_ref.abs(0)), int32_bytes(42))
+            End If
+
+            For Each comment_only As String In {
+                "##only",
+                "##c1" & vbLf & "##c2",
+                "##c1" & vbCrLf & "##c2" & vbCrLf
+            }
+                Dim e As executor = Nothing
+                assertion.is_false(New importer().import(comment_only, e), comment_only)
+                assertion.is_null(e, comment_only)
+            Next
+        End Sub
+
         Private Sub New()
         End Sub
     End Class

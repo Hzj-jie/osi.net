@@ -12,7 +12,6 @@ Imports osi.service.interpreter.primitive
 Partial Public NotInheritable Class logic
     Partial Public NotInheritable Class importer
         Private Const comment_start As String = "##"
-        Private Const comment_end As String = character.newline
         Private Shared ReadOnly separators() As String = Function() As String()
                                                              Dim v As New vector(Of String)()
                                                              For i As UInt32 = 0 To strlen(space_chars) - uint32_1
@@ -51,7 +50,28 @@ Partial Public NotInheritable Class logic
         End Function
 
         Public Function import(ByVal s As String, ByVal o As vector(Of instruction_gen)) As Boolean
-            s.kick_between(comment_start, comment_end, recursive:=False)
+            If s.null_or_empty() Then
+                Return False
+            End If
+            Dim start As Int32 = s.IndexOf(comment_start, StringComparison.Ordinal)
+            If start >= 0 Then
+                Dim sb As New System.Text.StringBuilder(s.Length())
+                Dim pos As Int32 = 0
+                While start >= 0
+                    sb.Append(s, pos, start - pos)
+                    Dim [end] As Int32 = s.IndexOf(character.newline, start + comment_start.Length())
+                    If [end] < 0 Then
+                        pos = s.Length()
+                        Exit While
+                    End If
+                    pos = [end]
+                    start = s.IndexOf(comment_start, pos + 1, StringComparison.Ordinal)
+                End While
+                If pos < s.Length() Then
+                    sb.Append(s, pos, s.Length() - pos)
+                End If
+                s = sb.ToString()
+            End If
             Dim v As vector(Of String) = Nothing
             Return strsplit(s, separators, surround_strs, v) AndAlso
                    Not v.null_or_empty() AndAlso
