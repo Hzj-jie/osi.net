@@ -8,6 +8,7 @@ Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.template
+Imports osi.root.utils
 Imports osi.service.commander.constants
 
 Public MustInherit Class iquestioner(Of _ENABLE_AUTO_PING As _boolean)
@@ -40,11 +41,13 @@ Public MustInherit Class iquestioner(Of _ENABLE_AUTO_PING As _boolean)
                                       Implements iquestioner.question
         Get
             Dim ec As event_comb = Nothing
+            Dim local_response As ref(Of command) = Nothing
             Return New event_comb(Function() As Boolean
                                       If enable_auto_ping AndAlso (+last_error) >= last_error_count Then
                                           Return False
                                       End If
-                                      ec = communicate(request, response)
+                                      local_response = New ref(Of command)()
+                                      ec = communicate(request, local_response)
                                       If Not waitfor(ec) Then
                                           record_error()
                                           Return False
@@ -64,7 +67,8 @@ Public MustInherit Class iquestioner(Of _ENABLE_AUTO_PING As _boolean)
                                                   End If
                                               End While
                                           End If
-                                          Return goto_end()
+                                          Return eva(response, +local_response) AndAlso
+                                                 goto_end()
                                       Else
                                           record_error()
                                           Return False

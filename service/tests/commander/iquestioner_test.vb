@@ -4,6 +4,7 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.lock
 Imports osi.root.procedure
@@ -207,6 +208,85 @@ Public NotInheritable Class iquestioner_test
         assertion.is_true(async_sync(valid_device_q(New command(), resp)))
         assertion.is_not_null(+resp)
         assertion.is_true((+resp).action_is(constants.response.success))
+    End Sub
+
+    Private NotInheritable Class staging_questioner
+        Inherits iquestioner(Of _false)
+
+        Private ReadOnly handler As Func(Of command, ref(Of command), event_comb)
+
+        Public Sub New(ByVal handler As Func(Of command, ref(Of command), event_comb))
+            Me.handler = handler
+        End Sub
+
+        Protected Overrides Function communicate(ByVal request As command,
+                                                 ByVal response As ref(Of command)) As event_comb
+            Return handler(request, response)
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub question_stages_response_and_preserves_sentinel_on_failure_and_timeout()
+        Dim ok_cmd As command = command.[New](constants.response.success)
+        Dim ok_q As New staging_questioner(
+            Function(ByVal req As command, ByVal r As ref(Of command)) As event_comb
+                Return sync_async(Function() As Boolean
+                                      r.set(ok_cmd)
+                                      Return True
+                                  End Function)
+            End Function)
+        Dim resp As New ref(Of command)()
+        assertion.is_true(async_sync(ok_q(New command(), resp)))
+        assertion.reference_equal(+resp, ok_cmd)
+        assertion.is_true(async_sync(ok_q(New command(), DirectCast(Nothing, ref(Of command)))))
+
+        Dim sentinel As command = command.[New](constants.response.failure)
+        Dim fail_q As New staging_questioner(
+            Function(ByVal req As command, ByVal r As ref(Of command)) As event_comb
+                Return sync_async(Function() As Boolean
+                                      r.set(command.[New](constants.response.success))
+                                      Return False
+                                  End Function)
+            End Function)
+        resp.set(sentinel)
+        assertion.is_false(async_sync(fail_q(New command(), resp)))
+        assertion.reference_equal(+resp, sentinel)
+        assertion.is_false(async_sync(fail_q(New command(), DirectCast(Nothing, ref(Of command)))))
+
+        Dim started As New signal_event()
+        Dim gate As New signal_event()
+        Dim inner_ec As event_comb = Nothing
+        Dim late_q As New staging_questioner(
+            Function(ByVal req As command, ByVal r As ref(Of command)) As event_comb
+                inner_ec = New event_comb(Function() As Boolean
+                                              started.mark()
+                                              Return waitfor(gate) AndAlso goto_next()
+                                          End Function,
+                                          Function() As Boolean
+                                              r.set(command.[New](constants.response.success))
+                                              Return goto_end()
+                                          End Function)
+                Return inner_ec
+            End Function)
+        Try
+            resp.set(sentinel)
+            Dim ec As event_comb = late_q(New command(), resp)
+            assert_begin(ec)
+            assertion.is_true(started.wait(seconds_to_milliseconds(10)))
+            ec.cancellation_control.timeout(50)
+            If assertion.is_true(sleep_wait_until(Function() ec.end(), 1, seconds_to_milliseconds(10))) Then
+                assertion.is_false(ec.end_result())
+            End If
+            assertion.reference_equal(+resp, sentinel)
+            gate.mark()
+            assertion.is_true(sleep_wait_until(Function() inner_ec.end(), 1, seconds_to_milliseconds(10)))
+            assertion.reference_equal(+resp, sentinel)
+        Finally
+            gate.mark()
+            If Not inner_ec Is Nothing Then
+                sleep_wait_until(Function() inner_ec.end(), 1, seconds_to_milliseconds(5))
+            End If
+        End Try
     End Sub
 
     Private Sub New()
