@@ -24,6 +24,9 @@ Public NotInheritable Class procedure_handle
                                         End Function,
                                         Function() As Boolean
                                             assert(Not ec Is Nothing)
+                                            If Not ec.end() Then
+                                                ec.cancel()
+                                            End If
                                             ctx.finish(Not ec.end_result())
                                             Return goto_end()
                                         End Function))

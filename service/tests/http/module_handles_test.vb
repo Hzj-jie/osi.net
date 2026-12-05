@@ -411,3 +411,72 @@ Public NotInheritable Class module_handle_factory_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class procedure_handle_timeout_test
+    <test>
+    Private Shared Sub process_context_cancels_handler_event_comb_on_timeout()
+        Dim port As UInt16 = rnd_port()
+        Dim s As New server(New server.configuration() With {.ls = New link_status(80)})
+        Dim started As New osi.root.event.signal_event()
+        Dim gate As New osi.root.event.signal_event()
+        Dim handler_ec As event_comb = Nothing
+        Dim captured_ctx As server.context = Nothing
+        AddHandler s.context_received,
+            Sub(ByVal ctx As server.context)
+                captured_ctx = ctx
+                handler_ec = New event_comb(Function() As Boolean
+                                                started.mark()
+                                                Return waitfor(gate) AndAlso goto_next()
+                                            End Function,
+                                            Function() As Boolean
+                                                Return goto_end()
+                                            End Function)
+                procedure_handle.process_context(ctx, handler_ec)
+            End Sub
+        If assertion.is_true(s.add_port(port)) AndAlso
+           assertion.is_true(s.start()) Then
+            Try
+                Using assertion.timelimited_operation(0, 5000)
+                    Using tcp As New Net.Sockets.TcpClient("127.0.0.1", port)
+                        tcp.ReceiveTimeout = 2000
+                        Dim ns As Net.Sockets.NetworkStream = tcp.GetStream()
+                        Dim req() As Byte = Text.Encoding.ASCII.GetBytes(
+                            strcat("GET /slow HTTP/1.1", vbCrLf,
+                                   "Host: 127.0.0.1:", port, vbCrLf,
+                                   vbCrLf))
+                        ns.Write(req, 0, req.Length)
+                        ns.Flush()
+                        assertion.is_true(started.wait(2000))
+                        assertion.is_true(sleep_wait_until(Function() handler_ec.end(), 1, 2000))
+                        assertion.is_false(handler_ec.end_result())
+                        Dim buf(255) As Byte
+                        Dim closed As Boolean = False
+                        Try
+                            While ns.Read(buf, 0, buf.Length) > 0
+                            End While
+                            closed = True
+                        Catch ex As IO.IOException
+                            Dim se As Net.Sockets.SocketException = TryCast(ex.InnerException, Net.Sockets.SocketException)
+                            closed = Not se Is Nothing AndAlso se.SocketErrorCode <> Net.Sockets.SocketError.TimedOut
+                        End Try
+                        assertion.is_true(closed)
+                    End Using
+                End Using
+                assertion.is_not_null(captured_ctx)
+                assertion.is_true(captured_ctx.abort)
+            Finally
+                gate.mark()
+                If Not handler_ec Is Nothing Then
+                    sleep_wait_until(Function() handler_ec.end(), 1, 2000)
+                End If
+                s.stop(CUInt(seconds_to_milliseconds(5)))
+            End Try
+            assertion.equal(s.connection_count(), 0)
+        End If
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
