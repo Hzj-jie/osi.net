@@ -7,6 +7,7 @@ Imports System.DateTime
 Imports osi.root.constants
 Imports osi.root.connector
 Imports osi.root.formation
+Imports osi.root.lock
 
 Namespace counter
     Partial Friend NotInheritable Class counter_record
@@ -17,8 +18,9 @@ Namespace counter
         End Sub
 
         Public Function average() As Int64
-            If calltimes > 0 Then
-                Return count \ calltimes
+            Dim ct As Int64 = atomic.read(calltimes)
+            If ct > 0 Then
+                Return atomic.read(count) \ ct
             End If
             Return npos
         End Function
@@ -47,8 +49,18 @@ Namespace counter
             Return If(t <= 0, 1, t)
         End Function
 
+        Private Shared Function clamp_rate(ByVal v As Double) As Int64
+            If v >= CDbl(max_int64) Then
+                Return max_int64
+            End If
+            If v <= CDbl(min_int64) Then
+                Return min_int64
+            End If
+            Return CLng(v)
+        End Function
+
         Public Function rate() As Int64
-            Return CLng(count / time_interval(register_time_ticks))
+            Return clamp_rate(atomic.read(count) / time_interval(register_time_ticks))
         End Function
 
         Public Function last_rate() As Int64
@@ -65,7 +77,7 @@ Namespace counter
                 End If
             Next
             If oldest < max_int64 Then
-                Return CLng(last_average_count() / time_interval(oldest))
+                Return clamp_rate(last_average_count() / time_interval(oldest))
             End If
             Return 0
         End Function

@@ -189,6 +189,67 @@ Public NotInheritable Class counter_builder_test
         assertion.more_or_equal(total_write_times, CLng(writers) * per_writer)
     End Sub
 
+    <test>
+    Private Shared Sub rate_and_last_rate_clamp_and_average_reads_safely()
+        Dim id As Int64 = counter.builder.[New]().
+            with_name(strcat("counter_rate_clamp_", guid_str())).
+            write_average().
+            write_rate().
+            write_last_rate().
+            with_last_rate_length(2).
+            with_sample_rate(1.0).
+            register()
+        Dim empty_snap As counter.snapshot = counter.snapshot.[New](id)
+        assertion.equal(+empty_snap.average, CLng(npos))
+
+        assertion.is_true(counter.increase(id, 100))
+        assertion.is_true(counter.increase(id, 200))
+        Dim avg_snap As counter.snapshot = counter.snapshot.[New](id)
+        assertion.equal(+avg_snap.average, 150L)
+
+        Dim rec As Object = record_of(id)
+        Dim rec_type As Type = rec.GetType()
+        Dim count_f As FieldInfo = rec_type.GetField("count", BindingFlags.Instance Or BindingFlags.NonPublic)
+        Dim calltimes_f As FieldInfo = rec_type.GetField("calltimes", BindingFlags.Instance Or BindingFlags.NonPublic)
+        Dim reg_f As FieldInfo = rec_type.GetField("register_time_ticks", BindingFlags.Instance Or BindingFlags.NonPublic)
+        Dim last_avg_f As FieldInfo = rec_type.GetField("last_averages", BindingFlags.Instance Or BindingFlags.NonPublic)
+        Dim last_t_f As FieldInfo = rec_type.GetField("last_times_ticks", BindingFlags.Instance Or BindingFlags.NonPublic)
+        Dim clamp_m As MethodInfo = rec_type.GetMethod("clamp_rate", BindingFlags.Static Or BindingFlags.NonPublic)
+        assertion.is_not_null(count_f)
+        assertion.is_not_null(calltimes_f)
+        assertion.is_not_null(reg_f)
+        assertion.is_not_null(last_avg_f)
+        assertion.is_not_null(last_t_f)
+        assertion.is_not_null(clamp_m)
+
+        assertion.equal(CLng(clamp_m.Invoke(Nothing, New Object() {CDbl(max_int64)})), max_int64)
+        assertion.equal(CLng(clamp_m.Invoke(Nothing, New Object() {Double.PositiveInfinity})), max_int64)
+        assertion.equal(CLng(clamp_m.Invoke(Nothing, New Object() {CDbl(min_int64)})), min_int64)
+        assertion.equal(CLng(clamp_m.Invoke(Nothing, New Object() {Double.NegativeInfinity})), min_int64)
+        assertion.equal(CLng(clamp_m.Invoke(Nothing, New Object() {12345.0})), 12345L)
+
+        Dim recent_ticks As Int64 = DateTime.Now().Ticks() - milli_tick
+        Dim last_avgs() As Int64 = DirectCast(last_avg_f.GetValue(rec), Int64())
+        Dim last_ts() As Int64 = DirectCast(last_t_f.GetValue(rec), Int64())
+        calltimes_f.SetValue(rec, 1L)
+        reg_f.SetValue(rec, recent_ticks)
+        last_ts(0) = recent_ticks
+
+        count_f.SetValue(rec, max_int64)
+        last_avgs(0) = max_int64
+        Dim hi_snap As counter.snapshot = counter.snapshot.[New](id)
+        assertion.equal(+hi_snap.rate, max_int64)
+        assertion.equal(+hi_snap.last_rate, max_int64)
+
+        count_f.SetValue(rec, min_int64)
+        last_avgs(0) = min_int64
+        reg_f.SetValue(rec, DateTime.Now().Ticks() - milli_tick)
+        last_ts(0) = DateTime.Now().Ticks() - milli_tick
+        Dim lo_snap As counter.snapshot = counter.snapshot.[New](id)
+        assertion.equal(+lo_snap.rate, min_int64)
+        assertion.equal(+lo_snap.last_rate, min_int64)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
