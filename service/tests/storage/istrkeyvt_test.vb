@@ -4156,3 +4156,239 @@ Public NotInheritable Class ikeyvt_true_istrkeyvt_cancel_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class ikeyvalue_ikeyvt_false_cancel_test
+    Private NotInheritable Class stepped_ikeyvalue
+        Implements ikeyvalue
+
+        Public block_step As Int32 = -1
+        Public wrap_nested As Boolean
+        Public started As signal_event
+        Public gate As signal_event
+        Public done As signal_event
+        Public ReadOnly inner_ec As New ref(Of event_comb)()
+        Public ReadOnly call_count As New atomic_int()
+
+        Private Function maybe_delay(ByVal mutate As Action) As event_comb
+            Dim step_idx As Int32 = call_count.increment() - 1
+            If step_idx <> block_step Then
+                Return sync_async(mutate)
+            End If
+            Dim s As signal_event = started
+            Dim g As signal_event = gate
+            Dim d As signal_event = done
+            Dim leaf As New event_comb(Function() As Boolean
+                                           s.mark()
+                                           Return waitfor(g) AndAlso goto_next()
+                                       End Function,
+                                       Function() As Boolean
+                                           mutate()
+                                           If Not d Is Nothing Then
+                                               d.mark()
+                                           End If
+                                           Return goto_end()
+                                       End Function)
+            inner_ec.set(leaf)
+            If wrap_nested Then
+                Return New event_comb(Function() As Boolean
+                                          Return waitfor(leaf) AndAlso goto_next()
+                                      End Function,
+                                      Function() As Boolean
+                                          Return leaf.end_result() AndAlso goto_end()
+                                      End Function)
+            End If
+            Return leaf
+        End Function
+
+        Public Function append(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
+            Return event_comb.failed()
+        End Function
+
+        Public Function capacity(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.capacity
+            Return event_comb.failed()
+        End Function
+
+        Public Function delete(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.delete
+            Return event_comb.failed()
+        End Function
+
+        Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.empty
+            Return event_comb.failed()
+        End Function
+
+        Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.full
+            Return event_comb.failed()
+        End Function
+
+        Public Function heartbeat() As event_comb Implements ikeyvalue.heartbeat
+            Return event_comb.failed()
+        End Function
+
+        Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.keycount
+            Return event_comb.failed()
+        End Function
+
+        Public Function list(ByVal result As ref(Of vector(Of Byte()))) As event_comb Implements ikeyvalue.list
+            Return event_comb.failed()
+        End Function
+
+        Public Function modify(ByVal key() As Byte, ByVal value() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.modify
+            Return event_comb.failed()
+        End Function
+
+        Public Function read(ByVal key() As Byte, ByVal result As ref(Of Byte())) As event_comb Implements ikeyvalue.read
+            Dim cur As Int32 = +call_count
+            Return maybe_delay(Sub()
+                                   If cur = 0 Then
+                                       eva(result, 456L.to_bytes())
+                                   Else
+                                       eva(result, New Byte() {1, 2, 3})
+                                   End If
+                               End Sub)
+        End Function
+
+        Public Function retire() As event_comb Implements ikeyvalue.retire
+            Return event_comb.failed()
+        End Function
+
+        Public Function seek(ByVal key() As Byte, ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.seek
+            Return maybe_delay(Sub() eva(result, True))
+        End Function
+
+        Public Function sizeof(ByVal key() As Byte, ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.sizeof
+            Return event_comb.failed()
+        End Function
+
+        Public Function [stop]() As event_comb Implements ikeyvalue.stop
+            Return event_comb.succeeded()
+        End Function
+
+        Public Function valuesize(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.valuesize
+            Return event_comb.failed()
+        End Function
+    End Class
+
+    <test>
+    Private Shared Sub read_and_seek_forward_cancel_and_timeout_in_both_steps()
+        Dim mock As New stepped_ikeyvalue()
+        Dim kv As ikeyvt(Of _false) = DirectCast(
+            Activator.CreateInstance(GetType(ikeyvalue).Assembly.GetType("osi.service.storage.ikeyvalue_ikeyvt_false", True),
+                                     New Object() {DirectCast(mock, ikeyvalue)}),
+            ikeyvt(Of _false))
+        Dim k() As Byte = {7}
+        Dim sentinel_bytes() As Byte = {9}
+
+        For Each use_timeout As Boolean In New Boolean() {False, True}
+            For Each nested As Boolean In New Boolean() {False, True}
+                For step_idx As Int32 = 0 To 1
+                    Dim s As New signal_event()
+                    Dim g As New signal_event()
+                    Dim d As New signal_event()
+                    mock.block_step = step_idx
+                    mock.wrap_nested = nested
+                    mock.started = s
+                    mock.gate = g
+                    mock.done = d
+                    mock.inner_ec.clear()
+                    mock.call_count.exchange(0)
+                    Dim vr As New ref(Of Byte())(sentinel_bytes)
+                    Dim tr As New ref(Of Int64)(-64L)
+                    Dim rec As event_comb = kv.read(k, vr, tr)
+                    Try
+                        assert_begin(rec)
+                        assertion.is_true(s.wait(2000))
+                        If Not nested Then
+                            assertion.is_true(sleep_wait_until(Function() (+mock.inner_ec).pending(), 1, 2000))
+                        End If
+                        If use_timeout Then
+                            rec.cancellation_control.timeout(30)
+                        Else
+                            rec.cancel()
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() rec.end(), 1, 2000)) Then
+                            assertion.is_false(rec.end_result())
+                        End If
+                        If Not nested Then
+                            If assertion.is_true(sleep_wait_until(Function() (+mock.inner_ec).end(), 1, 2000)) Then
+                                assertion.is_false((+mock.inner_ec).end_result())
+                            End If
+                            assertion.equal(+mock.call_count, step_idx + 1)
+                        End If
+                    Finally
+                        g.mark()
+                        If nested Then
+                            assertion.is_true(d.wait(5000))
+                            sleep(20)
+                        ElseIf Not (+mock.inner_ec) Is Nothing Then
+                            sleep_wait_until(Function() (+mock.inner_ec).end(), 1, 2000)
+                        End If
+                    End Try
+                    assertion.reference_equal(+vr, sentinel_bytes)
+                    assertion.equal(+tr, -64L)
+
+                    Dim ss As New signal_event()
+                    Dim sg As New signal_event()
+                    Dim sd As New signal_event()
+                    mock.block_step = step_idx
+                    mock.wrap_nested = nested
+                    mock.started = ss
+                    mock.gate = sg
+                    mock.done = sd
+                    mock.inner_ec.clear()
+                    mock.call_count.exchange(0)
+                    Dim br As New ref(Of Boolean)(False)
+                    Dim sec As event_comb = kv.seek(k, br)
+                    Try
+                        assert_begin(sec)
+                        assertion.is_true(ss.wait(2000))
+                        If Not nested Then
+                            assertion.is_true(sleep_wait_until(Function() (+mock.inner_ec).pending(), 1, 2000))
+                        End If
+                        If use_timeout Then
+                            sec.cancellation_control.timeout(30)
+                        Else
+                            sec.cancel()
+                        End If
+                        If assertion.is_true(sleep_wait_until(Function() sec.end(), 1, 2000)) Then
+                            assertion.is_false(sec.end_result())
+                        End If
+                        If Not nested Then
+                            If assertion.is_true(sleep_wait_until(Function() (+mock.inner_ec).end(), 1, 2000)) Then
+                                assertion.is_false((+mock.inner_ec).end_result())
+                            End If
+                            assertion.equal(+mock.call_count, step_idx + 1)
+                        End If
+                    Finally
+                        sg.mark()
+                        If nested Then
+                            assertion.is_true(sd.wait(5000))
+                            sleep(20)
+                        ElseIf Not (+mock.inner_ec) Is Nothing Then
+                            sleep_wait_until(Function() (+mock.inner_ec).end(), 1, 2000)
+                        End If
+                    End Try
+                    assertion.is_false(+br)
+                Next
+            Next
+        Next
+
+        mock.block_step = -1
+        mock.wrap_nested = False
+        mock.call_count.exchange(0)
+        Dim ok_v As New ref(Of Byte())(sentinel_bytes)
+        Dim ok_t As New ref(Of Int64)(-64L)
+        assertion.is_true(async_sync(kv.read(k, ok_v, ok_t)))
+        assertion.array_equal(+ok_v, New Byte() {1, 2, 3})
+        assertion.equal(+ok_t, 456L)
+
+        mock.call_count.exchange(0)
+        Dim ok_b As New ref(Of Boolean)(False)
+        assertion.is_true(async_sync(kv.seek(k, ok_b)))
+        assertion.is_true(+ok_b)
+        sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

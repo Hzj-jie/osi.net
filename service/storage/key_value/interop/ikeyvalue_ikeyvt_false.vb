@@ -1,4 +1,8 @@
 
+Option Explicit On
+Option Infer Off
+Option Strict On
+
 Imports osi.root.constants
 Imports osi.root.formation
 Imports osi.root.connector
@@ -190,39 +194,46 @@ Friend Class ikeyvalue_ikeyvt_false
         Dim ts_bytes As ref(Of Byte()) = Nothing
         Dim val As ref(Of Byte()) = Nothing
         Dim o As Int64 = npos
-        Return New event_comb(Function() As Boolean
-                                  ts_bytes = New ref(Of Byte())()
-                                  ec = s.read(timestamp_key(key), ts_bytes)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If +ts_bytes Is Nothing Then
-                                          'no found
-                                          Return eva(result, DirectCast(Nothing, Byte())) AndAlso
-                                                 eva(ts, npos) AndAlso
-                                                 goto_end()
-                                      Else
-                                          If to_timestamp(+ts_bytes, o) Then
-                                              val = New ref(Of Byte())()
-                                              ec = s.read(value_key(key), val)
-                                              Return waitfor(ec) AndAlso
-                                                     goto_next()
-                                          Else
-                                              Return False
-                                          End If
-                                      End If
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(result, +val) AndAlso
-                                         eva(ts, If(+val Is Nothing, npos, o)) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    ts_bytes = New ref(Of Byte())()
+                    ec = s.read(timestamp_key(key), ts_bytes)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If +ts_bytes Is Nothing Then
+                            'no found
+                            Return eva(result, DirectCast(Nothing, Byte())) AndAlso
+                                   eva(ts, CLng(npos)) AndAlso
+                                   goto_end()
+                        Else
+                            If to_timestamp(+ts_bytes, o) Then
+                                val = New ref(Of Byte())()
+                                ec = s.read(value_key(key), val)
+                                Return waitfor(ec) AndAlso
+                                       goto_next()
+                            Else
+                                Return False
+                            End If
+                        End If
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(result, +val) AndAlso
+                           eva(ts, If(+val Is Nothing, CLng(npos), o)) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function retire() As event_comb Implements ikeyvt(Of _false).retire
@@ -233,31 +244,38 @@ Friend Class ikeyvalue_ikeyvt_false
                          ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).seek
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New event_comb(Function() As Boolean
-                                  r = New ref(Of Boolean)()
-                                  ec = s.seek(timestamp_key(key), r)
-                                  Return waitfor(ec) AndAlso
-                                         goto_next()
-                              End Function,
-                              Function() As Boolean
-                                  If ec.end_result() Then
-                                      If +r Then
-                                          ec = s.seek(value_key(key), r)
-                                          Return waitfor(ec) AndAlso
-                                                 goto_next()
-                                      Else
-                                          Return eva(result, False) AndAlso
-                                                 goto_end()
-                                      End If
-                                  Else
-                                      Return False
-                                  End If
-                              End Function,
-                              Function() As Boolean
-                                  Return ec.end_result() AndAlso
-                                         eva(result, +r) AndAlso
-                                         goto_end()
-                              End Function)
+        Return New storage_event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    r = New ref(Of Boolean)()
+                    ec = s.seek(timestamp_key(key), r)
+                    Return waitfor(ec) AndAlso
+                           goto_next()
+                End Function,
+                Function() As Boolean
+                    If ec.end_result() Then
+                        If +r Then
+                            ec = s.seek(value_key(key), r)
+                            Return waitfor(ec) AndAlso
+                                   goto_next()
+                        Else
+                            Return eva(result, False) AndAlso
+                                   goto_end()
+                        End If
+                    Else
+                        Return False
+                    End If
+                End Function,
+                Function() As Boolean
+                    Return ec.end_result() AndAlso
+                           eva(result, +r) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                If Not ec Is Nothing AndAlso Not ec.end() Then
+                    ec.cancel()
+                End If
+            End Sub)
     End Function
 
     Public Function sizeof(ByVal key() As Byte,
