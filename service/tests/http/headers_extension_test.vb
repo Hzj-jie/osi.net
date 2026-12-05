@@ -886,6 +886,158 @@ Public NotInheritable Class headers_extension_test
         End Using
     End Sub
 
+    <test>
+    Private Shared Sub proxy_external_cancel_aborts_upstream_and_downstream()
+        Dim read_closed As Func(Of NetworkStream, Boolean) =
+            Function(ByVal ns As NetworkStream) As Boolean
+                Dim buf(4095) As Byte
+                Try
+                    While ns.Read(buf, 0, buf.Length) > 0
+                    End While
+                    Return True
+                Catch ex As IO.IOException
+                    Dim se As SocketException = TryCast(ex.InnerException, SocketException)
+                    Return Not se Is Nothing AndAlso se.SocketErrorCode <> SocketError.TimedOut
+                End Try
+            End Function
+        Dim read_http_headers As Action(Of NetworkStream) =
+            Sub(ByVal ns As NetworkStream)
+                Dim sb As New StringBuilder()
+                Dim buf(255) As Byte
+                While sb.ToString().IndexOf(vbCrLf & vbCrLf, StringComparison.Ordinal) < 0
+                    Dim n As Int32 = ns.Read(buf, 0, buf.Length)
+                    If n <= 0 Then
+                        Return
+                    End If
+                    sb.Append(Encoding.ASCII.GetString(buf, 0, n))
+                End While
+            End Sub
+
+        Dim proxy_port As UInt16 = rnd_port()
+        Using front As New HttpListener()
+            front.Prefixes.Add(strcat("http://127.0.0.1:", proxy_port, "/"))
+            front.Start()
+            Dim ls As New link_status(2500)
+
+            ' 1. Cancel while upstream stalls before response headers.
+            For Each use_timeout As Boolean In New Boolean() {False, True}
+                Dim upstream As New TcpListener(IPAddress.Loopback, 0)
+                upstream.Start()
+                Dim up_port As Int32 = DirectCast(upstream.LocalEndpoint, IPEndPoint).Port
+                Using up_accepted As New Threading.ManualResetEvent(False),
+                      release_up As New Threading.ManualResetEvent(False)
+                    Dim up_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                        Sub()
+                            Using uc As TcpClient = upstream.AcceptTcpClient()
+                                uc.ReceiveTimeout = 5000
+                                Dim uns As NetworkStream = uc.GetStream()
+                                read_http_headers(uns)
+                                up_accepted.Set()
+                                release_up.WaitOne(5000)
+                            End Using
+                        End Sub)
+                    Dim proxy_ec As event_comb = Nothing
+                    Using ec_started As New Threading.ManualResetEvent(False)
+                        Dim accept_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                            Sub()
+                                Dim fctx As HttpListenerContext = front.GetContext()
+                                proxy_ec = proxy(fctx, strcat("http://127.0.0.1:", up_port, "/"), ls, ls)
+                                assert_begin(proxy_ec)
+                                ec_started.Set()
+                            End Sub)
+                        Try
+                            Using assertion.timelimited_operation(0, 1500)
+                                Using tcp As New TcpClient("127.0.0.1", proxy_port)
+                                    tcp.ReceiveTimeout = 1500
+                                    Dim ns As NetworkStream = tcp.GetStream()
+                                    Dim req() As Byte = Encoding.ASCII.GetBytes(
+                                        strcat("GET / HTTP/1.1", vbCrLf,
+                                               "Host: 127.0.0.1:", proxy_port, vbCrLf,
+                                               vbCrLf))
+                                    ns.Write(req, 0, req.Length)
+                                    assertion.is_true(ec_started.WaitOne(1000))
+                                    assertion.is_true(up_accepted.WaitOne(1000))
+                                    If use_timeout Then
+                                        proxy_ec.cancellation_control.timeout(30)
+                                    Else
+                                        proxy_ec.cancel()
+                                    End If
+                                    assertion.is_true(sleep_wait_until(Function() proxy_ec.end(), 1, 1000))
+                                    assertion.is_false(proxy_ec.end_result())
+                                    assertion.is_true(read_closed(ns))
+                                End Using
+                            End Using
+                            accept_task.GetAwaiter().GetResult()
+                        Finally
+                            release_up.Set()
+                            upstream.Stop()
+                            Try
+                                up_task.Wait(5000)
+                            Catch
+                            End Try
+                        End Try
+                    End Using
+                End Using
+            Next
+
+            ' 2. Cancel while downstream stalls mid-POST request body.
+            Dim post_upstream As New TcpListener(IPAddress.Loopback, 0)
+            post_upstream.Start()
+            Dim post_up_port As Int32 = DirectCast(post_upstream.LocalEndpoint, IPEndPoint).Port
+            Dim post_up_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                Sub()
+                    Try
+                        Using uc As TcpClient = post_upstream.AcceptTcpClient()
+                            uc.ReceiveTimeout = 5000
+                            read_closed(uc.GetStream())
+                        End Using
+                    Catch
+                    End Try
+                End Sub)
+            Dim post_ec As event_comb = Nothing
+            Using post_started As New Threading.ManualResetEvent(False)
+                Dim post_accept_task As Threading.Tasks.Task = Threading.Tasks.Task.Run(
+                    Sub()
+                        Dim fctx As HttpListenerContext = front.GetContext()
+                        post_ec = proxy(fctx, strcat("http://127.0.0.1:", post_up_port, "/"), ls, ls)
+                        assert_begin(post_ec)
+                        post_started.Set()
+                    End Sub)
+                Try
+                    Using assertion.timelimited_operation(0, 1500)
+                        Using tcp As New TcpClient("127.0.0.1", proxy_port)
+                            tcp.ReceiveTimeout = 1500
+                            Dim ns As NetworkStream = tcp.GetStream()
+                            Dim req() As Byte = Encoding.ASCII.GetBytes(
+                                strcat("POST / HTTP/1.1", vbCrLf,
+                                       "Host: 127.0.0.1:", proxy_port, vbCrLf,
+                                       "Transfer-Encoding: chunked", vbCrLf,
+                                       vbCrLf))
+                            ns.Write(req, 0, req.Length)
+                            ns.Flush()
+                            assertion.is_true(post_started.WaitOne(1000))
+                            sleep(50)
+                            post_ec.cancel()
+                            assertion.is_true(sleep_wait_until(Function() post_ec.end(), 1, 1000))
+                            assertion.is_false(post_ec.end_result())
+                            assertion.is_true(read_closed(ns))
+                        End Using
+                    End Using
+                    post_accept_task.GetAwaiter().GetResult()
+                Finally
+                    post_upstream.Stop()
+                    Try
+                        post_up_task.Wait(5000)
+                    Catch
+                    End Try
+                End Try
+            End Using
+
+            front.Stop()
+        End Using
+        sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 3000)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
