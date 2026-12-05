@@ -318,6 +318,29 @@ Public NotInheritable Class big_int_other_tests
         assertion.less(five.CompareTo(New big_uint(6UI)), 0)
     End Sub
 
+    <test>
+    Private Shared Sub replace_by_boolean_and_ctype_match_vb_semantics()
+        For Each seed As Int32 In New Int32() {12345, -12345, 0}
+            Dim t As New big_int(seed)
+            t.replace_by(True)
+            assertion.is_true(t.is_negative_one())
+            assertion.equal(t, New big_int(-1))
+            assertion.equal(t.str(), "-1")
+
+            Dim f As New big_int(seed)
+            f.replace_by(False)
+            assert_valid_zero(f)
+        Next
+
+        Dim ct As big_int = CType(True, big_int)
+        assertion.is_true(ct.is_negative_one())
+        assertion.equal(ct, New big_int(-1))
+        assertion.equal(ct.str(), "-1")
+
+        Dim cf As big_int = CType(False, big_int)
+        assert_valid_zero(cf)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

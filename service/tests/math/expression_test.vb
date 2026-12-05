@@ -296,3 +296,47 @@ Public NotInheritable Class expression_output_base_test
     Private Sub New()
     End Sub
 End Class
+
+<test>
+Public NotInheritable Class big_int_expression_test
+    Private Shared Sub assert_cases(ByVal e As big_int_expression,
+                                    ByVal cases(,) As String,
+                                    ByVal has_error As Boolean,
+                                    ByVal has_result As Boolean)
+        For i As Int32 = 0 To array_size(cases) - 1
+            Dim r As expression_result(Of big_int) = e.execute(cases(i, 0))
+            assertion.equal(r.has_error(), has_error, cases(i, 0))
+            assertion.equal(r.has_result(), has_result, cases(i, 0))
+            assertion.equal(r.str(), cases(i, 1), cases(i, 0))
+        Next
+    End Sub
+
+    <test>
+    Private Shared Sub predefined_comparisons_and_large_integers()
+        Dim e As New big_int_expression()
+        assert_cases(e, math_expression.predefined_cases, False, True)
+        assert_cases(e, math_expression.predefined_cases2, False, True)
+        assert_cases(e, math_expression.failure_cases3, True, False)
+
+        Dim extra(,) As String = {
+            {"2 > 1", "-1"},
+            {"2 >= 1", "-1"},
+            {"1 >= 1", "-1"},
+            {"1 <= 1", "-1"},
+            {"2 < 1", "0"},
+            {"2 <= 1", "0"},
+            {"1 != 1", "0"},
+            {"1 <> 1", "0"},
+            {"100000000000000000000 + 23", "100000000000000000023"},
+            {"100000000000000000000 < 100000000000000000001", "-1"},
+            {"100000000000000000001 < 100000000000000000000", "0"},
+            {"100000000000000000000 == 100000000000000000000", "-1"},
+            {"100000000000000000000 != 100000000000000000001", "-1"},
+            {"-100000000000000000001 < -100000000000000000000", "-1"}
+        }
+        assert_cases(e, extra, False, True)
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

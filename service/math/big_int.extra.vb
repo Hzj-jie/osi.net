@@ -9,8 +9,11 @@ Imports osi.root.formation
 
 Partial Public NotInheritable Class big_int
     Public Sub replace_by(ByVal i As Boolean)
-        d.replace_by(i)
-        set_signal(Not i)
+        If i Then
+            set_negative_one()
+        Else
+            set_zero()
+        End If
     End Sub
 
     Public Shared Widening Operator CType(ByVal this As Boolean) As big_int
