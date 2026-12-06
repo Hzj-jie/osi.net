@@ -70,7 +70,7 @@ Namespace logic
                 End If
                 Dim offset As data_ref = var.data_ref
                 Dim type As String = var.type
-                If offset.to_rel(stack.size(), offset) AndAlso
+                If assertion.is_true(offset.to_rel(stack.size(), offset)) AndAlso
                    assertion.less(offset.offset(), stack.size()) Then
                     assertion.equal(stack(stack.size() - CUInt(offset.offset()) - uint32_1).first, name)
                     assertion.equal(stack(stack.size() - CUInt(offset.offset()) - uint32_1).second, type)
