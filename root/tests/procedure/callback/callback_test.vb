@@ -4,6 +4,9 @@ Option Infer Off
 Option Strict On
 
 Imports osi.root.connector
+Imports osi.root.constants
+Imports osi.root.formation
+Imports osi.root.procedure
 Imports osi.root.utt
 
 Public NotInheritable Class callback_test
@@ -44,5 +47,29 @@ Public NotInheritable Class callback_single_test
 
     Public Sub New()
         Me.New(True)
+    End Sub
+End Class
+
+<attributes.test>
+Public NotInheritable Class callback_action_begin_result_test
+    <attributes.test>
+    Private Shared Sub double_action_begin_without_reset_asserts()
+        Dim cb As New callback_action()
+        Dim action_begin As Action = DirectCast(
+            System.Delegate.CreateDelegate(
+                GetType(Action),
+                cb,
+                GetType(callback_action).GetMethod("action_begin", binding_flags.instance_private)),
+            Action)
+        action_begin()
+        assertion.equal(cb.begin_result, ternary.true)
+        assertion.is_true(assertion.death(action_begin))
+        cb.reset()
+        assertion.equal(cb.begin_result, ternary.unknown)
+        action_begin()
+        assertion.equal(cb.begin_result, ternary.true)
+    End Sub
+
+    Private Sub New()
     End Sub
 End Class

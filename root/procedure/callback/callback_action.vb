@@ -67,7 +67,7 @@ Partial Public Class callback_action
             Return _begin_result
         End Get
         Private Set(ByVal value As ternary)
-            assert(_end_result.unknown_() OrElse value.unknown_())
+            assert(_begin_result.unknown_() OrElse value.unknown_())
             _begin_result = value
         End Set
     End Property
