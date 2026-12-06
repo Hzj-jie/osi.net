@@ -27,7 +27,9 @@ Public NotInheritable Class create_if_nothing_test
             Public ReadOnly s As Int64
 
             Public Sub New()
-                s = rnd_int64()
+                Do
+                    s = rnd_int64()
+                Loop While s = default_s
             End Sub
         End Class
 
@@ -45,12 +47,11 @@ Public NotInheritable Class create_if_nothing_test
 
         Public Overrides Function run() As Boolean
             If atomic.create_if_nothing(i) Then
-                ' This operation does not require atomic, the s should be either default_s or i.s
-                If s = default_s Then
-                    atomic.eva(s, i.s)
-                End If
-                assertion.equal(s, i.s)
                 assertion.equal(Interlocked.Increment(create_suc), 1)
+            End If
+            If assertion.is_not_null(i) Then
+                Interlocked.CompareExchange(s, i.s, default_s)
+                assertion.equal(Interlocked.Read(s), i.s)
             End If
             Return True
         End Function
