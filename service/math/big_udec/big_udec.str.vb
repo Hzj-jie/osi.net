@@ -9,6 +9,9 @@ Imports osi.root.constants
 
 Partial Public NotInheritable Class big_udec
     Public Function str(Optional ByVal str_base As Byte = constants.str_base) As String
+        If Not support_base(str_base) Then
+            Return Nothing
+        End If
         Return as_str().with_str_base(str_base).ToString()
     End Function
 

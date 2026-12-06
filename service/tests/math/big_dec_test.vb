@@ -170,6 +170,28 @@ Public NotInheritable Class big_dec_test
         assertion.less(five.CompareTo(New big_udec(6UI)), 0)
     End Sub
 
+    <test>
+    Private Shared Sub str_returns_nothing_for_unsupported_bases()
+        Dim values() As big_dec = {New big_dec(-5), New big_dec(0), New big_dec(5), big_dec.parse("-1.5")}
+        For Each b As Byte In New Byte() {CByte(0), CByte(1), CByte(63), CByte(255)}
+            For Each v As big_dec In values
+                assertion.is_null(v.str(b))
+                assertion.is_null(v.str(b, True))
+            Next
+        Next
+
+        assertion.equal((New big_dec(-15)).str(16), "-F")
+        assertion.equal((New big_dec(15)).str(16, True), "+F")
+        assertion.equal((New big_dec(0)).str(10, True), "+0")
+        For Each b As Byte In New Byte() {CByte(2), CByte(10), CByte(16)}
+            For Each v As big_dec In values
+                Dim parsed As big_dec = Nothing
+                assertion.is_true(big_dec.parse(v.str(b), parsed, b))
+                assertion.equal(parsed, v)
+            Next
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

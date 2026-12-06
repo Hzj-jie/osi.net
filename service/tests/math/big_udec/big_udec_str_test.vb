@@ -71,6 +71,20 @@ Public NotInheritable Class big_udec_str_test
         assertion.equal(New big_udec(4294967295.9 / 2, CUInt(1)).str(), "2147483648")
     End Sub
 
+    <test>
+    Private Shared Sub unsupported_bases_return_nothing()
+        Dim values() As big_udec = {New big_udec(), New big_udec(1), New big_udec(15), big_udec.fraction(3, 4)}
+        For Each b As Byte In New Byte() {CByte(0), CByte(1), CByte(63), CByte(255)}
+            For Each v As big_udec In values
+                assertion.is_null(v.str(b))
+            Next
+        Next
+        assertion.equal((New big_udec()).str(10), "0")
+        assertion.equal((New big_udec(1)).str(2), "1")
+        assertion.equal((New big_udec(15)).str(16), "F")
+        assertion.equal(big_udec.fraction(3, 4).str(2), "0.11")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
