@@ -29,8 +29,9 @@ Public MustInherit Class flower_test
                                                goto_next()
                                     End Function,
                                     Function() As Boolean
+                                        Dim ok As Boolean = assertion.is_true(ec.end_result())
                                         Return eva(ended, True) AndAlso
-                                               assertion.is_true(ec.end_result()) AndAlso
+                                               ok AndAlso
                                                goto_end()
                                     End Function))
     End Sub
