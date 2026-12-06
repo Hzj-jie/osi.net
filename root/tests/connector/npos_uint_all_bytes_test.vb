@@ -60,6 +60,7 @@ Public NotInheritable Class npos_uint_bytes_test
             ReDim o(CInt(npos_uint.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -116,6 +117,7 @@ Public NotInheritable Class npos_uint32_bytes_test
             ReDim o(CInt(npos_uint32.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -172,6 +174,7 @@ Public NotInheritable Class npos_uint64_bytes_test
             ReDim o(CInt(npos_uint64.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -228,6 +231,7 @@ Public NotInheritable Class positive_npos_uint_bytes_test
             ReDim o(CInt(positive_npos_uint.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -284,6 +288,7 @@ Public NotInheritable Class positive_npos_uint32_bytes_test
             ReDim o(CInt(positive_npos_uint32.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -340,6 +345,7 @@ Public NotInheritable Class positive_npos_uint64_bytes_test
             ReDim o(CInt(positive_npos_uint64.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -396,6 +402,7 @@ Public NotInheritable Class positive_size_t_bytes_test
             ReDim o(CInt(positive_size_t.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -452,6 +459,7 @@ Public NotInheritable Class positive_size_t_32_bytes_test
             ReDim o(CInt(positive_size_t_32.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -508,6 +516,7 @@ Public NotInheritable Class positive_size_t_64_bytes_test
             ReDim o(CInt(positive_size_t_64.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -564,6 +573,7 @@ Public NotInheritable Class retry_times_t_bytes_test
             ReDim o(CInt(retry_times_t.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -620,6 +630,7 @@ Public NotInheritable Class size_t_bytes_test
             ReDim o(CInt(size_t.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -676,6 +687,7 @@ Public NotInheritable Class size_t_32_bytes_test
             ReDim o(CInt(size_t_32.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -732,6 +744,7 @@ Public NotInheritable Class size_t_64_bytes_test
             ReDim o(CInt(size_t_64.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
@@ -788,6 +801,7 @@ Public NotInheritable Class timeout_ms_t_bytes_test
             ReDim o(CInt(timeout_ms_t.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True

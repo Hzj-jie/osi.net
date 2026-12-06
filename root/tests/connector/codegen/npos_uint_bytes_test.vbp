@@ -46,6 +46,7 @@ Public NotInheritable Class ##TYPE##_bytes_test
             ReDim o(CInt(##TYPE##.sizeof_value + sizeof_int8))
             Dim offset As UInt32 = uint32_0
             assertion.is_true(bytes_serializer.append_to(y, o, offset))
+            assertion.equal(offset, array_size(b))
             assertion.equal(memcmp(b, o, offset), 0)
         Next
         Return True
