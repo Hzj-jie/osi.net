@@ -89,9 +89,9 @@ Friend Class list_case
         l.push_back(guid_str())
         If validate() Then
             v.push_back(l.back())
-            v.erase(l.front())
+            assertion.is_true(v.erase(l.front()))
         End If
-        l.pop_front()
+        assertion.is_true(l.pop_front())
     End Sub
 
     Private Sub pop_back()
@@ -99,9 +99,9 @@ Friend Class list_case
         l.push_front(guid_str())
         If validate() Then
             v.push_back(l.front())
-            v.erase(l.back())
+            assertion.is_true(v.erase(l.back()))
         End If
-        l.pop_back()
+        assertion.is_true(l.pop_back())
     End Sub
 
     Private Sub size()
@@ -175,7 +175,8 @@ Friend Class list_case
         If rnd_bool() AndAlso validate() Then
             Dim i As Int64 = rnd_int(0, v.size())
             l.erase(v(i))
-            assert(v.erase(v(i)))
+            assertion.is_true(v.erase(v(i)))
+            assertion.equal(l.size(), v.size())
         Else
             Dim i As UInt32 = rnd_uint(0, l.size())
             Dim s As String = l(i)
