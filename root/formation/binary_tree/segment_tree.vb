@@ -340,6 +340,10 @@ Public Class segment_tree(Of T As IComparable(Of T), is_acc As _boolean)
         assert(n.cover(min, max))
         If n.equal(min, max) Then
             n.value().set_value(value)
+            If Not acc Then
+                n.clear_left()
+                n.clear_right()
+            End If
         Else
             If n.is_leaf() Then
                 n.replace_left(create_node(n.left_child_range_min(), n.left_child_range_max()))
@@ -377,6 +381,8 @@ Public Class segment_tree(Of T As IComparable(Of T), is_acc As _boolean)
                    n.right_child().value().has_value() AndAlso
                    n.subnodes_equal() Then
                     n.value().set_value(n.left_child().value().value())
+                    n.clear_left()
+                    n.clear_right()
                 Else
                     n.value().clear()
                 End If

@@ -223,6 +223,72 @@ Public NotInheritable Class segment_tree_bounds_and_move_test
         assertion.equal(hs.Count, 3)
     End Sub
 
+    <attributes.test>
+    Private Shared Sub emplace_prunes_dead_subtrees_and_preserves_accumulate()
+        Dim t As New segment_tree(Of Int64)(0, 15)
+        assertion.is_true(t.emplace(0, 0, 1))
+        assertion.is_true(t.emplace(1, 1, 2))
+        assertion.is_true(t.emplace(2, 3, 3))
+        assertion.is_true(t.emplace(4, 7, 4))
+        assertion.is_true(t.emplace(8, 11, 5))
+        assertion.is_true(t.emplace(12, 15, 6))
+        assertion.more(t.size(), uint32_1)
+
+        assertion.is_true(t.emplace(0, 15, 99))
+        Dim canon As New segment_tree(Of Int64)(0, 15)
+        assertion.is_true(canon.emplace(0, 15, 99))
+        assertion.equal(t.size(), uint32_1)
+        assertion.is_true(t.Equals(canon))
+        assertion.equal(t.CompareTo(canon), 0)
+        assertion.equal(t.GetHashCode(), canon.GetHashCode())
+
+        assertion.is_true(t.emplace(4, 7, 11))
+        assertion.is_true(canon.emplace(4, 7, 11))
+        assertion.equal(t.size(), canon.size())
+        assertion.is_true(t.Equals(canon))
+        For p As Int64 = 0 To 15
+            Dim exp As Int64 = If(p >= 4 AndAlso p <= 7, 11L, 99L)
+            assertion.equal((+t.find(p)).value(), exp)
+        Next
+        Dim segs As vector(Of pair(Of segment_tree(Of Int64).iterator, pair(Of Int64, Int64))) = t.find(0, 15)
+        Dim csegs As vector(Of pair(Of segment_tree(Of Int64).iterator, pair(Of Int64, Int64))) = canon.find(0, 15)
+        assertion.equal(segs.size(), csegs.size())
+        For i As UInt32 = 0 To segs.size() - uint32_1
+            assertion.equal(segs(i).second, csegs(i).second)
+            assertion.equal((+segs(i).first).value(), (+csegs(i).first).value())
+        Next
+
+        Dim m As New segment_tree(Of Int64)(0, 7)
+        assertion.is_true(m.emplace(0, 0, 7))
+        assertion.is_true(m.emplace(1, 1, 8))
+        assertion.is_true(m.emplace(2, 3, 7))
+        assertion.is_true(m.emplace(4, 7, 9))
+        assertion.more(m.size(), uint32_1)
+        assertion.is_true(m.emplace(1, 1, 7))
+        assertion.is_true(m.emplace(4, 5, 7))
+        assertion.is_true(m.emplace(6, 7, 7))
+
+        Dim mc As New segment_tree(Of Int64)(0, 7)
+        assertion.is_true(mc.emplace(0, 7, 7))
+        assertion.equal(m.size(), uint32_1)
+        assertion.is_true(m.Equals(mc))
+        assertion.equal(m.CompareTo(mc), 0)
+        assertion.equal(m.GetHashCode(), mc.GetHashCode())
+
+        Dim acc As New accumulate_segment_tree(Of Int64)(0, 15)
+        assertion.is_true(acc.emplace(0, 3, 5))
+        assertion.is_true(acc.emplace(4, 7, 8))
+        assertion.is_true(acc.emplace(0, 15, 10))
+        assertion.more(acc.size(), uint32_1)
+        Dim v As Int64 = 0
+        assertion.is_true(acc.accumulate(2, v))
+        assertion.equal(v, 15L)
+        assertion.is_true(acc.accumulate(6, v))
+        assertion.equal(v, 18L)
+        assertion.is_true(acc.accumulate(12, v))
+        assertion.equal(v, 10L)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
