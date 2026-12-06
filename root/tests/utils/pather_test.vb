@@ -6,6 +6,7 @@ Option Strict On
 Imports osi.root.connector
 Imports osi.root.constants
 Imports osi.root.formation
+Imports osi.root.template
 Imports osi.root.utils
 Imports osi.root.utt
 
@@ -276,10 +277,52 @@ Public NotInheritable Class pather_test
         Return True
     End Function
 
+    Private NotInheritable Class double_colon_separators
+        Inherits _strings
+
+        Private Shared ReadOnly r() As String = {"::"}
+
+        Protected Overrides Function at() As String()
+            Return r
+        End Function
+    End Class
+
+    Private NotInheritable Class double_colon_pather
+        Inherits pather(Of double_colon_separators,
+                           pather.default_this_level_paths,
+                           pather.default_parent_level_paths)
+
+        Public Shared Shadows ReadOnly [default] As double_colon_pather = New double_colon_pather()
+
+        Private Sub New()
+        End Sub
+    End Class
+
+    Private Shared Function multi_char_separator_cases() As Boolean
+        Dim mp As double_colon_pather = double_colon_pather.default
+        assertion.equal(mp.directory_name("a::"), "a::")
+        assertion.equal(mp.directory_name("a:"), "a:::")
+        assertion.equal(mp.directory_name("::"), "::")
+        assertion.equal(mp.directory_name(""), "")
+        assertion.equal(mp.directory_name("a"), "a::")
+
+        Dim r As Action(Of String, String, String) = Sub(ByVal root As String, ByVal path As String, ByVal exp As String)
+                                                         Dim o As String = Nothing
+                                                         assertion.is_true(mp.relative_path(root, path, o))
+                                                         assertion.equal(o, exp)
+                                                     End Sub
+        r("::", "::a", "a")
+        r("::a", "::a::b", "b")
+        r("::a", "::ab::c", "::ab::c")
+        r("::a::", "::a", "")
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return run_cases() AndAlso
                directory_name_cases() AndAlso
                relative_path_cases() AndAlso
-               normalize_and_split_reuse_and_aliasing_cases()
+               normalize_and_split_reuse_and_aliasing_cases() AndAlso
+               multi_char_separator_cases()
     End Function
 End Class

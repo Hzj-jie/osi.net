@@ -285,9 +285,12 @@ Public Class pather(Of _PATH_SEPARATORS As _strings,
         If p.null_or_empty() Then
             Return p
         End If
-        If path_separators.has(p.last_char()) Then
-            Return p
-        End If
+        For i As Int32 = 0 To array_size_i(path_separators) - 1
+            If Not path_separators(i).null_or_empty() AndAlso
+               p.EndsWith(path_separators(i), StringComparison.Ordinal) Then
+                Return p
+            End If
+        Next
         Return strcat(p, path_separator())
     End Function
 
