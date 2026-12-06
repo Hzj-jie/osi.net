@@ -100,7 +100,8 @@ Friend NotInheritable Class unordered_set_case
 #If True Then
         Dim r As tuple(Of [unordered_set](Of String).iterator, Boolean) = s.insert(k)
         If assertion.is_not_null(r) Then
-            assertion.equal(r.second, s.find(k) <> s.end(), "s.insert(", k, ") <> s.find")
+            assertion.is_true(r.second, "s.insert(", k, ") failed.")
+            assertion.equal(r.first, s.find(k), "s.insert(", k, ") <> s.find")
         End If
 #Else
         assertion.equal(s.insert(k), s.find(k), "s.insert(", k, ") <> s.find")
