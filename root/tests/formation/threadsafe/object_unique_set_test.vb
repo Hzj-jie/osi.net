@@ -23,6 +23,7 @@ Public Class object_unique_set_test
 
         Public Overrides Function prepare() As Boolean
             If MyBase.prepare() Then
+                m.clear()
                 ReDim o(rnd_uint(1000, 3000))
                 For i As Int32 = 0 To array_size(o) - 1
                     o(i) = New Object()
@@ -55,6 +56,7 @@ Public Class object_unique_set_test
         End Function
 
         Public Overrides Function finish() As Boolean
+            m.clear()
             o = Nothing
             Return MyBase.finish()
         End Function
