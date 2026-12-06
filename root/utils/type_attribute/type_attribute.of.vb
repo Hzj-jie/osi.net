@@ -4,7 +4,6 @@ Imports osi.root.connector
 Partial Public Class type_attribute
     Private Shared Function [of](Of T)(ByVal check_only As Boolean,
                                        Optional ByRef o As type_attribute = Nothing) As Boolean
-        static_constructor(Of T).execute()
         Return [of](check_only, GetType(T), o)
     End Function
 
@@ -35,6 +34,9 @@ Partial Public Class type_attribute
                                  Optional ByRef o As type_attribute = Nothing) As Boolean
         If t.custom_attribute(o) Then
             assert(o.s Is Nothing)
+            If Not t.ContainsGenericParameters() Then
+                static_constructor.once_execute(t)
+            End If
             If check_only Then
                 Return store.exist(t)
             Else

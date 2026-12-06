@@ -29,6 +29,29 @@ Public Class type_attribute_test
     Private Class C3
     End Class
 
+    <type_attribute()>
+    Private NotInheritable Class uninited_has_class
+        Shared Sub New()
+            type_attribute.of(Of uninited_has_class)().set("has_val")
+        End Sub
+    End Class
+
+    <type_attribute()>
+    Private NotInheritable Class uninited_of_class
+        Shared Sub New()
+            type_attribute.of(Of uninited_of_class)().set("of_val")
+        End Sub
+    End Class
+
+    Private Shared Function runtime_type_init_cases() As Boolean
+        assertion.is_true(type_attribute.has(GetType(uninited_has_class)))
+        assertion.equal(type_attribute.of(GetType(uninited_has_class)).get(Of String)(), "has_val")
+        assertion.equal(type_attribute.of(GetType(uninited_of_class)).get(Of String)(), "of_val")
+        assertion.is_true(type_attribute.has(GetType(uninited_of_class)))
+        assertion.is_false(type_attribute.has(GetType(C1(Of ))))
+        Return True
+    End Function
+
     Private Shared Function no_attribute_cases() As Boolean
         assertion.is_false(type_attribute.has(Of String)())
         assertion.is_false(type_attribute.has(Of Int32)())
@@ -46,6 +69,7 @@ Public Class type_attribute_test
                run_case(Of String)() AndAlso
                run_case(Of C1(Of Boolean))() AndAlso
                run_case(Of type_attribute_test)() AndAlso
+               runtime_type_init_cases() AndAlso
                no_attribute_cases()
     End Function
 End Class
