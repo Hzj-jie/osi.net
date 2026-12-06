@@ -445,42 +445,41 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         End Function
     End Class
 
-    Private Shared Sub verify_staged(ByVal backend As delayed_mutating_ikeyvt2,
-                                     ByVal key_exists As Boolean,
+    Private Shared Sub verify_staged(ByVal key_exists As Boolean,
                                      ByVal expect_cancellable As Boolean,
-                                     ByVal invoke As Func(Of event_comb),
+                                     ByVal invoke As Func(Of ikeyvt2_ikeyvt_false(Of Int32), event_comb),
                                      ByVal reset_sentinel As Action,
                                      ByVal assert_sentinel As Action,
                                      ByVal assert_committed As Action)
-        backend.key_exists = key_exists
-        backend.gate_target = 0
-        backend.wrap_nested = False
-        backend.started = Nothing
-        backend.allow = Nothing
-        backend.done = Nothing
-        backend.fail_op = True
+        Dim fail_backend As New delayed_mutating_ikeyvt2() With {
+            .key_exists = key_exists,
+            .fail_op = True
+        }
         reset_sentinel()
-        assertion.is_false(async_sync(invoke()))
+        assertion.is_false(async_sync(invoke(New ikeyvt2_ikeyvt_false(Of Int32)(fail_backend))))
         assert_sentinel()
 
-        backend.fail_op = False
         For Each use_timeout As Boolean In {False, True}
             Dim modes() As Boolean = If(expect_cancellable, New Boolean() {False, True}, New Boolean() {False})
             For Each nested As Boolean In modes
                 Dim s As New signal_event()
                 Dim a As New signal_event()
                 Dim d As New signal_event()
-                backend.wrap_nested = nested
-                backend.inner_ec = Nothing
-                backend.read_ts_calls = 0
-                backend.started = s
-                backend.allow = a
-                backend.done = d
+                Dim iter_backend As New delayed_mutating_ikeyvt2() With {
+                    .key_exists = key_exists,
+                    .wrap_nested = nested,
+                    .started = s,
+                    .allow = a,
+                    .done = d
+                }
                 reset_sentinel()
-                Dim ec As event_comb = invoke()
+                Dim ec As event_comb = invoke(New ikeyvt2_ikeyvt_false(Of Int32)(iter_backend))
+                Dim gated_ec As event_comb = Nothing
                 Try
                     assert_begin(ec)
                     assertion.is_true(s.wait(5000))
+                    gated_ec = iter_backend.inner_ec
+                    assertion.is_not_null(gated_ec)
                     If use_timeout Then
                         ec.cancellation_control.timeout(30)
                     Else
@@ -489,19 +488,24 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
                     assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
                     assertion.is_false(ec.end_result())
                     If expect_cancellable AndAlso Not nested Then
-                        assertion.is_true(sleep_wait_until(Function() backend.inner_ec.end(), 1, 5000))
-                        assertion.is_false(backend.inner_ec.end_result())
+                        assertion.is_true(sleep_wait_until(Function() gated_ec.end(), 1, 5000))
+                        assertion.is_false(gated_ec.end_result())
                         assertion.is_false(d.wait(50))
-                        assertion.equal(osi.root.lock.atomic.read(backend.read_ts_calls), 0)
+                        assertion.equal(osi.root.lock.atomic.read(iter_backend.read_ts_calls), 0)
                     ElseIf Not expect_cancellable Then
-                        assertion.is_false(backend.inner_ec.end())
+                        assertion.is_false(gated_ec.end())
                     End If
                 Finally
+                    iter_backend.started = Nothing
+                    iter_backend.allow = Nothing
+                    iter_backend.done = Nothing
                     a.mark()
                     If Not expect_cancellable OrElse nested Then
                         assertion.is_true(d.wait(5000))
-                        assertion.is_true(sleep_wait_until(Function() backend.inner_ec.end(), 1, 5000))
-                        assertion.is_true(backend.inner_ec.end_result())
+                        If assertion.is_not_null(gated_ec) Then
+                            assertion.is_true(sleep_wait_until(Function() gated_ec.end(), 1, 5000))
+                            assertion.is_true(gated_ec.end_result())
+                        End If
                         sleep(20)
                     End If
                 End Try
@@ -509,19 +513,14 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
             Next
         Next
 
-        backend.wrap_nested = False
-        backend.started = Nothing
-        backend.allow = Nothing
-        backend.done = Nothing
+        Dim ok_backend As New delayed_mutating_ikeyvt2() With {.key_exists = key_exists}
         reset_sentinel()
-        assertion.is_true(async_sync(invoke()))
+        assertion.is_true(async_sync(invoke(New ikeyvt2_ikeyvt_false(Of Int32)(ok_backend))))
         assert_committed()
     End Sub
 
     <test>
     Private Shared Sub key_ops_and_delete_then_write_stage_output_refs_on_failure_and_cancel()
-        Dim backend As New delayed_mutating_ikeyvt2()
-        Dim kv As New ikeyvt2_ikeyvt_false(Of Int32)(backend)
         Dim k() As Byte = {1}
         Dim br As New ref(Of Boolean)()
         Dim sentinel_bytes() As Byte = {9}
@@ -529,17 +528,17 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
         Dim tr As New ref(Of Int64)()
         Dim sr As New ref(Of Int64)()
 
-        verify_staged(backend, True, False, Function() kv.append(k, k, 10L, br),
+        verify_staged(True, False, Function(ByVal kv As ikeyvt2_ikeyvt_false(Of Int32)) kv.append(k, k, 10L, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
-        verify_staged(backend, False, False, Function() kv.append(k, k, 10L, br),
+        verify_staged(False, False, Function(ByVal kv As ikeyvt2_ikeyvt_false(Of Int32)) kv.append(k, k, 10L, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
-        verify_staged(backend, True, False, Function() kv.delete(k, br),
+        verify_staged(True, False, Function(ByVal kv As ikeyvt2_ikeyvt_false(Of Int32)) kv.delete(k, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
-        verify_staged(backend, True, False, Function() kv.modify(k, k, 10L, br),
+        verify_staged(True, False, Function(ByVal kv As ikeyvt2_ikeyvt_false(Of Int32)) kv.modify(k, k, 10L, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
-        verify_staged(backend, False, False, Function() kv.modify(k, k, 10L, br),
+        verify_staged(False, False, Function(ByVal kv As ikeyvt2_ikeyvt_false(Of Int32)) kv.modify(k, k, 10L, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
-        verify_staged(backend, True, True, Function() kv.read(k, vr, tr),
+        verify_staged(True, True, Function(ByVal kv As ikeyvt2_ikeyvt_false(Of Int32)) kv.read(k, vr, tr),
                       Sub()
                           vr.set(sentinel_bytes)
                           tr.set(-12L)
@@ -552,37 +551,38 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
                           assertion.array_equal(+vr, New Byte() {3, 4})
                           assertion.equal(+tr, 555L)
                       End Sub)
-        verify_staged(backend, True, True, Function() kv.sizeof(k, sr),
+        verify_staged(True, True, Function(ByVal kv As ikeyvt2_ikeyvt_false(Of Int32)) kv.sizeof(k, sr),
                       Sub() sr.set(-88L), Sub() assertion.equal(+sr, -88L), Sub() assertion.equal(+sr, 64L))
-        verify_staged(backend, False, False, Function() kv.unique_write(k, k, 10L, br),
+        verify_staged(False, False, Function(ByVal kv As ikeyvt2_ikeyvt_false(Of Int32)) kv.unique_write(k, k, 10L, br),
                       Sub() br.set(False), Sub() assertion.is_false(+br), Sub() assertion.is_true(+br))
 
         ' Verify cancel/timeout forwarding in read step 0 (seek), read step 2 (read_existing_timestamp),
         ' and sizeof step 0 (seek).
-        backend.key_exists = True
-        backend.fail_op = False
         For Each use_timeout As Boolean In {False, True}
             For Each nested As Boolean In {False, True}
                 For Each mode As Int32 In {0, 1, 2}
                     Dim s As New signal_event()
                     Dim a As New signal_event()
                     Dim d As New signal_event()
-                    backend.gate_target = If(mode = 1, 2, 1)
-                    backend.wrap_nested = nested
-                    backend.inner_ec = Nothing
-                    backend.read_existing_calls = 0
-                    backend.read_ts_calls = 0
-                    backend.sizeof_calls = 0
-                    backend.started = s
-                    backend.allow = a
-                    backend.done = d
+                    Dim iter_backend As New delayed_mutating_ikeyvt2() With {
+                        .key_exists = True,
+                        .gate_target = If(mode = 1, 2, 1),
+                        .wrap_nested = nested,
+                        .started = s,
+                        .allow = a,
+                        .done = d
+                    }
+                    Dim iter_kv As New ikeyvt2_ikeyvt_false(Of Int32)(iter_backend)
                     vr.set(sentinel_bytes)
                     tr.set(-12L)
                     sr.set(-88L)
-                    Dim ec As event_comb = If(mode = 2, kv.sizeof(k, sr), kv.read(k, vr, tr))
+                    Dim ec As event_comb = If(mode = 2, iter_kv.sizeof(k, sr), iter_kv.read(k, vr, tr))
+                    Dim gated_ec As event_comb = Nothing
                     Try
                         assert_begin(ec)
                         assertion.is_true(s.wait(5000))
+                        gated_ec = iter_backend.inner_ec
+                        assertion.is_not_null(gated_ec)
                         If use_timeout Then
                             ec.cancellation_control.timeout(30)
                         Else
@@ -591,55 +591,59 @@ Public NotInheritable Class ikeyvt2_ikeyvt_false_modify_rollback_test
                         assertion.is_true(sleep_wait_until(Function() ec.end(), 1, 5000))
                         assertion.is_false(ec.end_result())
                         If Not nested Then
-                            assertion.is_true(sleep_wait_until(Function() backend.inner_ec.end(), 1, 5000))
-                            assertion.is_false(backend.inner_ec.end_result())
+                            assertion.is_true(sleep_wait_until(Function() gated_ec.end(), 1, 5000))
+                            assertion.is_false(gated_ec.end_result())
                             assertion.is_false(d.wait(50))
                         End If
                     Finally
+                        iter_backend.started = Nothing
+                        iter_backend.allow = Nothing
+                        iter_backend.done = Nothing
                         a.mark()
                         If nested Then
                             assertion.is_true(d.wait(5000))
+                            If assertion.is_not_null(gated_ec) Then
+                                assertion.is_true(sleep_wait_until(Function() gated_ec.end(), 1, 5000))
+                                assertion.is_true(gated_ec.end_result())
+                            End If
                             sleep(20)
                         End If
                     End Try
                     If mode = 0 Then
-                        assertion.equal(osi.root.lock.atomic.read(backend.read_existing_calls), 0)
-                        assertion.equal(osi.root.lock.atomic.read(backend.read_ts_calls), 0)
+                        assertion.equal(osi.root.lock.atomic.read(iter_backend.read_existing_calls), 0)
+                        assertion.equal(osi.root.lock.atomic.read(iter_backend.read_ts_calls), 0)
                         assertion.reference_equal(+vr, sentinel_bytes)
                         assertion.equal(+tr, -12L)
                     ElseIf mode = 1 Then
-                        assertion.equal(osi.root.lock.atomic.read(backend.read_existing_calls), 1)
-                        assertion.equal(osi.root.lock.atomic.read(backend.read_ts_calls), 1)
+                        assertion.equal(osi.root.lock.atomic.read(iter_backend.read_existing_calls), 1)
+                        assertion.equal(osi.root.lock.atomic.read(iter_backend.read_ts_calls), 1)
                         assertion.reference_equal(+vr, sentinel_bytes)
                         assertion.equal(+tr, -12L)
                     Else
-                        assertion.equal(osi.root.lock.atomic.read(backend.sizeof_calls), 0)
+                        assertion.equal(osi.root.lock.atomic.read(iter_backend.sizeof_calls), 0)
                         assertion.equal(+sr, -88L)
                     End If
                 Next
             Next
         Next
-        backend.gate_target = 0
-        backend.wrap_nested = False
-        backend.started = Nothing
-        backend.allow = Nothing
-        backend.done = Nothing
 
-        backend.key_exists = True
-        backend.restore_called = False
-        backend.fail_write_new_with_mutation = True
+        Dim backend As New delayed_mutating_ikeyvt2() With {
+            .key_exists = True,
+            .fail_write_new_with_mutation = True
+        }
+        Dim kv_restore As New ikeyvt2_ikeyvt_false(Of Int32)(backend)
         br.set(False)
-        assertion.is_false(async_sync(kv.modify(k, New Byte() {7, 8}, 10L, br)))
+        assertion.is_false(async_sync(kv_restore.modify(k, New Byte() {7, 8}, 10L, br)))
         assertion.is_false(+br)
         assertion.is_true(backend.restore_called)
 
         backend.restore_called = False
         backend.reject_write_new_once = True
         br.set(True)
-        assertion.is_true(async_sync(kv.modify(k, New Byte() {7, 8}, 10L, br)))
+        assertion.is_true(async_sync(kv_restore.modify(k, New Byte() {7, 8}, 10L, br)))
         assertion.is_false(+br)
         assertion.is_true(backend.restore_called)
-        assertion.is_true(async_sync(kv.stop()))
+        assertion.is_true(async_sync(kv_restore.stop()))
         sleep_wait_until(Function() queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
