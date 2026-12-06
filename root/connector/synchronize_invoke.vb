@@ -17,6 +17,8 @@ Public MustInherit Class synchronize_invoke
         Private ReadOnly sync As Boolean
         Private ReadOnly mre As ManualResetEvent
         Private r As Object
+        Private completed As Int32
+        Private disposed As Int32
 
         Public Sub New(ByVal method As [Delegate], ByVal args() As Object, ByVal sync As Boolean)
             assert(Not method Is Nothing)
@@ -32,8 +34,13 @@ Public MustInherit Class synchronize_invoke
 
         Public Sub execute()
             r = method.safe_invoke(args)
+            Interlocked.Exchange(completed, 1)
             If Not sync Then
-                assert(mre.force_set())
+                SyncLock mre
+                    If Interlocked.CompareExchange(disposed, 0, 0) = 0 Then
+                        assert(mre.force_set())
+                    End If
+                End SyncLock
             End If
         End Sub
 
@@ -64,16 +71,20 @@ Public MustInherit Class synchronize_invoke
 
         Public ReadOnly Property IsCompleted() As Boolean Implements IAsyncResult.IsCompleted
             Get
-                Return sync OrElse mre.wait(0)
+                Return sync OrElse Interlocked.CompareExchange(completed, 0, 0) <> 0
             End Get
         End Property
 
         Public Sub Dispose() Implements IDisposable.Dispose
-            If Not sync Then
-                mre.Close()
-                mre.Dispose()
+            If Interlocked.Exchange(disposed, 1) = 0 Then
+                If Not sync Then
+                    SyncLock mre
+                        mre.Close()
+                        mre.Dispose()
+                    End SyncLock
+                End If
+                GC.SuppressFinalize(Me)
             End If
-            GC.SuppressFinalize(Me)
         End Sub
 
         Protected Overrides Sub Finalize()
@@ -108,7 +119,9 @@ Public MustInherit Class synchronize_invoke
         End If
         Dim r As async_result = direct_cast(Of async_result)(result)
         assert(Not r Is Nothing)
-        assert(r.AsyncWaitHandle().wait())
+        If Not r.IsCompleted() Then
+            assert(r.AsyncWaitHandle().wait())
+        End If
         r.Dispose()
         Return r.result()
     End Function

@@ -5,6 +5,7 @@ Option Strict On
 
 Imports System.Threading
 Imports osi.root.connector
+Imports osi.root.constants
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 
@@ -114,6 +115,70 @@ Public NotInheritable Class synchronize_invoke_test
         GC.Collect()
         GC.WaitForPendingFinalizers()
         assertion.is_true(null_wait_handle.instance.wait())
+    End Sub
+
+    <test>
+    Private Shared Sub is_completed_and_repeated_end_invoke_after_dispose()
+        Using started As New ManualResetEvent(False),
+              release As New ManualResetEvent(False)
+            Dim worker As Thread = Nothing
+            Dim s As New test_synchronize_invoke(Function() As Boolean
+                                                     Return False
+                                                 End Function,
+                                                 Sub(ByVal v As Action)
+                                                     worker = New Thread(Sub() v())
+                                                     worker.Start()
+                                                 End Sub)
+            Dim expected As New Object()
+            Dim ar As IAsyncResult = s.BeginInvoke(Function() As Object
+                                                       started.Set()
+                                                       release.WaitOne(5000)
+                                                       Return expected
+                                                   End Function,
+                                                   Nothing)
+            Try
+                If assertion.is_not_null(ar) Then
+                    Dim wh As WaitHandle = ar.AsyncWaitHandle()
+                    assertion.is_true(started.WaitOne(5000))
+                    assertion.is_false(ar.IsCompleted())
+                    release.Set()
+                    assertion.is_true(wh.WaitOne(5000))
+                    assertion.is_true(ar.IsCompleted())
+
+                    Dim warn_log As String = Nothing
+                    Dim excl_log As String = Nothing
+                    Dim crit_log As String = error_event.capture_log(
+                        error_type.critical,
+                        Sub()
+                            excl_log = error_event.capture_log(
+                                error_type.exclamation,
+                                Sub()
+                                    warn_log = error_event.capture_log(
+                                        error_type.warning,
+                                        Sub()
+                                            assertion.reference_equal(s.EndInvoke(ar), expected)
+                                            assertion.is_true(ar.IsCompleted())
+                                            assertion.reference_equal(s.EndInvoke(ar), expected)
+                                            assertion.is_true(ar.IsCompleted())
+                                        End Sub)
+                                End Sub)
+                        End Sub)
+                    assertion.equal(warn_log, "")
+                    assertion.equal(excl_log, "")
+                    assertion.equal(crit_log, "")
+                    If assertion.is_not_null(worker) Then
+                        worker.Join()
+                        worker = Nothing
+                    End If
+                    assertion.thrown(Of ObjectDisposedException)(Sub() wh.WaitOne(0))
+                End If
+            Finally
+                release.Set()
+                If Not worker Is Nothing Then
+                    worker.Join()
+                End If
+            End Try
+        End Using
     End Sub
 
     Private Sub New()
