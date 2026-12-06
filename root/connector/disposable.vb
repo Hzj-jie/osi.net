@@ -53,24 +53,14 @@ Public NotInheritable Class disposable
         End If
     End Sub
 
-    ' The order is important.
+    ' The order is important: find scans in reverse so later/more-specific registrations override earlier ones.
     <Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Usage", "CA2202:Do not dispose objects multiple times")>
     Shared Sub New()
-        register_base_type(Sub(ByVal s As Stream)
-                               dispose(s)
+        register_base_type(Sub(ByVal s As IDisposable)
+                               s.not_null_and_dispose()
                            End Sub)
-        register_base_type(Sub(ByVal s As WaitHandle)
-                               dispose(s)
-                           End Sub)
-        register_base_type(Sub(ByVal s As TcpClient)
-                               If Not s Is Nothing Then
-                                   s.Close()
-                               End If
-                           End Sub)
-        register_base_type(Sub(ByVal s As UdpClient)
-                               If Not s Is Nothing Then
-                                   s.Close()
-                               End If
+        register_base_type(Sub(ByVal s As TextWriter)
+                               close_writer(s)
                            End Sub)
         register_base_type(Sub(ByVal s As Socket)
                                If Not s Is Nothing Then
@@ -78,31 +68,47 @@ Public NotInheritable Class disposable
                                    s.Dispose()
                                End If
                            End Sub)
-        register_base_type(Sub(ByVal s As TextWriter)
-                               close_writer(s)
+        register_base_type(Sub(ByVal s As UdpClient)
+                               If Not s Is Nothing Then
+                                   s.Close()
+                               End If
                            End Sub)
-        register_base_type(Sub(ByVal s As IDisposable)
-                               s.not_null_and_dispose()
+        register_base_type(Sub(ByVal s As TcpClient)
+                               If Not s Is Nothing Then
+                                   s.Close()
+                               End If
+                           End Sub)
+        register_base_type(Sub(ByVal s As WaitHandle)
+                               dispose(s)
+                           End Sub)
+        register_base_type(Sub(ByVal s As Stream)
+                               dispose(s)
                            End Sub)
     End Sub
 
     ' By registering with a Type, some disposer(Of T) may be initialized with the d, so unregister usually won't take
     ' effect.
     Public Shared Sub register(ByVal t As Type, ByVal d As Action(Of Object))
-        td.Add(New type_disposer(t, d))
+        SyncLock td
+            td.Add(New type_disposer(t, d))
+        End SyncLock
     End Sub
 
     Public Shared Sub register_base_type(Of T)(ByVal d As Action(Of T))
-        td.Add(type_disposer.[New](d))
+        SyncLock td
+            td.Add(type_disposer.[New](d))
+        End SyncLock
     End Sub
 
     Public Shared Function find(Of T)(ByVal type As Type, ByRef o As Action(Of T)) As Boolean
-        For Each p As type_disposer In td
-            If type.is(p.t) Then
-                o = p.d.type_erasure(Of T)()
-                Return True
-            End If
-        Next
+        SyncLock td
+            For i As Int32 = td.Count() - 1 To 0 Step -1
+                If type.is(td(i).t) Then
+                    o = td(i).d.type_erasure(Of T)()
+                    Return True
+                End If
+            Next
+        End SyncLock
         Return False
     End Function
 

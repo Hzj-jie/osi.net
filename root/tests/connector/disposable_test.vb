@@ -63,6 +63,63 @@ Public Class disposable_test
 
     Private Shared ReadOnly disposed_interfaces As New vector(Of test_interface)()
 
+    Private Interface custom_disposable_interface
+        Inherits IDisposable
+
+        Sub mark_custom_disposed()
+    End Interface
+
+    Private NotInheritable Class custom_disposable_impl
+        Implements custom_disposable_interface
+
+        Public custom_disposed As Boolean
+        Public idisposable_disposed As Boolean
+
+        Public Sub mark_custom_disposed() Implements custom_disposable_interface.mark_custom_disposed
+            custom_disposed = True
+        End Sub
+
+        Public Sub Dispose() Implements IDisposable.Dispose
+            idisposable_disposed = True
+        End Sub
+    End Class
+
+    Private NotInheritable Class dual_interface_impl
+        Implements test_interface, IDisposable
+
+        Public idisposable_disposed As Boolean
+
+        Public Sub Dispose() Implements IDisposable.Dispose
+            idisposable_disposed = True
+        End Sub
+    End Class
+
+    Private Class custom_stream_base
+        Inherits MemoryStream
+
+        Public custom_disposed As Boolean
+        Public stream_disposed As Boolean
+
+        Protected Overrides Sub Dispose(ByVal disposing As Boolean)
+            stream_disposed = True
+            MyBase.Dispose(disposing)
+        End Sub
+    End Class
+
+    Private NotInheritable Class custom_stream_child
+        Inherits custom_stream_base
+    End Class
+
+    Private NotInheritable Class plain_disposable_impl
+        Implements IDisposable
+
+        Public idisposable_disposed As Boolean
+
+        Public Sub Dispose() Implements IDisposable.Dispose
+            idisposable_disposed = True
+        End Sub
+    End Class
+
     Shared Sub New()
         disposable.register(GetType(test_interface),
                             Sub(ByVal i As Object)
@@ -70,6 +127,16 @@ Public Class disposable_test
                                 assertion.is_true(direct_cast(i, t))
                                 disposed_interfaces.emplace_back(t)
                             End Sub)
+        disposable.register_base_type(Sub(ByVal x As custom_disposable_interface)
+                                          If Not x Is Nothing Then
+                                              x.mark_custom_disposed()
+                                          End If
+                                      End Sub)
+        disposable.register_base_type(Sub(ByVal x As custom_stream_base)
+                                          If Not x Is Nothing Then
+                                              x.custom_disposed = True
+                                          End If
+                                      End Sub)
     End Sub
 
     Private Shared Function register_type_case() As Boolean
@@ -163,10 +230,41 @@ Public Class disposable_test
         Return True
     End Function
 
+    Private Shared Function register_precedence_case() As Boolean
+        Dim cd As New custom_disposable_impl()
+        disposable.dispose(cd)
+        assertion.is_true(cd.custom_disposed)
+        assertion.is_false(cd.idisposable_disposed)
+
+        disposed_interfaces.clear()
+        Dim di As New dual_interface_impl()
+        disposable.dispose(di)
+        If assertion.equal(disposed_interfaces.size(), CUInt(1)) Then
+            assertion.equal(object_compare(di, disposed_interfaces(0)), 0)
+        End If
+        assertion.is_false(di.idisposable_disposed)
+
+        Dim cs As New custom_stream_child()
+        disposable.dispose(cs)
+        assertion.is_true(cs.custom_disposed)
+        assertion.is_false(cs.stream_disposed)
+        cs.Dispose()
+
+        Dim pd As New plain_disposable_impl()
+        disposable.dispose(pd)
+        assertion.is_true(pd.idisposable_disposed)
+
+        Dim ms As New MemoryStream()
+        disposable.dispose(ms)
+        assertion.is_false(ms.CanWrite())
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return default_case() AndAlso
                register_case() AndAlso
                register_type_case() AndAlso
-               stream_dispose_case()
+               stream_dispose_case() AndAlso
+               register_precedence_case()
     End Function
 End Class
