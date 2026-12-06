@@ -57,12 +57,14 @@ Partial Public NotInheritable Class type_info(Of T)
                     parameterless = New typed_constructor(type.parameterless_constructor())
                     parameters = New typed_parameters_constructor(type.parameters_constructor())
                     default_parameters = New typed_constructor(type.default_parameters_constructor())
-                    If Not parameterless_public.empty() Then
-                        dominated = parameterless_public
-                    ElseIf Not parameterless.empty() Then
-                        dominated = parameterless
-                    ElseIf Not default_parameters.empty() Then
-                        dominated = default_parameters
+                    If Not type_info(Of T).is_valuetype OrElse has_explicit_parameterless_constructor(type, True) Then
+                        If Not parameterless_public.empty() Then
+                            dominated = parameterless_public
+                        ElseIf Not parameterless.empty() Then
+                            dominated = parameterless
+                        ElseIf Not default_parameters.empty() Then
+                            dominated = default_parameters
+                        End If
                     End If
                 End If
                 If dominated Is Nothing Then

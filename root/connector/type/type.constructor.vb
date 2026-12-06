@@ -13,7 +13,10 @@ Public Module _constructor
                Not t.IsArray() AndAlso
                Not t.IsAbstract() AndAlso
                Not t.IsEnum() AndAlso
-               Not t.is_unspecified_generic_type() AndAlso
+               Not t.ContainsGenericParameters() AndAlso
+               Not t.IsByRef() AndAlso
+               Not t.IsPointer() AndAlso
+               Not Object.ReferenceEquals(t, GetType(System.Void)) AndAlso
                Not t.IsInterface() AndAlso
                Not t.[is](GetType([Delegate]))
     End Function
@@ -57,8 +60,9 @@ Public Module _constructor
         Return AddressOf info.Invoke
     End Function
 
-    <Extension()> Public Function has_parameterless_constructor(ByVal t As Type,
-                                                                ByVal accept_private_constructor As Boolean) As Boolean
+    <Extension()> Friend Function has_explicit_parameterless_constructor(
+                                      ByVal t As Type,
+                                      ByVal accept_private_constructor As Boolean) As Boolean
         If t Is Nothing Then
             Return False
         End If
@@ -71,6 +75,19 @@ Public Module _constructor
             End If
         Next
         Return False
+    End Function
+
+    <Extension()> Public Function has_parameterless_constructor(ByVal t As Type,
+                                                                ByVal accept_private_constructor As Boolean) As Boolean
+        If t Is Nothing Then
+            Return False
+        End If
+        If has_explicit_parameterless_constructor(t, accept_private_constructor) Then
+            Return True
+        End If
+        Return t.IsValueType() AndAlso
+               Not t.ContainsGenericParameters() AndAlso
+               Not Object.ReferenceEquals(t, GetType(System.Void))
     End Function
 
     <Extension()> Public Function has_parameterless_constructor(ByVal t As Type) As Boolean

@@ -60,6 +60,21 @@ Public Class alloc_test
         End Sub
     End Class
 
+    Private Structure param_ctor_struct
+        Public Shared ReadOnly ctor_called As atomic_int = New atomic_int()
+        Public ReadOnly initialized As Boolean
+        Public ReadOnly value As Int32
+
+        Public Sub New(ByVal v As Int32)
+            ctor_called.increment()
+            initialized = True
+            value = If(v = 0, -1, v)
+        End Sub
+    End Structure
+
+    Private Class generic_pair(Of T1, T2)
+    End Class
+
     Private Shared Function case1() As Boolean
         Dim o As Object = allocate(Nothing)
         assertion.is_true(o Is Nothing)
@@ -256,6 +271,45 @@ Public Class alloc_test
         Return True
     End Function
 
+    Private Shared Function case11() As Boolean
+        assertion.is_false((New positive_size_t()).npos())
+        assertion.is_false(alloc(Of positive_size_t)().npos())
+        Dim boxed_ps As Object = allocate(GetType(positive_size_t))
+        If assertion.is_not_null(boxed_ps) Then
+            assertion.is_false(direct_cast(Of positive_size_t)(boxed_ps).npos())
+        End If
+
+        Dim seed As New param_ctor_struct(7)
+        assertion.is_true(seed.initialized)
+        assertion.equal(seed.value, 7)
+        Dim before As Int32 = +param_ctor_struct.ctor_called
+
+        Dim s1 As param_ctor_struct = alloc(Of param_ctor_struct)()
+        assertion.is_false(s1.initialized)
+        assertion.equal(s1.value, 0)
+
+        Dim s2 As param_ctor_struct = allocate(Of param_ctor_struct)(GetType(param_ctor_struct))
+        assertion.is_false(s2.initialized)
+        assertion.equal(s2.value, 0)
+
+        Dim s3 As param_ctor_struct = allocate_instance_of(seed)
+        assertion.is_false(s3.initialized)
+        assertion.equal(s3.value, 0)
+
+        assertion.equal(+param_ctor_struct.ctor_called, before)
+
+        Dim open_pair As Type = GetType(generic_pair(Of ,))
+        Dim args() As Type = open_pair.GetGenericArguments()
+        assertion.is_null(allocate(GetType(Int32).MakeByRefType()))
+        assertion.is_null(allocate(GetType(Int32).MakePointerType()))
+        assertion.is_null(allocate(GetType(System.Void)))
+        assertion.is_null(allocate(GetType(Nullable(Of ))))
+        assertion.is_null(allocate(open_pair))
+        assertion.is_null(allocate(open_pair.MakeGenericType(GetType(Int32), args(1))))
+        assertion.is_null(allocate(args(0)))
+        Return True
+    End Function
+
     Public Overrides Function prepare() As Boolean
         If MyBase.prepare() Then
             suppress.alloc_error.inc()
@@ -275,7 +329,8 @@ Public Class alloc_test
                case7() AndAlso
                case8() AndAlso
                case9() AndAlso
-               case10()
+               case10() AndAlso
+               case11()
     End Function
 
     Public Overrides Function finish() As Boolean
