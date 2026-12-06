@@ -50,19 +50,27 @@ Public NotInheritable Class bit_array_thread_safe_test
                 b(CUInt(Interlocked.Increment(i) - 1)) = True
                 Return True
             End If
-            If i <= write_thread_count Then
+            Dim start As Int32 = Volatile.Read(all_true_before)
+            Dim current As Int32 = Volatile.Read(i)
+            If current <= write_thread_count Then
                 Return True
             End If
-            Dim current As Int32 = i
             Dim fc As Int32 = 0
-            For j As Int32 = all_true_before To current - 1
+            For j As Int32 = start To current - 1
                 If Not b(CUInt(j)) Then
                     fc += 1
                 End If
             Next
             assertion.less_or_equal(CUInt(fc), write_thread_count)
-            If fc = 0 AndAlso current > all_true_before Then
-                all_true_before = current
+            If fc = 0 Then
+                Dim prev As Int32 = Volatile.Read(all_true_before)
+                While current > prev
+                    Dim seen As Int32 = Interlocked.CompareExchange(all_true_before, current, prev)
+                    If seen = prev Then
+                        Exit While
+                    End If
+                    prev = seen
+                End While
             End If
             Return True
         End Function
