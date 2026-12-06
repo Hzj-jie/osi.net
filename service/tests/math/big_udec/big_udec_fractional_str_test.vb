@@ -34,6 +34,27 @@ Public NotInheritable Class big_udec_fractional_str_test
         assertion.equal(o, big_udec.fraction(12, 5))
     End Sub
 
+    <test>
+    Private Shared Sub unsupported_bases_return_nothing()
+        Dim values() As big_udec = {New big_udec(), New big_udec(7), big_udec.fraction(3, 5)}
+        For Each b As Byte In New Byte() {CByte(0), CByte(1), CByte(63), CByte(255)}
+            For Each v As big_udec In values
+                assertion.is_null(v.fractional_str(b))
+            Next
+        Next
+
+        assertion.equal((New big_udec(7)).fractional_str(10), "7 / 1")
+        assertion.equal(big_udec.fraction(3, 5).fractional_str(10), "3 / 5")
+        assertion.equal(big_udec.fraction(3, 5).fractional_str(2), "11 / 101")
+        For Each b As Byte In New Byte() {CByte(2), CByte(10), CByte(16), CByte(36), CByte(62)}
+            For Each v As big_udec In values
+                Dim parsed As big_udec = Nothing
+                assertion.is_true(big_udec.parse_fraction(v.fractional_str(b), parsed, b))
+                assertion.equal(parsed, v)
+            Next
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

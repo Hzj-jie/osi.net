@@ -13,6 +13,9 @@ Partial Public NotInheritable Class big_udec
     End Function
 
     Public Function fractional_str(Optional ByVal str_base As Byte = constants.str_base) As String
+        If Not big_uint.support_base(str_base) Then
+            Return Nothing
+        End If
         Return strcat(n.str(str_base), " ", character.left_slash, " ", d.str(str_base))
     End Function
 
