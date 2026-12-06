@@ -20,7 +20,7 @@ Public Class async_lazier_valuetype_test
                                                                            End Function)
         p.wait_until_initialized()
         Dim r As Int32 = 0
-        assert(p.get(r))
+        assertion.is_true(p.get(r))
         assertion.equal(r, value)
         Return True
     End Function
