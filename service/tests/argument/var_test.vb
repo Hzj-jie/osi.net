@@ -370,6 +370,23 @@ Public Class var_test
         assertion.is_true(custom_rt.switch("flag"))
     End Sub
 
+    <test>
+    Private Shared Sub create_full_switcher_uses_first_prefix_char()
+        assertion.equal(config.default().create_full_switcher("flag"), "~flag")
+
+        Dim c As config = config.default()
+        c.full_switcher_prefix = "~+"
+        assertion.equal(c.create_full_switcher("flag"), "~flag")
+
+        Dim v As New var("~flag +other", c)
+        Dim rt As New var(v.ToString(), c)
+        assertion.equal(rt, v)
+        assertion.is_true(rt.switch("flag"))
+        assertion.is_true(rt.switch("other"))
+        assertion.is_false(rt.switch("+flag"))
+        assertion.is_false(rt.switch("+other"))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

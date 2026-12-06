@@ -47,7 +47,7 @@ Public NotInheritable Class config
     End Function
 
     Public Function create_full_switcher(Of T)(ByVal key As T) As String
-        Return strcat(full_switcher_prefix, key)
+        Return strcat(strleft(full_switcher_prefix, 1), key)
     End Function
 
     Public Function merge_args(ByVal ParamArray kvs() As String) As String
