@@ -394,6 +394,60 @@ Public NotInheritable Class invoker_test2
         assertion.equal(direct_cast(Of String)(d({5})), "ok:5")
     End Sub
 
+    <test>
+    Private Shared Sub undefined_delegate_identity_reports_target_method()
+        Dim s1 As invoker = Nothing
+        assertion.is_true(invoker.of(s1).
+                          with_type(Of return_types)().
+                          with_binding_flags(binding_flags.static_public_method).
+                          with_name("static_str").
+                          build(s1))
+        Dim s2 As invoker = Nothing
+        assertion.is_true(invoker.of(s2).
+                          with_type(Of private_ctor_static)().
+                          with_binding_flags(binding_flags.static_public_method).
+                          with_name("greet").
+                          build(s2))
+        assertion.is_true(s1.pre_binding())
+        assertion.is_true(s2.pre_binding())
+        assertion.equal(s1.identity(), s1.method_info().full_name())
+        assertion.equal(s2.identity(), s2.method_info().full_name())
+        assertion.not_equal(s1.identity(), s2.identity())
+        assertion.is_false(s1.identity().Contains("static_invoke"))
+        assertion.is_false(s2.identity().Contains("static_invoke"))
+
+        Dim i1 As invoker = Nothing
+        assertion.is_true(invoker.of(i1).
+                          with_object(New stateful_instance("a")).
+                          with_binding_flags(binding_flags.instance_public_method).
+                          with_name("echo").
+                          build(i1))
+        Dim i2 As invoker = Nothing
+        assertion.is_true(invoker.of(i2).
+                          with_object(New return_types()).
+                          with_binding_flags(binding_flags.instance_public_method).
+                          with_name("get_str").
+                          build(i2))
+        assertion.is_true(i1.pre_binding())
+        assertion.is_true(i2.pre_binding())
+        assertion.equal(i1.identity(), i1.method_info().full_name())
+        assertion.equal(i2.identity(), i2.method_info().full_name())
+        assertion.not_equal(i1.identity(), i2.identity())
+        assertion.is_false(i1.identity().Contains("instance_invoke"))
+        assertion.is_false(i2.identity().Contains("instance_invoke"))
+
+        Dim p1 As invoker = Nothing
+        assertion.is_true(invoker.of(p1).
+                          with_type(Of stateful_instance)().
+                          with_binding_flags(binding_flags.instance_public_method).
+                          with_name("echo").
+                          build(p1))
+        assertion.is_true(p1.post_binding())
+        assertion.equal(p1.identity(), p1.method_info().full_name())
+        assertion.equal(p1.identity(), i1.identity())
+        assertion.is_false(p1.identity().Contains("instance_invoke"))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

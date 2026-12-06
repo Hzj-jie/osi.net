@@ -96,4 +96,8 @@ Public NotInheritable Class invoker
     Public Overrides Function method_info() As MethodInfo
         Return impl.method_info()
     End Function
+
+    Public Overrides Function identity() As String
+        Return impl.identity()
+    End Function
 End Class

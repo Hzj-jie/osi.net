@@ -61,7 +61,7 @@ Public MustInherit Class invocable(Of delegate_t)
         Return If(method_info().ReflectedType(), method_info().DeclaringType())
     End Function
 
-    Public Function identity() As String
+    Public Overridable Function identity() As String
         Dim d As delegate_t = Nothing
         If pre_bind(d) Then
             assert(Not d Is Nothing)
