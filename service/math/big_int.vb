@@ -507,6 +507,9 @@ Partial Public NotInheritable Class big_int
     Public Function str(Optional ByVal base As Byte = default_str_base,
                         Optional ByVal require_positive_signal_mask As Boolean = False) As String
         Dim r As String = d.str(base)
+        If r Is Nothing Then
+            Return Nothing
+        End If
         If negative() Then
             Return negative_signal_mask + r
         End If

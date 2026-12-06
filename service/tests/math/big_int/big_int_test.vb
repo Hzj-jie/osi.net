@@ -341,6 +341,21 @@ Public NotInheritable Class big_int_other_tests
         assert_valid_zero(cf)
     End Sub
 
+    <test>
+    Private Shared Sub str_returns_nothing_for_unsupported_bases()
+        For Each b As Byte In New Byte() {CByte(0), CByte(1), CByte(63), CByte(255)}
+            For Each v As big_int In New big_int() {New big_int(5), New big_int(-5), New big_int(0)}
+                assertion.is_null(v.str(b))
+                assertion.is_null(v.str(b, True))
+            Next
+        Next
+        assertion.is_null(int_outputter.instance.output(-5, CByte(0)))
+        assertion.is_null(big_int_outputter.instance.output(New big_int(-5), CByte(0)))
+        assertion.equal((New big_int(5)).str(10, True), "+5")
+        assertion.equal((New big_int(0)).str(10, True), "+0")
+        assertion.equal((New big_int(-5)).str(10, True), "-5")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
