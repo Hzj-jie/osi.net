@@ -21,6 +21,16 @@ Public Class slimheapless_concurrently_push_test
             i = New atomic_int()
         End Sub
 
+        Public Overrides Function prepare() As Boolean
+            If MyBase.prepare() Then
+                q.clear()
+                i.set(0)
+                Return True
+            Else
+                Return False
+            End If
+        End Function
+
         Public Overrides Function run() As Boolean
             q.emplace(i.increment() - 1)
             Return True
