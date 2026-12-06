@@ -109,7 +109,7 @@ Public NotInheritable Class first_const_pair(Of FT, ST)
                                        End If
                                        Dim f As FT = Nothing
                                        Dim s As ST = Nothing
-                                       If Not string_serializer.from_str(i.strleft(CUInt(pos)), f) OrElse
+                                       If Not string_serializer.from_str(i.strmid(uint32_0, CUInt(pos)), f) OrElse
                                           Not string_serializer.from_str(i.strmid(CUInt(pos + 1)), s) Then
                                            Return False
                                        End If

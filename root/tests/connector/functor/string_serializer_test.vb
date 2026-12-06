@@ -328,6 +328,69 @@ Public NotInheritable Class string_serializer_test
         End If
     End Sub
 
+    <test>
+    Private Shared Sub pair_empty_first_and_second_round_trip()
+        Dim cases()() As String = {
+            New String() {"", "abc", ":abc"},
+            New String() {"abc", "", "abc:"},
+            New String() {"", "", ":"}
+        }
+        For Each c() As String In cases
+            Dim s As String = Nothing
+            assertion.is_true(string_serializer.to_str(pair.emplace_of(c(0), c(1)), s))
+            assertion.equal(s, c(2))
+            Dim p As pair(Of String, String) = Nothing
+            assertion.is_true(string_serializer.from_str(s, p))
+            If assertion.is_not_null(p) Then
+                assertion.equal(p.first, c(0))
+                assertion.equal(p.second, c(1))
+            End If
+
+            assertion.is_true(string_serializer.to_str(const_pair.emplace_of(c(0), c(1)), s))
+            assertion.equal(s, c(2))
+            Dim cp As const_pair(Of String, String) = Nothing
+            assertion.is_true(string_serializer.from_str(s, cp))
+            If assertion.is_not_null(cp) Then
+                assertion.equal(cp.first, c(0))
+                assertion.equal(cp.second, c(1))
+            End If
+
+            assertion.is_true(string_serializer.to_str(first_const_pair.emplace_of(c(0), c(1)), s))
+            assertion.equal(s, c(2))
+            Dim fcp As first_const_pair(Of String, String) = Nothing
+            assertion.is_true(string_serializer.from_str(s, fcp))
+            If assertion.is_not_null(fcp) Then
+                assertion.equal(fcp.first, c(0))
+                assertion.equal(fcp.second, c(1))
+            End If
+        Next
+
+        Dim m As New map(Of String, Int32)()
+        m("") = 1
+        m("b") = 2
+        Dim ms As String = Nothing
+        assertion.is_true(string_serializer.to_str(m, ms))
+        assertion.equal(ms, ":1,b:2")
+        Dim m2 As map(Of String, Int32) = Nothing
+        assertion.is_true(string_serializer.from_str(ms, m2))
+        assertion.equal(m2, m)
+
+        For Each bad As String In {"abc", ""}
+            Dim p As pair(Of String, String) = Nothing
+            Dim cp As const_pair(Of String, String) = Nothing
+            Dim fcp As first_const_pair(Of String, String) = Nothing
+            assertion.is_false(string_serializer.from_str(bad, p))
+            assertion.is_false(string_serializer.from_str(bad, cp))
+            assertion.is_false(string_serializer.from_str(bad, fcp))
+        Next
+
+        Dim pis As String = Nothing
+        assertion.is_true(string_serializer.to_str(pair.emplace_of(1, 2), pis))
+        assertion.equal(pis, "1:2")
+        Dim pi As pair(Of Int32, Int32) = Nothing
+        assertion.is_false(string_serializer.from_str(":1", pi))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
