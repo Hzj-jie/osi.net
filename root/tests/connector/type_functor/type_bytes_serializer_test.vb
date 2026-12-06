@@ -6,6 +6,7 @@ Option Strict On
 Imports System.IO
 Imports System.Text
 Imports osi.root.connector
+Imports osi.root.formation
 Imports osi.root.utt
 Imports osi.root.utt.attributes
 
@@ -72,7 +73,6 @@ Public NotInheritable Class type_bytes_serializer_test
             End Using
         End If
 
-        static_constructor(Of forwarded_string_type).execute()
         Dim fwd_ser As bytes_serializer(Of Object) = Nothing
         If assertion.is_true(type_bytes_serializer.serializer(GetType(forwarded_string_type), fwd_ser)) AndAlso
            assertion.is_not_null(fwd_ser) Then
@@ -91,6 +91,44 @@ Public NotInheritable Class type_bytes_serializer_test
                 End If
             End Using
         End If
+    End Sub
+
+    Private Interface test_interface
+    End Interface
+
+    Private NotInheritable Class lazy_bytes_type
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            struct(Of lazy_bytes_type).register()
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub lazy_registration_and_invalid_types()
+        Dim s As bytes_serializer(Of Object) = Nothing
+        If assertion.is_true(type_bytes_serializer.serializer(GetType(lazy_bytes_type), s)) AndAlso
+           assertion.is_not_null(s) Then
+            Dim decoded As Object = Nothing
+            assertion.is_true(s.from_bytes(s.to_bytes(New lazy_bytes_type(314)), decoded))
+            If assertion.is_true(TypeOf decoded Is lazy_bytes_type) Then
+                assertion.equal(DirectCast(decoded, lazy_bytes_type).v, 314)
+            End If
+        End If
+
+        For Each t As Type In {Nothing,
+                               GetType(vector(Of )),
+                               GetType(Int32).MakeByRefType(),
+                               GetType(Int32).MakePointerType(),
+                               GetType(test_interface)}
+            Dim bad As bytes_serializer(Of Object) = Nothing
+            assertion.is_false(type_bytes_serializer.serializer(t, bad))
+            assertion.is_null(bad)
+        Next
     End Sub
 
     Private Sub New()

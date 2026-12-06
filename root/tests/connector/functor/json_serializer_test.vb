@@ -305,6 +305,38 @@ Public NotInheritable Class json_serializer_test
         assertion.reference_equal(b, keep_b)
     End Sub
 
+    Private NotInheritable Class lazy_inner_struct
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            struct(Of lazy_inner_struct).register()
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_outer_struct
+        Public ReadOnly inner As lazy_inner_struct
+        Public ReadOnly tag As String
+
+        Shared Sub New()
+            struct(Of lazy_outer_struct).register()
+        End Sub
+
+        Public Sub New(ByVal inner As lazy_inner_struct, ByVal tag As String)
+            Me.inner = inner
+            Me.tag = tag
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub lazy_null_nested_struct_serializes()
+        assertion.equal(json_serializer.to_str(New lazy_outer_struct(Nothing, "lazy")),
+                        "{""inner"":null,""tag"":""lazy""}")
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

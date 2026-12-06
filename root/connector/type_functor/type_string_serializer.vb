@@ -42,6 +42,13 @@ Public Class type_string_serializer(Of PROTECTOR)
         type_resolver(Of string_serializer(Of Object), PROTECTOR).r
 
     Public Overridable Function serializer(ByVal type As Type, ByRef o As string_serializer(Of Object)) As Boolean
+        If ss.from_type(type, o) Then
+            Return True
+        End If
+        If type Is Nothing OrElse type.ContainsGenericParameters() OrElse type.IsByRef() OrElse type.IsPointer() Then
+            Return False
+        End If
+        static_constructor.once_execute(type)
         Return ss.from_type(type, o)
     End Function
 

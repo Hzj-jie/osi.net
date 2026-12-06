@@ -10,6 +10,13 @@ Public NotInheritable Class type_bytes_serializer
         type_resolver(Of bytes_serializer(Of Object)).default
 
     Public Shared Function serializer(ByVal type As Type, ByRef o As bytes_serializer(Of Object)) As Boolean
+        If ss.from_type(type, o) Then
+            Return True
+        End If
+        If type Is Nothing OrElse type.ContainsGenericParameters() OrElse type.IsByRef() OrElse type.IsPointer() Then
+            Return False
+        End If
+        static_constructor.once_execute(type)
         Return ss.from_type(type, o)
     End Function
 

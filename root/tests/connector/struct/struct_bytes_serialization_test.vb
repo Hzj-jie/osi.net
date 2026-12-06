@@ -83,6 +83,72 @@ Public NotInheritable Class struct_bytes_serialization_test
         End If
     End Sub
 
+    Private NotInheritable Class inner_lazy_seed_struct
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            struct(Of inner_lazy_seed_struct).register()
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private NotInheritable Class outer_lazy_seed_struct
+        Public ReadOnly inner As inner_lazy_seed_struct
+        Public ReadOnly tag As String
+
+        Shared Sub New()
+            struct(Of outer_lazy_seed_struct).register()
+        End Sub
+
+        Public Sub New(ByVal inner As inner_lazy_seed_struct, ByVal tag As String)
+            Me.inner = inner
+            Me.tag = tag
+        End Sub
+    End Class
+
+    Private NotInheritable Class inner_lazy_struct
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            struct(Of inner_lazy_struct).register()
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private NotInheritable Class outer_lazy_struct
+        Public ReadOnly inner As inner_lazy_struct
+        Public ReadOnly tag As String
+
+        Shared Sub New()
+            struct(Of outer_lazy_struct).register()
+        End Sub
+
+        Public Sub New(ByVal inner As inner_lazy_struct, ByVal tag As String)
+            Me.inner = inner
+            Me.tag = tag
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub lazy_nested_struct_deserializes()
+        Dim encoded() As Byte = bytes_serializer.to_bytes(
+            New outer_lazy_seed_struct(New inner_lazy_seed_struct(42), "lazy"))
+        Dim dst As outer_lazy_struct = Nothing
+        assertion.is_true(bytes_serializer.from_bytes(Of outer_lazy_struct)(encoded, dst))
+        If assertion.is_not_null(dst) Then
+            If assertion.is_not_null(dst.inner) Then
+                assertion.equal(dst.inner.v, 42)
+            End If
+            assertion.equal(dst.tag, "lazy")
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
