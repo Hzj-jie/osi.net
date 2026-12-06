@@ -79,6 +79,10 @@ Public Class compare_filter(Of T)
                 cm = compare_method.equal
             End If
 
+            If s.null_or_empty() Then
+                Return False
+            End If
+
             If cast(s, v) Then
                 o = New s(cm, v)
                 Return True

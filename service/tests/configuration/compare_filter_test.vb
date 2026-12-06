@@ -129,6 +129,47 @@ Public NotInheritable Class compare_filter_test
         assertion.is_false(iv.match("8589934593"))
     End Sub
 
+    <test>
+    Private Shared Sub string_compare_filter_rejects_bare_operators_and_matches_operands()
+        For Each bad As String In {">", ">=", "<", "<=", "=", "", Nothing}
+            Dim f As New compare_filter(Of String)(bad)
+            assertion.is_false(f.match(""), bad)
+            assertion.is_false(f.match("a"), bad)
+            assertion.is_false(f.match("A"), bad)
+            assertion.is_false(f.match(Nothing), bad)
+        Next
+
+        Dim gt As New compare_filter(Of String)(">b")
+        assertion.is_false(gt.match("a"))
+        assertion.is_false(gt.match("b"))
+        assertion.is_true(gt.match("c"))
+
+        Dim ge As New compare_filter(Of String)(">=b")
+        assertion.is_false(ge.match("a"))
+        assertion.is_true(ge.match("b"))
+        assertion.is_true(ge.match("c"))
+
+        Dim lt As New compare_filter(Of String)("<b")
+        assertion.is_true(lt.match("a"))
+        assertion.is_false(lt.match("b"))
+        assertion.is_false(lt.match("c"))
+
+        Dim le As New compare_filter(Of String)("<=b")
+        assertion.is_true(le.match("a"))
+        assertion.is_true(le.match("b"))
+        assertion.is_false(le.match("c"))
+
+        Dim eq1 As New compare_filter(Of String)("=b")
+        assertion.is_false(eq1.match("a"))
+        assertion.is_true(eq1.match("b"))
+        assertion.is_false(eq1.match("c"))
+
+        Dim eq2 As New compare_filter(Of String)("b")
+        assertion.is_false(eq2.match("a"))
+        assertion.is_true(eq2.match("b"))
+        assertion.is_false(eq2.match("c"))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
