@@ -85,10 +85,10 @@ Public Class iosys_test
                                                   Function() As Boolean
                                                       assertion.less_or_equal(q.size(), flower_size)
                                                       Dim c As New iosys_test_case()
+                                                      q.emplace(c)
                                                       Dim f As Boolean = False
                                                       RaiseEvent deliver(c, f)
                                                       assertion.is_false(f)
-                                                      q.emplace(c)
                                                       If round = 0 Then
                                                           Return goto_next()
                                                       End If
