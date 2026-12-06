@@ -1,6 +1,7 @@
 
 Imports osi.root.connector
 Imports osi.root.constants
+Imports osi.root.formation
 Imports osi.root.utils
 Imports osi.root.utt
 Imports osi.service.convertor
@@ -9,61 +10,58 @@ Public Class bytes_transformer_collection_test
     Inherits [case]
 
     Private Shared Function trans(ByVal i() As Byte,
-                                  ByVal offset As Int32,
-                                  ByVal count As Int32,
+                                  ByVal offset As UInt32,
+                                  ByVal count As UInt32,
                                   ByVal append As Byte,
                                   ByRef o() As Byte) As Boolean
-        If offset < 0 OrElse
-           count < 0 OrElse
-           array_size(i) < offset + count Then
+        If Not piece.valid(i, offset, count) Then
             Return False
-        Else
-            ReDim o(count)
-            arrays.copy(o, i, count)
-            o(count) = append
-            Return True
         End If
+        ReDim o(CInt(count))
+        arrays.copy(o, uint32_0, i, offset, count)
+        o(CInt(count)) = append
+        Return True
     End Function
 
     Private Shared Function trans0(ByVal i() As Byte,
-                                   ByVal offset As Int32,
-                                   ByVal count As Int32,
+                                   ByVal offset As UInt32,
+                                   ByVal count As UInt32,
                                    ByRef o() As Byte) As Boolean
         Return trans(i, offset, count, 0, o)
     End Function
 
     Private Shared Function trans1(ByVal i() As Byte,
-                                   ByVal offset As Int32,
-                                   ByVal count As Int32,
+                                   ByVal offset As UInt32,
+                                   ByVal count As UInt32,
                                    ByRef o() As Byte) As Boolean
         Return trans(i, offset, count, 1, o)
     End Function
 
     Private Shared Function trans2(ByVal i() As Byte,
-                                   ByVal offset As Int32,
-                                   ByVal count As Int32,
+                                   ByVal offset As UInt32,
+                                   ByVal count As UInt32,
                                    ByRef o() As Byte) As Boolean
         Return trans(i, offset, count, 2, o)
     End Function
 
     Private Shared Function trans3(ByVal i() As Byte,
-                                   ByVal offset As Int32,
-                                   ByVal count As Int32,
+                                   ByVal offset As UInt32,
+                                   ByVal count As UInt32,
                                    ByRef o() As Byte) As Boolean
         Return trans(i, offset, count, 3, o)
     End Function
 
     Private Shared Function fail_dirty(ByVal i() As Byte,
-                                       ByVal offset As Int32,
-                                       ByVal count As Int32,
+                                       ByVal offset As UInt32,
+                                       ByVal count As UInt32,
                                        ByRef o() As Byte) As Boolean
         o = New Byte() {99}
         Return False
     End Function
 
     Private Shared Function fail_clean(ByVal i() As Byte,
-                                       ByVal offset As Int32,
-                                       ByVal count As Int32,
+                                       ByVal offset As UInt32,
+                                       ByVal count As UInt32,
                                        ByRef o() As Byte) As Boolean
         Return False
     End Function
@@ -183,6 +181,72 @@ Public Class bytes_transformer_collection_test
             assertion.is_false(bwd_fail.transform_backward(aliased, aliased))
             assertion.reference_equal(aliased, orig)
             assertion.array_equal(aliased, New Byte() {4, 5, 6})
+        Next
+
+        Dim sliced_src() As Byte = {10, 20, 30, 40, 50, 60}
+        assertion.is_true(bt.transform_forward(sliced_src, 2UI, 3UI, o))
+        assertion.array_equal(o, New Byte() {30, 40, 50, 0, 1, 2, 3})
+        assertion.is_true(bt.transform_backward(sliced_src, 2UI, 3UI, o))
+        assertion.array_equal(o, New Byte() {30, 40, 50, 3, 2, 1, 0})
+
+        Dim buf() As Byte = sliced_src
+        off = 2UI
+        cnt = 3UI
+        assertion.is_true(bt.transform_forward(buf, off, cnt))
+        assertion.equal(off, uint32_0)
+        assertion.equal(cnt, array_size(buf))
+        assertion.array_equal(buf, New Byte() {30, 40, 50, 0, 1, 2, 3})
+
+        buf = sliced_src
+        off = 2UI
+        cnt = 3UI
+        assertion.is_true(bt.transform_backward(buf, off, cnt))
+        assertion.equal(off, uint32_0)
+        assertion.equal(cnt, array_size(buf))
+        assertion.array_equal(buf, New Byte() {30, 40, 50, 3, 2, 1, 0})
+
+        For Each bad As pair(Of UInt32, UInt32) In {pair.emplace_of(7UI, 0UI),
+                                                    pair.emplace_of(5UI, 2UI),
+                                                    pair.emplace_of(max_uint32, 1UI),
+                                                    pair.emplace_of(1UI, max_uint32)}
+            buf = sliced_src
+            off = bad.first
+            cnt = bad.second
+            assertion.is_false(bt.transform_forward(buf, off, cnt))
+            assertion.reference_equal(buf, sliced_src)
+            assertion.equal(off, bad.first)
+            assertion.equal(cnt, bad.second)
+
+            buf = sliced_src
+            off = bad.first
+            cnt = bad.second
+            assertion.is_false(bt.transform_backward(buf, off, cnt))
+            assertion.reference_equal(buf, sliced_src)
+            assertion.equal(off, bad.first)
+            assertion.equal(cnt, bad.second)
+        Next
+
+        For Each failing_stage As bytes_transformer In {New bytes_transformer_wrapper(AddressOf fail_clean),
+                                                        New bytes_transformer_wrapper(AddressOf fail_dirty)}
+            Dim fwd_fail_slice As New bytes_transformer_collection()
+            assertion.is_true(fwd_fail_slice.chain(New bytes_transformer_wrapper(AddressOf trans0), failing_stage))
+            buf = sliced_src
+            off = 2UI
+            cnt = 3UI
+            assertion.is_false(fwd_fail_slice.transform_forward(buf, off, cnt))
+            assertion.reference_equal(buf, sliced_src)
+            assertion.equal(off, 2UI)
+            assertion.equal(cnt, 3UI)
+
+            Dim bwd_fail_slice As New bytes_transformer_collection()
+            assertion.is_true(bwd_fail_slice.chain(failing_stage, New bytes_transformer_wrapper(AddressOf trans0)))
+            buf = sliced_src
+            off = 2UI
+            cnt = 3UI
+            assertion.is_false(bwd_fail_slice.transform_backward(buf, off, cnt))
+            assertion.reference_equal(buf, sliced_src)
+            assertion.equal(off, 2UI)
+            assertion.equal(cnt, 3UI)
         Next
 
         Return True
