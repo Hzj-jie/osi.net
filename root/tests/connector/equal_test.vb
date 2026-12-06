@@ -295,6 +295,53 @@ Public Class equal_test
         Return True
     End Function
 
+    Private NotInheritable Class obj_equatable_target
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private NotInheritable Class obj_equatable_only
+        Implements IEquatable(Of Object)
+
+        Private ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Function eq_obj(ByVal obj As Object) As Boolean Implements IEquatable(Of Object).Equals
+            Dim t As obj_equatable_target = TryCast(obj, obj_equatable_target)
+            Return Not t Is Nothing AndAlso v = t.v
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return False
+        End Function
+    End Class
+
+    Private Shared Function runtime_iequatable_of_object_case() As Boolean
+        Dim c As New obj_equatable_only(17)
+        Dim t_eq As New obj_equatable_target(17)
+        Dim t_ne As New obj_equatable_target(18)
+
+        assertion.is_true(equal(c, t_eq))
+        assertion.is_false(equal(c, t_ne))
+        assertion.is_true(equal(t_eq, c))
+        assertion.is_false(equal(t_ne, c))
+        assertion.is_true(equal(CObj(c), CObj(t_eq)))
+        assertion.is_false(equal(CObj(c), CObj(t_ne)))
+        assertion.is_true(equal(CObj(t_eq), CObj(c)))
+        assertion.is_false(equal(CObj(t_ne), CObj(c)))
+        assertion.is_true(equal(Of Object, obj_equatable_target)(CObj(c), t_eq))
+        assertion.is_false(equal(Of Object, obj_equatable_target)(CObj(c), t_ne))
+        assertion.is_true(equal(Of obj_equatable_target, Object)(t_eq, CObj(c)))
+        assertion.is_false(equal(Of obj_equatable_target, Object)(t_ne, CObj(c)))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_cases() AndAlso
                iequality_case() AndAlso
@@ -302,6 +349,7 @@ Public Class equal_test
                value_type_equals_case() AndAlso
                interface_iequatable_case() AndAlso
                equaler_inheritance_case() AndAlso
-               runtime_and_object_equaler_case()
+               runtime_and_object_equaler_case() AndAlso
+               runtime_iequatable_of_object_case()
     End Function
 End Class

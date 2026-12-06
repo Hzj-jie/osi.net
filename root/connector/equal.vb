@@ -114,7 +114,8 @@ Public Module _equal
         Return type_equaler.equal(this.GetType(), t2, this, that, o) OrElse
                (Not Object.ReferenceEquals(t2, GetType(T)) AndAlso
                 type_equaler.equal(this.GetType(), GetType(T), this, that, o)) OrElse
-               runtime_this_to_t2(this, that, o)
+               runtime_this_to_t2(this, that, o) OrElse
+               runtime_this_to_t2(Of Object)(this, that, o)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -125,7 +126,8 @@ Public Module _equal
         Return type_equaler.equal(t1, that.GetType(), this, that, o) OrElse
                (Not Object.ReferenceEquals(t1, GetType(T)) AndAlso
                 type_equaler.equal(GetType(T), that.GetType(), this, that, o)) OrElse
-               runtime_that_to_t(this, that, o)
+               runtime_that_to_t(this, that, o) OrElse
+               runtime_that_to_t(Of Object)(this, that, o)
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
