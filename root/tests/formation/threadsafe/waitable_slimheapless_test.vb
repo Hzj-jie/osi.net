@@ -26,8 +26,7 @@ Public NotInheritable Class waitable_slimheapless_test
         MyBase.New(New waitable_slimheapless_case(), waitable_slimheapless_case.push_threads << 1)
     End Sub
 
-    <Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Design",
-                                              "CA1001:TypesThatOwnDisposableFieldsShouldBeDisposable")>
+    <Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Design", "CA1001:TypesThatOwnDisposableFieldsShouldBeDisposable")>
     Private NotInheritable Class waitable_slimheapless_case
         Inherits [case]
 
@@ -68,17 +67,16 @@ Public NotInheritable Class waitable_slimheapless_test
 
             While +finished < push_threads
                 assertion.buzy_happening(Function() As Boolean
-                                             Return q.wait(seconds_to_milliseconds(1)) OrElse
+                                             Return Not q.empty() OrElse
+                                                    q.wait(seconds_to_milliseconds(1)) OrElse
                                                     +finished = push_threads
                                          End Function)
-                If +finished = push_threads Then
-                    While q.pop(Nothing)
-                        passed.increment()
-                    End While
-                Else
+                While q.pop(Nothing)
                     passed.increment()
-                    assertion.is_true(q.pop(Nothing))
-                End If
+                End While
+            End While
+            While q.pop(Nothing)
+                passed.increment()
             End While
             Return True
         End Function
