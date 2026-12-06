@@ -8,10 +8,18 @@ Imports osi.root.delegates
 
 ' A functor to implement T to string and string to T operations.
 Partial Public Class string_serializer(Of T, PROTECTOR)
-    Shared Sub New()
-        ' To allow T to register its own serializer in the static constructor.
-        static_constructor(Of T).execute()
-    End Sub
+    Private NotInheritable Class type_init
+        Shared Sub New()
+            ' To allow T to register its own serializer in the static constructor.
+            static_constructor(Of T).execute()
+        End Sub
+
+        Public Shared Sub init()
+        End Sub
+
+        Private Sub New()
+        End Sub
+    End Class
 
     Private Shared Function is_string() As Boolean
         Return type_info(Of T, type_info_operators.equal, String).v
@@ -52,6 +60,7 @@ Partial Public Class string_serializer(Of T, PROTECTOR)
     End Sub
 
     Protected Overridable Function to_str() As Func(Of T, StringWriter, Boolean)
+        type_init.init()
         Return global_resolver(Of Func(Of T, StringWriter, Boolean), PROTECTOR).resolve_or_null()
     End Function
 
@@ -77,6 +86,7 @@ Partial Public Class string_serializer(Of T, PROTECTOR)
     End Function
 
     Protected Overridable Function from_str() As _do_val_ref(Of StringReader, T, Boolean)
+        type_init.init()
         Return global_resolver(Of _do_val_ref(Of StringReader, T, Boolean), PROTECTOR).resolve_or_null()
     End Function
 

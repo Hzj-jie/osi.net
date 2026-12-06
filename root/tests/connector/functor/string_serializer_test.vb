@@ -391,6 +391,201 @@ Public NotInheritable Class string_serializer_test
         assertion.is_false(string_serializer.from_str(":1", pi))
     End Sub
 
+    Private NotInheritable Class reentrant_string_type
+        Public ReadOnly v As String
+
+        Shared Sub New()
+            string_serializer.register(
+                Function(ByVal i As reentrant_string_type, ByVal o As StringWriter) As Boolean
+                    o.Write("s:")
+                    o.Write(If(i Is Nothing, "null", i.v))
+                    Return True
+                End Function,
+                Function(ByVal i As StringReader, ByRef o As reentrant_string_type) As Boolean
+                    Dim s As String = i.ReadToEnd()
+                    If Not s.StartsWith("s:") Then
+                        Return False
+                    End If
+                    o = New reentrant_string_type(s.Substring(2))
+                    Return True
+                End Function)
+        End Sub
+
+        Public Sub New(ByVal v As String)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private NotInheritable Class reentrant_string_to_str_type
+        Shared Sub New()
+            string_serializer.register(Of reentrant_string_to_str_type)(
+                Function(ByVal i As reentrant_string_to_str_type, ByVal o As StringWriter) As Boolean
+                    o.Write("sn")
+                    Return True
+                End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class reentrant_json_type
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            json_serializer.register(Of reentrant_json_type)(
+                Function(ByVal i As reentrant_json_type, ByVal o As StringWriter) As Boolean
+                    o.Write("j:")
+                    o.Write(If(i Is Nothing, -1, i.v))
+                    Return True
+                End Function)
+            json_serializer.register(Of reentrant_json_type)(
+                Function(ByVal i As StringReader, ByRef o As reentrant_json_type) As Boolean
+                    Dim s As String = i.ReadToEnd()
+                    If Not s.StartsWith("j:") Then
+                        Return False
+                    End If
+                    Dim parsed As Int32 = 0
+                    If Not Int32.TryParse(s.Substring(2), parsed) Then
+                        Return False
+                    End If
+                    o = New reentrant_json_type(parsed)
+                    Return True
+                End Function)
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private NotInheritable Class reentrant_json_to_str_type
+        Shared Sub New()
+            json_serializer.register(Of reentrant_json_to_str_type)(
+                Function(ByVal i As reentrant_json_to_str_type, ByVal o As StringWriter) As Boolean
+                    o.Write("jn")
+                    Return True
+                End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class reentrant_uri_type
+        Public ReadOnly v As String
+
+        Shared Sub New()
+            uri_serializer.register(Of reentrant_uri_type)(
+                Function(ByVal i As reentrant_uri_type, ByVal o As StringWriter) As Boolean
+                    o.Write("u:")
+                    o.Write(If(i Is Nothing, "null", i.v))
+                    Return True
+                End Function)
+            uri_serializer.register(Of reentrant_uri_type)(
+                Function(ByVal i As StringReader, ByRef o As reentrant_uri_type) As Boolean
+                    Dim s As String = i.ReadToEnd()
+                    If Not s.StartsWith("u:") Then
+                        Return False
+                    End If
+                    o = New reentrant_uri_type(s.Substring(2))
+                    Return True
+                End Function)
+        End Sub
+
+        Public Sub New(ByVal v As String)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private NotInheritable Class reentrant_uri_to_str_type
+        Shared Sub New()
+            uri_serializer.register(Of reentrant_uri_to_str_type)(
+                Function(ByVal i As reentrant_uri_to_str_type, ByVal o As StringWriter) As Boolean
+                    o.Write("un")
+                    Return True
+                End Function)
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub untouched_self_registering_types_do_not_assert_on_first_use()
+        Dim sv As reentrant_string_type = Nothing
+        assertion.is_true(string_serializer.from_str("s:hello", sv))
+        If assertion.is_not_null(sv) Then
+            assertion.equal(sv.v, "hello")
+        End If
+        Dim sout As String = Nothing
+        assertion.is_true(string_serializer.to_str(sv, sout))
+        assertion.equal(sout, "s:hello")
+        assertion.is_true(string_serializer.to_str(DirectCast(Nothing, reentrant_string_to_str_type), sout))
+        assertion.equal(sout, "sn")
+
+        Dim ts As string_serializer(Of Object) = Nothing
+        If assertion.is_true(type_string_serializer.r.serializer(GetType(reentrant_string_type), ts)) AndAlso
+           assertion.is_not_null(ts) Then
+            Dim dec As Object = Nothing
+            assertion.is_true(ts.from_str("s:rt", dec))
+            If assertion.is_true(TypeOf dec Is reentrant_string_type) Then
+                assertion.equal(DirectCast(dec, reentrant_string_type).v, "rt")
+            End If
+            Dim enc As String = Nothing
+            assertion.is_true(ts.to_str(dec, enc))
+            assertion.equal(enc, "s:rt")
+        End If
+
+        Dim jv As reentrant_json_type = Nothing
+        assertion.is_true(json_serializer.from_str("j:42", jv))
+        If assertion.is_not_null(jv) Then
+            assertion.equal(jv.v, 42)
+        End If
+        assertion.equal(json_serializer.to_str(jv), "j:42")
+        assertion.equal(json_serializer.to_str(DirectCast(Nothing, reentrant_json_to_str_type)), "jn")
+
+        Dim tj As string_serializer(Of Object) = Nothing
+        If assertion.is_true(type_json_serializer.r.serializer(GetType(reentrant_json_type), tj)) AndAlso
+           assertion.is_not_null(tj) Then
+            Dim dec As Object = Nothing
+            assertion.is_true(tj.from_str("j:7", dec))
+            If assertion.is_true(TypeOf dec Is reentrant_json_type) Then
+                assertion.equal(DirectCast(dec, reentrant_json_type).v, 7)
+            End If
+            Dim enc As String = Nothing
+            assertion.is_true(tj.to_str(dec, enc))
+            assertion.equal(enc, "j:7")
+        End If
+
+        Dim uv As reentrant_uri_type = Nothing
+        assertion.is_true(uri_serializer.from_str("u:ok", uv))
+        If assertion.is_not_null(uv) Then
+            assertion.equal(uv.v, "ok")
+        End If
+        Using sw As New StringWriter()
+            assertion.is_true(uri_serializer.to_str(uv, sw))
+            assertion.equal(sw.ToString(), "u:ok")
+        End Using
+        Using sw As New StringWriter()
+            assertion.is_true(uri_serializer.to_str(DirectCast(Nothing, reentrant_uri_to_str_type), sw))
+            assertion.equal(sw.ToString(), "un")
+        End Using
+
+        Dim tu As string_serializer(Of Object) = Nothing
+        If assertion.is_true(type_resolver(Of string_serializer(Of Object), uri_serializer).r.from_type(
+                                 GetType(reentrant_uri_type), tu)) AndAlso
+           assertion.is_not_null(tu) Then
+            Dim dec As Object = Nothing
+            assertion.is_true(tu.from_str("u:rt", dec))
+            If assertion.is_true(TypeOf dec Is reentrant_uri_type) Then
+                assertion.equal(DirectCast(dec, reentrant_uri_type).v, "rt")
+            End If
+            Dim enc As String = Nothing
+            assertion.is_true(tu.to_str(dec, enc))
+            assertion.equal(enc, "u:rt")
+        End If
+
+        Dim p64 As pair(Of Int64, Int64) = Nothing
+        assertion.is_false(string_serializer.from_str(":1", p64))
+        assertion.is_true(string_serializer.from_str("1:2", p64))
+        If assertion.is_not_null(p64) Then
+            assertion.equal(p64.first, 1L)
+            assertion.equal(p64.second, 2L)
+        End If
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
