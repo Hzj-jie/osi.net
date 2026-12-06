@@ -40,11 +40,35 @@ Public Module _compare
         End If
     End Sub
 
+    Private Interface inullable_comparer
+        Function compare(ByVal this As Object, ByVal that As Object) As Int32
+    End Interface
+
+    Private NotInheritable Class nullable_this_to_t2(Of U)
+        Implements inullable_comparer
+
+        Public Sub New()
+        End Sub
+
+        Public Function compare(ByVal this As Object, ByVal that As Object) As Int32 _
+            Implements inullable_comparer.compare
+            Return direct_cast(Of IComparable(Of U))(this).CompareTo(direct_cast(Of U)(that))
+        End Function
+    End Class
+
+    Private NotInheritable Class nullable_that_to_t(Of U)
+        Implements inullable_comparer
+
+        Public Sub New()
+        End Sub
+
+        Public Function compare(ByVal this As Object, ByVal that As Object) As Int32 _
+            Implements inullable_comparer.compare
+            Return comparer.reverse(direct_cast(Of IComparable(Of U))(that).CompareTo(direct_cast(Of U)(this)))
+        End Function
+    End Class
+
     Private NotInheritable Class compare_cache(Of T, T2)
-        Private Shared ReadOnly always_fail As _do_val_val_ref(Of T, T2, Int32, Boolean) =
-            Function(ByVal this As T, ByVal that As T2, ByRef o As Int32) As Boolean
-                Return False
-            End Function
         Private Shared ReadOnly c As _do_val_val_ref(Of T, T2, Int32, Boolean) =
             Function() As _do_val_val_ref(Of T, T2, Int32, Boolean)
                 Dim c As _do_val_val_ref(Of T, T2, Int32, Boolean) = Nothing
@@ -121,41 +145,52 @@ Public Module _compare
 
         Private Shared Function comparer_for_specific_types(
                                     ByRef o As _do_val_val_ref(Of T, T2, Int32, Boolean)) As Boolean
-            ' Nullable<T> implements IComparable<T> in runtime.
-            If type_info(Of T).is_nullable AndAlso
-               type_info(Of T, type_info_operators.equal, T2).v Then
+            If Not type_info(Of T).is_nullable AndAlso Not type_info(Of T2).is_nullable Then
+                Return False
+            End If
+            Dim u1 As Type = If(type_info(Of T).is_nullable, Nullable.GetUnderlyingType(GetType(T)), GetType(T))
+            Dim u2 As Type = If(type_info(Of T2).is_nullable, Nullable.GetUnderlyingType(GetType(T2)), GetType(T2))
+            If u1.is(GetType(IComparable(Of T2))) Then
+                o = always_succeed(AddressOf this_to_t2(Of T2))
+                Return True
+            End If
+            If u2.is(GetType(IComparable(Of T))) Then
+                o = always_succeed(AddressOf that_to_t(Of T))
+                Return True
+            End If
+            If type_info(Of T2).is_nullable AndAlso u1.is(GetType(IComparable(Of )).MakeGenericType(u2)) Then
+                Dim ic As inullable_comparer =
+                    allocate(Of inullable_comparer)(GetType(nullable_this_to_t2(Of )).MakeGenericType(u2))
+                o = always_succeed(AddressOf ic.compare)
+                Return True
+            End If
+            If type_info(Of T).is_nullable AndAlso u2.is(GetType(IComparable(Of )).MakeGenericType(u1)) Then
+                Dim ic As inullable_comparer =
+                    allocate(Of inullable_comparer)(GetType(nullable_that_to_t(Of )).MakeGenericType(u1))
+                o = always_succeed(AddressOf ic.compare)
+                Return True
+            End If
+            If u1.is(GetType(IComparable)) AndAlso Not use_restricted_compare_to_object(u1) Then
                 o = always_succeed(AddressOf this_to_object)
                 Return True
             End If
-            If type_info(Of T).is_nullable Then
-                If GetType(T2).is(Nullable.GetUnderlyingType(GetType(T))) Then
-                    o = always_succeed(AddressOf this_to_t2(Of T2))
-                    Return True
-                End If
-                If type_info(Of T2).is_object OrElse
-                   type_info(Of T2, type_info_operators.is, IComparable(Of T)).v OrElse
-                   (type_info(Of T2, type_info_operators.is, IComparable).v AndAlso
-                    Not use_restricted_compare_to_object(Of T2)()) Then
-                    Return False
-                End If
-                o = always_fail
+            If u2.is(GetType(IComparable)) AndAlso Not use_restricted_compare_to_object(u2) Then
+                o = always_succeed(AddressOf that_to_object)
                 Return True
             End If
-            If type_info(Of T2).is_nullable Then
-                If GetType(T).is(Nullable.GetUnderlyingType(GetType(T2))) Then
-                    o = always_succeed(AddressOf that_to_t(Of T))
-                    Return True
-                End If
-                If type_info(Of T).is_object OrElse
-                   type_info(Of T, type_info_operators.is, IComparable(Of T2)).v OrElse
-                   (type_info(Of T, type_info_operators.is, IComparable).v AndAlso
-                    Not use_restricted_compare_to_object(Of T)()) Then
-                    Return False
-                End If
-                o = always_fail
+            If u1.is(GetType(IComparable)) AndAlso Object.ReferenceEquals(u1, u2) Then
+                o = always_succeed(AddressOf this_to_object)
                 Return True
             End If
-            Return False
+            If u2.is(GetType(IComparable)) AndAlso Object.ReferenceEquals(u1, u2) Then
+                o = always_succeed(AddressOf that_to_object)
+                Return True
+            End If
+            If type_info(Of T).is_object OrElse type_info(Of T2).is_object Then
+                Return False
+            End If
+            o = Nothing
+            Return True
         End Function
 
         <MethodImpl(method_impl_options.aggressive_inlining)>
@@ -188,12 +223,14 @@ Public Module _compare
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Private Function use_restricted_compare_to_object(ByVal t As Type) As Boolean
-        Return t.IsPrimitive() OrElse Object.ReferenceEquals(t, GetType(String))
+        Return t.IsPrimitive() OrElse t.IsEnum() OrElse Object.ReferenceEquals(t, GetType(String))
     End Function
 
     <MethodImpl(method_impl_options.aggressive_inlining)>
     Private Function use_restricted_compare_to_object(Of T)() As Boolean
-        Dim result As Boolean = type_info(Of T).is_primitive OrElse type_info(Of T, type_info_operators.is, String).v
+        Dim result As Boolean = type_info(Of T).is_primitive OrElse
+                                type_info(Of T).is_enum OrElse
+                                type_info(Of T, type_info_operators.is, String).v
         If result Then
             assert(type_info(Of T, type_info_operators.is, IComparable).v)
         End If

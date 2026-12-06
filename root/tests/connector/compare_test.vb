@@ -561,3 +561,130 @@ Public NotInheritable Class match_any_compare_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class nullable_and_enum_compare_test
+    Private NotInheritable Class not_comparable_other
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private Structure comparable_only_struct
+        Implements IComparable(Of comparable_only_struct), IComparable(Of not_comparable_other)
+
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Function CompareTo(ByVal other As comparable_only_struct) As Int32 _
+            Implements IComparable(Of comparable_only_struct).CompareTo
+            Return v.CompareTo(other.v)
+        End Function
+
+        Public Function CompareTo(ByVal other As not_comparable_other) As Int32 _
+            Implements IComparable(Of not_comparable_other).CompareTo
+            Return v.CompareTo(other.v)
+        End Function
+    End Structure
+
+    Private Structure icomp_only_struct
+        Implements IComparable
+
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+
+        Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
+            If obj Is Nothing Then
+                Return 1
+            End If
+            Return v.CompareTo(direct_cast(Of icomp_only_struct)(obj).v)
+        End Function
+    End Structure
+
+    Private Structure plain_struct
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Structure
+
+    <attributes.test>
+    Private Shared Sub nullable_structs_and_enums_compare_without_exclamation_logs()
+        Dim log As String = error_event.capture_log(
+            error_type.exclamation,
+            Sub()
+                Dim cs1 As comparable_only_struct? = New comparable_only_struct(1)
+                Dim cs2 As comparable_only_struct? = New comparable_only_struct(2)
+                Dim cs_null As comparable_only_struct? = Nothing
+                Dim nc As New not_comparable_other(2)
+                assertion.less(compare(cs1, cs2), 0)
+                assertion.equal(compare(cs1, New comparable_only_struct?(New comparable_only_struct(1))), 0)
+                assertion.less(compare(cs_null, cs1), 0)
+                assertion.less(compare(cs1, nc), 0)
+                assertion.more(compare(nc, cs1), 0)
+                assertion.equal(compare(cs2, nc), 0)
+                assertion.equal(compare(nc, cs2), 0)
+
+                Dim d_mon As DayOfWeek? = DayOfWeek.Monday
+                Dim d_tue As DayOfWeek? = DayOfWeek.Tuesday
+                Dim d_null As DayOfWeek? = Nothing
+                assertion.less(compare(d_mon, DayOfWeek.Tuesday), 0)
+                assertion.more(compare(DayOfWeek.Tuesday, d_mon), 0)
+                assertion.equal(compare(d_mon, DayOfWeek.Monday), 0)
+                assertion.less(compare(d_mon, d_tue), 0)
+                assertion.less(compare(d_null, d_mon), 0)
+                assertion.less(compare(d_mon, CObj(DayOfWeek.Tuesday)), 0)
+                assertion.more(compare(Of Object, DayOfWeek?)(CObj(DayOfWeek.Tuesday), d_mon), 0)
+                assertion.less(compare(d_mon, CObj(match_any.instance)), 0)
+                assertion.more(compare(Of Object, DayOfWeek?)(CObj(match_any.instance), d_mon), 0)
+                assertion.less(compare(DayOfWeek.Monday, match_any.instance), 0)
+                assertion.more(compare(match_any.instance, DayOfWeek.Monday), 0)
+
+                Dim o As Int32 = 17
+                assertion.is_false(compare(d_mon, ConsoleColor.Red, o))
+                assertion.equal(o, 17)
+                assertion.is_false(compare(d_mon, CObj(ConsoleColor.Red), o))
+                assertion.equal(o, 17)
+                assertion.is_false(compare(Of Object, DayOfWeek?)(CObj(ConsoleColor.Red), d_mon, o))
+                assertion.equal(o, 17)
+                assertion.is_false(compare(DayOfWeek.Monday, ConsoleColor.Red, o))
+                assertion.equal(o, 17)
+                assertion.is_false(equal(DayOfWeek.Monday, ConsoleColor.Red))
+                assertion.is_false(equal(d_mon, ConsoleColor.Red))
+
+                Dim ic1 As icomp_only_struct? = New icomp_only_struct(3)
+                Dim ic2 As icomp_only_struct? = New icomp_only_struct(5)
+                assertion.less(compare(ic1, New icomp_only_struct(5)), 0)
+                assertion.more(compare(New icomp_only_struct(5), ic1), 0)
+                assertion.less(compare(ic1, ic2), 0)
+                assertion.equal(compare(ic2, New icomp_only_struct(5)), 0)
+
+                Dim ps1 As plain_struct? = New plain_struct(1)
+                Dim ps2 As plain_struct? = New plain_struct(2)
+                assertion.is_false(compare(ps1, New plain_struct(2), o))
+                assertion.equal(o, 17)
+                assertion.is_false(compare(New plain_struct(1), ps2, o))
+                assertion.equal(o, 17)
+                assertion.is_false(compare(ps1, ps2, o))
+                assertion.equal(o, 17)
+                assertion.is_true(equal(ps1, New plain_struct?(New plain_struct(1))))
+                assertion.is_false(equal(ps1, ps2))
+                assertion.is_false(comparable(Of plain_struct?, plain_struct?)())
+                assertion.is_false(comparable(Of Int32?, Int64)())
+                assertion.is_false(comparable(Of DayOfWeek?, ConsoleColor)())
+            End Sub)
+        assertion.equal(log, "")
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
