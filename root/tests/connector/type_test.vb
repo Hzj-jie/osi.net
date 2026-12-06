@@ -213,6 +213,31 @@ Public NotInheritable Class type_test
         assertion.is_null(null_type.alloc_with_public_parameterless_constructor())
     End Sub
 
+    <test>
+    Private Shared Sub new_resolves_corelib_types_and_rejects_leading_dot_without_warning()
+        Dim t As Type = Nothing
+        assertion.is_true(t.[New]("System.Int32"))
+        assertion.equal(t, GetType(Int32))
+        assertion.is_true(t.[New]("System.Text.StringBuilder"))
+        assertion.equal(t, GetType(System.Text.StringBuilder))
+        assertion.is_true(t.[New]("System.IO.MemoryStream"))
+        assertion.equal(t, GetType(System.IO.MemoryStream))
+        assertion.is_true(t.[New]("System.Collections.Generic.List`1"))
+        assertion.equal(t, GetType(System.Collections.Generic.List(Of )))
+        assertion.is_true(t.[New](GetType(type_test).FullName))
+        assertion.equal(t, GetType(type_test))
+
+        Dim sentinel As Type = GetType(type_test)
+        t = sentinel
+        Dim warn_log As String = error_event.capture_log(
+            error_type.warning,
+            Sub()
+                assertion.is_false(t.[New](".type_test"))
+                assertion.reference_equal(t, sentinel)
+            End Sub)
+        assertion.is_true(warn_log.null_or_empty(), warn_log)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

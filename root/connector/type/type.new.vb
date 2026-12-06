@@ -48,15 +48,18 @@ Public Module _type
             Return False
         End If
 
+        If create(type_name, assembly, o) Then
+            Return True
+        End If
+
         If assembly Is Nothing AndAlso Not strcontains(type_name, character.comma) Then
             Dim index As Int32 = type_name.LastIndexOf(character.dot)
-            If index <> npos Then
-                Dim assembly_name As String = strleft(type_name, CUInt(index))
-                type_name = merge_type_name_with_assembly(type_name, assembly_name)
+            If index > 0 Then
+                Return create(merge_type_name_with_assembly(type_name, strleft(type_name, CUInt(index))), assembly, o)
             End If
         End If
 
-        Return create(type_name, assembly, o)
+        Return False
     End Function
 
     <Extension()> Public Function [New](ByRef o As Type, ByVal type_name As String) As Boolean
