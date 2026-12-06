@@ -956,3 +956,31 @@ Public NotInheritable Class device_pool_async_get_test
     Private Sub New()
     End Sub
 End Class
+
+<attributes.test>
+Public NotInheritable Class device_pool_new_for_test_counter_test
+    <attributes.test>
+    <attributes.reserved_processors(max_int16)>
+    Private Shared Sub new_for_test_uses_npos_counters_without_registering()
+        Dim before_count As Int64 = osi.root.utils.counter.count()
+        Dim pool As device_pool = device_pool.new_for_test()
+        Try
+            assertion.equal(osi.root.utils.counter.count(), before_count)
+            assertion.equal(
+                CLng(GetType(device_pool).GetField("TOTAL_COUNT_COUNTER", binding_flags.instance_private).GetValue(pool)),
+                CLng(npos))
+            assertion.equal(
+                CLng(GetType(device_pool).GetField("FREE_COUNT_COUNTER", binding_flags.instance_private).GetValue(pool)),
+                CLng(npos))
+            assertion.is_false(osi.root.utils.counter.increase(npos, 1))
+            assertion.equal(pool.free_count(), uint32_0)
+            assertion.is_false(pool.ToString().null_or_empty())
+            assertion.equal(osi.root.utils.counter.count(), before_count)
+        Finally
+            pool.close()
+        End Try
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class

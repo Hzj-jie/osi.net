@@ -29,6 +29,9 @@ Public Class device_pool
             Me.FREE_COUNT_COUNTER = counter.register_average_and_last_average(strcat(identity, "_DEVICE_FREE_COUNT"),
                                                                               last_average_length:=256,
                                                                               sample_rate:=1)
+        Else
+            Me.TOTAL_COUNT_COUNTER = npos
+            Me.FREE_COUNT_COUNTER = npos
         End If
         assert(exp.not_in_use())
     End Sub
