@@ -45,6 +45,10 @@ Partial Public Class bytes_serializer(Of T)
                 End Sub
             End Class
 
+            Friend Shared Sub register_object()
+                object_register.init()
+            End Sub
+
             Public Shared Sub append_to(ByVal f As Func(Of T, MemoryStream, Boolean))
                 global_resolver(Of Func(Of T, MemoryStream, Boolean), consume_append).assert_first_register(f)
                 object_register.init()

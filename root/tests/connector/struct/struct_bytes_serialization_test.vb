@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Text
 Imports osi.root.connector
 Imports osi.root.formation
 Imports osi.root.utt
@@ -48,6 +49,38 @@ Public NotInheritable Class struct_bytes_serialization_test
         assertion.not_reference_equal(a.a, c.a)
         assertion.not_reference_equal(a.b, c.b)
         assertion.not_reference_equal(a.d, c.d)
+    End Sub
+
+    Private NotInheritable Class forwarded_fields_struct
+        Public ReadOnly sb As StringBuilder
+        Public ReadOnly r As ref(Of Int16)
+
+        Shared Sub New()
+            struct(Of forwarded_fields_struct).register()
+        End Sub
+
+        Public Sub New(ByVal sb As StringBuilder, ByVal r As ref(Of Int16))
+            Me.sb = sb
+            Me.r = r
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub forwarded_fields_round_trip()
+        Dim src As New forwarded_fields_struct(New StringBuilder("hello-struct"), ref.of(CShort(-1234)))
+        Dim b() As Byte = bytes_serializer.to_bytes(src)
+        assertion.is_not_null(b)
+        assertion.array_not_empty(b)
+        Dim dst As forwarded_fields_struct = Nothing
+        assertion.is_true(bytes_serializer.from_bytes(b, dst))
+        If assertion.is_not_null(dst) Then
+            If assertion.is_not_null(dst.sb) Then
+                assertion.equal(dst.sb.ToString(), "hello-struct")
+            End If
+            If assertion.is_not_null(dst.r) Then
+                assertion.equal(+dst.r, CShort(-1234))
+            End If
+        End If
     End Sub
 
     Private Sub New()

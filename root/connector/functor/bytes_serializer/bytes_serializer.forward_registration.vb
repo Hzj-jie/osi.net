@@ -32,6 +32,7 @@ Partial Public Class bytes_serializer(Of T)
         End Function
 
         Public Shared Sub from(Of OT)()
+            default_functor.register.register_object()
             delayed_init(Of bytes_serializer(Of T)).register(
                 Sub()
                     default_functor.register.append_to(c(bytes_serializer(Of OT).default_functor.append_to()))
