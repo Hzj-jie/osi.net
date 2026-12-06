@@ -8,12 +8,12 @@ Imports osi.root.constants
 Imports osi.root.connector
 
 Partial Public NotInheritable Class valuer
-    Public Shared Function create_recursively(Of T, VT)(ByVal obj As T,
-                                                        ByVal bindingflags As BindingFlags,
-                                                        ByVal name As String,
-                                                        ByRef o As valuer(Of VT)) As Boolean
+    Private Shared Function create_recursively_for_type(Of VT)(ByVal type As Type,
+                                                               ByVal obj As Object,
+                                                               ByVal bindingflags As BindingFlags,
+                                                               ByVal name As String,
+                                                               ByRef o As valuer(Of VT)) As Boolean
         Using scoped.atomic_bool(suppress.valuer_error)
-            Dim type As Type = get_type(Of T)(obj)
             While Not type Is Nothing AndAlso Not type Is GetType(Object)
                 o = New valuer(Of VT)(type, bindingflags, obj, name)
                 If o.valid() Then
@@ -27,10 +27,17 @@ Partial Public NotInheritable Class valuer
         End Using
     End Function
 
+    Public Shared Function create_recursively(Of T, VT)(ByVal obj As T,
+                                                        ByVal bindingflags As BindingFlags,
+                                                        ByVal name As String,
+                                                        ByRef o As valuer(Of VT)) As Boolean
+        Return create_recursively_for_type(get_type(Of T)(obj), obj, bindingflags, name, o)
+    End Function
+
     Public Shared Function create_recursively(Of T, VT)(ByVal bindingflags As BindingFlags,
                                                         ByVal name As String,
                                                         ByRef o As valuer(Of VT)) As Boolean
-        Return create_recursively(Of T, VT)(Nothing, bindingflags, name, o)
+        Return create_recursively_for_type(GetType(T), Nothing, bindingflags, name, o)
     End Function
 
     Public Shared Function create_recursively(Of T, VT)(ByVal obj As T,
@@ -43,7 +50,9 @@ Partial Public NotInheritable Class valuer
 
     Public Shared Function create_recursively(Of T, VT)(ByVal bindingflags As BindingFlags,
                                                         ByVal name As String) As valuer(Of VT)
-        Return create_recursively(Of T, VT)(Nothing, bindingflags, name)
+        Dim o As valuer(Of VT) = Nothing
+        assert(create_recursively(Of T, VT)(bindingflags, name, o))
+        Return o
     End Function
 
     Public Shared Function create_recursively(Of T, VT)(ByVal obj As T,

@@ -34,12 +34,12 @@ Partial Public NotInheritable Class valuer
     Public Shared Function try_get(Of T, VT)(ByVal name As String,
                                              ByVal bindingflags As BindingFlags,
                                              ByRef o As VT) As Boolean
-        Return try_get(Of T, VT)(Nothing, bindingflags, name, o)
+        Return (New valuer(Of VT)(GetType(T), bindingflags, Nothing, name)).try_get(o)
     End Function
 
     Public Shared Function try_get(Of T, VT)(ByVal name As String,
                                              ByRef o As VT) As Boolean
-        Return try_get(Of T, VT)(Nothing, name, o)
+        Return try_get(Of T, VT)(name, binding_flags.public, o)
     End Function
 
     Public Shared Function [get](Of T, VT)(ByVal obj As T,

@@ -38,6 +38,11 @@ Public Class valuer_test
         Private Shared k As Int32
     End Class
 
+    Private Structure test_struct
+        Public Shared s As String = "struct_static"
+        Public x As Int32
+    End Structure
+
     Private Shared Function net_independent_cases() As Boolean
         Return run_case(Of Int32)("a", rnd_int(), binding_flags.instance_public) AndAlso
                run_case(Of Int32)("b", rnd_int(), binding_flags.instance_public) AndAlso
@@ -92,10 +97,28 @@ Public Class valuer_test
     End Function
 
     Public Overrides Function run() As Boolean
+        If Not struct_type_only_cases() Then
+            Return False
+        End If
         Using scoped.atomic_bool(suppress.valuer_error)
             Return net_independent_cases() AndAlso
                    net_dependent_cases()
         End Using
+    End Function
+
+    Private Shared Function struct_type_only_cases() As Boolean
+        Dim s As String = Nothing
+        assertion.is_true(valuer.try_get(Of test_struct, String)("s", s))
+        assertion.equal(s, "struct_static")
+        assertion.is_true(valuer.try_get(Of test_struct, String)("s", binding_flags.static_public, s))
+        assertion.equal(s, "struct_static")
+        assertion.equal(valuer.get(Of test_struct, String)("s"), "struct_static")
+        assertion.equal(valuer.get(Of test_struct, String)("s", binding_flags.static_public), "struct_static")
+
+        Dim x As Int32 = 99
+        assertion.is_false(valuer.try_get(Of test_struct, Int32)("x", binding_flags.instance_public, x))
+        assertion.is_false(valuer.try_get(Of test_struct, Int32)("x", x))
+        Return True
     End Function
 
     Private Shared Function new_valuer(Of T)(ByVal name As String, ByVal bindingflags As BindingFlags) As valuer(Of T)
