@@ -15,7 +15,9 @@ Public Module _extension
         For Each part As String In content_type.Split(";"c)
             Dim k As String = Nothing
             Dim v As String = Nothing
-            If strsep(part, k, v, "=") AndAlso strsame(k.Trim(), "charset", False) Then
+            If strsep(part, k, v, "=") AndAlso
+               Not k.null_or_empty() AndAlso
+               strsame(k.Trim(), "charset", False) Then
                 v = v.Trim()
                 If v.Length() >= 2 AndAlso v(0) = """"c AndAlso v(v.Length() - 1) = """"c Then
                     v = v.Substring(1, v.Length() - 2).Trim()

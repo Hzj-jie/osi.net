@@ -172,6 +172,80 @@ Public NotInheritable Class headers_extension_test
         Next
     End Sub
 
+    <test>
+    Private Shared Sub parse_charset_and_www_form_urlencoded_handles_leading_equals_parameters()
+        Dim invalid() As String = {
+            "=utf-8",
+            "text/html;=utf-8",
+            "application/x-www-form-urlencoded;=utf-8"
+        }
+        For Each s As String In invalid
+            Dim cs As String = "stale"
+            Dim enc As Encoding = Nothing
+            assertion.is_false(s.parse_charset(cs), s)
+            assertion.equal(cs, "stale", s)
+            assertion.is_false(s.parse_encoding(enc), s)
+            assertion.is_null(enc, s)
+        Next
+
+        Dim valid() As String = {
+            "text/html;=foo;charset=utf-8",
+            "application/x-www-form-urlencoded;=foo;charset=utf-8"
+        }
+        For Each s As String In valid
+            Dim cs As String = Nothing
+            Dim enc As Encoding = Nothing
+            assertion.is_true(s.parse_charset(cs), s)
+            assertion.equal(cs, "utf-8", s)
+            assertion.is_true(s.parse_encoding(enc), s)
+            If assertion.is_not_null(enc, s) Then
+                assertion.is_true(strsame(enc.WebName(), "utf-8", False), s)
+            End If
+        Next
+
+        Dim port As UInt16 = rnd_port()
+        Using listener As New HttpListener()
+            listener.Prefixes.Add(strcat("http://127.0.0.1:", port, "/"))
+            listener.Start()
+
+            verify_request(listener,
+                           port,
+                           "POST / HTTP/1.1" & vbCrLf &
+                           "Host: 127.0.0.1" & vbCrLf &
+                           "Content-Type: application/x-www-form-urlencoded;=utf-8" & vbCrLf &
+                           "Content-Length: 3" & vbCrLf &
+                           "Connection: close" & vbCrLf & vbCrLf &
+                           "a=1",
+                           Sub(ctx As HttpListenerContext)
+                               Dim cs As String = "stale"
+                               Dim enc As Encoding = Nothing
+                               assertion.is_false(ctx.is_www_form_urlencoded(cs, enc))
+                               assertion.equal(cs, "stale")
+                               assertion.is_null(enc)
+                           End Sub)
+
+            verify_request(listener,
+                           port,
+                           "POST / HTTP/1.1" & vbCrLf &
+                           "Host: 127.0.0.1" & vbCrLf &
+                           "Content-Type: application/x-www-form-urlencoded;=foo;charset=utf-8" & vbCrLf &
+                           "Content-Length: 3" & vbCrLf &
+                           "Connection: close" & vbCrLf & vbCrLf &
+                           "a=1",
+                           Sub(ctx As HttpListenerContext)
+                               Dim cs As String = Nothing
+                               Dim enc As Encoding = Nothing
+                               assertion.is_true(ctx.is_www_form_urlencoded(cs, enc))
+                               assertion.equal(cs, "utf-8")
+                               If assertion.is_not_null(enc) Then
+                                   assertion.is_true(strsame(enc.WebName(), "utf-8", False))
+                               End If
+                           End Sub)
+
+            listener.Stop()
+        End Using
+    End Sub
+
     Private Shared Function send_raw_http(ByVal port As UInt16,
                                           ByVal raw As String) As String
         Using client As New TcpClient("127.0.0.1", port)
