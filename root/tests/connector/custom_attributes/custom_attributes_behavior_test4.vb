@@ -3,6 +3,7 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports System.Runtime.CompilerServices
 Imports osi.root.connector
 Imports osi.root.utils
 Imports osi.root.utt
@@ -70,7 +71,8 @@ Public Class custom_attributes_behavior_test4
     Private Class C2
     End Class
 
-    Public Overrides Function run() As Boolean
+    <MethodImpl(MethodImplOptions.NoInlining)>
+    Private Shared Sub run_once()
         Dim fake As fake = Nothing
         Dim fake_attribute As fakeAttribute = Nothing
         Dim fake2 As fake2 = Nothing
@@ -81,6 +83,16 @@ Public Class custom_attributes_behavior_test4
         assertion.equal(fake.count(), 0)
         assertion.equal(fakeAttribute.count(), 1)
         assertion.equal(fake2.count(), 1)
+        GC.KeepAlive(fake_attribute)
+        GC.KeepAlive(fake2)
+    End Sub
+
+    Public Overrides Function run() As Boolean
+        assertion.is_true(garbage_collector.waitfor_collect_until(
+            Function() As Boolean
+                Return fake.count() = 0 AndAlso fakeAttribute.count() = 0 AndAlso fake2.count() = 0
+            End Function))
+        run_once()
         Return True
     End Function
 End Class
