@@ -19,26 +19,29 @@ Friend Class big_int_divide_multiply_case
         If j = 0 Then
             j = If(rnd_bool(), -1, 1)
         End If
-        Dim u As big_int = Nothing
+        Dim expected_q As New big_int(i)
+        Dim u As New big_int(i)
+        If rnd_bool() Then
+            expected_q.set_negative()
+            u.set_negative()
+        End If
         Dim r As big_int = Nothing
-        u = New big_int(i)
         u.multiply(j)
         u.divide(j, r)
-        assertion.is_true(u.equal(i))
+        assertion.is_true(u.equal(expected_q))
         assertion.is_true(r.is_zero())
 
+        u.multiply(j)
         Dim exp_remainder As Int64 = 0
         If j.abs() > 1 Then
-            If j > 0 Then
-                exp_remainder = rnd_uint64(1, j)
-            Else
-                exp_remainder = -rnd_uint64(1, -j)
+            exp_remainder = rnd_int64(1, j.abs())
+            If u.negative() Then
+                exp_remainder = -exp_remainder
             End If
         End If
-        u.multiply(j)
         u.add(exp_remainder)
         u.divide(j, r)
-        assertion.is_true(u.equal(i))
+        assertion.is_true(u.equal(expected_q))
         assertion.is_true(r.equal(exp_remainder))
 
         Return True
@@ -46,6 +49,6 @@ Friend Class big_int_divide_multiply_case
 
     Public Overrides Function run() As Boolean
         Return divide_case(rnd_uint64(max_uint32, max_uint64),
-                           rnd_int64(min_uint16, max_uint16))
+                           rnd_int64(-CLng(max_uint16), max_uint16))
     End Function
 End Class
