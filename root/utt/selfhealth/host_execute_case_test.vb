@@ -3,6 +3,8 @@ Option Explicit On
 Option Infer Off
 Option Strict On
 
+Imports osi.root.formation
+
 <attributes.test>
 Public NotInheritable Class host_execute_case_test
     Private NotInheritable Class tracked_case
@@ -190,6 +192,35 @@ Public NotInheritable Class host_execute_case_test
             assertion.equal(c.runs, 1)
             assertion.equal(c.finishes, 1)
         Next
+    End Sub
+
+    Private NotInheritable Class named_case
+        Inherits [case]
+
+        Public Sub New(ByVal full_name As String,
+                       ByVal assembly_qualified_name As String,
+                       ByVal name As String)
+            MyBase.New(full_name, assembly_qualified_name, name)
+        End Sub
+
+        Public Overrides Function run() As Boolean
+            Return True
+        End Function
+    End Class
+
+    <attributes.test>
+    Private Shared Sub select_respects_cross_name_pattern_order()
+        Dim c As New named_case("osi.tests.service.bar.foo_test",
+                                "osi.tests.service.bar.foo_test, osi.tests.service.bar, Version=1.0.0.0",
+                                "foo_test")
+        Dim info As New case_info(c.name, c)
+        assertion.is_true(host.[select](Nothing, info))
+        assertion.is_true(host.[select](New vector(Of String)(), info))
+        assertion.is_false(host.[select](vector.of("*foo_test*", "-*service.bar.*"), info))
+        assertion.is_true(host.[select](vector.of("-*foo_test*", "+osi.tests.service.bar.foo_test"), info))
+        assertion.is_false(host.[select](vector.of("*foo_test*", "-*Version=1.0.0.0*"), info))
+        assertion.is_false(host.[select](vector.of("*Version=1.0.0.0*", "-foo_test"), info))
+        assertion.is_false(host.[select](vector.of("*other_test*", "-*unrelated*"), info))
     End Sub
 
     Private Sub New()

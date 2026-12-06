@@ -100,20 +100,22 @@ Partial Friend NotInheritable Class host
         utt_raise_error("finished loading ", cases.size(), " tests")
     End Sub
 
-    Private Shared Function [select](ByVal selector As vector(Of String), ByVal c As case_info) As Boolean
+    Friend Shared Function [select](ByVal selector As vector(Of String), ByVal c As case_info) As Boolean
         If selector.null_or_empty() Then
             Return True
         End If
         assert(Not c Is Nothing)
-        For Each n As String In {c.name(), c.full_name(), c.assembly_qualified_name()}
-            Dim r As Byte = fit_patterns(n, selector)
-            If r = pattern_match.fit_true Then
-                Return True
-            ElseIf r = pattern_match.fit_false Then
-                Return False
-            End If
+        Dim fitted As Byte = pattern_match.fit_undertermined
+        For i As UInt32 = 0 To selector.size() - uint32_1
+            For Each n As String In {c.name(), c.full_name(), c.assembly_qualified_name()}
+                Dim r As Byte = fit_pattern(n, selector(i))
+                If r = pattern_match.fit_true OrElse r = pattern_match.fit_false Then
+                    fitted = r
+                    Exit For
+                End If
+            Next
         Next
-        Return False
+        Return fitted = pattern_match.fit_true
     End Function
 
     Public Shared Function run(ByVal selector As vector(Of String)) As Int32
