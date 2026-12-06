@@ -184,9 +184,15 @@ Partial Public Class event_comb
     End Function
 
     Public Shared Function suppress_error(ByVal ec As event_comb) As event_comb
-        Return succeeded(Sub()
-                             waitfor(ec)
-                         End Sub)
+        Dim r As event_comb = succeeded(Sub()
+                                            waitfor(ec)
+                                        End Sub)
+        r.attach_suspending(Sub()
+                                If Not ec Is Nothing Then
+                                    ec.cancel()
+                                End If
+                            End Sub)
+        Return r
     End Function
 
     Public Function suppress_error() As event_comb

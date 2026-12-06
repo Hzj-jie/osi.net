@@ -493,6 +493,58 @@ Public NotInheritable Class event_comb_predefined_test
         End Try
     End Sub
 
+    <test>
+    Private Shared Sub suppress_error_forwards_cancel_and_timeout()
+        For Each use_timeout As Boolean In {False, True}
+            Dim gate1 As New osi.root.event.signal_event()
+            Dim inner1 As New event_comb(Function() As Boolean
+                                             Return waitfor(gate1) AndAlso goto_end()
+                                         End Function)
+            Dim outer1 As event_comb = inner1.suppress_error()
+            Try
+                assert_begin(outer1)
+                assertion.is_true(sleep_wait_until(Function() inner1.pending(), 1, 2000))
+                If use_timeout Then
+                    outer1.cancellation_control.timeout(30)
+                Else
+                    outer1.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() outer1.end(), 1, 2000))
+                assertion.is_false(outer1.end_result())
+                assertion.is_true(sleep_wait_until(Function() inner1.end(), 1, 2000))
+                assertion.is_false(inner1.end_result())
+            Finally
+                gate1.mark()
+            End Try
+
+            Dim gate2 As New osi.root.event.signal_event()
+            Dim inner2 As New event_comb(Function() As Boolean
+                                             Return waitfor(gate2) AndAlso goto_end()
+                                         End Function)
+            Dim outer2 As event_comb = inner2.suppress_error().renew()
+            Try
+                assert_begin(outer2)
+                assertion.is_true(sleep_wait_until(Function() inner2.pending(), 1, 2000))
+                If use_timeout Then
+                    outer2.cancellation_control.timeout(30)
+                Else
+                    outer2.cancel()
+                End If
+                assertion.is_true(sleep_wait_until(Function() outer2.end(), 1, 2000))
+                assertion.is_false(outer2.end_result())
+                assertion.is_true(sleep_wait_until(Function() inner2.end(), 1, 2000))
+                assertion.is_false(inner2.end_result())
+            Finally
+                gate2.mark()
+            End Try
+        Next
+
+        Dim already_failed As event_comb = event_comb.failed()
+        Dim wrapped_failed As event_comb = already_failed.suppress_error()
+        assertion.is_true(async_sync(wrapped_failed))
+        assertion.is_true(async_sync(wrapped_failed.renew()))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
