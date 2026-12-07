@@ -23,32 +23,35 @@ Friend Class ##NAME##_case5
         Private Const round As UInt32 = 4 * 1024 * 1024
         Private ReadOnly thread_count As Int32
         Private ReadOnly write_thread_count As UInt32
+        Private ReadOnly total As UInt32
         Private ReadOnly q As ##NAME##(Of UInt32)
-        Private ReadOnly b As bit_array_thread_safe
+        Private s() As Int32
         Private i As Int32
 
         Public Sub New(ByVal thread_count As Int32)
             Me.thread_count = thread_count
             Me.write_thread_count = CUInt(thread_count >> 1)
             assert(Me.write_thread_count > 1)
+            Me.total = Me.write_thread_count * round
             Me.q = New ##NAME##(Of UInt32)()
-            Me.b = New bit_array_thread_safe()
         End Sub
 
         Public Overrides Function prepare() As Boolean
             If Not MyBase.prepare() Then
                 Return False
             End If
+            q.clear()
             i = 0
-            b.resize(write_thread_count * round)
+            ReDim s(CInt((total - uint32_1) >> 5))
             Return True
         End Function
 
         Private Sub write()
 #If ##PUSH_RETURN## Then
-            If Not q.push(CUInt(Interlocked.Increment(i) - 1)) Then
-                Interlocked.Decrement(i)
-            End If
+            Dim v As UInt32 = CUInt(Interlocked.Increment(i) - 1)
+            While Not q.push(v)
+                yield()
+            End While
 #Else
             q.push(CUInt(Interlocked.Increment(i) - 1))
 #End If
@@ -57,7 +60,19 @@ Friend Class ##NAME##_case5
         Private Sub read()
             Dim v As UInt32 = 0
             If q.pop(v) Then
-                b(v) = True
+                If assertion.less(v, total, v) Then
+                    Dim word As Int32 = CInt(v >> 5)
+                    Dim mask As Int32 = 1 << CInt(v And 31UI)
+                    While True
+                        Dim old As Int32 = atomic.read(s(word))
+                        If Not assertion.equal(old And mask, 0, v) Then
+                            Exit While
+                        End If
+                        If Interlocked.CompareExchange(s(word), old Or mask, old) = old Then
+                            Exit While
+                        End If
+                    End While
+                End If
             Else
                 yield()
             End If
@@ -78,17 +93,13 @@ Friend Class ##NAME##_case5
         End Function
 
         Public Overrides Function finish() As Boolean
-#If ##PUSH_RETURN## Then
-            While i < b.size()
-                write()
-            End While
-#End If
             While Not q.empty()
                 read()
             End While
-            For j As UInt32 = 0 To b.size() - uint32_1
-                assertion.is_true(b(j))
+            For j As UInt32 = 0 To total - uint32_1
+                assertion.not_equal(s(CInt(j >> 5)) And (1 << CInt(j And 31UI)), 0, j)
             Next
+            Erase s
             Return MyBase.finish()
         End Function
     End Class
