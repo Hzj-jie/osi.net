@@ -27,10 +27,11 @@ Namespace primitive
             If sim Is Nothing Then
                 sim = New simulator()
             End If
-            assertion.is_true(sim.import(s))
+            If Not assertion.is_true(sim.import(s)) Then
+                Return False
+            End If
             sim.execute()
-            assertion.is_false(sim.halt(), lazier.of(AddressOf sim.halt_error))
-            Return True
+            Return assertion.is_false(sim.halt(), lazier.of(AddressOf sim.halt_error))
         End Function
 
         Private Shared Function case1() As Boolean
@@ -118,25 +119,31 @@ Namespace primitive
 
         Private Shared Function self_mov_case() As Boolean
             Dim sim1 As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "cpc abs0 i42", Environment.NewLine,
-                                             "mov abs0 abs0"),
-                                      sim1))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "cpc abs0 i42", Environment.NewLine,
+                                  "mov abs0 abs0"),
+                           sim1) Then
+                Return False
+            End If
             assertion.equal(sim1.access_as_uint32(data_ref.abs(0)), CUInt(42))
 
             Dim sim2 As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "cpc abs0 i99", Environment.NewLine,
-                                             "mov abs0 rel0"),
-                                      sim2))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "cpc abs0 i99", Environment.NewLine,
+                                  "mov abs0 rel0"),
+                           sim2) Then
+                Return False
+            End If
             assertion.equal(sim2.access_as_uint32(data_ref.abs(0)), CUInt(99))
 
             Dim sim3 As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs0 i7", Environment.NewLine,
-                                             "mov abs1 abs0"),
-                                      sim3))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs0 i7", Environment.NewLine,
+                                  "mov abs1 abs0"),
+                           sim3) Then
+                Return False
+            End If
             assertion.equal(sim3.access_as_uint32(data_ref.abs(1)), CUInt(7))
             assertion.is_true(isemptyarray(+sim3.access(data_ref.abs(0))))
             Return True
@@ -185,71 +192,81 @@ Namespace primitive
 
         Private Shared Function cut_overflow_case() As Boolean
             Dim sim_cut As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs0 sKEEP", Environment.NewLine,
-                                             "cpc abs1 sabcd", Environment.NewLine,
-                                             "cpc abs2 a0000000001", Environment.NewLine,
-                                             "cut abs0 abs1 abs2"),
-                                      sim_cut))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs0 sKEEP", Environment.NewLine,
+                                  "cpc abs1 sabcd", Environment.NewLine,
+                                  "cpc abs2 a0000000001", Environment.NewLine,
+                                  "cut abs0 abs1 abs2"),
+                           sim_cut) Then
+                Return False
+            End If
             assertion.is_true(isemptyarray(+sim_cut.access(data_ref.abs(0))))
             assertion.is_true(sim_cut.carry_over())
 
             Dim sim_scut As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs0 sKEEP", Environment.NewLine,
-                                             "cpc abs2 sfirst", Environment.NewLine,
-                                             "sapp abs1 abs2", Environment.NewLine,
-                                             "cpc abs2 ssecond", Environment.NewLine,
-                                             "sapp abs1 abs2", Environment.NewLine,
-                                             "cpc abs2 a0000000001", Environment.NewLine,
-                                             "scut abs0 abs1 abs2"),
-                                      sim_scut))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs0 sKEEP", Environment.NewLine,
+                                  "cpc abs2 sfirst", Environment.NewLine,
+                                  "sapp abs1 abs2", Environment.NewLine,
+                                  "cpc abs2 ssecond", Environment.NewLine,
+                                  "sapp abs1 abs2", Environment.NewLine,
+                                  "cpc abs2 a0000000001", Environment.NewLine,
+                                  "scut abs0 abs1 abs2"),
+                           sim_scut) Then
+                Return False
+            End If
             assertion.is_true(isemptyarray(+sim_scut.access(data_ref.abs(0))))
             assertion.is_true(sim_scut.carry_over())
 
             Dim sim_cutl_start As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs0 sKEEP", Environment.NewLine,
-                                             "cpc abs1 sabcd", Environment.NewLine,
-                                             "cpc abs2 a0000000001", Environment.NewLine,
-                                             "cpc abs3 i2", Environment.NewLine,
-                                             "cutl abs0 abs1 abs2 abs3"),
-                                      sim_cutl_start))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs0 sKEEP", Environment.NewLine,
+                                  "cpc abs1 sabcd", Environment.NewLine,
+                                  "cpc abs2 a0000000001", Environment.NewLine,
+                                  "cpc abs3 i2", Environment.NewLine,
+                                  "cutl abs0 abs1 abs2 abs3"),
+                           sim_cutl_start) Then
+                Return False
+            End If
             assertion.is_true(isemptyarray(+sim_cutl_start.access(data_ref.abs(0))))
             assertion.is_true(sim_cutl_start.carry_over())
 
             Dim sim_cutl_len As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs0 sKEEP", Environment.NewLine,
-                                             "cpc abs1 sabcd", Environment.NewLine,
-                                             "cpc abs2 i1", Environment.NewLine,
-                                             "cpc abs3 a0000000001", Environment.NewLine,
-                                             "cutl abs0 abs1 abs2 abs3"),
-                                      sim_cutl_len))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs0 sKEEP", Environment.NewLine,
+                                  "cpc abs1 sabcd", Environment.NewLine,
+                                  "cpc abs2 i1", Environment.NewLine,
+                                  "cpc abs3 a0000000001", Environment.NewLine,
+                                  "cutl abs0 abs1 abs2 abs3"),
+                           sim_cutl_len) Then
+                Return False
+            End If
             assertion.array_equal(+sim_cutl_len.access(data_ref.abs(0)), str_bytes("bcd"))
             assertion.is_true(sim_cutl_len.carry_over())
 
             Dim sim_cutl_both As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs0 sKEEP", Environment.NewLine,
-                                             "cpc abs1 sabcd", Environment.NewLine,
-                                             "cpc abs2 a0000000001", Environment.NewLine,
-                                             "cpc abs3 a0000000001", Environment.NewLine,
-                                             "cutl abs0 abs1 abs2 abs3"),
-                                      sim_cutl_both))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs0 sKEEP", Environment.NewLine,
+                                  "cpc abs1 sabcd", Environment.NewLine,
+                                  "cpc abs2 a0000000001", Environment.NewLine,
+                                  "cpc abs3 a0000000001", Environment.NewLine,
+                                  "cutl abs0 abs1 abs2 abs3"),
+                           sim_cutl_both) Then
+                Return False
+            End If
             assertion.is_true(isemptyarray(+sim_cutl_both.access(data_ref.abs(0))))
             assertion.is_true(sim_cutl_both.carry_over())
             Return True
@@ -257,51 +274,57 @@ Namespace primitive
 
         Private Shared Function div_and_ext_by_zero_case() As Boolean
             Dim sim_div As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i99", Environment.NewLine,
-                                             "cpc abs2 i5", Environment.NewLine,
-                                             "cpc abs3 i0", Environment.NewLine,
-                                             "div abs0 abs1 abs2 abs3", Environment.NewLine,
-                                             "cpdbz abs4"),
-                                      sim_div))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i99", Environment.NewLine,
+                                  "cpc abs2 i5", Environment.NewLine,
+                                  "cpc abs3 i0", Environment.NewLine,
+                                  "div abs0 abs1 abs2 abs3", Environment.NewLine,
+                                  "cpdbz abs4"),
+                           sim_div) Then
+                Return False
+            End If
             assertion.is_true(sim_div.divided_by_zero())
             assertion.is_true(sim_div.access_as_bool(data_ref.abs(4)))
             assertion.is_true(isemptyarray(+sim_div.access(data_ref.abs(1))))
             assertion.equal(sim_div.access_as_uint32(data_ref.abs(0)), CUInt(5))
 
             Dim sim_ext5 As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i99", Environment.NewLine,
-                                             "cpc abs2 i5", Environment.NewLine,
-                                             "cpc abs3 i0", Environment.NewLine,
-                                             "ext abs0 abs1 abs2 abs3", Environment.NewLine,
-                                             "cpdbz abs4"),
-                                      sim_ext5))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i99", Environment.NewLine,
+                                  "cpc abs2 i5", Environment.NewLine,
+                                  "cpc abs3 i0", Environment.NewLine,
+                                  "ext abs0 abs1 abs2 abs3", Environment.NewLine,
+                                  "cpdbz abs4"),
+                           sim_ext5) Then
+                Return False
+            End If
             assertion.is_true(sim_ext5.divided_by_zero())
             assertion.is_true(sim_ext5.access_as_bool(data_ref.abs(4)))
             assertion.is_true(isemptyarray(+sim_ext5.access(data_ref.abs(1))))
             assertion.equal(sim_ext5.access_as_uint32(data_ref.abs(0)), CUInt(5))
 
             Dim sim_ext1 As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i99", Environment.NewLine,
-                                             "cpc abs2 i1", Environment.NewLine,
-                                             "cpc abs3 i0", Environment.NewLine,
-                                             "ext abs0 abs1 abs2 abs3", Environment.NewLine,
-                                             "cpdbz abs4"),
-                                      sim_ext1))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i99", Environment.NewLine,
+                                  "cpc abs2 i1", Environment.NewLine,
+                                  "cpc abs3 i0", Environment.NewLine,
+                                  "ext abs0 abs1 abs2 abs3", Environment.NewLine,
+                                  "cpdbz abs4"),
+                           sim_ext1) Then
+                Return False
+            End If
             assertion.is_false(sim_ext1.divided_by_zero())
             assertion.is_false(sim_ext1.access_as_bool(data_ref.abs(4)))
             assertion.equal(sim_ext1.access_as_uint32(data_ref.abs(0)), CUInt(1))
@@ -315,19 +338,21 @@ Namespace primitive
             Dim five_halves As big_udec = big_udec.fraction(New big_uint(5), New big_uint(2))
 
             Dim sim As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 a", q1.as_bytes().hex_str(), Environment.NewLine,
-                                             "cpc abs2 a", q3.as_bytes().hex_str(), Environment.NewLine,
-                                             "fsub abs0 abs1 abs2", Environment.NewLine,
-                                             "cpco abs3", Environment.NewLine,
-                                             "cpc abs4 a", five_halves.as_bytes().hex_str(), Environment.NewLine,
-                                             "fsub abs5 abs4 abs2"),
-                                      sim))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 a", q1.as_bytes().hex_str(), Environment.NewLine,
+                                  "cpc abs2 a", q3.as_bytes().hex_str(), Environment.NewLine,
+                                  "fsub abs0 abs1 abs2", Environment.NewLine,
+                                  "cpco abs3", Environment.NewLine,
+                                  "cpc abs4 a", five_halves.as_bytes().hex_str(), Environment.NewLine,
+                                  "fsub abs5 abs4 abs2"),
+                           sim) Then
+                Return False
+            End If
             assertion.is_true(sim.access_as_bool(data_ref.abs(3)))
             assertion.equal(New big_udec(+sim.access(data_ref.abs(0))),
                             big_udec.fraction(New big_uint(1), New big_uint(2)))
@@ -343,38 +368,42 @@ Namespace primitive
             pow64.add(uint32_1)
 
             Dim sim_lfs As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i1", Environment.NewLine,
-                                             "cpc abs2 a", huge_lfs.as_bytes().hex_str(), Environment.NewLine,
-                                             "lfs abs0 abs1 abs2", Environment.NewLine,
-                                             "cpco abs3", Environment.NewLine,
-                                             "cpc abs4 i3", Environment.NewLine,
-                                             "lfs abs5 abs1 abs4"),
-                                      sim_lfs))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i1", Environment.NewLine,
+                                  "cpc abs2 a", huge_lfs.as_bytes().hex_str(), Environment.NewLine,
+                                  "lfs abs0 abs1 abs2", Environment.NewLine,
+                                  "cpco abs3", Environment.NewLine,
+                                  "cpc abs4 i3", Environment.NewLine,
+                                  "lfs abs5 abs1 abs4"),
+                           sim_lfs) Then
+                Return False
+            End If
             assertion.is_true(sim_lfs.access_as_bool(data_ref.abs(3)))
             assertion.equal(sim_lfs.access_as_uint32(data_ref.abs(0)), uint32_1)
             assertion.is_false(sim_lfs.carry_over())
             assertion.equal(sim_lfs.access_as_uint32(data_ref.abs(5)), CUInt(8))
 
             Dim sim_rfs As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i16", Environment.NewLine,
-                                             "cpc abs2 a", pow64.as_bytes().hex_str(), Environment.NewLine,
-                                             "rfs abs0 abs1 abs2", Environment.NewLine,
-                                             "cpco abs3", Environment.NewLine,
-                                             "cpc abs4 i2", Environment.NewLine,
-                                             "rfs abs5 abs1 abs4"),
-                                      sim_rfs))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i16", Environment.NewLine,
+                                  "cpc abs2 a", pow64.as_bytes().hex_str(), Environment.NewLine,
+                                  "rfs abs0 abs1 abs2", Environment.NewLine,
+                                  "cpco abs3", Environment.NewLine,
+                                  "cpc abs4 i2", Environment.NewLine,
+                                  "rfs abs5 abs1 abs4"),
+                           sim_rfs) Then
+                Return False
+            End If
             assertion.is_true(sim_rfs.access_as_bool(data_ref.abs(3)))
             assertion.equal(sim_rfs.access_as_uint32(data_ref.abs(0)), CUInt(16))
             assertion.is_false(sim_rfs.carry_over())
@@ -446,46 +475,52 @@ Namespace primitive
 
         Private Shared Function heap_access_preserves_carry_over_case() As Boolean
             Dim sim_habs As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i1", Environment.NewLine,
-                                             "cpc abs2 i5", Environment.NewLine,
-                                             "alloc abs0 abs1", Environment.NewLine,
-                                             "sub abs3 abs1 abs2", Environment.NewLine,
-                                             "cpco habs0"),
-                                      sim_habs))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i1", Environment.NewLine,
+                                  "cpc abs2 i5", Environment.NewLine,
+                                  "alloc abs0 abs1", Environment.NewLine,
+                                  "sub abs3 abs1 abs2", Environment.NewLine,
+                                  "cpco habs0"),
+                           sim_habs) Then
+                Return False
+            End If
             assertion.is_true(sim_habs.carry_over())
             assertion.is_true(sim_habs.access_as_bool(data_ref.habs(0)))
 
             Dim sim_hrel As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs0 i1", Environment.NewLine,
-                                             "cpc abs1 i5", Environment.NewLine,
-                                             "alloc abs3 abs0", Environment.NewLine,
-                                             "sub abs2 abs0 abs1", Environment.NewLine,
-                                             "cpco hrel0"),
-                                      sim_hrel))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs0 i1", Environment.NewLine,
+                                  "cpc abs1 i5", Environment.NewLine,
+                                  "alloc abs3 abs0", Environment.NewLine,
+                                  "sub abs2 abs0 abs1", Environment.NewLine,
+                                  "cpco hrel0"),
+                           sim_hrel) Then
+                Return False
+            End If
             assertion.is_true(sim_hrel.carry_over())
             assertion.is_true(sim_hrel.access_as_bool(data_ref.hrel(0)))
 
             Dim sim_cp As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i1", Environment.NewLine,
-                                             "cpc abs2 i5", Environment.NewLine,
-                                             "alloc abs0 abs1", Environment.NewLine,
-                                             "sub abs3 abs1 abs2", Environment.NewLine,
-                                             "cp habs0 abs1", Environment.NewLine,
-                                             "cpco abs4"),
-                                      sim_cp))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i1", Environment.NewLine,
+                                  "cpc abs2 i5", Environment.NewLine,
+                                  "alloc abs0 abs1", Environment.NewLine,
+                                  "sub abs3 abs1 abs2", Environment.NewLine,
+                                  "cp habs0 abs1", Environment.NewLine,
+                                  "cpco abs4"),
+                           sim_cp) Then
+                Return False
+            End If
             assertion.is_true(sim_cp.carry_over())
             assertion.is_true(sim_cp.access_as_bool(data_ref.abs(4)))
             assertion.equal(sim_cp.access_as_uint32(data_ref.habs(0)), uint32_1)
@@ -495,13 +530,15 @@ Namespace primitive
         Private Shared Function malformed_big_udec_halts_with_invalid_buffer_size_case() As Boolean
             Const valid As String = "a010000000101"
             Dim ok_sim As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 ", valid, Environment.NewLine,
-                                             "cpc abs2 ", valid, Environment.NewLine,
-                                             "fadd abs0 abs1 abs2"),
-                                      ok_sim))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 ", valid, Environment.NewLine,
+                                  "cpc abs2 ", valid, Environment.NewLine,
+                                  "fadd abs0 abs1 abs2"),
+                           ok_sim) Then
+                Return False
+            End If
 
             Dim ops() As String = {"fadd", "fsub", "fmul", "fdiv", "fext", "fpow", "fequal", "fless"}
             Dim malformed() As String = {"a01", "a010000000100"}
@@ -533,71 +570,79 @@ Namespace primitive
 
         Private Shared Function div_and_ext_resolve_both_destinations_before_writing_case() As Boolean
             Dim sim_div As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i1", Environment.NewLine,
-                                             "alloc abs0 abs1", Environment.NewLine,
-                                             "cp abs4 abs0", Environment.NewLine,
-                                             "cpc abs2 i17", Environment.NewLine,
-                                             "cpc abs3 i5", Environment.NewLine,
-                                             "div abs0 habs0 abs2 abs3"),
-                                      sim_div))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i1", Environment.NewLine,
+                                  "alloc abs0 abs1", Environment.NewLine,
+                                  "cp abs4 abs0", Environment.NewLine,
+                                  "cpc abs2 i17", Environment.NewLine,
+                                  "cpc abs3 i5", Environment.NewLine,
+                                  "div abs0 habs0 abs2 abs3"),
+                           sim_div) Then
+                Return False
+            End If
             assertion.is_false(sim_div.divided_by_zero())
             assertion.equal(sim_div.access_as_uint32(data_ref.abs(0)), CUInt(3))
             assertion.equal(sim_div.access_as_uint32(data_ref.habs(4)), CUInt(2))
 
             Dim sim_div0 As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i1", Environment.NewLine,
-                                             "alloc abs0 abs1", Environment.NewLine,
-                                             "cpc habs0 i99", Environment.NewLine,
-                                             "cp abs4 abs0", Environment.NewLine,
-                                             "cpc abs2 i17", Environment.NewLine,
-                                             "cpc abs3 i0", Environment.NewLine,
-                                             "div abs0 habs0 abs2 abs3"),
-                                      sim_div0))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i1", Environment.NewLine,
+                                  "alloc abs0 abs1", Environment.NewLine,
+                                  "cpc habs0 i99", Environment.NewLine,
+                                  "cp abs4 abs0", Environment.NewLine,
+                                  "cpc abs2 i17", Environment.NewLine,
+                                  "cpc abs3 i0", Environment.NewLine,
+                                  "div abs0 habs0 abs2 abs3"),
+                           sim_div0) Then
+                Return False
+            End If
             assertion.is_true(sim_div0.divided_by_zero())
             assertion.equal(sim_div0.access_as_uint32(data_ref.abs(0)), CUInt(17))
             assertion.is_true(isemptyarray(+sim_div0.access(data_ref.habs(4))))
 
             Dim sim_ext As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i1", Environment.NewLine,
-                                             "alloc abs0 abs1", Environment.NewLine,
-                                             "cp abs4 abs0", Environment.NewLine,
-                                             "cpc abs2 i20", Environment.NewLine,
-                                             "cpc abs3 i2", Environment.NewLine,
-                                             "ext abs0 habs0 abs2 abs3"),
-                                      sim_ext))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i1", Environment.NewLine,
+                                  "alloc abs0 abs1", Environment.NewLine,
+                                  "cp abs4 abs0", Environment.NewLine,
+                                  "cpc abs2 i20", Environment.NewLine,
+                                  "cpc abs3 i2", Environment.NewLine,
+                                  "ext abs0 habs0 abs2 abs3"),
+                           sim_ext) Then
+                Return False
+            End If
             assertion.is_false(sim_ext.divided_by_zero())
             assertion.equal(sim_ext.access_as_uint32(data_ref.abs(0)), CUInt(4))
             assertion.equal(sim_ext.access_as_uint32(data_ref.habs(4)), CUInt(4))
 
             Dim sim_ext0 As New simulator()
-            assertion.is_true(execute(strcat("push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "push", Environment.NewLine,
-                                             "cpc abs1 i1", Environment.NewLine,
-                                             "alloc abs0 abs1", Environment.NewLine,
-                                             "cpc habs0 i99", Environment.NewLine,
-                                             "cp abs4 abs0", Environment.NewLine,
-                                             "cpc abs2 i20", Environment.NewLine,
-                                             "cpc abs3 i0", Environment.NewLine,
-                                             "ext abs0 habs0 abs2 abs3"),
-                                      sim_ext0))
+            If Not execute(strcat("push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "push", Environment.NewLine,
+                                  "cpc abs1 i1", Environment.NewLine,
+                                  "alloc abs0 abs1", Environment.NewLine,
+                                  "cpc habs0 i99", Environment.NewLine,
+                                  "cp abs4 abs0", Environment.NewLine,
+                                  "cpc abs2 i20", Environment.NewLine,
+                                  "cpc abs3 i0", Environment.NewLine,
+                                  "ext abs0 habs0 abs2 abs3"),
+                           sim_ext0) Then
+                Return False
+            End If
             assertion.is_true(sim_ext0.divided_by_zero())
             assertion.equal(sim_ext0.access_as_uint32(data_ref.abs(0)), CUInt(20))
             assertion.is_true(isemptyarray(+sim_ext0.access(data_ref.habs(4))))
