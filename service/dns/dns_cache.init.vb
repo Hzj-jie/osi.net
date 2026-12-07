@@ -46,7 +46,8 @@ Partial Public NotInheritable Class dns_cache
     Private Shared Sub default_init()
         Dim s As String = Nothing
         If Not env_value(env_keys("dns", "cache", "size"), s) OrElse
-           Not UInt64.TryParse(s, max_size) Then
+           Not UInt64.TryParse(s, max_size) OrElse
+           max_size = 0 Then
             set_default_max_size()
         End If
         If Not env_value(env_keys("dns", "cache", "retire", "ticks"), s) OrElse

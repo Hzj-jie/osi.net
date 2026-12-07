@@ -219,6 +219,41 @@ Public NotInheritable Class dns_cache_init_test
         sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 2000)
     End Sub
 
+    <test>
+    Private Shared Sub default_init_rejects_zero_and_invalid_cache_size()
+        Dim default_init As System.Reflection.MethodInfo =
+            GetType(dns_cache).GetMethod("default_init",
+                                         System.Reflection.BindingFlags.Static Or System.Reflection.BindingFlags.NonPublic)
+        Dim rebuild_caches As System.Reflection.MethodInfo =
+            GetType(dns_cache).GetMethod("rebuild_caches",
+                                         System.Reflection.BindingFlags.Static Or System.Reflection.BindingFlags.NonPublic)
+        Dim max_size_f As System.Reflection.FieldInfo =
+            GetType(dns_cache).GetField("max_size",
+                                        System.Reflection.BindingFlags.Static Or System.Reflection.BindingFlags.NonPublic)
+        assert(Not default_init Is Nothing AndAlso Not rebuild_caches Is Nothing AndAlso Not max_size_f Is Nothing)
+        Try
+            Using New osi.root.envs.scoped_environments("dns_cache_size", "64")
+                default_init.Invoke(Nothing, Nothing)
+                assertion.equal(CULng(max_size_f.GetValue(Nothing)), 64UL)
+                rebuild_caches.Invoke(Nothing, Nothing)
+            End Using
+
+            Using New osi.root.envs.scoped_environments("dns_cache_size", "0")
+                default_init.Invoke(Nothing, Nothing)
+                assertion.equal(CULng(max_size_f.GetValue(Nothing)), 1024UL)
+                rebuild_caches.Invoke(Nothing, Nothing)
+            End Using
+
+            Using New osi.root.envs.scoped_environments("dns_cache_size", "bogus")
+                default_init.Invoke(Nothing, Nothing)
+                assertion.equal(CULng(max_size_f.GetValue(Nothing)), 1024UL)
+                rebuild_caches.Invoke(Nothing, Nothing)
+            End Using
+        Finally
+            dns_cache.reset()
+        End Try
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
