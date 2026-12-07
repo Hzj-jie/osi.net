@@ -192,6 +192,9 @@ Public Class ##CLASS_TYPE##_binary_calculator
     Public Function power(ByRef this As ##TYPE##,
                           ByVal that As ##TYPE##) As calculator_error _
                          Implements ibinary_calculator(Of ##TYPE##).power
+        If this = 0 AndAlso that < 0 Then
+            Return calculator_error.divide_by_zero_error
+        End If
         Try
             this = CType(this ^ that, ##TYPE##)
             Return Nothing

@@ -254,6 +254,60 @@ Public NotInheritable Class binary_calculator_test
                         calculator_error.divide_by_zero_error)
     End Sub
 
+    <test>
+    Private Shared Sub power_zero_to_negative_returns_divide_by_zero()
+        Dim v As Int32 = 0
+        assertion.equal(int_binary_calculator.instance.power(v, -1),
+                        calculator_error.divide_by_zero_error)
+        assertion.equal(v, 0)
+
+        v = 0
+        assertion.equal(int_binary_calculator.instance.power(v, -2),
+                        calculator_error.divide_by_zero_error)
+        assertion.equal(v, 0)
+
+        Dim r As expression_result(Of Int32) = (New int_expression()).execute("0^-1")
+        assertion.is_true(r.has_error())
+        assertion.is_false(r.has_result())
+        assertion.equal(r.str(), math_expression.error_defination.divide_by_zero)
+
+        v = 0
+        assertion.is_false(int_binary_calculator.instance.power(v, 0).has_error())
+        assertion.equal(v, 1)
+
+        v = 0
+        assertion.is_false(int_binary_calculator.instance.power(v, 3).has_error())
+        assertion.equal(v, 0)
+
+        v = 2
+        assertion.is_false(int_binary_calculator.instance.power(v, -1).has_error())
+        assertion.equal(v, 0)
+
+        v = -1
+        assertion.is_false(int_binary_calculator.instance.power(v, -2).has_error())
+        assertion.equal(v, 1)
+
+        v = -1
+        assertion.is_false(int_binary_calculator.instance.power(v, -3).has_error())
+        assertion.equal(v, -1)
+
+        v = 2
+        assertion.equal(int_binary_calculator.instance.power(v, 31),
+                        calculator_error.overflow_error)
+
+        v = -2
+        assertion.is_false(int_binary_calculator.instance.power(v, 31).has_error())
+        assertion.equal(v, min_int32)
+
+        Dim u As UInt32 = 0UI
+        assertion.is_false(uint_binary_calculator.instance.power(u, 0UI).has_error())
+        assertion.equal(u, 1UI)
+
+        u = 2UI
+        assertion.equal(uint_binary_calculator.instance.power(u, 32UI),
+                        calculator_error.overflow_error)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

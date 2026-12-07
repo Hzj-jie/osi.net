@@ -207,6 +207,9 @@ Public Class uint_binary_calculator
     Public Function power(ByRef this As UInt32,
                           ByVal that As UInt32) As calculator_error _
                          Implements ibinary_calculator(Of UInt32).power
+        If this = 0 AndAlso that < 0 Then
+            Return calculator_error.divide_by_zero_error
+        End If
         Try
             this = CType(this ^ that, UInt32)
             Return Nothing
