@@ -342,6 +342,95 @@ Public Class equal_test
         Return True
     End Function
 
+    Private Structure lazy_eq_struct
+        Public id As Int32
+        Public data() As Byte
+
+        Shared Sub New()
+            equaler.register(Function(ByVal i As lazy_eq_struct, ByVal j As lazy_eq_struct) As Boolean
+                                 Return i.id = j.id AndAlso equal(i.data, j.data)
+                             End Function)
+        End Sub
+    End Structure
+
+    Private Structure lazy_eq_direct_struct
+        Public data() As Byte
+
+        Shared Sub New()
+            equaler.register(Function(ByVal i As lazy_eq_direct_struct, ByVal j As lazy_eq_direct_struct) As Boolean
+                                 Return equal(i.data, j.data)
+                             End Function)
+        End Sub
+    End Structure
+
+    Private NotInheritable Class lazy_eq_defined_class
+        Shared Sub New()
+            equaler.register(Function(ByVal i As lazy_eq_defined_class, ByVal j As lazy_eq_defined_class) As Boolean
+                                 Return True
+                             End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_eq_ref_class
+        Shared Sub New()
+            equaler.register(Function(ByVal i As lazy_eq_ref_class, ByVal j As lazy_eq_ref_class) As Boolean
+                                 Return True
+                             End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_eq_left
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_eq_right
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            equaler.register(Function(ByVal i As lazy_eq_left, ByVal j As lazy_eq_right) As Boolean
+                                 Return i.v = j.v
+                             End Function)
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private Shared Function lazy_equaler_case() As Boolean
+        Dim s1 As lazy_eq_struct
+        s1.id = 3
+        s1.data = New Byte() {1, 2}
+        Dim s2 As lazy_eq_struct
+        s2.id = 3
+        s2.data = New Byte() {1, 2}
+        Dim s3 As lazy_eq_struct
+        s3.id = 3
+        s3.data = New Byte() {1, 3}
+        assertion.is_true(equal(s1, s2))
+        assertion.is_false(equal(s1, s3))
+
+        Dim d1 As lazy_eq_direct_struct
+        d1.data = New Byte() {9, 8}
+        Dim d2 As lazy_eq_direct_struct
+        d2.data = New Byte() {9, 8}
+        assertion.is_true(equaler(Of lazy_eq_direct_struct, lazy_eq_direct_struct).equal(d1, d2))
+
+        assertion.is_true(equaler(Of lazy_eq_defined_class, lazy_eq_defined_class).defined())
+        assertion.is_not_null(equaler(Of lazy_eq_ref_class, lazy_eq_ref_class).ref())
+
+        assertion.is_true(equaler(Of lazy_eq_left, lazy_eq_right).defined())
+        assertion.is_true(equaler(Of lazy_eq_right, lazy_eq_left).defined())
+        assertion.is_not_null(equaler(Of lazy_eq_left, lazy_eq_right).ref())
+        assertion.is_true(equal(New lazy_eq_left(5), New lazy_eq_right(5)))
+        assertion.is_false(equal(New lazy_eq_left(5), New lazy_eq_right(6)))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_cases() AndAlso
                iequality_case() AndAlso
@@ -350,6 +439,7 @@ Public Class equal_test
                interface_iequatable_case() AndAlso
                equaler_inheritance_case() AndAlso
                runtime_and_object_equaler_case() AndAlso
-               runtime_iequatable_of_object_case()
+               runtime_iequatable_of_object_case() AndAlso
+               lazy_equaler_case()
     End Function
 End Class

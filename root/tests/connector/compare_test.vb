@@ -685,6 +685,107 @@ Public NotInheritable Class nullable_and_enum_compare_test
         assertion.equal(log, "")
     End Sub
 
+    Private Structure lazy_cmp_struct
+        Public id As Int32
+        Public data() As Byte
+
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_cmp_struct, ByVal j As lazy_cmp_struct) As Int32
+                                  Dim c As Int32 = compare(i.id, j.id)
+                                  Return If(c <> 0, c, compare(i.data, j.data))
+                              End Function)
+        End Sub
+    End Structure
+
+    Private Structure lazy_cmp_direct_struct
+        Public v As Int32
+
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_cmp_direct_struct, ByVal j As lazy_cmp_direct_struct) As Int32
+                                  Return compare(i.v, j.v)
+                              End Function)
+        End Sub
+    End Structure
+
+    Private NotInheritable Class lazy_cmp_defined_class
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_cmp_defined_class, ByVal j As lazy_cmp_defined_class) As Int32
+                                  Return 0
+                              End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_cmp_ref_class
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_cmp_ref_class, ByVal j As lazy_cmp_ref_class) As Int32
+                                  Return 0
+                              End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_cmp_comparable_class
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_cmp_comparable_class, ByVal j As lazy_cmp_comparable_class) As Int32
+                                  Return 0
+                              End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_cmp_left
+        Public ReadOnly v As Int32
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_cmp_right
+        Public ReadOnly v As Int32
+
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_cmp_left, ByVal j As lazy_cmp_right) As Int32
+                                  Return compare(i.v, j.v)
+                              End Function)
+        End Sub
+
+        Public Sub New(ByVal v As Int32)
+            Me.v = v
+        End Sub
+    End Class
+
+    <attributes.test>
+    Private Shared Sub lazy_comparer_initializes_uninitialized_structs_and_classes()
+        Dim s1 As lazy_cmp_struct
+        s1.id = 1
+        s1.data = New Byte() {1, 2}
+        Dim s2 As lazy_cmp_struct
+        s2.id = 1
+        s2.data = New Byte() {1, 2}
+        Dim s3 As lazy_cmp_struct
+        s3.id = 1
+        s3.data = New Byte() {1, 3}
+        assertion.equal(compare(s1, s2), 0)
+        assertion.less(compare(s1, s3), 0)
+        assertion.more(compare(s3, s1), 0)
+
+        Dim d1 As lazy_cmp_direct_struct
+        d1.v = 4
+        Dim d2 As lazy_cmp_direct_struct
+        d2.v = 9
+        assertion.less(comparer(Of lazy_cmp_direct_struct, lazy_cmp_direct_struct).compare(d1, d2), 0)
+
+        assertion.is_true(comparer(Of lazy_cmp_defined_class, lazy_cmp_defined_class).defined())
+        assertion.is_not_null(comparer(Of lazy_cmp_ref_class, lazy_cmp_ref_class).ref())
+        assertion.is_true(comparable(Of lazy_cmp_comparable_class, lazy_cmp_comparable_class)())
+
+        assertion.is_true(comparable(Of lazy_cmp_left, lazy_cmp_right)())
+        assertion.is_true(comparer(Of lazy_cmp_left, lazy_cmp_right).defined())
+        assertion.is_true(comparer(Of lazy_cmp_right, lazy_cmp_left).defined())
+        assertion.is_not_null(comparer(Of lazy_cmp_left, lazy_cmp_right).ref())
+        assertion.less(compare(New lazy_cmp_left(1), New lazy_cmp_right(2)), 0)
+        assertion.more(compare(New lazy_cmp_right(2), New lazy_cmp_left(1)), 0)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

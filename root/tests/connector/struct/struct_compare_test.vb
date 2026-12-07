@@ -131,6 +131,32 @@ Public NotInheritable Class struct_compare_test
         Next
     End Sub
 
+    Private Structure self_registered_struct
+        Public id As Int32
+        Public data() As Byte
+
+        Shared Sub New()
+            struct(Of self_registered_struct).register()
+        End Sub
+    End Structure
+
+    <test>
+    Private Shared Sub self_registered_value_type_struct_compares_and_equals_lazily()
+        Dim a As self_registered_struct
+        a.id = 1
+        a.data = New Byte() {3, 4}
+        Dim b As self_registered_struct
+        b.id = 1
+        b.data = New Byte() {3, 4}
+        Dim c As self_registered_struct
+        c.id = 1
+        c.data = New Byte() {3, 5}
+        assertion.equal(compare(a, b), 0)
+        assertion.is_true(equal(a, b))
+        assertion.less(compare(a, c), 0)
+        assertion.is_false(equal(a, c))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
