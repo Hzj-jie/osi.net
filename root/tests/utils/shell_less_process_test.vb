@@ -94,6 +94,36 @@ Public NotInheritable Class shell_less_process_start_failure_test
         assertion.is_true(lazy_sleep_wait_until(Function() process_exited_by_id(pid), seconds_to_milliseconds(5)))
     End Sub
 
+    <test>
+    Private Shared Sub process_quit_handles_null_exited_and_extreme_wait_ms()
+        assertion.is_false(DirectCast(Nothing, Process).quit())
+
+        Using exited_proc As New shell_less_process(False)
+            configure_fast_exit(exited_proc)
+            assertion.is_true(exited_proc.start())
+            assertion.is_true(exited_proc.wait_for_exit(seconds_to_milliseconds(5)))
+            assertion.is_true((+exited_proc).quit(0))
+        End Using
+
+        For Each wait_ms As Int64 In New Int64() {0, -2, min_int64, max_int64}
+            Using p As New shell_less_process(False)
+                If osi.root.envs.os.is_windows Then
+                    p.start_info().FileName() = "cmd.exe"
+                    p.start_info().Arguments() = "/c ping -n 60 127.0.0.1 >nul"
+                Else
+                    p.start_info().FileName() = "/bin/sleep"
+                    p.start_info().Arguments() = "60"
+                End If
+                assertion.is_true(p.start(), wait_ms)
+                Dim pid As Int32 = (+p).Id()
+                assertion.is_true((+p).quit(wait_ms), wait_ms)
+                assertion.is_true(lazy_sleep_wait_until(Function() process_exited_by_id(pid),
+                                                        seconds_to_milliseconds(5)),
+                                  wait_ms)
+            End Using
+        Next
+    End Sub
+
     Private Shared Sub configure_stdout_stderr_exit(ByVal p As shell_less_process)
         If osi.root.envs.os.is_windows Then
             p.start_info().FileName() = "cmd.exe"

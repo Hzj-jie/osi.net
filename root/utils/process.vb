@@ -33,8 +33,8 @@ Public Module _process
 
         If wait_ms > max_int32 Then
             wait_ms = max_int32
-        ElseIf wait_ms < min_int32 Then
-            wait_ms = min_int32
+        ElseIf wait_ms < 0 Then
+            wait_ms = npos
         End If
 
         Try
