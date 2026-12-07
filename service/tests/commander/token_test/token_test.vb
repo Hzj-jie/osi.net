@@ -168,7 +168,7 @@ Partial Public Class token_test
                                          goto_next()
                               End Function,
                               Function() As Boolean
-                                  assert(ec.end_result())
+                                  assertion.is_true(ec.end_result())
                                   finish_count.decrement()
                                   Return goto_end()
                               End Function)
