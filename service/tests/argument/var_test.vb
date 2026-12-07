@@ -146,7 +146,7 @@ Public Class var_test
         assertion.is_true(copy(v2, v))
         assertion.is_false(v2.value("f", ""))   ' raw values have been removed.
         assertion.equal(v2("first"), "second")
-        assertion.is_false(v.switch("t"))                 ' raw values have been removed.
+        assertion.is_false(v2.switch("t"))                ' raw values have been removed.
         assertion.is_true(v2.switch("third"))
         assertion.is_true(v2.switch("c"))
         assertion.is_true(v2.switch("a"))
