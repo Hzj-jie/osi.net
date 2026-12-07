@@ -336,8 +336,8 @@ Public Class virtdisk_test
         End Function
 
         Public Overrides Function finish() As Boolean
-            async_sync(vd.clear())
-            async_sync(vd.shrink_to_fit())
+            assertion.is_true(async_sync(vd.clear()))
+            assertion.is_true(async_sync(vd.shrink_to_fit()))
             Return MyBase.finish()
         End Function
     End Class
