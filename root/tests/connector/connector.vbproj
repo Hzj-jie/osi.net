@@ -202,6 +202,7 @@
     <Compile Include="string_null_or_whitespace_perf_exe.vb" />
     <Compile Include="string_replace_behavior_test.vb" />
     <Compile Include="strrplc_test.vb" />
+    <Compile Include="strsep_test.vb" />
     <Compile Include="substring_test.vb" />
     <Compile Include="struct\struct_bytes_serialization_test.vb" />
     <Compile Include="struct\struct_compare_test.vb" />

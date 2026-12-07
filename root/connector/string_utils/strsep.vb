@@ -14,6 +14,9 @@ Public Module _strsep
                              ByVal indexof As Func(Of String, String, Boolean, Int64),
                              ByVal case_sensitive As Boolean) As Boolean
         assert(Not indexof Is Nothing)
+        If input.null_or_empty() OrElse sep.null_or_empty() Then
+            Return False
+        End If
         Dim i As Int64 = indexof(input, sep, case_sensitive)
         If i = npos Then
             Return False
