@@ -112,7 +112,7 @@ Public Class mock_dev_T(Of T, _RANDOM_SEND_FAILURE As _boolean, _RANDOM_RECEIVE_
                 r = False
             End If
         End While
-        Return r AndAlso finish()
+        Return r AndAlso finish() AndAlso p.empty()
     End Function
 
     Protected Function equal(ByVal p As slimqless2_event_sync_T_pump(Of T), ByVal v() As T) As Boolean

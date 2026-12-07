@@ -46,8 +46,34 @@ Public Class mock_dev_int_test
         Return True
     End Function
 
+    Private Shared Function length_mismatch_case() As Boolean
+        Dim d As New mock_dev_int()
+        d.send_pump.emplace(1)
+        d.send_pump.emplace(2)
+        d.send_pump.emplace(3)
+        assertion.is_false(d.send_pump_equal(New Int32() {1, 2}))
+
+        d.clear()
+        d.send_pump.emplace(1)
+        d.send_pump.emplace(2)
+        assertion.is_false(d.send_pump_equal(New Int32() {1, 2, 3}))
+
+        d.clear()
+        d.receive_pump.emplace(4)
+        d.receive_pump.emplace(5)
+        d.receive_pump.emplace(6)
+        assertion.is_false(d.receive_pump_equal(New Int32() {4, 5}))
+
+        d.clear()
+        d.receive_pump.emplace(4)
+        d.receive_pump.emplace(5)
+        assertion.is_false(d.receive_pump_equal(New Int32() {4, 5, 6}))
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return one_way_case() AndAlso
-               bi_way_case()
+               bi_way_case() AndAlso
+               length_mismatch_case()
     End Function
 End Class
