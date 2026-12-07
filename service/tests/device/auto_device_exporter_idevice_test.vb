@@ -18,27 +18,27 @@ Public Class auto_device_exporter_idevice_test
         Const count As UInt32 = 100
         Dim d As auto_device_exporter(Of mock_dev(Of auto_device_exporter_idevice_test)) = auto_device_exporter.[New](New mock_device_creator(Of auto_device_exporter_idevice_test)(),
                                        max_concurrent_generations:=1)
-        Dim c As UInt32 = 0
+        Dim c As New atomic_uint()
         AddHandler d.new_device_exported, Sub(i As idevice(Of mock_dev(Of auto_device_exporter_idevice_test)),
                                               ByRef export_result As Boolean)
                                               If assertion.is_not_null(i) AndAlso assertion.is_not_null(i.get()) Then
-                                                  assertion.equal(i.get().id, c)
+                                                  assertion.equal(i.get().id, +c)
                                               End If
-                                              c += uint32_1
+                                              c.increment()
                                               export_result = True
                                           End Sub
         Dim started As Boolean = False
-        Dim stopped As Boolean = False
+        Dim stopped As singleentry
         AddHandler d.after_start, Sub()
                                       started = True
                                   End Sub
         AddHandler d.after_stop, Sub()
-                                     stopped = True
+                                     stopped.mark_in_use()
                                  End Sub
         assertion.is_false(d.started())
         d.require(count)
         ' d has not been started yet
-        assertion.equal(c, uint32_0)
+        assertion.equal(+c, uint32_0)
         assertion.equal(d.exported(), uint32_0)
         assertion.is_true(d.start())
         'd.wait_for_start() ' Start procedure is synchronized.
@@ -46,24 +46,24 @@ Public Class auto_device_exporter_idevice_test
         assertion.is_true(d.started())
         assertion.is_false(d.stopping())
         assertion.is_false(d.stopped())
-        assertion.is_true(timeslice_sleep_wait_until(Function() c = count, minutes_to_milliseconds(10)))
-        assertion.equal(c, count)
+        assertion.is_true(timeslice_sleep_wait_until(Function() d.exported() = count, minutes_to_milliseconds(10)))
+        assertion.equal(+c, count)
         assertion.equal(d.exported(), count)
-        assertion.equal(mock_dev(Of auto_device_exporter_idevice_test).constructed(), c)
+        assertion.equal(mock_dev(Of auto_device_exporter_idevice_test).constructed(), +c)
         d.require(count)
-        assertion.is_true(timeslice_sleep_wait_until(Function() c = (count << 1), minutes_to_milliseconds(10)))
-        assertion.equal(c, count << 1)
+        assertion.is_true(timeslice_sleep_wait_until(Function() d.exported() = (count << 1), minutes_to_milliseconds(10)))
+        assertion.equal(+c, count << 1)
         assertion.equal(d.exported(), count << 1)
-        assertion.equal(mock_dev(Of auto_device_exporter_idevice_test).constructed(), c)
+        assertion.equal(mock_dev(Of auto_device_exporter_idevice_test).constructed(), +c)
         assertion.is_true(d.stop())
         d.wait_for_stop()
         assertion.is_true(d.stopped())
-        assertion.is_true(timeslice_sleep_wait_until(Function() stopped, minutes_to_milliseconds(10)))
+        assertion.is_true(timeslice_sleep_wait_until(Function() stopped.in_use(), minutes_to_milliseconds(10)))
         d.require(count)
-        assertion.is_false(timeslice_sleep_wait_when(Function() c = (count << 1), seconds_to_milliseconds(2)))
-        assertion.equal(c, count << 1)
+        assertion.is_false(timeslice_sleep_wait_when(Function() d.exported() = (count << 1), seconds_to_milliseconds(2)))
+        assertion.equal(+c, count << 1)
         assertion.equal(d.exported(), count << 1)
-        assertion.equal(mock_dev(Of auto_device_exporter_idevice_test).constructed(), c)
+        assertion.equal(mock_dev(Of auto_device_exporter_idevice_test).constructed(), +c)
         Return True
     End Function
 
@@ -86,12 +86,12 @@ Public Class auto_device_exporter_idevice_test
         assertion.is_true(d.started())
         assertion.is_false(d.stopping())
         assertion.is_false(d.stopped())
-        assertion.is_true(timeslice_sleep_wait_until(Function() +c = count, minutes_to_milliseconds(10)))
+        assertion.is_true(timeslice_sleep_wait_until(Function() d.exported() = count, minutes_to_milliseconds(10)))
         assertion.equal(+c, count)
         assertion.equal(d.exported(), count)
         assertion.equal(mock_dev(Of auto_device_exporter_idevice_test).constructed(), +c)
         d.require(count)
-        assertion.is_true(timeslice_sleep_wait_until(Function() +c = (count << 1), minutes_to_milliseconds(10)))
+        assertion.is_true(timeslice_sleep_wait_until(Function() d.exported() = (count << 1), minutes_to_milliseconds(10)))
         assertion.equal(+c, count << 1)
         assertion.equal(d.exported(), count << 1)
         assertion.equal(mock_dev(Of auto_device_exporter_idevice_test).constructed(), +c)
@@ -99,7 +99,7 @@ Public Class auto_device_exporter_idevice_test
         d.wait_for_stop()
         assertion.is_true(d.stopped())
         d.require(count)
-        assertion.is_false(timeslice_sleep_wait_when(Function() +c = (count << 1), seconds_to_milliseconds(2)))
+        assertion.is_false(timeslice_sleep_wait_when(Function() d.exported() = (count << 1), seconds_to_milliseconds(2)))
         assertion.equal(+c, count << 1)
         assertion.equal(d.exported(), count << 1)
         assertion.equal(mock_dev(Of auto_device_exporter_idevice_test).constructed(), +c)
@@ -143,9 +143,11 @@ Public NotInheritable Class auto_device_exporter_wakeup_test
         sleep(30)
         Using assertion.timelimited_operation(0, 2000)
             d.require(uint32_1)
-            assertion.is_true(sleep_wait_until(Function() +exported_count = uint32_1, 1, 2000))
+            assertion.is_true(sleep_wait_until(Function() d.exported() = uint32_1, 1, 2000))
         End Using
+        assertion.equal(+exported_count, uint32_1)
         assertion.equal(d.exported(), uint32_1)
+        assertion.equal(mock_dev(Of auto_device_exporter_wakeup_test).constructed(), uint32_1)
         Using assertion.timelimited_operation(0, 2000)
             assertion.is_true(d.stop())
             d.wait_for_stop()
