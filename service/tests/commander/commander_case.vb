@@ -41,6 +41,7 @@ Public Class commander_case(Of _ENABLE_TCP As _boolean,
     Private Shared ReadOnly http_port As UInt16
     Private Shared ReadOnly udp_port As UInt16
     Private Shared ReadOnly enabled_choices As Int32
+    Private Shared ReadOnly enabled_choice_ids() As Int32
     Private ReadOnly dispatcher As dispatcher
 
     Shared Sub New()
@@ -55,6 +56,25 @@ Public Class commander_case(Of _ENABLE_TCP As _boolean,
                           If(enable_http_post, 1, 0) +
                           If(enable_udp, 1, 0)
         assert(enabled_choices > 0)
+        ReDim enabled_choice_ids(enabled_choices - 1)
+        Dim idx As Int32 = 0
+        If enable_tcp Then
+            enabled_choice_ids(idx) = 0
+            idx += 1
+        End If
+        If enable_http_get Then
+            enabled_choice_ids(idx) = 1
+            idx += 1
+        End If
+        If enable_http_post Then
+            enabled_choice_ids(idx) = 2
+            idx += 1
+        End If
+        If enable_udp Then
+            enabled_choice_ids(idx) = 3
+            idx += 1
+        End If
+        assert(idx = enabled_choices)
         If enable_tcp Then
             token = guid_str()
             tcp_port = rnd_port()
@@ -154,7 +174,7 @@ Public Class commander_case(Of _ENABLE_TCP As _boolean,
             udp_receive.close()
         End If
         assertion.is_true(dispatcher.erase(ask_command))
-        Return True
+        Return r
     End Function
 
     Private Class commander_case
@@ -247,21 +267,7 @@ Public Class commander_case(Of _ENABLE_TCP As _boolean,
                                       c.attach(ask_command) _
                                        .attach(ask_para, para)
                                       r = New ref(Of command)()
-                                      choice = rnd_int(0, enabled_choices)
-                                      For i As Int32 = 0 To enabled_choices - 2
-                                          If Not enable_tcp AndAlso choice = 0 Then
-                                              choice = 1
-                                          End If
-                                          If Not enable_http_get AndAlso choice = 1 Then
-                                              choice = 2
-                                          End If
-                                          If Not enable_http_post AndAlso choice = 2 Then
-                                              choice = 3
-                                          End If
-                                          If Not enable_udp AndAlso choice = 3 Then
-                                              choice = 0
-                                          End If
-                                      Next
+                                      choice = enabled_choice_ids(rnd_int(0, enabled_choices))
                                       Select Case choice
                                           Case 0
                                               assert(enable_tcp)
