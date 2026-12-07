@@ -232,8 +232,7 @@ Public NotInheritable Class utt_diff
     End Function
 
     Private Shared Function parse_assert_failure(ByVal l As String) As Boolean
-        Const m As String = " assert failed, "
-        Return strindexof(l, m) <> npos
+        Return strindexof(l, " assertion failure, ") <> npos
     End Function
 
     Private NotInheritable Class case_info
