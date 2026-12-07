@@ -240,6 +240,14 @@ Public Class bytes_transformer_block_wrapper_test
                 assertion.is_true(p.send_transformer().transform_forward(b, CUInt(offset), CUInt(count), o))
                 Dim o2() As Byte = Nothing
                 assertion.is_true(p.receive_transformer().transform_backward(o, o2))
+                assertion.equal(array_size(o2),
+                                CUInt(count),
+                                "token = ",
+                                token,
+                                ", zipper = ",
+                                zipper,
+                                ", encryptor = ",
+                                encryptor)
                 assertion.equal(memcmp(o2, 0, b, CUInt(offset), CUInt(count)),
                                 0,
                                 "token = ",
