@@ -110,7 +110,7 @@ Public Class invoker_test
         assertion.is_false(ds.pre_binding())
         assertion.is_true(ds.post_binding())
         assertion.is_false(ds.pre_bind(Nothing))
-        If ds.post_bind(Me, Nothing) Then
+        If assertion.is_true(ds.post_bind(Me, Nothing)) Then
             ds(Me)(c)
         End If
 
@@ -124,7 +124,7 @@ Public Class invoker_test
         assertion.is_false(df.pre_binding())
         assertion.is_true(df.post_binding())
         assertion.is_false(df.pre_bind(Nothing))
-        If df.post_bind(Me, Nothing) Then
+        If assertion.is_true(df.post_bind(Me, Nothing)) Then
             assertion.equal(df(Me)(c), +c)
         End If
 
