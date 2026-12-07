@@ -30,7 +30,7 @@ Friend Class qless_case
     Private ReadOnly q As qless(Of Int32)
 #End If
     Private ReadOnly max_iteration_count As Int32
-    Private s() As Boolean
+    Private s() As Int32
     Private i As Int32 = 0
 #If False
     Private l As slimlock.monitorlock
@@ -52,19 +52,31 @@ Friend Class qless_case
         l.release()
 #Else
         j = Interlocked.Increment(i) - 1
-        assert(Not validate() OrElse j < array_size(s))
+        assert(Not validate() OrElse j < max_iteration_count)
         q.push(j)
 #End If
     End Sub
 
     Private Sub read()
-        assertion.more_or_equal(q.size(), uint32_0)
+        If validate() Then
+            assertion.less_or_equal(q.size(), CUInt(max_iteration_count))
+        End If
         Dim j As Int32 = 0
         If q.pop(j) AndAlso validate() Then
-            If assertion.less(j, i) AndAlso
-               assertion.more_or_equal(j, 0) Then
-                assertion.is_false(s(j), j)
-                s(j) = True
+            If assertion.less(j, atomic.read(i)) AndAlso
+               assertion.more_or_equal(j, 0) AndAlso
+               assertion.less(j, max_iteration_count) Then
+                Dim word As Int32 = j >> 5
+                Dim mask As Int32 = 1 << (j And 31)
+                While True
+                    Dim old As Int32 = atomic.read(s(word))
+                    If Not assertion.equal(old And mask, 0, j) Then
+                        Exit While
+                    End If
+                    If Interlocked.CompareExchange(s(word), old Or mask, old) = old Then
+                        Exit While
+                    End If
+                End While
             End If
         End If
     End Sub
@@ -83,7 +95,7 @@ Friend Class qless_case
 
     Public Overrides Function prepare() As Boolean
         If MyBase.prepare() Then
-            ReDim s(max_iteration_count - 1)
+            ReDim s(If(max_iteration_count > 0, (max_iteration_count - 1) >> 5, -1))
             i = 0
             Return True
         Else
@@ -92,7 +104,6 @@ Friend Class qless_case
     End Function
 
     Public Overrides Function finish() As Boolean
-        assertion.more_or_equal(q.size(), uint32_0)
         If validate() Then
             While Not q.empty()
                 read()
@@ -103,7 +114,7 @@ Friend Class qless_case
         assertion.equal(q.size(), uint32_0)
         If validate() Then
             For j As Int32 = 0 To i - 1
-                assertion.is_true(s(j), j)
+                assertion.not_equal(s(j >> 5) And (1 << (j And 31)), 0, j)
             Next
         End If
         Erase s
