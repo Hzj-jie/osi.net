@@ -391,6 +391,32 @@ Public NotInheritable Class big_int_expression_test
         assert_cases(e, extra, False, True)
     End Sub
 
+    <test>
+    Private Shared Sub power_zero_to_negative_returns_divide_by_zero()
+        Dim b As New big_int(0)
+        assertion.equal(big_int_binary_calculator.instance.power(b, New big_int(-1)),
+                        calculator_error.divide_by_zero_error)
+        assertion.equal(b, New big_int(0))
+
+        b = New big_int(0)
+        assertion.equal(big_int_binary_calculator.instance.power(b, New big_int(-2)),
+                        calculator_error.divide_by_zero_error)
+        assertion.equal(b, New big_int(0))
+
+        b = New big_int(0)
+        assertion.is_false(big_int_binary_calculator.instance.power(b, New big_int(0)).has_error())
+        assertion.equal(b, New big_int(1))
+
+        b = New big_int(0)
+        assertion.is_false(big_int_binary_calculator.instance.power(b, New big_int(3)).has_error())
+        assertion.equal(b, New big_int(0))
+
+        Dim r As expression_result(Of big_int) = (New big_int_expression()).execute("0^-1")
+        assertion.is_true(r.has_error())
+        assertion.is_false(r.has_result())
+        assertion.equal(r.str(), math_expression.error_defination.divide_by_zero)
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

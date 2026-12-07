@@ -122,8 +122,9 @@ Public Class big_int_binary_calculator
     Public Function power(ByRef this As big_int,
                           ByVal that As big_int) As calculator_error _
                          Implements ibinary_calculator(Of big_int).power
-        this.power(that)
-        Return Nothing
+        Dim divide_by_zero As Boolean = False
+        this.power(that, divide_by_zero)
+        Return If(divide_by_zero, calculator_error.divide_by_zero_error, Nothing)
     End Function
 
     Public Function right_shift(ByRef this As big_int,

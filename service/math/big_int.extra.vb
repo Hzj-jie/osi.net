@@ -30,13 +30,18 @@ Partial Public NotInheritable Class big_int
         Return power(share(that))
     End Function
 
-    Public Function power(ByVal that As big_int) As big_int
+    Public Function power(ByVal that As big_int, ByRef divide_by_zero As Boolean) As big_int
+        divide_by_zero = False
         If that Is Nothing OrElse that.is_zero() Then
             set_positive()
             set_one()
             Return Me
         End If
-        If is_zero() OrElse is_one() OrElse that.is_one() Then
+        If is_zero() Then
+            divide_by_zero = that.negative()
+            Return Me
+        End If
+        If is_one() OrElse that.is_one() Then
             Return Me
         End If
         If that.not_negative() Then
@@ -47,6 +52,22 @@ Partial Public NotInheritable Class big_int
         If that.d.even() Then
             set_positive()
         End If
+        Return Me
+    End Function
+
+    Public Function power(ByVal that As big_int) As big_int
+        Dim r As Boolean = False
+        power(that, r)
+        If r Then
+            Throw divide_by_zero()
+        End If
+        Return Me
+    End Function
+
+    Public Function assert_power(ByVal that As big_int) As big_int
+        Dim r As Boolean = False
+        power(that, r)
+        assert(Not r)
         Return Me
     End Function
 

@@ -356,6 +356,66 @@ Public NotInheritable Class big_int_other_tests
         assertion.equal((New big_int(-5)).str(10, True), "-5")
     End Sub
 
+    <test>
+    Private Shared Sub power_zero_to_negative_reports_divide_by_zero()
+        Dim dbz As Boolean = False
+        Dim z1 As New big_int(0)
+        z1.power(New big_int(-1), dbz)
+        assertion.is_true(dbz)
+        assert_valid_zero(z1)
+
+        dbz = False
+        Dim z2 As New big_int(0)
+        z2.power(New big_int(-2), dbz)
+        assertion.is_true(dbz)
+        assert_valid_zero(z2)
+
+        dbz = True
+        Dim z0 As New big_int(0)
+        z0.power(New big_int(0), dbz)
+        assertion.is_false(dbz)
+        assertion.equal(z0, New big_int(1))
+
+        dbz = True
+        Dim zn As New big_int(0)
+        zn.power(CType(Nothing, big_int), dbz)
+        assertion.is_false(dbz)
+        assertion.equal(zn, New big_int(1))
+
+        dbz = True
+        Dim z3 As New big_int(0)
+        z3.power(New big_int(3), dbz)
+        assertion.is_false(dbz)
+        assert_valid_zero(z3)
+
+        dbz = True
+        Dim neg2 As New big_int(-2)
+        neg2.power(New big_int(-1), dbz)
+        assertion.is_false(dbz)
+        assert_valid_zero(neg2)
+
+        dbz = True
+        Dim neg1_even As New big_int(-1)
+        neg1_even.power(New big_int(-2), dbz)
+        assertion.is_false(dbz)
+        assertion.equal(neg1_even, New big_int(1))
+
+        dbz = True
+        Dim neg1_odd As New big_int(-1)
+        neg1_odd.power(New big_int(-3), dbz)
+        assertion.is_false(dbz)
+        assertion.equal(neg1_odd, New big_int(-1))
+
+        assertion.is_not_null(assertion.catch_thrown(Of DivideByZeroException)(
+            Sub()
+                Dim unused As big_int = New big_int(0) ^ New big_int(-1)
+            End Sub))
+        assertion.is_true(assertion.death(Sub()
+                                              big_int.zero().assert_power(New big_int(-1))
+                                          End Sub))
+        assertion.equal((New big_int(2)).assert_power(New big_int(3)), New big_int(8))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
