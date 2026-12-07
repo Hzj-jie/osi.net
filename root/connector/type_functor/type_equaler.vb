@@ -9,13 +9,39 @@ Public NotInheritable Class type_equaler
     Private Shared ReadOnly ss As type_resolver(Of Func(Of Object, Object, Boolean)) =
         type_resolver(Of Func(Of Object, Object, Boolean)).default
 
+    Private Shared Function is_valid_type(ByVal t As Type) As Boolean
+        Return Not t Is Nothing AndAlso
+               Not t.ContainsGenericParameters() AndAlso
+               Not t.IsByRef() AndAlso
+               Not t.IsPointer() AndAlso
+               Not Object.ReferenceEquals(t, GetType(System.Void))
+    End Function
+
+    Private Shared Function resolve(ByVal i As Type,
+                                    ByVal j As Type,
+                                    ByRef f As Func(Of Object, Object, Boolean)) As Boolean
+        If Not is_valid_type(i) OrElse Not is_valid_type(j) Then
+            Return False
+        End If
+        Dim t As Type = typed(i, j)
+        If ss.from_type(t, f) Then
+            Return True
+        End If
+        static_constructor.once_execute(i)
+        If Not Object.ReferenceEquals(i, j) Then
+            static_constructor.once_execute(j)
+        End If
+        Return ss.from_type(t, f)
+    End Function
+
     Public Shared Function defined(ByVal i As Type, ByVal j As Type) As Boolean
-        Return ss.registered(typed(i, j))
+        Dim f As Func(Of Object, Object, Boolean) = Nothing
+        Return resolve(i, j, f)
     End Function
 
     Public Shared Function ref(ByVal i As Type, ByVal j As Type) As Func(Of Object, Object, Boolean)
         Dim f As Func(Of Object, Object, Boolean) = Nothing
-        If Not ss.from_type(typed(i, j), f) Then
+        If Not resolve(i, j, f) Then
             Return Nothing
         End If
         Return f
@@ -27,7 +53,7 @@ Public NotInheritable Class type_equaler
                                  ByVal y As Object,
                                  ByRef o As Boolean) As Boolean
         Dim f As Func(Of Object, Object, Boolean) = Nothing
-        If Not ss.from_type(typed(i, j), f) Then
+        If Not resolve(i, j, f) Then
             Return False
         End If
         Dim cmp As Int32 = 0

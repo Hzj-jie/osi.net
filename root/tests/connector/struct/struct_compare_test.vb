@@ -157,6 +157,47 @@ Public NotInheritable Class struct_compare_test
         assertion.is_false(equal(a, c))
     End Sub
 
+    Private Structure nested_lazy_inner_struct
+        Public tag As Int32
+        Public payload() As Byte
+
+        Shared Sub New()
+            struct(Of nested_lazy_inner_struct).register()
+        End Sub
+    End Structure
+
+    Private NotInheritable Class nested_lazy_outer_class
+        Public ReadOnly inner As nested_lazy_inner_struct
+
+        Shared Sub New()
+            struct(Of nested_lazy_outer_class).register()
+        End Sub
+
+        Public Sub New(ByVal inner As nested_lazy_inner_struct)
+            Me.inner = inner
+        End Sub
+    End Class
+
+    <test>
+    Private Shared Sub nested_self_registered_value_type_struct_field_works_lazily()
+        Dim i1 As nested_lazy_inner_struct
+        i1.tag = 2
+        i1.payload = New Byte() {7, 8}
+        Dim i2 As nested_lazy_inner_struct
+        i2.tag = 2
+        i2.payload = New Byte() {7, 8}
+        Dim i3 As nested_lazy_inner_struct
+        i3.tag = 2
+        i3.payload = New Byte() {7, 9}
+        Dim o1 As New nested_lazy_outer_class(i1)
+        Dim o2 As New nested_lazy_outer_class(i2)
+        Dim o3 As New nested_lazy_outer_class(i3)
+        assertion.equal(compare(o1, o2), 0)
+        assertion.is_true(equal(o1, o2))
+        assertion.less(compare(o1, o3), 0)
+        assertion.is_false(equal(o1, o3))
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

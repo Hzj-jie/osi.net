@@ -96,6 +96,93 @@ Public NotInheritable Class type_comparer_test
         assertion.equal(type_comparer.compare(GetType(unregistered_type), GetType(unregistered_type), Nothing, New unregistered_type()), -1)
     End Sub
 
+    Private NotInheritable Class lazy_defined_class
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_defined_class, ByVal j As lazy_defined_class) As Int32
+                                  Return 0
+                              End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_ref_class
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_ref_class, ByVal j As lazy_ref_class) As Int32
+                                  Return 0
+                              End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_compare_class
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_compare_class, ByVal j As lazy_compare_class) As Int32
+                                  Return 0
+                              End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_cross_left
+    End Class
+
+    Private NotInheritable Class lazy_cross_right
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_cross_left, ByVal j As lazy_cross_right) As Int32
+                                  Return 0
+                              End Function)
+        End Sub
+    End Class
+
+    Private Structure lazy_struct
+        Public data() As Byte
+
+        Shared Sub New()
+            comparer.register(Function(ByVal i As lazy_struct, ByVal j As lazy_struct) As Int32
+                                  Return compare(i.data, j.data)
+                              End Function)
+        End Sub
+    End Structure
+
+    <test>
+    Private Shared Sub lazy_lookup_and_invalid_types()
+        assertion.is_true(type_comparer.defined(GetType(lazy_defined_class), GetType(lazy_defined_class)))
+        assertion.is_not_null(type_comparer.ref(GetType(lazy_ref_class), GetType(lazy_ref_class)))
+
+        Dim o As Int32 = 42
+        assertion.is_true(type_comparer.compare(GetType(lazy_compare_class), GetType(lazy_compare_class), Nothing, Nothing, o))
+        assertion.equal(o, 0)
+
+        assertion.is_true(type_comparer.defined(GetType(lazy_cross_left), GetType(lazy_cross_right)))
+
+        Dim s1 As lazy_struct
+        s1.data = New Byte() {1, 2}
+        Dim s2 As lazy_struct
+        s2.data = New Byte() {1, 2}
+        Dim s3 As lazy_struct
+        s3.data = New Byte() {1, 3}
+        assertion.is_true(type_comparer.compare(GetType(lazy_struct), GetType(lazy_struct), s1, s2, o))
+        assertion.equal(o, 0)
+        assertion.is_true(type_comparer.compare(GetType(lazy_struct), GetType(lazy_struct), s1, s3, o))
+        assertion.less(o, 0)
+
+        Dim invalid_types() As Type = {
+            Nothing,
+            GetType(System.Collections.Generic.List(Of )),
+            GetType(Int32).MakeByRefType(),
+            GetType(Int32).MakePointerType(),
+            GetType(System.Void)
+        }
+        For Each bad As Type In invalid_types
+            assertion.is_false(type_comparer.defined(bad, GetType(Int32)))
+            assertion.is_false(type_comparer.defined(GetType(Int32), bad))
+            assertion.is_null(type_comparer.ref(bad, GetType(Int32)))
+            assertion.is_null(type_comparer.ref(GetType(Int32), bad))
+            o = 42
+            assertion.is_false(type_comparer.compare(bad, GetType(Int32), Nothing, Nothing, o))
+            assertion.equal(o, 42)
+            assertion.is_false(type_comparer.compare(GetType(Int32), bad, Nothing, Nothing, o))
+            assertion.equal(o, 42)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

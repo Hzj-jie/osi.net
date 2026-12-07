@@ -92,6 +92,93 @@ Public NotInheritable Class type_equaler_test
         assertion.is_true(type_equaler.equal(GetType(unregistered_type), GetType(unregistered_type), Nothing, Nothing))
     End Sub
 
+    Private NotInheritable Class lazy_defined_class
+        Shared Sub New()
+            equaler.register(Function(ByVal i As lazy_defined_class, ByVal j As lazy_defined_class) As Boolean
+                                 Return True
+                             End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_ref_class
+        Shared Sub New()
+            equaler.register(Function(ByVal i As lazy_ref_class, ByVal j As lazy_ref_class) As Boolean
+                                 Return True
+                             End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_equal_class
+        Shared Sub New()
+            equaler.register(Function(ByVal i As lazy_equal_class, ByVal j As lazy_equal_class) As Boolean
+                                 Return True
+                             End Function)
+        End Sub
+    End Class
+
+    Private NotInheritable Class lazy_cross_left
+    End Class
+
+    Private NotInheritable Class lazy_cross_right
+        Shared Sub New()
+            equaler.register(Function(ByVal i As lazy_cross_left, ByVal j As lazy_cross_right) As Boolean
+                                 Return True
+                             End Function)
+        End Sub
+    End Class
+
+    Private Structure lazy_struct
+        Public data() As Byte
+
+        Shared Sub New()
+            equaler.register(Function(ByVal i As lazy_struct, ByVal j As lazy_struct) As Boolean
+                                 Return equal(i.data, j.data)
+                             End Function)
+        End Sub
+    End Structure
+
+    <test>
+    Private Shared Sub lazy_lookup_and_invalid_types()
+        assertion.is_true(type_equaler.defined(GetType(lazy_defined_class), GetType(lazy_defined_class)))
+        assertion.is_not_null(type_equaler.ref(GetType(lazy_ref_class), GetType(lazy_ref_class)))
+
+        Dim o As Boolean = False
+        assertion.is_true(type_equaler.equal(GetType(lazy_equal_class), GetType(lazy_equal_class), Nothing, Nothing, o))
+        assertion.is_true(o)
+
+        assertion.is_true(type_equaler.defined(GetType(lazy_cross_left), GetType(lazy_cross_right)))
+
+        Dim s1 As lazy_struct
+        s1.data = New Byte() {1, 2}
+        Dim s2 As lazy_struct
+        s2.data = New Byte() {1, 2}
+        Dim s3 As lazy_struct
+        s3.data = New Byte() {1, 3}
+        assertion.is_true(type_equaler.equal(GetType(lazy_struct), GetType(lazy_struct), s1, s2, o))
+        assertion.is_true(o)
+        assertion.is_true(type_equaler.equal(GetType(lazy_struct), GetType(lazy_struct), s1, s3, o))
+        assertion.is_false(o)
+
+        Dim invalid_types() As Type = {
+            Nothing,
+            GetType(System.Collections.Generic.List(Of )),
+            GetType(Int32).MakeByRefType(),
+            GetType(Int32).MakePointerType(),
+            GetType(System.Void)
+        }
+        For Each bad As Type In invalid_types
+            assertion.is_false(type_equaler.defined(bad, GetType(Int32)))
+            assertion.is_false(type_equaler.defined(GetType(Int32), bad))
+            assertion.is_null(type_equaler.ref(bad, GetType(Int32)))
+            assertion.is_null(type_equaler.ref(GetType(Int32), bad))
+            o = True
+            assertion.is_false(type_equaler.equal(bad, GetType(Int32), Nothing, Nothing, o))
+            assertion.is_true(o)
+            assertion.is_false(type_equaler.equal(GetType(Int32), bad, Nothing, Nothing, o))
+            assertion.is_true(o)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class
