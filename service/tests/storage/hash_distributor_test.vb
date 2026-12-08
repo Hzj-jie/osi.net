@@ -105,64 +105,6 @@ Public NotInheritable Class hash_distributor_capacity_test
         End Try
     End Sub
 
-    <test>
-    Private Shared Sub single_backend_supports_crud_and_metadata()
-        Dim d As New hash_distributor(
-            New istrkeyvt_container(vector.emplace_of(pair.emplace_of(memory.ctor(100), "s0"))))
-        Try
-            Dim cap As New ref(Of Int64)()
-            assertion.is_true(async_sync(d.capacity(cap)))
-            assertion.equal(+cap, 100L)
-
-            Dim flag As New ref(Of Boolean)()
-            assertion.is_true(async_sync(d.empty(flag)))
-            assertion.is_true(+flag)
-            assertion.is_true(async_sync(d.full(flag)))
-            assertion.is_false(+flag)
-            assertion.is_true(async_sync(d.heartbeat()))
-
-            Dim n As New ref(Of Int64)()
-            assertion.is_true(async_sync(d.keycount(n)))
-            assertion.equal(+n, 0L)
-            assertion.is_true(async_sync(d.valuesize(n)))
-            assertion.equal(+n, 0L)
-
-            assertion.is_true(async_sync(d.modify("k1", {1, 2, 3}, 100L, flag)))
-            assertion.is_true(+flag)
-            assertion.is_true(async_sync(d.empty(flag)))
-            assertion.is_false(+flag)
-            assertion.is_true(async_sync(d.seek("k1", flag)))
-            assertion.is_true(+flag)
-            assertion.is_true(async_sync(d.keycount(n)))
-            assertion.equal(+n, 1L)
-            assertion.is_true(async_sync(d.valuesize(n)))
-            assertion.more(+n, 0L)
-            assertion.is_true(async_sync(d.sizeof("k1", n)))
-            assertion.equal(+n, 3L)
-
-            Dim keys As New ref(Of vector(Of String))()
-            assertion.is_true(async_sync(d.list(keys)))
-            assertion.equal((+keys).size(), uint32_1)
-            assertion.equal((+keys)(0), "k1")
-
-            Dim val As New ref(Of Byte())()
-            Dim ts As New ref(Of Int64)()
-            assertion.is_true(async_sync(d.read("k1", val, ts)))
-            assertion.array_equal(+val, New Byte() {1, 2, 3})
-            assertion.equal(+ts, 100L)
-
-            assertion.is_true(async_sync(d.delete("k1", flag)))
-            assertion.is_true(+flag)
-            assertion.is_true(async_sync(d.seek("k1", flag)))
-            assertion.is_false(+flag)
-            assertion.is_true(async_sync(d.empty(flag)))
-            assertion.is_true(+flag)
-            assertion.is_true(async_sync(d.retire()))
-        Finally
-            assertion.is_true(async_sync(d.stop()))
-        End Try
-    End Sub
-
     Private Sub New()
     End Sub
 End Class

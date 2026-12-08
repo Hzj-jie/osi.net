@@ -28,7 +28,7 @@ Public Class redundance_distributor
                (Not ((ts = npos) Xor (isemptyarray(buff))))
     End Function
 
-    'assert the input is valid, i.e. the size of values and ts are the same and also > 0
+    'assert the input is valid, i.e. the size of values and ts are the same and also > 1
     'return false if no value / ts is valid,
     'in this case, nodes_results / best_value / best_ts are not reliable
     'return true if selected the best_value / best_ts from the input values / ts,
@@ -40,7 +40,7 @@ Public Class redundance_distributor
                                     ByRef nodes_results() As Boolean,
                                     ByRef best_value() As Byte,
                                     ByRef best_ts As Int64) As Boolean
-        assert(array_size(ecs) > 0)
+        assert(array_size(ecs) > 1)
         assert(array_size(ecs) = array_size(values))
         assert(array_size(ecs) = array_size(tss))
         ReDim nodes_results(array_size(tss) - 1)

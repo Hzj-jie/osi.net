@@ -186,65 +186,6 @@ Public NotInheritable Class balance_distributor_behavior_test
         End Try
     End Sub
 
-    <test>
-    Private Shared Sub single_backend_supports_crud_and_metadata()
-        Dim bd As New balance_distributor(
-            New istrkeyvt_container(vector.emplace_of(pair.emplace_of(memory.ctor(100), "s0"))),
-            20)
-        Try
-            Dim cap As New ref(Of Int64)()
-            assertion.is_true(async_sync(bd.capacity(cap)))
-            assertion.equal(+cap, 100L)
-
-            Dim flag As New ref(Of Boolean)()
-            assertion.is_true(async_sync(bd.empty(flag)))
-            assertion.is_true(+flag)
-            assertion.is_true(async_sync(bd.full(flag)))
-            assertion.is_false(+flag)
-            assertion.is_true(async_sync(bd.heartbeat()))
-
-            Dim n As New ref(Of Int64)()
-            assertion.is_true(async_sync(bd.keycount(n)))
-            assertion.equal(+n, 0L)
-            assertion.is_true(async_sync(bd.valuesize(n)))
-            assertion.equal(+n, 0L)
-
-            assertion.is_true(async_sync(bd.modify("k1", {1, 2, 3}, 100L, flag)))
-            assertion.is_true(+flag)
-            assertion.is_true(async_sync(bd.empty(flag)))
-            assertion.is_false(+flag)
-            assertion.is_true(async_sync(bd.seek("k1", flag)))
-            assertion.is_true(+flag)
-            assertion.is_true(async_sync(bd.keycount(n)))
-            assertion.equal(+n, 1L)
-            assertion.is_true(async_sync(bd.valuesize(n)))
-            assertion.more(+n, 0L)
-            assertion.is_true(async_sync(bd.sizeof("k1", n)))
-            assertion.equal(+n, 3L)
-
-            Dim keys As New ref(Of vector(Of String))()
-            assertion.is_true(async_sync(bd.list(keys)))
-            assertion.equal((+keys).size(), uint32_1)
-            assertion.equal((+keys)(0), "k1")
-
-            Dim val As New ref(Of Byte())()
-            Dim ts As New ref(Of Int64)()
-            assertion.is_true(async_sync(bd.read("k1", val, ts)))
-            assertion.array_equal(+val, New Byte() {1, 2, 3})
-            assertion.equal(+ts, 100L)
-
-            assertion.is_true(async_sync(bd.delete("k1", flag)))
-            assertion.is_true(+flag)
-            assertion.is_true(async_sync(bd.seek("k1", flag)))
-            assertion.is_false(+flag)
-            assertion.is_true(async_sync(bd.empty(flag)))
-            assertion.is_true(+flag)
-            assertion.is_true(async_sync(bd.retire()))
-        Finally
-            assertion.is_true(async_sync(bd.stop()))
-        End Try
-    End Sub
-
     Private NotInheritable Class blocking_capacity_istrkeyvt
         Implements istrkeyvt
 
@@ -371,7 +312,9 @@ Public NotInheritable Class balance_distributor_behavior_test
         Dim allow As New signal_event()
         Dim s0 As New blocking_capacity_istrkeyvt(memory.ctor(), started, allow)
         Dim bd As New balance_distributor(
-            New istrkeyvt_container(vector.emplace_of(pair.emplace_of(DirectCast(s0, istrkeyvt), "s0"))),
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(DirectCast(s0, istrkeyvt), "s0"),
+                                  pair.emplace_of(memory.ctor(), "s1"))),
             10)
         assertion.is_true(sleep_wait_until(Function() +s0.calls >= 1 AndAlso started.marked(), 1, 5000))
         Dim stop_ec As event_comb = bd.stop()
@@ -577,7 +520,9 @@ Public NotInheritable Class balance_distributor_behavior_test
     Private Shared Sub key_ops_stage_output_refs_on_failure_and_cancel()
         Dim backend As New controllable_backend_istrkeyvt()
         Dim bd As New balance_distributor(
-            New istrkeyvt_container(vector.emplace_of(pair.emplace_of(DirectCast(backend, istrkeyvt), "b0"))),
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(DirectCast(backend, istrkeyvt), "b0"),
+                                  pair.emplace_of(memory.ctor(1), "b1"))),
             CInt(minutes_to_milliseconds(60)))
         Try
             assertion.is_true(sleep_wait_until(Function() +backend.capacity_completed >= 1, 1, 5000))
@@ -744,7 +689,9 @@ Public NotInheritable Class balance_distributor_behavior_test
     Private Shared Sub seek_preserves_sentinel_on_failure_and_cancel_and_reports_hit_and_miss()
         Dim backend As New seek_controllable_istrkeyvt()
         Dim bd As New balance_distributor(
-            New istrkeyvt_container(vector.emplace_of(pair.emplace_of(DirectCast(backend, istrkeyvt), "s0"))),
+            New istrkeyvt_container(
+                vector.emplace_of(pair.emplace_of(DirectCast(backend, istrkeyvt), "s0"),
+                                  pair.emplace_of(memory.ctor(1), "s1"))),
             CInt(minutes_to_milliseconds(60)))
         Try
             assertion.is_true(sleep_wait_until(Function() +backend.capacity_completed >= 1, 1, 5000))

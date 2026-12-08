@@ -22,7 +22,7 @@ Public Module _distributor
         assert(Not container Is Nothing)
         assert(Not d Is Nothing)
         assert(Not merge Is Nothing)
-        assert(container.size() > 0)
+        assert(container.size() > 1)
         Dim ecs() As event_comb = Nothing
         Dim rs() As ref(Of T) = Nothing
         Return New storage_event_comb(
