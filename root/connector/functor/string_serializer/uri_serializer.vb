@@ -52,6 +52,7 @@ Public NotInheritable Class uri_serializer(Of T)
             Return f
         End If
         Return Function(ByVal i As T, ByVal o As StringWriter) As Boolean
+                   assert(Not i Is Nothing)
                    assert(Not o Is Nothing)
                    Using ms As New MemoryStream()
                        If Not bytes_serializer.write_to(i, ms) Then

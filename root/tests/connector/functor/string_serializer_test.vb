@@ -114,13 +114,6 @@ Public NotInheritable Class string_serializer_test
         End Using
         assertion.is_false(string_serializer.to_str(New failing_bytes_type(), s))
         assertion.is_false(string_serializer.to_str(New failing_uri_type(), s))
-
-        Using sw As New StringWriter()
-            assertion.is_true(uri_serializer.to_str(DirectCast(Nothing, String), sw))
-            Dim decoded As String = "non-null"
-            assertion.is_true(uri_serializer.from_str(sw.ToString(), decoded))
-            assertion.equal(decoded, "")
-        End Using
     End Sub
 
     <test>
