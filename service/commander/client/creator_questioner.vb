@@ -33,7 +33,8 @@ Public Class creator_questioner(Of _ENABLE_AUTO_PING As _boolean)
         assert(Not d Is Nothing)
         Return Function() As herald
                    Dim v As idevice(Of herald) = d()
-                   Return If(v Is Nothing, Nothing, v.get())
+                   assert(Not v Is Nothing)
+                   Return v.get()
                End Function
     End Function
 

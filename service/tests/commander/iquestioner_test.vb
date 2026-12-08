@@ -181,14 +181,6 @@ Public NotInheritable Class iquestioner_test
         assertion.is_false(async_sync(null_herald_q(New command(), resp)))
         assertion.is_null(+resp)
 
-        Dim null_device_q As New creator_questioner(Of _false)(
-            Function() As idevice(Of herald)
-                Return Nothing
-            End Function,
-            seconds_to_milliseconds(5))
-        assertion.is_false(async_sync(null_device_q(New command(), resp)))
-        assertion.is_null(+resp)
-
         Dim h As New static_response_herald()
         Dim valid_herald_q As New creator_questioner(Of _false)(
             Function() As herald
