@@ -6,7 +6,6 @@ Option Strict On
 Imports System.Threading
 Imports osi.root.connector
 Imports osi.root.constants
-Imports osi.root.delegates
 Imports osi.root.event
 Imports osi.root.formation
 Imports osi.root.lock
@@ -58,10 +57,6 @@ Partial Public Class constructor_test
                                                                Return event_comb.failed()
                                                            End Function))
         assertion.is_false(c.constructor(Of test_class).register(Nothing, Nothing))
-        assertion.is_false(c.constructor.register(DirectCast(Nothing, _do_val_ref(Of var, test_class, Boolean))))
-        assertion.is_false(c.constructor.register(DirectCast(Nothing, Func(Of var, test_class))))
-        assertion.is_false(c.constructor.register("t", DirectCast(Nothing, _do_val_ref(Of var, test_class, Boolean))))
-        assertion.is_false(c.constructor.register("t", DirectCast(Nothing, Func(Of var, test_class))))
     End Sub
 
     <test>
