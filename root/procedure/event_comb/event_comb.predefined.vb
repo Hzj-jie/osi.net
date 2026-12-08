@@ -129,6 +129,7 @@ Partial Public Class event_comb
                                     Else
                                         Return goto_end()
                                     End If
+                                    assert(Not ec Is Nothing)
                                     Return waitfor(ec) AndAlso
                                            goto_next()
                                 End Function,

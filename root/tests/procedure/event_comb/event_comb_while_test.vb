@@ -322,28 +322,6 @@ Public NotInheritable Class event_comb_while_test
                 End Function)),
                 fail_at)
             assertion.equal(cond_first_calls, fail_at)
-
-            Dim exec_first_calls As Int32 = 0
-            assertion.is_false(async_sync(event_comb.while(
-                Function() As event_comb
-                    exec_first_calls += 1
-                    Return If(exec_first_calls = fail_at, Nothing, event_comb.succeeded())
-                End Function,
-                Function(ByVal last_ec As event_comb, ByVal error_break As ref(Of Boolean)) As event_comb
-                    Return event_comb.succeeded()
-                End Function)),
-                fail_at)
-            assertion.equal(exec_first_calls, fail_at)
-
-            Dim default_cond_calls As Int32 = 0
-            assertion.is_false(async_sync(event_comb.while(
-                Function() As event_comb
-                    default_cond_calls += 1
-                    Return If(default_cond_calls = fail_at, Nothing, event_comb.succeeded())
-                End Function,
-                DirectCast(Nothing, Func(Of event_comb, ref(Of Boolean), event_comb)))),
-                fail_at)
-            assertion.equal(default_cond_calls, fail_at)
         Next
         Return True
     End Function
