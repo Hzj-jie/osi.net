@@ -350,6 +350,26 @@ Public NotInheritable Class bytes_serializer_test
             offset = 2
             assertion.is_true(bytes_serializer.append_to(src, ok_bytes, offset))
             assertion.equal(offset, CUInt(11))
+
+            Using readonly_dst As New MemoryStream(New Byte(10) {}, 0, 11, False, True)
+                assertion.is_false(bytes_serializer.write_to(src, readonly_dst))
+            End Using
+
+            Dim disposed_dst As New MemoryStream()
+            disposed_dst.Dispose()
+            assertion.thrown(Of ObjectDisposedException)(
+                Sub()
+                    bytes_serializer.write_to(src, disposed_dst)
+                End Sub)
+        End Using
+
+        Dim disposed_src As New MemoryStream(payload)
+        disposed_src.Dispose()
+        Using dst As New MemoryStream()
+            assertion.thrown(Of ObjectDisposedException)(
+                Sub()
+                    bytes_serializer.write_to(disposed_src, dst)
+                End Sub)
         End Using
     End Sub
 

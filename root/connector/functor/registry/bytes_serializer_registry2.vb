@@ -95,7 +95,7 @@ Friend NotInheritable Class bytes_serializer_registry2
                                                 Try
                                                     i.WriteTo(o)
                                                     Return True
-                                                Catch
+                                                Catch ex As NotSupportedException
                                                     Return False
                                                 End Try
                                             End Function,
