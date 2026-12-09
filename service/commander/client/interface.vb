@@ -21,24 +21,13 @@ Public Interface iquestioner
 End Interface
 
 Public Module _iquestioner
-    Private NotInheritable Class questioner_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Function question_redirect(ByVal this As iquestioner,
                                       ByVal request() As Byte,
                                       ByVal response As ref(Of Byte())) As event_comb
         assert(Not this Is Nothing)
         Dim r As ref(Of command) = Nothing
         Dim ec As event_comb = Nothing
-        Return New questioner_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of command)()
@@ -65,7 +54,7 @@ Public Module _iquestioner
         assert(Not this Is Nothing)
         Dim r As ref(Of command) = Nothing
         Dim ec As event_comb = Nothing
-        Return New questioner_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of command)()

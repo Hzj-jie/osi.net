@@ -10,17 +10,6 @@ Imports osi.root.procedure
 Imports osi.root.utils
 
 Public Module _complete_io
-    Private NotInheritable Class complete_io_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private Function copy_once(ByVal r As Func(Of Byte(),
                                                   UInt32,
                                                   UInt32,
@@ -39,7 +28,7 @@ Public Module _complete_io
         assert(array_size(buff) >= max_copy)
         assert(Not p Is Nothing)
         Dim ec As event_comb = Nothing
-        Return New complete_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p.set(uint32_0)
@@ -102,7 +91,7 @@ Public Module _complete_io
         Dim ec As event_comb = Nothing
         Dim p As ref(Of UInt32) = Nothing
         Dim total As UInt64 = uint64_0
-        Return New complete_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     buff = prepare_buff(buff_size)
@@ -206,7 +195,7 @@ Public Module _complete_io
                                 Optional ByVal buff_size As UInt32 = 0) As event_comb
         Dim ec As event_comb = Nothing
         Dim buff() As Byte = Nothing
-        Return New complete_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If count = 0 Then
@@ -251,7 +240,7 @@ Public Module _complete_io
         assert(Not w Is Nothing)
         Dim p As ref(Of Byte()) = Nothing
         Dim ec As event_comb = Nothing
-        Return New complete_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p.renew()
@@ -301,7 +290,7 @@ Public Module _complete_io
                                As event_comb
         assert(Not partial_io Is Nothing)
         Dim ec As event_comb = Nothing
-        Return New complete_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
@@ -322,7 +311,7 @@ Public Module _complete_io
                                  End Function,
                                  Function() As event_comb
                                      Dim inner_ec As event_comb = Nothing
-                                     Return New complete_io_event_comb(
+                                     Return New event_comb(
                                          New Func(Of Boolean)() {
                                              Function() As Boolean
                                                  assert(array_size(buff) >= offset + count)
@@ -385,7 +374,7 @@ Public Module _complete_io
                                     ByVal c As UInt32,
                                     ByVal r As ref(Of UInt32)) As event_comb
                                Dim ec As event_comb = Nothing
-                               Return New complete_io_event_comb(
+                               Return New event_comb(
                                    New Func(Of Boolean)() {
                                        Function() As Boolean
                                            Dim p As piece = Nothing

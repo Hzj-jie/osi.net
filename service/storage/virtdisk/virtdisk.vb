@@ -190,7 +190,7 @@ Partial Public Class virtdisk
                          ByVal buff() As Byte,
                          Optional ByVal offset As UInt32 = 0) As event_comb
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If Not valid() OrElse
@@ -218,7 +218,7 @@ Partial Public Class virtdisk
                          ByVal output As ref(Of Byte())) As event_comb
         Dim r() As Byte = Nothing
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If Not valid() Then
@@ -364,7 +364,7 @@ Partial Public Class virtdisk
                           ByVal buff() As Byte,
                           Optional ByVal offset As UInt32 = 0) As event_comb
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If offset >= array_size(buff) Then

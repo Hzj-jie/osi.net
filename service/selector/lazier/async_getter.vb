@@ -19,17 +19,6 @@ Public Interface async_getter(Of T)
 End Interface
 
 Public Module _async_getter
-    Private NotInheritable Class downgrader_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Class async_getter_downgrader(Of T, IT As T)
         Implements async_getter(Of T)
 
@@ -47,7 +36,7 @@ Public Module _async_getter
         Public Function [get](ByVal r As ref(Of T)) As event_comb Implements async_getter(Of T).get
             Dim ec As event_comb = Nothing
             Dim p As ref(Of IT) = Nothing
-            Return New downgrader_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         p = New ref(Of IT)()

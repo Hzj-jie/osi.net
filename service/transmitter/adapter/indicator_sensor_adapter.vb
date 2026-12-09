@@ -28,7 +28,7 @@ Public Class indicator_sensor_adapter
         Dim ec As event_comb = Nothing
         Dim local_pending As ref(Of Boolean) = Nothing
         Dim pending_counter As pending_io_punishment = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing Then

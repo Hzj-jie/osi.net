@@ -41,17 +41,6 @@ Partial Public NotInheritable Class dns_cache
         Return ip2h.get(s, result)
     End Function
 
-    Private NotInheritable Class dns_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private Shared Function operate(ByVal s As String,
                                     ByVal result As ref(Of IPHostEntry),
                                     ByVal c As icache2(Of String, IPHostEntry),
@@ -60,7 +49,7 @@ Partial Public NotInheritable Class dns_cache
         assert(Not c Is Nothing)
         Dim ec As event_comb = Nothing
         Dim r As ref(Of IPHostEntry) = Nothing
-        Return New dns_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If s.null_or_empty() Then
@@ -135,7 +124,7 @@ Partial Public NotInheritable Class dns_cache
                                    Optional ByVal selector As Func(Of IPAddress, Boolean) = Nothing) As event_comb
         Dim p As ref(Of IPHostEntry) = Nothing
         Dim ec As event_comb = Nothing
-        Return New dns_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of IPHostEntry)()
@@ -180,7 +169,7 @@ Partial Public NotInheritable Class dns_cache
                                    Optional ByVal selector As Func(Of IPAddress, Boolean) = Nothing) As event_comb
         Dim p As ref(Of IPAddress) = Nothing
         Dim ec As event_comb = Nothing
-        Return New dns_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of IPAddress)()
@@ -234,7 +223,7 @@ Partial Public NotInheritable Class dns_cache
                                           Optional ByVal selector As Func(Of String, Boolean) = Nothing) As event_comb
         Dim p As ref(Of IPHostEntry) = Nothing
         Dim ec As event_comb = Nothing
-        Return New dns_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of IPHostEntry)()

@@ -1,4 +1,6 @@
 
+Imports osi.root.event
+Imports osi.root.lock
 Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.root.utt
@@ -89,6 +91,90 @@ Public NotInheritable Class event_comb_async_operation_counter_test
             assertion.is_false(async_sync(ec_throw))
             assertion.more_or_equal(unfinished_iasyncresult_count(), 0L)
         Next
+    End Sub
+
+    Private Sub New()
+    End Sub
+End Class
+
+<attributes.test>
+Public NotInheritable Class event_comb_on_suspend_test
+    <attributes.test>
+    Private Shared Sub cancel_normal_completion_renew_and_null_guard()
+        Dim started As signal_event = Nothing
+        Dim gate As signal_event = Nothing
+        Dim suspend_count As New atomic_int()
+        Dim ec As New event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    started.mark()
+                    Return waitfor(gate) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                suspend_count.increment()
+            End Sub)
+
+        ' Normal completion does not invoke on_suspend.
+        started = New signal_event()
+        gate = New signal_event()
+        gate.mark()
+        assertion.is_true(async_sync(ec))
+        assertion.equal(+suspend_count, 0)
+
+        ' Renewed event_comb preserves on_suspend when cancelled while pending.
+        started = New signal_event()
+        gate = New signal_event()
+        Dim renewed As event_comb = ec.renew()
+        Try
+            assert_begin(renewed)
+            assertion.is_true(started.wait(5000))
+            assertion.is_true(sleep_wait_until(Function() renewed.pending(), 1, 2000))
+            renewed.cancel()
+            If assertion.is_true(sleep_wait_until(Function() renewed.end(), 1, 5000)) Then
+                assertion.is_false(renewed.end_result())
+            End If
+            assertion.equal(+suspend_count, 1)
+        Finally
+            gate.mark()
+        End Try
+
+        ' Direct event_comb(steps, on_suspend) invokes on_suspend when cancelled while pending.
+        Dim direct_started As New signal_event()
+        Dim direct_gate As New signal_event()
+        Dim direct_suspend_count As New atomic_int()
+        Dim direct_ec As New event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    direct_started.mark()
+                    Return waitfor(direct_gate) AndAlso
+                           goto_end()
+                End Function},
+            Sub()
+                direct_suspend_count.increment()
+            End Sub)
+        Try
+            assert_begin(direct_ec)
+            assertion.is_true(direct_started.wait(5000))
+            assertion.is_true(sleep_wait_until(Function() direct_ec.pending(), 1, 2000))
+            direct_ec.cancel()
+            If assertion.is_true(sleep_wait_until(Function() direct_ec.end(), 1, 5000)) Then
+                assertion.is_false(direct_ec.end_result())
+            End If
+            assertion.equal(+direct_suspend_count, 1)
+        Finally
+            direct_gate.mark()
+        End Try
+
+        ' Passing Nothing on_suspend triggers assertion failure.
+        assertion.death(Sub()
+                            Dim unused As New event_comb(
+                                New Func(Of Boolean)() {
+                                    Function() As Boolean
+                                        Return goto_end()
+                                    End Function},
+                                Nothing)
+                        End Sub)
     End Sub
 
     Private Sub New()

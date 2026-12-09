@@ -37,22 +37,11 @@ Public Class hash_cache2(Of KEY_T As IComparable(Of KEY_T), VALUE_T, HASH_SIZE A
         MyBase.New(d)
     End Sub
 
-    Private NotInheritable Class cache_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private Function foreach(ByVal d As _do(Of icache2(Of KEY_T, VALUE_T), event_comb)) As event_comb
         assert(Not d Is Nothing)
         Dim i As Int32 = 0
         Dim ec As event_comb = Nothing
-        Return New cache_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i > 0 Then
@@ -105,7 +94,7 @@ Public Class hash_cache2(Of KEY_T As IComparable(Of KEY_T), VALUE_T, HASH_SIZE A
     Public Function size(ByVal value As ref(Of Int64)) As event_comb Implements icache2(Of KEY_T, VALUE_T).size
         Dim r As Int64 = 0
         Dim ec As event_comb = Nothing
-        Return New cache_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If value Is Nothing Then
@@ -115,7 +104,7 @@ Public Class hash_cache2(Of KEY_T As IComparable(Of KEY_T), VALUE_T, HASH_SIZE A
                                      Dim ec2 As event_comb = Nothing
                                      Dim p As ref(Of Int64) = Nothing
                                      Dim i As icache2(Of KEY_T, VALUE_T) = x
-                                     Return New cache_event_comb(
+                                     Return New event_comb(
                                          New Func(Of Boolean)() {
                                              Function() As Boolean
                                                  p = New ref(Of Int64)()

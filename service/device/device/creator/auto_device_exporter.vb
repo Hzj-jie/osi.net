@@ -15,17 +15,6 @@ Partial Public MustInherit Class auto_device_exporter(Of T)
     Inherits device_exporter(Of T)
     Implements iauto_device_exporter(Of T)
 
-    Protected NotInheritable Class exporter_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private ReadOnly rcr As reference_count_runner
     Private ReadOnly check_interval_ms As Int64
     Private ReadOnly failure_wait_ms As Int64
@@ -141,7 +130,7 @@ Partial Public MustInherit Class auto_device_exporter(Of T)
                                             End If
                                         Next
                                     End Sub
-        Return New exporter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ReDim ecs(expected - 1)

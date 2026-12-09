@@ -14,7 +14,7 @@ Partial Public NotInheritable Class free_cluster
     Public Function read(ByVal id As Int64, ByVal r As ref(Of Byte())) As event_comb
         Dim buff() As Byte = Nothing
         Dim ecs() As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim h As cluster = Nothing

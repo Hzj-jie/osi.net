@@ -11,17 +11,6 @@ Imports osi.root.procedure
 Imports osi.root.formation
 
 Public Module _double_keys
-    Private NotInheritable Class double_keys_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Function merge_key(ByVal key() As Byte, ByVal prefix As Byte) As Byte()
         assert(Not isemptyarray(key))
         Dim r() As Byte = Nothing
@@ -50,7 +39,7 @@ Public Module _double_keys
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of Int64) = Nothing
-        Return New double_keys_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     local_r = New ref(Of Int64)()
@@ -80,7 +69,7 @@ Public Module _double_keys
         assert(Not [select] Is Nothing)
         Dim ec As event_comb = Nothing
         Dim local_result As ref(Of vector(Of Byte())) = Nothing
-        Return New double_keys_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     local_result = New ref(Of vector(Of Byte()))()

@@ -25,7 +25,7 @@ Public Class piece_dev_block_adapter
                          ByVal offset As UInt32,
                          ByVal count As UInt32) As event_comb Implements block_injector.send
         Dim ec As event_comb = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim p As piece = Nothing
@@ -51,7 +51,7 @@ Public Class piece_dev_block_adapter
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
         Dim ec As event_comb = Nothing
         Dim p As ref(Of piece) = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of piece)()

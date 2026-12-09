@@ -11,17 +11,6 @@ Imports osi.root.utils
 Imports osi.root.formation
 
 Public Module _localfile
-    Private NotInheritable Class localfile_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private Const buff_size As Int32 = 16 * 1024
 
     Public Function delete_file(ByVal fp As String) As event_comb
@@ -183,7 +172,7 @@ Public Module _localfile
                                               End Try
                                           End If
                                       End Sub
-        Return New localfile_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Try
@@ -262,7 +251,7 @@ Public Module _localfile
                                               End Try
                                           End If
                                       End Sub
-        Return New localfile_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim len As Int64 = 0

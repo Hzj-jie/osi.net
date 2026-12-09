@@ -24,7 +24,7 @@ Public Class text_dev_T_adapter(Of T)
 
     Public Function send(ByVal i As T) As event_comb Implements dev_T(Of T).send
         Dim ec As event_comb = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim s As String = Nothing

@@ -142,7 +142,7 @@ Public Class convector(Of T)
     Private Function convect() As event_comb
         Dim ec1 As event_comb = Nothing
         Dim ec2 As event_comb = Nothing
-        Return New streamer_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec1 = (+a_b)
@@ -181,7 +181,7 @@ Public Class convector(Of T)
 
     Public Shared Operator +(ByVal this As convector(Of T)) As event_comb
         Dim ec As event_comb = Nothing
-        Return New streamer_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If this Is Nothing Then

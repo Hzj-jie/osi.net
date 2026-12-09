@@ -61,7 +61,7 @@ Public NotInheritable Class token2_defender(Of COLLECTION As Class, CONNECTION)
         Dim cmd As ref(Of command) = Nothing
         Dim code As piece = Nothing
         Dim ec As event_comb = Nothing
-        Return New token_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     code = New piece(info.challenge_code(p))

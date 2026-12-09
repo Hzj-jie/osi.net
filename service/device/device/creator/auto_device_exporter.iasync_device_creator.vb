@@ -54,7 +54,7 @@ Partial Public MustInherit Class auto_device_exporter(Of T)
                                                   ad.close()
                                               End If
                                           End Sub
-            Return New exporter_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         If c.create(ad) AndAlso Not ad Is Nothing Then

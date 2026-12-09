@@ -9,17 +9,6 @@ Imports osi.root.formation
 Imports osi.root.connector
 Imports osi.service.dataprovider.constants.trigger_datawatcher
 
-Friend NotInheritable Class datawatcher_event_comb
-    Inherits event_comb
-
-    Public Sub New(ByVal steps() As Func(Of Boolean),
-                   ByVal on_suspend As Action)
-        MyBase.New(steps)
-        assert(Not on_suspend Is Nothing)
-        attach_suspending(Sub() on_suspend())
-    End Sub
-End Class
-
 Public Class trigger_datawatcher
     Implements idatawatcher
 
@@ -46,7 +35,7 @@ Public Class trigger_datawatcher
     Public Function watch(ByVal exp As expiration_controller) As event_comb Implements idatawatcher.watch
         assert(Not exp Is Nothing)
         Dim ec As event_comb = Nothing
-        Return New datawatcher_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If exp.expired() Then

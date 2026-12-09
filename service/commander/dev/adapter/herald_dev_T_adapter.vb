@@ -29,7 +29,7 @@ Public Class herald_dev_T_adapter(Of T)
 
     Public Function send(ByVal i As T) As event_comb Implements dev_T(Of T).send
         Dim ec As event_comb = Nothing
-        Return New responder_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim v As command = Nothing
@@ -55,7 +55,7 @@ Public Class herald_dev_T_adapter(Of T)
     Public Function receive(ByVal o As ref(Of T)) As event_comb Implements dev_T(Of T).receive
         Dim ec As event_comb = Nothing
         Dim p As ref(Of command) = Nothing
-        Return New responder_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of command)()

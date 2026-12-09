@@ -26,17 +26,6 @@ Public Class event_comb_select(Of T)
         End Sub
     End Class
 
-    Private NotInheritable Class queue_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal step0 As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(step0)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private Const default_wait_ms As Int64 = 1
     Private ReadOnly rcec As reference_count_event_comb_2
     Private ReadOnly q As qless2(Of entry)
@@ -75,19 +64,20 @@ Public Class event_comb_select(Of T)
     Public Function queue(ByVal i As T) As event_comb
         Dim cancelled As New ref(Of singleentry)()
         Dim completed As New ref(Of singleentry)()
-        Return New queue_event_comb(
-            Function() As Boolean
-                rcec.bind()
-                Dim v As Action = event_comb.wait()
-                Dim v2 As Action = Sub()
-                                       If completed.p.mark_in_use() Then
-                                           v()
-                                           rcec.release()
-                                       End If
-                                   End Sub
-                q.emplace(New entry(pair.emplace_of(copy_no_error(i), v2), cancelled, completed))
-                Return goto_end()
-            End Function,
+        Return New event_comb(
+            New Func(Of Boolean)() {
+                Function() As Boolean
+                    rcec.bind()
+                    Dim v As Action = event_comb.wait()
+                    Dim v2 As Action = Sub()
+                                           If completed.p.mark_in_use() Then
+                                               v()
+                                               rcec.release()
+                                           End If
+                                       End Sub
+                    q.emplace(New entry(pair.emplace_of(copy_no_error(i), v2), cancelled, completed))
+                    Return goto_end()
+                End Function},
             Sub()
                 cancelled.p.mark_in_use()
             End Sub)

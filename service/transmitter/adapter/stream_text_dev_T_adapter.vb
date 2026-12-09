@@ -38,7 +38,7 @@ Public Class stream_text_dev_T_adapter(Of T)
                                          ms.Dispose()
                                      End If
                                  End Sub
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim s As String = Nothing

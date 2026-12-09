@@ -11,17 +11,6 @@ Imports osi.root.procedure
 Imports osi.root.utils
 
 Public Module _list
-    Private NotInheritable Class list_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     <Extension()> Public Function push_back(ByVal this As istrkeyvt,
                                             ByVal key As String,
                                             ByVal value() As Byte,
@@ -61,7 +50,7 @@ Public Module _list
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of Byte()) = Nothing
-        Return New list_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of Byte())()
@@ -120,7 +109,7 @@ Public Module _list
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim r As ref(Of vector(Of Byte())) = Nothing
-        Return New list_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of vector(Of Byte()))()
@@ -191,7 +180,7 @@ Public Module _list
                                            ByVal r As ref(Of Boolean)) As event_comb
         Dim ec As event_comb = Nothing
         Dim p As ref(Of Byte()) = Nothing
-        Return New list_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing Then
@@ -227,7 +216,7 @@ Public Module _list
                                                    ByVal r As ref(Of Boolean)) As event_comb
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of Boolean) = Nothing
-        Return New list_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     local_r = New ref(Of Boolean)()

@@ -54,7 +54,7 @@ Public Class block_pump_flow_pump_adapter
                             ByVal result As ref(Of UInt32)) As event_comb Implements flow_pump.receive
         Dim ec As event_comb = Nothing
         Dim b As ref(Of Byte()) = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If offset > array_size(buff) OrElse count > array_size(buff) - offset Then

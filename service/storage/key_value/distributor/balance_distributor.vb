@@ -130,7 +130,7 @@ Public Class balance_distributor
         'this should not happen
         Dim ec As event_comb = Nothing
         Dim p As ref(Of vector(Of istrkeyvt)) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of vector(Of istrkeyvt))()
@@ -160,7 +160,7 @@ Public Class balance_distributor
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim i As ref(Of istrkeyvt) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     i = New ref(Of istrkeyvt)()
@@ -232,7 +232,7 @@ Public Class balance_distributor
     Private Function [select](ByVal key As String,
                               ByVal o As ref(Of istrkeyvt)) As event_comb
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = select_by_key(key, o)
@@ -265,7 +265,7 @@ Public Class balance_distributor
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim i As ref(Of istrkeyvt) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     i = New ref(Of istrkeyvt)()

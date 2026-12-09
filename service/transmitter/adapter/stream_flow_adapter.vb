@@ -13,17 +13,6 @@ Imports osi.root.formation
 Imports osi.root.utils
 Imports osi.root.constants
 
-Friend NotInheritable Class adapter_io_event_comb
-    Inherits event_comb
-
-    Public Sub New(ByVal steps() As Func(Of Boolean),
-                   ByVal on_suspend As Action)
-        MyBase.New(steps)
-        assert(Not on_suspend Is Nothing)
-        attach_suspending(Sub() on_suspend())
-    End Sub
-End Class
-
 Public Module _stream_flow_adapter
 
     <Extension()> Public Function copy_to(ByVal this As Stream,
@@ -50,7 +39,7 @@ Public Module _stream_flow_adapter
                                              End If
                                          End If
                                      End Sub
-        Return New adapter_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     i = New stream_flow_adapter(this,
@@ -103,7 +92,7 @@ Public Module _stream_flow_adapter
                                              End If
                                          End If
                                      End Sub
-        Return New adapter_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     i = New stream_flow_adapter(this,
@@ -153,7 +142,7 @@ Public Module _stream_flow_adapter
                                              o.Dispose()
                                          End If
                                      End Sub
-        Return New adapter_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     o = New stream_flow_adapter(this,
@@ -191,7 +180,7 @@ Public Module _stream_flow_adapter
                                              o.Dispose()
                                          End If
                                      End Sub
-        Return New adapter_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     o = New stream_flow_adapter(this,
@@ -231,7 +220,7 @@ Public Module _stream_flow_adapter
                                              o.Dispose()
                                          End If
                                      End Sub
-        Return New adapter_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     o = New stream_flow_adapter(this,
@@ -340,7 +329,7 @@ Public Class stream_flow_adapter
                          ByVal count As UInt32,
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow.send
         Dim ec As event_comb = Nothing
-        Return New adapter_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = stream().send(buff, offset, count, send_rate_sec, False, False)
@@ -380,7 +369,7 @@ Public Class stream_flow_adapter
                             ByVal result As ref(Of UInt32)) As event_comb Implements flow.receive
         Dim ec As event_comb = Nothing
         Dim local_result As ref(Of UInt32) = Nothing
-        Return New adapter_io_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     local_result = New ref(Of UInt32)()

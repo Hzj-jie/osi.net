@@ -41,17 +41,6 @@ Public MustInherit Class itoken_challenger(Of COLLECTION, CONNECTION)
 #End If
     End Function
 
-    Private NotInheritable Class challenge_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Default Public ReadOnly Property challenge(ByVal accepted As ref(Of Boolean)) As event_comb _
                                               Implements itoken_challenger.challenge
         Get
@@ -63,7 +52,7 @@ Public MustInherit Class itoken_challenger(Of COLLECTION, CONNECTION)
                                                info.shutdown(c)
                                            End If
                                        End Sub
-            Return New challenge_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         If bypass_empty_token() AndAlso isemptyarray(info.token(p)) Then

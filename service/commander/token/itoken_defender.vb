@@ -82,7 +82,7 @@ Public MustInherit Class itoken_defender(Of COLLECTION As Class, CONNECTION)
                                                 ByVal r As ref(Of COLLECTION)) As event_comb
         Dim ec As event_comb = Nothing
         Dim h As herald = Nothing
-        Return New accept_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ' The responder is created from a random powerpoint, so the timeout setting
@@ -140,7 +140,7 @@ Public MustInherit Class itoken_defender(Of COLLECTION As Class, CONNECTION)
         assert(Not r Is Nothing)
         Dim p As COLLECTION = Nothing
         Dim ec As event_comb = Nothing
-        Return New accept_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If bypass_empty_token() AndAlso search_for_token(piece.blank, r) Then
@@ -174,17 +174,6 @@ Public MustInherit Class itoken_defender(Of COLLECTION As Class, CONNECTION)
             End Sub)
     End Function
 
-    Private NotInheritable Class accept_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Default Public ReadOnly Property accept(ByVal c As CONNECTION, ByVal r As ref(Of COLLECTION)) As event_comb
         Get
             assert(Not c Is Nothing)
@@ -203,7 +192,7 @@ Public MustInherit Class itoken_defender(Of COLLECTION As Class, CONNECTION)
                                                info.shutdown(c)
                                            End If
                                        End Sub
-            Return New accept_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         If max_connecting > 0 Then

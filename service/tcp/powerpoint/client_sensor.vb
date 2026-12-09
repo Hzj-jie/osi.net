@@ -83,23 +83,12 @@ Public Class client_sensor
             Me.checker = New client_checker(c, p)
         End Sub
 
-        Private NotInheritable Class sensor_event_comb
-            Inherits event_comb
-
-            Public Sub New(ByVal steps() As Func(Of Boolean),
-                           ByVal on_suspend As Action)
-                MyBase.New(steps)
-                assert(Not on_suspend Is Nothing)
-                attach_suspending(Sub() on_suspend())
-            End Sub
-        End Class
-
         Public Function sense(ByVal pending As ref(Of Boolean),
                               ByVal timeout_ms As Int64) As event_comb Implements sensor.sense
             Dim ec As event_comb = Nothing
             Dim result As ref(Of Int32) = Nothing
             Dim io_failed As atomic_bool = Nothing
-            Return New sensor_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         If checker.check() Then

@@ -12,17 +12,6 @@ Imports osi.root.lock
 Imports osi.root.utils
 
 Public Module _resource
-    Private NotInheritable Class resource_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     <Extension()> Public Function sync_export(ByVal b() As Byte,
                                               ByVal file_name As String,
                                               Optional ByVal overwrite As Boolean = False) As Boolean
@@ -50,7 +39,7 @@ Public Module _resource
                                              End Try
                                          End If
                                      End Sub
-        Return New resource_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If isemptyarray(b) Then
@@ -119,7 +108,7 @@ Public Module _resource
                                              ByVal file_name As String,
                                              Optional ByVal overwrite As Boolean = False) As event_comb
         Dim ec As event_comb = Nothing
-        Return New resource_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = export(b, file_name, overwrite)

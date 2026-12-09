@@ -41,7 +41,7 @@ Public Module _webrequest
                                                ByVal r As ref(Of HttpWebResponse)) As event_comb
         Dim ec As event_comb = Nothing
         Dim p As ref(Of WebResponse) = Nothing
-        Return New suspending_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If w Is Nothing OrElse r Is Nothing Then

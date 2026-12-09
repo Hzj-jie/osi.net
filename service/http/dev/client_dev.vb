@@ -71,22 +71,11 @@ Public Class client_dev
                                max_content_length))
     End Sub
 
-    Private NotInheritable Class client_dev_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Function question(Of R As {client.response, New})(ByVal sr As Func(Of R, event_comb),
                                                              ByVal on_success As Func(Of R, Boolean)) As event_comb
         Dim ec As event_comb = Nothing
         Dim result As R = Nothing
-        Return New client_dev_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If sr Is Nothing Then

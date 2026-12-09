@@ -202,11 +202,11 @@ Public Class buffered_flower(Of T)
     Protected Overrides Function flow() As event_comb
         Dim ec1 As event_comb = Nothing
         Dim ec2 As event_comb = Nothing
-        Return New streamer_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim in_ec As event_comb = Nothing
-                    ec1 = New streamer_event_comb(
+                    ec1 = New event_comb(
                         New Func(Of Boolean)() {
                             Function() As Boolean
                                 in_ec = (+input_flower)
@@ -225,7 +225,7 @@ Public Class buffered_flower(Of T)
                             End If
                         End Sub)
                     Dim out_ec As event_comb = Nothing
-                    ec2 = New streamer_event_comb(
+                    ec2 = New event_comb(
                         New Func(Of Boolean)() {
                             Function() As Boolean
                                 out_ec = (+output_flower)

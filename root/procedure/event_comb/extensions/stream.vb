@@ -10,17 +10,6 @@ Imports osi.root.lock
 Imports osi.root.utils
 
 Public Module _stream
-    Private NotInheritable Class stream_io_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private Sub dispose_on_suspend(ByVal ec As event_comb,
                                    ByVal s As Stream,
                                    ByVal close_when_finish As Boolean,
@@ -68,7 +57,7 @@ Public Module _stream
                                        Optional ByVal close_when_fail As Boolean = True) As event_comb
         Dim ec As event_comb = Nothing
         Dim disposed As New ref(Of singleentry)()
-        Return New stream_io_event_comb(
+        Return New event_comb(
             {Function() As Boolean
                  If Not s.can_write() Then
                      Return False
@@ -112,7 +101,7 @@ Public Module _stream
         Dim ec As event_comb = Nothing
         Dim r As ref(Of UInt32) = Nothing
         Dim disposed As New ref(Of singleentry)()
-        Return New stream_io_event_comb(
+        Return New event_comb(
             {Function() As Boolean
                  If Not s.can_read() Then
                      Return False

@@ -45,17 +45,6 @@ Public Class speaker
         Me.c = c
     End Sub
 
-    Private NotInheritable Class speaker_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Function send(ByVal remote As IPEndPoint,
                          ByVal b() As Byte,
                          ByVal offset As UInt32,
@@ -63,7 +52,7 @@ Public Class speaker
                          Optional ByVal sent As ref(Of UInt32) = Nothing) As event_comb
         Dim ec As event_comb = Nothing
         Dim local_sent As ref(Of UInt32) = Nothing
-        Return New speaker_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim p As piece = Nothing
@@ -117,7 +106,7 @@ Public Class speaker
                          Optional ByVal sent As ref(Of UInt32) = Nothing) As event_comb
         Dim ec As event_comb = Nothing
         Dim local_sent As ref(Of UInt32) = Nothing
-        Return New speaker_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If remote_host Is Nothing Then
@@ -169,7 +158,7 @@ Public Class speaker
         Dim ec As event_comb = Nothing
         Dim p As ref(Of IPAddress) = Nothing
         Dim local_sent As ref(Of UInt32) = Nothing
-        Return New speaker_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of IPAddress)()

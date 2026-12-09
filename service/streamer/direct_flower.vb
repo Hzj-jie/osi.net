@@ -115,7 +115,7 @@ Public Class direct_flower(Of T)
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
         Dim p As ref(Of T) = Nothing
-        Return New streamer_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     eva(transfered, False)
@@ -182,7 +182,7 @@ Public Class direct_flower(Of T)
         Dim transfered_times As UInt32 = 0
         Dim eos As ref(Of Boolean) = Nothing
         Dim last_active_ms As Int64 = 0
-        Return New streamer_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     transfered = New ref(Of Boolean)()

@@ -25,7 +25,7 @@ Public Class keyboard_command_receiver
 
     Private Function raise_events(ByVal kc As Int32) As event_comb
         Dim ec As event_comb = Nothing
-        Return New input_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If rs.ctrl() Then

@@ -39,7 +39,7 @@ Partial Public NotInheritable Class free_cluster
         Dim ec As event_comb = Nothing
         Dim f As free_cluster = Nothing
         Dim cancelled As New ref(Of singleentry)()
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cancelled.p.in_use() OrElse i Is Nothing OrElse Not i.valid() Then
@@ -78,7 +78,7 @@ Partial Public NotInheritable Class free_cluster
                                          vd.close()
                                      End If
                                  End Sub
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cancelled.p.in_use() Then
@@ -140,7 +140,7 @@ Partial Public NotInheritable Class free_cluster
         Dim ec As event_comb = Nothing
         Dim r As ref(Of cluster) = Nothing
         Dim cancelled As New ref(Of singleentry)()
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cancelled.p.in_use() Then

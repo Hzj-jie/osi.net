@@ -25,7 +25,7 @@ Partial Public Class redundance_distributor
         assert(array_size(excluded_nodes) = container.size())
         Dim ecs As vector(Of event_comb) = Nothing
         Dim rs As vector(Of ref(Of Boolean)) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ecs = New vector(Of event_comb)()
@@ -78,7 +78,7 @@ Partial Public Class redundance_distributor
         Dim bs() As ref(Of Byte()) = Nothing
         Dim tss() As ref(Of Int64) = Nothing
         Dim ecs() As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ReDim bs(CInt(container.size()) - 1)

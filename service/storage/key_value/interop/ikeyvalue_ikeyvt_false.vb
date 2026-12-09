@@ -194,7 +194,7 @@ Friend Class ikeyvalue_ikeyvt_false
         Dim ts_bytes As ref(Of Byte()) = Nothing
         Dim val As ref(Of Byte()) = Nothing
         Dim o As Int64 = npos
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ts_bytes = New ref(Of Byte())()
@@ -244,7 +244,7 @@ Friend Class ikeyvalue_ikeyvt_false
                          ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt(Of _false).seek
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of Boolean)()

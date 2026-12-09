@@ -7,17 +7,6 @@ Imports osi.root.connector
 Imports osi.root.lock
 Imports osi.root.procedure
 
-Friend NotInheritable Class streamer_event_comb
-    Inherits event_comb
-
-    Public Sub New(ByVal steps() As Func(Of Boolean),
-                   ByVal on_suspend As Action)
-        MyBase.New(steps)
-        assert(Not on_suspend Is Nothing)
-        attach_suspending(Sub() on_suspend())
-    End Sub
-End Class
-
 Public MustInherit Class flower(Of T)
     Private ReadOnly s As ref(Of singleentry)
 
@@ -35,7 +24,7 @@ Public MustInherit Class flower(Of T)
 
     Public Shared Operator +(ByVal this As flower(Of T)) As event_comb
         Dim ec As event_comb = Nothing
-        Return New streamer_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If this Is Nothing Then

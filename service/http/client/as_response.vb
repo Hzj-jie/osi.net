@@ -86,17 +86,6 @@ Partial Public NotInheritable Class client
         End Function
     End Class
 
-    Private NotInheritable Class suspending_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Shared Function request(ByVal url As String,
                                    ByVal request_method As request_method,
                                    ByVal request_headers As map(Of String, vector(Of String)),
@@ -126,7 +115,7 @@ Partial Public NotInheritable Class client
                                                 End If
                                             End If
                                         End Sub
-        Return New suspending_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If url.null_or_empty() Then

@@ -76,7 +76,7 @@ Public NotInheritable Class file_index
                                         f.get().close()
                                     End If
                                 End Sub
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cancelled.p.in_use() OrElse data_dir.null_or_empty() Then
@@ -123,7 +123,7 @@ Public NotInheritable Class file_index
                                         p.get().close()
                                     End If
                                 End Sub
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cancelled.p.in_use() OrElse data_dir.null_or_empty() Then
@@ -226,7 +226,7 @@ Public NotInheritable Class file_index
             Dim fn_key() As Byte = Nothing
             Dim ts As Int64 = 0
             Dim fn As String = Nothing
-            Return New storage_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         b = New ref(Of Byte())()
@@ -277,7 +277,7 @@ Public NotInheritable Class file_index
             Dim ec As event_comb = Nothing
             Dim a As ref(Of atom) = Nothing
             Dim found As ref(Of Boolean) = Nothing
-            Return New storage_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         a = New ref(Of atom)()
@@ -314,7 +314,7 @@ Public NotInheritable Class file_index
                                         local_o.get().close()
                                     End If
                                 End Sub
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cancelled.p.in_use() OrElse v Is Nothing OrElse v.other_values().empty() Then
@@ -364,7 +364,7 @@ Public NotInheritable Class file_index
                                         p.get().close()
                                     End If
                                 End Sub
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cancelled.p.in_use() Then

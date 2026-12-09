@@ -62,7 +62,7 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
                 Return goto_end()
             End Function}
         If cancellable Then
-            Return New storage_event_comb(steps,
+            Return New event_comb(steps,
                                           Sub()
                                               If Not ec Is Nothing Then
                                                   ec.cancel()
@@ -351,7 +351,7 @@ Public Class ikeyvt2_ikeyvt_false(Of SEEK_RESULT)
         Dim ec As event_comb = Nothing
         Dim v As ref(Of Byte()) = Nothing
         Dim t As ref(Of Int64) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     v = New ref(Of Byte())()

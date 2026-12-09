@@ -55,7 +55,7 @@ Public Class flow_datagram_adapter(Of _PACKET_SIZE As _int64)
         Dim buff() As Byte = Nothing
         Dim received As ref(Of UInt32) = Nothing
         Dim ec As event_comb = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ReDim buff(CInt(packet_size - uint32_1))
@@ -90,7 +90,7 @@ Public Class flow_datagram_adapter(Of _PACKET_SIZE As _int64)
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
         Dim ec As event_comb = Nothing
         Dim local_sent As ref(Of UInt32) = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If offset > array_size(buff) OrElse count > array_size(buff) - offset Then

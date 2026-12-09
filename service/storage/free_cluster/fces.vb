@@ -41,7 +41,7 @@ Partial Public NotInheritable Class fces
     Private Function inject_index(ByVal iid As Int64) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Byte()) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of Byte())()
@@ -85,7 +85,7 @@ Partial Public NotInheritable Class fces
         Dim hcs As vector(Of Int64) = Nothing
         Dim i As UInt32 = 0
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     m.clear()

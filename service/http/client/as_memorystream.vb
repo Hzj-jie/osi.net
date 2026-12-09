@@ -51,7 +51,7 @@ Partial Public NotInheritable Class client
                                    Optional ByVal response_comm As link_status = Nothing) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As stream_response = Nothing
-        Return New suspending_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = If(result Is Nothing, Nothing, New stream_response(result.ms))
@@ -96,7 +96,7 @@ Partial Public NotInheritable Class client
                                         r.close()
                                     End If
                                 End Sub
-        Return New suspending_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New memory_stream_response()

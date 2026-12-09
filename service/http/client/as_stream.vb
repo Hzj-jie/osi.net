@@ -45,7 +45,7 @@ Partial Public NotInheritable Class client
                                         End Try
                                     End If
                                 End Sub
-        Return New suspending_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of HttpWebResponse)()

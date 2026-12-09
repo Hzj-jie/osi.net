@@ -15,17 +15,6 @@ Imports osi.root.procedure
 Imports osi.service.dns
 
 Partial Public NotInheritable Class connector
-    Private NotInheritable Class connector_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private Function connect(ByVal add As IPAddress, ByVal r As ref(Of TcpClient)) As event_comb
         assert(Not add Is Nothing)
         assert(Not p Is Nothing)
@@ -42,7 +31,7 @@ Partial Public NotInheritable Class connector
                                            c.shutdown()
                                        End If
                                    End Sub
-        Return New connector_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     c = New TcpClient(p.address_family)
@@ -102,7 +91,7 @@ Partial Public NotInheritable Class connector
         assert(p.is_outgoing)
         Dim ec As event_comb = Nothing
         Dim add As ref(Of IPAddress) = Nothing
-        Return New connector_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     add = New ref(Of IPAddress)()
@@ -152,7 +141,7 @@ Partial Public NotInheritable Class connector
                                            Call (+c).shutdown()
                                        End If
                                    End Sub
-        Return New connector_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     c = New ref(Of TcpClient)()

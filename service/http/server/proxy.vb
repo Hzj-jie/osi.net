@@ -12,17 +12,6 @@ Imports osi.root.lock
 Imports osi.root.constants
 
 Public Module _proxy
-    Private NotInheritable Class proxy_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Sub New()
         ServicePointManager.DefaultConnectionLimit() = max_int32
     End Sub
@@ -40,7 +29,7 @@ Public Module _proxy
                                             End Try
                                         End If
                                     End Sub
-        Return New proxy_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing OrElse
@@ -112,7 +101,7 @@ Public Module _proxy
                     End If
                 End If
             End Sub
-        Return New proxy_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing OrElse o Is Nothing OrElse comm Is Nothing Then
@@ -180,7 +169,7 @@ Public Module _proxy
                                                  End If
                                              End If
                                          End Sub
-        Return New proxy_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing Then

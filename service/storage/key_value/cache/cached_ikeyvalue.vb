@@ -29,7 +29,7 @@ Partial Friend Class cached_ikeyvalue
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.append
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of Boolean)()
@@ -61,7 +61,7 @@ Partial Friend Class cached_ikeyvalue
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.delete
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cache.havenot(key) Then
@@ -100,7 +100,7 @@ Partial Friend Class cached_ikeyvalue
 
     Public Function heartbeat() As event_comb Implements ikeyvalue.heartbeat
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = impl.heartbeat()
@@ -135,7 +135,7 @@ Partial Friend Class cached_ikeyvalue
                            ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.modify
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of Boolean)()
@@ -163,7 +163,7 @@ Partial Friend Class cached_ikeyvalue
                          ByVal value As ref(Of Byte())) As event_comb Implements ikeyvalue.read
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Byte()) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim t() As Byte = Nothing
@@ -195,7 +195,7 @@ Partial Friend Class cached_ikeyvalue
 
     Public Function retire() As event_comb Implements ikeyvalue.retire
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = impl.retire()
@@ -221,7 +221,7 @@ Partial Friend Class cached_ikeyvalue
                          ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvalue.seek
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Boolean) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim t As Boolean = False
@@ -255,7 +255,7 @@ Partial Friend Class cached_ikeyvalue
                            ByVal result As ref(Of Int64)) As event_comb Implements ikeyvalue.sizeof
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Int64) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim t As Int64 = 0

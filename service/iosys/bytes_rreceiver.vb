@@ -20,7 +20,7 @@ Public Class bytes_rreceiver(Of CASE_T)
 
     Protected Overrides Function receive(ByVal i As command) As event_comb
         Dim ec As event_comb = Nothing
-        Return New iosys_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing Then

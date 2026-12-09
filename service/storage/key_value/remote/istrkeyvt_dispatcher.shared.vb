@@ -15,23 +15,12 @@ Partial Public Class istrkeyvt_dispatcher
         Return assert_which.of(strkeyvt).is_not_null()
     End Function
 
-    Private NotInheritable Class handle_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As System.Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private Shared Function handle(ByVal i As command,
                                    ByVal o As command,
                                    ByVal d As Func(Of event_comb)) As event_comb
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
-        Return New handle_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = d()
@@ -61,7 +50,7 @@ Partial Public Class istrkeyvt_dispatcher
                       Function() As event_comb
                           assert(Not d Is Nothing)
                           Dim ec As event_comb = Nothing
-                          Return New handle_event_comb(
+                          Return New event_comb(
                               New Func(Of Boolean)() {
                                   Function() As Boolean
                                       If p Is Nothing OrElse p() Then

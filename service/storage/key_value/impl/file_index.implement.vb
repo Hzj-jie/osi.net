@@ -72,7 +72,7 @@ Partial Public Class file_index
     Public Function full(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of atom).full
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of Boolean) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If ci.capacity() = 0 Then

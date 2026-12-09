@@ -73,7 +73,7 @@ Public NotInheritable Class token_defender(Of COLLECTION As Class, CONNECTION)
                                               ByVal p As COLLECTION,
                                               ByVal r As ref(Of COLLECTION)) As event_comb
         Dim ec As event_comb = Nothing
-        Return New token_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = +(New responder(Of _false)(h,

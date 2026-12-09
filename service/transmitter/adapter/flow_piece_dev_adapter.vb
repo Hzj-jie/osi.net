@@ -43,7 +43,7 @@ Public Class flow_piece_dev_adapter
 
     Public Function send(ByVal i As piece) As event_comb Implements piece_dev.send
         Dim ec As event_comb = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing Then
@@ -71,7 +71,7 @@ Public Class flow_piece_dev_adapter
         Dim ec As event_comb = Nothing
         Dim buff() As Byte = Nothing
         Dim result As ref(Of UInt32) = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ReDim buff(CInt(buff_size) - 1)

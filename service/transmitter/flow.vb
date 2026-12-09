@@ -37,7 +37,7 @@ Public Module _flow
         assert(Not this Is Nothing)
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of UInt32) = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = sense(this, timeout_ms)

@@ -9,17 +9,6 @@ Imports osi.root.template
 Imports osi.service.device
 Imports osi.service.transmitter
 
-Friend NotInheritable Class responder_event_comb
-    Inherits event_comb
-
-    Public Sub New(ByVal steps() As Func(Of Boolean),
-                   ByVal on_suspend As Action)
-        MyBase.New(steps)
-        assert(Not on_suspend Is Nothing)
-        attach_suspending(Sub() on_suspend())
-    End Sub
-End Class
-
 Public Class herald_responder(Of CONTINUOUS As _boolean)
     Inherits iexecutable_responder(Of CONTINUOUS)
 
@@ -62,7 +51,7 @@ Public Class herald_responder(Of CONTINUOUS As _boolean)
 
     Private Function execute(ByVal i As command, ByVal o As command) As event_comb
         Dim ec As event_comb = Nothing
-        Return New responder_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If o Is Nothing Then
@@ -107,7 +96,7 @@ Public Class herald_responder(Of CONTINUOUS As _boolean)
         Dim ec As event_comb = Nothing
         Dim i As ref(Of command) = Nothing
         Dim o As command = Nothing
-        Return New responder_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = instance.sense(pending_request_timeout_ms)
@@ -157,7 +146,7 @@ Public Class herald_responder(Of CONTINUOUS As _boolean)
 
     Public NotOverridable Overrides Function respond() As event_comb
         Dim ec As event_comb = Nothing
-        Return New responder_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = respond_once()

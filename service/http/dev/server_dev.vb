@@ -72,22 +72,11 @@ Public Class server_dev
                           End Function)
     End Function
 
-    Private NotInheritable Class server_dev_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Function send(ByVal s As String,
                          ByVal offset As UInt32,
                          ByVal len As UInt32) As event_comb Implements text.send
         Dim ec As event_comb = Nothing
-        Return New server_dev_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If ctx Is Nothing OrElse finished Then
@@ -126,7 +115,7 @@ Public Class server_dev
 
     Public Function receive(ByVal r As ref(Of String)) As event_comb Implements text.receive
         Dim ec As event_comb = Nothing
-        Return New server_dev_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If ctx Is Nothing OrElse finished Then

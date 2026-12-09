@@ -65,7 +65,7 @@ Public Class name_responder(Of CONTINUOUS As _boolean)
 
     Public Overrides Function respond_one_of() As event_comb
         Dim ec As event_comb = Nothing
-        Return New responder_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim p As idevice_pool(Of herald) = Nothing

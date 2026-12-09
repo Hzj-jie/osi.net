@@ -48,7 +48,7 @@ Public Class dev_piece_datagram_adapter(Of _PACKET_SIZE As _int64)
         Dim p As piece = Nothing
         Dim ec As event_comb = Nothing
         Dim sent As UInt32 = 0
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If offset > array_size(buff) OrElse count > array_size(buff) - offset Then
@@ -82,7 +82,7 @@ Public Class dev_piece_datagram_adapter(Of _PACKET_SIZE As _int64)
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
         Dim p As ref(Of piece) = Nothing
         Dim ec As event_comb = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of piece)()

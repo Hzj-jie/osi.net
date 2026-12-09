@@ -268,7 +268,7 @@ Partial Public Class redundance_distributor
         assert(array_size(ecs) = array_size(nr))
         Dim ss As vector(Of stringtrie(Of Boolean)) = Nothing
         Dim tecs As vector(Of event_comb) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     tecs = New vector(Of event_comb)()
@@ -349,7 +349,7 @@ Partial Public Class redundance_distributor
             Dim ecs() As event_comb = Nothing
             Dim ec As event_comb = Nothing
             Dim local_r As ref(Of vector(Of String)) = Nothing
-            Return New storage_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         ReDim nr(CInt(container.size()) - 1)
@@ -411,7 +411,7 @@ Partial Public Class redundance_distributor
             Dim ec As event_comb = Nothing
             Dim local_r As ref(Of Byte()) = Nothing
             Dim local_ts As ref(Of Int64) = Nothing
-            Return New storage_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         nr = New ref(Of Boolean())()
@@ -450,7 +450,7 @@ Partial Public Class redundance_distributor
     Public Function retire() As event_comb Implements istrkeyvt.retire
         Dim sq_ec As event_comb = Nothing
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     sq_ec = sq.clear()

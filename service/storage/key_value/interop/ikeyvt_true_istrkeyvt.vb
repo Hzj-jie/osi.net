@@ -55,7 +55,7 @@ Friend Class ikeyvt_true_istrkeyvt
     Public Function list(ByVal result As ref(Of vector(Of String))) As event_comb Implements istrkeyvt.list
         Dim ec As event_comb = Nothing
         Dim r As ref(Of vector(Of Byte())) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of vector(Of Byte()))()

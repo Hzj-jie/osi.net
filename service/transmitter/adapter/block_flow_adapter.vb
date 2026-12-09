@@ -30,7 +30,7 @@ Public Class block_flow_adapter
                          ByVal count As UInt32,
                          ByVal sent As ref(Of UInt32)) As event_comb Implements flow_injector.send
         Dim ec As event_comb = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = underlying_device.send(buff, offset, count)

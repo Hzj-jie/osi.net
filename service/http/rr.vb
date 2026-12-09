@@ -15,17 +15,6 @@ Imports osi.service.transmitter
 Imports Text = System.Text
 
 Public Module _rr
-    Private NotInheritable Class rr_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private Sub close_stream_once(ByVal os As ref(Of Stream), ByVal closed As ref(Of singleentry))
         If Not os Is Nothing AndAlso Not (+os) Is Nothing AndAlso closed.p.mark_in_use() Then
             Try
@@ -111,7 +100,7 @@ Public Module _rr
                                           ByVal get_content_length As Func(Of T, Int64)) As event_comb
         Dim r As ref(Of Byte()) = Nothing
         Dim ec As event_comb = Nothing
-        Return New rr_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of Byte())()
@@ -149,7 +138,7 @@ Public Module _rr
         Dim o As MemoryStream = Nothing
         Dim r As ref(Of UInt64) = Nothing
         Dim ec As event_comb = Nothing
-        Return New rr_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     o = New MemoryStream()
@@ -195,7 +184,7 @@ Public Module _rr
         assert(Not get_content_length Is Nothing)
         Dim ec As event_comb = Nothing
         Dim fixed_length As UInt64 = uint64_0
-        Return New rr_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing OrElse o Is Nothing Then
@@ -257,7 +246,7 @@ Public Module _rr
         Dim os As ref(Of Stream) = Nothing
         Dim handed_off As Boolean = False
         Dim os_closed As New ref(Of singleentry)()
-        Return New rr_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If o Is Nothing OrElse count > CULng(max_int64) Then
@@ -318,7 +307,7 @@ Public Module _rr
                                            ByVal fetch_stream As Func(Of T, ref(Of Stream), event_comb)) _
                                           As event_comb
         Dim ec As event_comb = Nothing
-        Return New rr_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim b() As Byte = Nothing
@@ -432,7 +421,7 @@ Public Module _rr
         Dim os As ref(Of Stream) = Nothing
         Dim handed_off As Boolean = False
         Dim os_closed As New ref(Of singleentry)()
-        Return New rr_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing OrElse o Is Nothing Then

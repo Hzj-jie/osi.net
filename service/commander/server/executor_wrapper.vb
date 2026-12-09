@@ -11,17 +11,6 @@ Imports osi.root.utils
 Public Class executor_wrapper
     Implements executor
 
-    Private NotInheritable Class wrapper_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private ReadOnly e As Func(Of command, command, event_comb)
 
     Public Sub New()
@@ -39,7 +28,7 @@ Public Class executor_wrapper
             e = Function(i As command, o As command) As event_comb
                     Dim ec As event_comb = Nothing
                     Dim p As ref(Of Byte()) = Nothing
-                    Return New wrapper_event_comb(
+                    Return New event_comb(
                         New Func(Of Boolean)() {
                             Function() As Boolean
                                 assert(Not i Is Nothing)
@@ -73,7 +62,7 @@ Public Class executor_wrapper
             e = Function(i As command, o As command) As event_comb
                     Dim ec As event_comb = Nothing
                     Dim p As ref(Of String) = Nothing
-                    Return New wrapper_event_comb(
+                    Return New event_comb(
                         New Func(Of Boolean)() {
                             Function() As Boolean
                                 assert(Not i Is Nothing)
@@ -119,7 +108,7 @@ Public Class executor_wrapper
     Public Function execute(ByVal i As command,
                             ByVal o As command) As event_comb Implements executor.execute
         Dim ec As event_comb = Nothing
-        Return New wrapper_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing OrElse

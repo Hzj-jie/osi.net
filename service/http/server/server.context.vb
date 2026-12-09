@@ -96,20 +96,9 @@ Partial Public NotInheritable Class server
             finish()
         End Sub
 
-        Private NotInheritable Class context_event_comb
-            Inherits event_comb
-
-            Public Sub New(ByVal steps() As Func(Of Boolean),
-                           ByVal on_suspend As Action)
-                MyBase.New(steps)
-                assert(Not on_suspend Is Nothing)
-                attach_suspending(Sub() on_suspend())
-            End Sub
-        End Class
-
         Public Function respond(ByVal b As piece) As event_comb
             Dim ec As event_comb = Nothing
-            Return New context_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         If Not set_status(HttpStatusCode.OK, "OK") Then
@@ -148,7 +137,7 @@ Partial Public NotInheritable Class server
                 Return respond(DirectCast(Nothing, Byte()))
             End If
             Dim ec As event_comb = Nothing
-            Return New context_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         Dim b() As Byte = Nothing
@@ -198,7 +187,7 @@ Partial Public NotInheritable Class server
         Public Function read_request_body(ByVal o As ref(Of piece)) As event_comb
             Dim p As ref(Of Byte()) = Nothing
             Dim ec As event_comb = Nothing
-            Return New context_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         If Not request_body Is Nothing Then
@@ -238,7 +227,7 @@ Partial Public NotInheritable Class server
         Public Function parse_www_form_encoded_body(ByVal result As ref(Of www_form_urlencoded)) As event_comb
             Dim ec As event_comb = Nothing
             Dim b As ref(Of piece) = Nothing
-            Return New context_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         If Not www_form_urlencoded_body Is Nothing Then
@@ -292,7 +281,7 @@ Partial Public NotInheritable Class server
             Dim ec As event_comb = Nothing
             Dim url_query As map(Of String, vector(Of String)) = Nothing
             Dim p As ref(Of www_form_urlencoded) = Nothing
-            Return New context_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         url_query = parse_query()

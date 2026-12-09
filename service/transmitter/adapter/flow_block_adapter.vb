@@ -25,7 +25,7 @@ Public Class flow_block_adapter
                            Implements block.receive
         Dim ec As event_comb = Nothing
         Dim r() As Byte = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = chunk.head()
@@ -60,7 +60,7 @@ Public Class flow_block_adapter
                          ByVal count As UInt32) As event_comb _
                         Implements block.send
         Dim ec As event_comb = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim p As piece = Nothing

@@ -75,6 +75,18 @@ Partial Public Class event_comb
                   End Function())
     End Sub
 
+#If DEBUG Then
+    <MethodImpl(MethodImplOptions.NoInlining)>
+    Public Sub New(ByVal steps() As Func(Of Boolean), ByVal on_suspend As Action)
+#Else
+    <MethodImpl(method_impl_options.aggressive_inlining)>
+    Public Sub New(ByVal steps() As Func(Of Boolean), ByVal on_suspend As Action)
+#End If
+        Me.New(steps)
+        assert(Not on_suspend Is Nothing)
+        attach_suspending(Sub() on_suspend())
+    End Sub
+
     ' Creates a new event_comb instance with initial state.
     Public Function renew() As event_comb
         Dim r As New event_comb(ds, callstack())

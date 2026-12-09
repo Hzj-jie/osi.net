@@ -60,22 +60,11 @@ Public NotInheritable Class connectivity
         Next
     End Sub
 
-    Private NotInheritable Class connectivity_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Shared Function check_if_needed(ByVal result As ref(Of result_t),
                                            Optional last_result_expiration_ms As Int64 =
                                                constants.default_connectivity_expiration_time_ms) As event_comb
         Dim ec As event_comb = Nothing
-        Return New connectivity_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim cached_result As result_t = result_t.fail
@@ -106,7 +95,7 @@ Public NotInheritable Class connectivity
     Public Shared Function check(ByVal result As ref(Of result_t)) As event_comb
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of result_t) = Nothing
-        Return New connectivity_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     local_r = New ref(Of result_t)()
@@ -137,7 +126,7 @@ Public NotInheritable Class connectivity
         Dim r() As ref(Of Boolean) = Nothing
         Dim a() As ref(Of Boolean) = Nothing
         Dim ecs() As event_comb = Nothing
-        Return New connectivity_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If hosts.null_or_empty() Then
@@ -229,7 +218,7 @@ Public NotInheritable Class connectivity
                                            resp.get().Close()
                                        End If
                                    End Sub
-        Return New connectivity_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     dns_resolve_result.set(False)

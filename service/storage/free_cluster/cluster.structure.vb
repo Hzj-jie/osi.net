@@ -87,7 +87,7 @@ Partial Public Class cluster
                                            ByVal prev_id As ref(Of Int64)) As event_comb
         Dim r() As Byte = Nothing
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If valid_virtdisk(vd) AndAlso

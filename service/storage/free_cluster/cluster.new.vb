@@ -108,7 +108,7 @@ Partial Public Class cluster
         Dim next_id As ref(Of Int64) = Nothing
         Dim prev_id As ref(Of Int64) = Nothing
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If vd Is Nothing Then

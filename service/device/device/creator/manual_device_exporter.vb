@@ -61,17 +61,6 @@ Public NotInheritable Class manual_device_exporter(Of T)
         Return device_exported(d)
     End Function
 
-    Private NotInheritable Class inject_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Function inject(ByVal d As idevice(Of async_getter(Of T))) As event_comb _
                           Implements imanual_device_exporter(Of T).inject
         Dim ec As event_comb = Nothing
@@ -82,7 +71,7 @@ Public NotInheritable Class manual_device_exporter(Of T)
                                         d.close()
                                     End If
                                 End Sub
-        Return New inject_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim a As async_getter(Of T) = Nothing

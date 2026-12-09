@@ -81,7 +81,7 @@ Public Module _udpclient
                                          As event_comb
         Dim ec As event_comb = Nothing
         Dim p As ref(Of pair(Of Byte(), IPEndPoint)) = Nothing
-        Return New suspending_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If this Is Nothing Then

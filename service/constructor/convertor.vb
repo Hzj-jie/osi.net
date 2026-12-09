@@ -82,7 +82,7 @@ Public NotInheritable Class convertor
                    Dim ec As event_comb = Nothing
                    Dim p As ref(Of T) = Nothing
                    Dim local_o As ref(Of T2) = Nothing
-                   Return New constructor_event_comb(
+                   Return New event_comb(
                        New Func(Of Boolean)() {
                            Function() As Boolean
                                p = New ref(Of T)()

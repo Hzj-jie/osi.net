@@ -97,22 +97,11 @@ Public Class bytes_transformer_block_wrapper
         Return rt
     End Function
 
-    Private NotInheritable Class wrapper_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Function send(ByVal buff() As Byte,
                          ByVal offset As UInt32,
                          ByVal count As UInt32) As event_comb Implements block.send
         Dim ec As event_comb = Nothing
-        Return New wrapper_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If Not st.transform_forward(buff, offset, count) Then
@@ -137,7 +126,7 @@ Public Class bytes_transformer_block_wrapper
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block.receive
         Dim ec As event_comb = Nothing
         Dim raw As ref(Of Byte()) = Nothing
-        Return New wrapper_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     raw = New ref(Of Byte())()

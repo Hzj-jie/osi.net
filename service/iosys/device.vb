@@ -10,17 +10,6 @@ Imports osi.root.procedure
 Imports osi.service.streamer
 Imports osi.service.transmitter
 
-Friend NotInheritable Class iosys_event_comb
-    Inherits event_comb
-
-    Public Sub New(ByVal steps() As Func(Of Boolean),
-                   ByVal on_suspend As Action)
-        MyBase.New(steps)
-        assert(Not on_suspend Is Nothing)
-        attach_suspending(Sub() on_suspend())
-    End Sub
-End Class
-
 Public Class agents(Of T)
     Inherits pipe_dev(Of T)
 
@@ -75,7 +64,7 @@ Public Class receivers(Of T As Class)
 
     Public Function send(ByVal c As T) As event_comb Implements T_sender(Of T).send
         Dim ecs As vector(Of event_comb) = Nothing
-        Return New iosys_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim snapshot As New vector(Of ireceiver(Of T))()

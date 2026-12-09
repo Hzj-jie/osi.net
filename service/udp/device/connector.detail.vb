@@ -90,21 +90,10 @@ Partial Public NotInheritable Class connector
         Return [New](p, r)
     End Function
 
-    Private NotInheritable Class connector_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Function sources(ByVal result As vector(Of IPEndPoint)) As event_comb
         Dim e As ref(Of IPHostEntry) = Nothing
         Dim ec As event_comb = Nothing
-        Return New connector_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If result Is Nothing Then
@@ -145,7 +134,7 @@ Partial Public NotInheritable Class connector
     Public Function multiple_accepter(ByVal o As ref(Of listener.multiple_accepter)) As event_comb
         Dim e As vector(Of IPEndPoint) = Nothing
         Dim ec As event_comb = Nothing
-        Return New connector_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     e = New vector(Of IPEndPoint)()
@@ -171,7 +160,7 @@ Partial Public NotInheritable Class connector
     Public Function udp_dev(ByVal o As ref(Of udp_dev)) As event_comb
         Dim e As vector(Of IPEndPoint) = Nothing
         Dim ec As event_comb = Nothing
-        Return New connector_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     e = New vector(Of IPEndPoint)()
@@ -198,7 +187,7 @@ Partial Public NotInheritable Class connector
         assert(Not p Is Nothing)
         Dim ec As event_comb = Nothing
         Dim result As ref(Of IPHostEntry) = Nothing
-        Return New connector_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If p.host_or_ip.null_or_empty() Then

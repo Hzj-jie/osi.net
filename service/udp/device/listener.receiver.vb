@@ -66,23 +66,12 @@ Partial Public Class listener
             Return s.sense(pending, timeout_ms)
         End Function
 
-        Private NotInheritable Class receiver_event_comb
-            Inherits event_comb
-
-            Public Sub New(ByVal steps() As Func(Of Boolean),
-                           ByVal on_suspend As Action)
-                MyBase.New(steps)
-                assert(Not on_suspend Is Nothing)
-                attach_suspending(Sub() on_suspend())
-            End Sub
-        End Class
-
         Public Function receive(ByVal o As ref(Of pair(Of Byte(), IPEndPoint))) As event_comb Implements _
                                T_pump(Of pair(Of Byte(), IPEndPoint)).receive
             Dim ec As event_comb = Nothing
             Dim result As ref(Of Byte()) = Nothing
             Dim source As ref(Of IPEndPoint) = Nothing
-            Return New receiver_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         result.renew()

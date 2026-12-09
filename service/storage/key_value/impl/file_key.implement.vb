@@ -52,7 +52,7 @@ Partial Public Class file_key
     Public Function empty(ByVal result As ref(Of Boolean)) As event_comb Implements ikeyvt2(Of String).empty
         Dim ec As event_comb = Nothing
         Dim r As ref(Of String()) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of String())()
@@ -85,7 +85,7 @@ Partial Public Class file_key
     Public Function keycount(ByVal result As ref(Of Int64)) As event_comb Implements ikeyvt2(Of String).keycount
         Dim ec As event_comb = Nothing
         Dim r As ref(Of String()) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of String())()
@@ -109,7 +109,7 @@ Partial Public Class file_key
                         Implements ikeyvt2(Of String).list
         Dim ec As event_comb = Nothing
         Dim r As ref(Of String()) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of String())()
@@ -160,7 +160,7 @@ Partial Public Class file_key
         Dim f As String = Nothing
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of Boolean) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If Not file_full_path(key, f) Then

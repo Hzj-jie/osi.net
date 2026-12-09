@@ -42,24 +42,13 @@ Partial Public NotInheritable Class accepter
             Return sync_async(Function() start(l))
         End Function
 
-        Private NotInheritable Class listener_event_comb
-            Inherits event_comb
-
-            Public Sub New(ByVal steps() As Func(Of Boolean),
-                           ByVal on_suspend As Action)
-                MyBase.New(steps)
-                assert(Not on_suspend Is Nothing)
-                attach_suspending(Sub() on_suspend())
-            End Sub
-        End Class
-
         'TODO: confirm whether a TcpListener can only
         'accept one connection concurrentyly
         'http://social.msdn.microsoft.com/Forums/vstudio/en-US/7cb83d93-17cf-4241-a916-5b3fd673075e/can-i-beginaccepttcpclient-for-more-than-once-in-tcplistener
         Protected Overrides Function work() As event_comb
             Dim ec As event_comb = Nothing
             Dim c As ref(Of TcpClient) = Nothing
-            Return New listener_event_comb(
+            Return New event_comb(
                 New Func(Of Boolean)() {
                     Function() As Boolean
                         assert(valid)

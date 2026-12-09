@@ -28,7 +28,7 @@ Public Class block_piece_dev_adapter
 
     Public Function send(ByVal i As piece) As event_comb Implements piece_dev.send
         Dim ec As event_comb = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If i Is Nothing Then
@@ -53,7 +53,7 @@ Public Class block_piece_dev_adapter
     Public Function receive(ByVal o As ref(Of piece)) As event_comb Implements piece_dev.receive
         Dim ec As event_comb = Nothing
         Dim p As ref(Of Byte()) = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of Byte())()

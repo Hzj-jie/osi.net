@@ -8,17 +8,6 @@ Imports osi.root.formation
 Imports osi.root.procedure
 Imports osi.root.utils
 
-Friend NotInheritable Class token_event_comb
-    Inherits event_comb
-
-    Public Sub New(ByVal steps() As Func(Of Boolean),
-                   ByVal on_suspend As Action)
-        MyBase.New(steps)
-        assert(Not on_suspend Is Nothing)
-        attach_suspending(Sub() on_suspend())
-    End Sub
-End Class
-
 Public NotInheritable Class token_challenger
     Public Shared Function [New](Of COLLECTION, CONNECTION) _
                                 (ByVal info As token_info(Of COLLECTION, CONNECTION),
@@ -44,7 +33,7 @@ Public NotInheritable Class token_challenger(Of COLLECTION, CONNECTION)
         Dim ec As event_comb = Nothing
         Dim r As ref(Of Byte()) = Nothing
         Dim code() As Byte = Nothing
-        Return New token_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     code = array_concat(constants.token1_prefix, info.token(p))

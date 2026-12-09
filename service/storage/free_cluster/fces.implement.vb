@@ -136,7 +136,7 @@ Partial Public NotInheritable Class fces
                                  Implements ikeyvalue2(Of store_t.iterator).read_existing
         Dim ec As event_comb = Nothing
         Dim local_v As ref(Of Byte()) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim cid As Int64 = 0
@@ -201,7 +201,7 @@ Partial Public NotInheritable Class fces
                                    Implements ikeyvalue2(Of store_t.iterator).sizeof_existing
         Dim ec As event_comb = Nothing
         Dim local_r As ref(Of Int64) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     Dim cid As Int64 = 0
@@ -239,7 +239,7 @@ Partial Public NotInheritable Class fces
                              Implements ikeyvalue2(Of store_t.iterator).valuesize
         Dim ec As event_comb = Nothing
         Dim p As New ref(Of UInt64)()
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = content.valuesize(p)

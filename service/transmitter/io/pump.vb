@@ -78,7 +78,7 @@ Public Module _pump
         assert(Not i Is Nothing)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of String) = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of String)()

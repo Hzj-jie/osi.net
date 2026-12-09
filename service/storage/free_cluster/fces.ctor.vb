@@ -49,7 +49,7 @@ Partial Public NotInheritable Class fces
                                              End If
                                          End If
                                      End Sub
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cancelled.p.in_use() Then
@@ -113,7 +113,7 @@ Partial Public NotInheritable Class fces
                                         f.get().close()
                                     End If
                                 End Sub
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cancelled.p.in_use() Then
@@ -149,7 +149,7 @@ Partial Public NotInheritable Class fces
                                 Optional ByVal max_key_count As Int64 = npos) As event_comb
         Dim ec As event_comb = Nothing
         Dim f As fces = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If index Is Nothing OrElse content Is Nothing Then
@@ -265,7 +265,7 @@ Partial Public NotInheritable Class fces
                                         local_o.get().close()
                                     End If
                                 End Sub
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If cancelled.p.in_use() OrElse p Is Nothing Then

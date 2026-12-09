@@ -57,22 +57,11 @@ Partial Public Class delegator_datagram_adapter
         Me.timeout = timeout
     End Sub
 
-    Private NotInheritable Class adapter_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Public Function receive(ByVal result As ref(Of Byte())) As event_comb Implements block_pump.receive
         Dim ec As event_comb = Nothing
         Dim p As ref(Of IPEndPoint) = Nothing
         Dim local_result As ref(Of Byte()) = Nothing
-        Return New adapter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of IPEndPoint)()
@@ -107,7 +96,7 @@ Partial Public Class delegator_datagram_adapter
         Dim ec As event_comb = Nothing
         Dim l As UInt32 = uint32_0
         Dim local_sent As ref(Of UInt32) = Nothing
-        Return New adapter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If offset > array_size(buff) OrElse count > array_size(buff) - offset Then

@@ -25,7 +25,7 @@ Friend Class auto_heartbeat_ikeyvt_false
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim retried As Boolean = False
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If ec Is Nothing OrElse ec.end_result() Then
@@ -65,7 +65,7 @@ Friend Class auto_heartbeat_ikeyvt_false
         Dim b As ref(Of Boolean) = Nothing
         Dim i As ref(Of Int64) = Nothing
         Dim retried As Boolean = False
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ec = d()

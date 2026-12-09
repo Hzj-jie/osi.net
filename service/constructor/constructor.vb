@@ -10,17 +10,6 @@ Imports osi.root.procedure
 Imports osi.root.utils
 Imports osi.service.argument
 
-Friend NotInheritable Class constructor_event_comb
-    Inherits event_comb
-
-    Public Sub New(ByVal steps() As Func(Of Boolean),
-                   ByVal on_suspend As Action)
-        MyBase.New(steps)
-        assert(Not on_suspend Is Nothing)
-        attach_suspending(Sub() on_suspend())
-    End Sub
-End Class
-
 ' For client to directly construct an instance of T from var. i.e. constructor(Of T).resolve(v, r)
 Public NotInheritable Class constructor(Of T)
     Private Shared ReadOnly lt As New unique_strong_map(Of String, Func(Of var, ref(Of T), event_comb))()
@@ -61,7 +50,7 @@ Public NotInheritable Class constructor(Of T)
     Public Shared Function resolve(ByVal v As var, ByVal o As ref(Of T)) As event_comb
         Dim ec As event_comb = Nothing
         Dim p As ref(Of T) = Nothing
-        Return New constructor_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If v Is Nothing Then
@@ -98,7 +87,7 @@ Public NotInheritable Class constructor(Of T)
     Public Shared Function resolve(Of DT As T)(ByVal v As var, ByVal o As ref(Of T)) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As ref(Of DT) = Nothing
-        Return New constructor_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of DT)()
@@ -121,7 +110,7 @@ Public NotInheritable Class constructor(Of T)
     Public Shared Function resolve(Of RT As T)(ByVal v As var, ByVal o As ref(Of RT)) As event_comb
         Dim ec As event_comb = Nothing
         Dim r As ref(Of T) = Nothing
-        Return New constructor_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = New ref(Of T)()

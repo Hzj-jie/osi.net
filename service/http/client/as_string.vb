@@ -61,7 +61,7 @@ Partial Public NotInheritable Class client
                                         r.close()
                                     End If
                                 End Sub
-        Return New suspending_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     r = If(result Is Nothing, Nothing, New memory_stream_response())

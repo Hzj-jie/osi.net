@@ -106,7 +106,7 @@ Public Class ikeyvalue2_ikeyvt2(Of SEEK_RESULT)
                                                                          SEEK_RESULT)).read_existing_timestamp
         Dim b As ref(Of Byte()) = Nothing
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     b = New ref(Of Byte())()

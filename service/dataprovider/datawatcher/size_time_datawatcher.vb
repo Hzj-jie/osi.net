@@ -20,7 +20,7 @@ Public MustInherit Class size_time_datawatcher
         Dim ec As event_comb = Nothing
         Dim sz As ref(Of UInt64) = Nothing
         Dim tm As ref(Of UInt64) = Nothing
-        Return New datawatcher_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     sz = New ref(Of UInt64)()

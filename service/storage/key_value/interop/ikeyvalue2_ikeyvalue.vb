@@ -61,7 +61,7 @@ Public Class ikeyvalue2_ikeyvalue(Of SEEK_RESULT)
                 Return goto_end()
             End Function}
         If cancellable Then
-            Return New storage_event_comb(steps,
+            Return New event_comb(steps,
                                           Sub()
                                               If Not ec Is Nothing Then
                                                   ec.cancel()

@@ -29,17 +29,6 @@ End Class
 Public Class async_getter_adapter(Of T)
     Implements type_attribute.signal, async_getter(Of T)
 
-    Private NotInheritable Class adapter_event_comb
-        Inherits event_comb
-
-        Public Sub New(ByVal steps() As Func(Of Boolean),
-                       ByVal on_suspend As Action)
-            MyBase.New(steps)
-            assert(Not on_suspend Is Nothing)
-            attach_suspending(Sub() on_suspend())
-        End Sub
-    End Class
-
     Private ReadOnly dev As async_getter(Of T)
     Private ReadOnly attr As type_attribute
 
@@ -83,7 +72,7 @@ Public Class async_getter_adapter(Of T)
                        Function(r As ref(Of T)) As event_comb
                            Dim p As ref(Of IT) = Nothing
                            Dim ec As event_comb = Nothing
-                           Return New adapter_event_comb(
+                           Return New event_comb(
                                New Func(Of Boolean)() {
                                    Function() As Boolean
                                        p = New ref(Of IT)()
@@ -133,7 +122,7 @@ Public Class async_getter_adapter(Of T)
         assert(Not d Is Nothing)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of T) = Nothing
-        Return New adapter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of T)()
@@ -166,7 +155,7 @@ Public Class async_getter_adapter(Of T)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of T) = Nothing
         Dim local_r As ref(Of RT) = Nothing
-        Return New adapter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of T)()

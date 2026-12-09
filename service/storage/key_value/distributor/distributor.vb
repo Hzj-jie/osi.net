@@ -25,7 +25,7 @@ Public Module _distributor
         assert(container.size() > 1)
         Dim ecs() As event_comb = Nothing
         Dim rs() As ref(Of T) = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     ReDim ecs(CInt(container.size()) - 1)

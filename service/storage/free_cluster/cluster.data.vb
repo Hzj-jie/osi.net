@@ -12,7 +12,7 @@ Imports osi.root.utils
 Partial Public Class cluster
     Public Function read(ByVal buff() As Byte, Optional ByVal offset As UInt32 = 0) As event_comb
         Dim ec As event_comb = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If free() OrElse empty() Then
@@ -41,7 +41,7 @@ Partial Public Class cluster
     Public Function read(ByVal r As ref(Of Byte())) As event_comb
         Dim ec As event_comb = Nothing
         Dim buff() As Byte = Nothing
-        Return New storage_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     If Not buff.resize(used_bytes()) Then

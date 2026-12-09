@@ -78,17 +78,6 @@ Public Class sensor_adapter
     End Function
 End Class
 
-Friend NotInheritable Class transmitter_event_comb
-    Inherits event_comb
-
-    Public Sub New(ByVal steps() As Func(Of Boolean),
-                   ByVal on_suspend As Action)
-        MyBase.New(steps)
-        assert(Not on_suspend Is Nothing)
-        attach_suspending(Sub() on_suspend())
-    End Sub
-End Class
-
 Public Module _sensor
     <Extension()> Public Function as_sensor(ByVal f As Func(Of Boolean)) As sensor
         Return New indicator_sensor_adapter(New sync_indicator_adapter(f))
@@ -107,7 +96,7 @@ Public Module _sensor
         assert(Not this Is Nothing)
         Dim ec As event_comb = Nothing
         Dim p As ref(Of Boolean) = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of Boolean)()
@@ -132,7 +121,7 @@ Public Module _sensor
 #If DEBUG Then
         Dim ec As event_comb = Nothing
         Dim p As ref(Of Boolean) = Nothing
-        Return New transmitter_event_comb(
+        Return New event_comb(
             New Func(Of Boolean)() {
                 Function() As Boolean
                     p = New ref(Of Boolean)()
