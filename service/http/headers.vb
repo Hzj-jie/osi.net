@@ -78,7 +78,7 @@ Public Module _headers
             Return False
         End If
         For Each v As String In i.AllKeys()
-            If skip_range AndAlso strsame(v, "Range", False) Then
+            If skip_range AndAlso strsame(v, HttpRequestHeader.Range.header_name(), False) Then
                 Continue For
             End If
             For Each s As String In i.GetValues(v)
@@ -142,7 +142,7 @@ Public Module _headers
         'it's a known issue in .net framework, the user agent is missing in http listener request headers
         o.UserAgent() = i.UserAgent()
         o.ContentType() = i.ContentType()
-        o.Expect() = i.Headers()("Expect")
+        o.Expect() = i.Headers()(HttpRequestHeader.Expect.header_name())
         o.IfModifiedSince() = i.if_modified_since()
         o.KeepAlive() = i.KeepAlive()
         o.Referer() = i.referer()

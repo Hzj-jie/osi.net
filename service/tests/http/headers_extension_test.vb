@@ -1114,6 +1114,51 @@ Public NotInheritable Class headers_extension_test
         sleep_wait_until(Function() osi.root.utils.queue_runner.size() <= uint32_1, 10, 3000)
     End Sub
 
+    <test>
+    Private Shared Sub header_name_maps_all_request_and_response_headers()
+        Dim req_seen As New System.Collections.Generic.HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        For Each h As HttpRequestHeader In [Enum].GetValues(GetType(HttpRequestHeader))
+            Dim name As String = h.header_name()
+            assertion.is_false(name.null_or_empty(), h.ToString())
+            assertion.is_true(req_seen.Add(name), h.ToString())
+        Next
+
+        Dim resp_seen As New System.Collections.Generic.HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        For Each h As HttpResponseHeader In [Enum].GetValues(GetType(HttpResponseHeader))
+            Dim name As String = h.header_name()
+            assertion.is_false(name.null_or_empty(), h.ToString())
+            assertion.is_true(resp_seen.Add(name), h.ToString())
+        Next
+
+        assertion.equal(HttpRequestHeader.Referer.header_name(), "Referer")
+        assertion.equal(HttpRequestHeader.Range.header_name(), "Range")
+        assertion.equal(HttpRequestHeader.Expect.header_name(), "Expect")
+        assertion.equal(HttpRequestHeader.IfModifiedSince.header_name(), "If-Modified-Since")
+        assertion.equal(HttpRequestHeader.Host.header_name(), "Host")
+        assertion.equal(HttpRequestHeader.Date.header_name(), "Date")
+        assertion.equal(HttpRequestHeader.ContentType.header_name(), "Content-Type")
+        assertion.equal(HttpRequestHeader.ContentLength.header_name(), "Content-Length")
+        assertion.equal(HttpRequestHeader.UserAgent.header_name(), "User-Agent")
+        assertion.equal(HttpRequestHeader.ContentEncoding.header_name(), "Content-Encoding")
+        assertion.equal(HttpResponseHeader.ContentEncoding.header_name(), "Content-Encoding")
+        assertion.equal(HttpRequestHeader.TransferEncoding.header_name(), "Transfer-Encoding")
+        assertion.equal(HttpResponseHeader.TransferEncoding.header_name(), "Transfer-Encoding")
+        assertion.equal(HttpRequestHeader.KeepAlive.header_name(), "Keep-Alive")
+        assertion.equal(HttpResponseHeader.KeepAlive.header_name(), "Keep-Alive")
+        assertion.equal(HttpRequestHeader.Connection.header_name(), "Connection")
+        assertion.equal(HttpResponseHeader.Connection.header_name(), "Connection")
+
+        assertion.equal(CInt(HttpRequestHeader.CacheControl), 0)
+        assertion.equal(CInt(HttpResponseHeader.CacheControl), 0)
+        assertion.equal(CInt(HttpRequestHeader.LastModified), 19)
+        assertion.equal(CInt(HttpResponseHeader.LastModified), 19)
+        For i As Int32 = 0 To 19
+            assertion.equal(DirectCast(i, HttpRequestHeader).header_name(),
+                            DirectCast(i, HttpResponseHeader).header_name(),
+                            i)
+        Next
+    End Sub
+
     Private Sub New()
     End Sub
 End Class

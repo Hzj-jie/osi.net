@@ -10,6 +10,50 @@ Imports osi.root.connector
 Imports osi.root.formation
 
 Public Module _headers_extension
+    Private ReadOnly request_header_names() As String
+    Private ReadOnly response_header_names() As String
+
+    Private Function build_header_names(Of T)(ByVal [set] As Action(Of WebHeaderCollection, T)) As String()
+        Dim vs() As T = DirectCast([Enum].GetValues(GetType(T)), T())
+        assert(Not isemptyarray(vs))
+        Dim r(vs.Length() - 1) As String
+        For i As Int32 = 0 To vs.Length() - 1
+            assert(Convert.ToInt32(vs(i)) = i)
+            Dim w As New WebHeaderCollection()
+            [set](w, vs(i))
+            assert(w.Count() = 1)
+            r(i) = w.GetKey(0)
+            assert(Not r(i).null_or_empty())
+        Next
+        Return r
+    End Function
+
+    Sub New()
+        request_header_names = build_header_names(Of HttpRequestHeader)(
+            Sub(ByVal w As WebHeaderCollection, ByVal h As HttpRequestHeader)
+                w(h) = ""
+            End Sub)
+        response_header_names = build_header_names(Of HttpResponseHeader)(
+            Sub(ByVal w As WebHeaderCollection, ByVal h As HttpResponseHeader)
+                w(h) = ""
+            End Sub)
+    End Sub
+
+    Private Function header_name(ByVal names() As String, ByVal idx As Int32) As String
+        assert(idx >= 0 AndAlso idx < names.Length())
+        Dim r As String = names(idx)
+        assert(Not r.null_or_empty())
+        Return r
+    End Function
+
+    <Extension()> Public Function header_name(ByVal i As HttpRequestHeader) As String
+        Return header_name(request_header_names, CInt(i))
+    End Function
+
+    <Extension()> Public Function header_name(ByVal i As HttpResponseHeader) As String
+        Return header_name(response_header_names, CInt(i))
+    End Function
+
     <Extension()> Public Function cast_headers(ByVal i As HttpListenerRequest) As WebHeaderCollection
         If i Is Nothing Then
             Return Nothing
@@ -39,7 +83,7 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return False
         End If
-        Return strsame(i("Content-Encoding"),
+        Return strsame(i(HttpResponseHeader.ContentEncoding.header_name()),
                        constants.headers.values.content_encoding.gzip,
                        False)
     End Function
@@ -62,7 +106,7 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return False
         End If
-        Return strsame(i("Content-Encoding"),
+        Return strsame(i(HttpResponseHeader.ContentEncoding.header_name()),
                        constants.headers.values.content_encoding.deflate,
                        False)
     End Function
@@ -85,8 +129,8 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return False
         End If
-        Return strsame(i("Keep-Alive"), constants.headers.values.keep_alive.true, False) OrElse
-               strsame(i("Connection"), constants.headers.values.connection.keep_alive, False)
+        Return strsame(i(HttpResponseHeader.KeepAlive.header_name()), constants.headers.values.keep_alive.true, False) OrElse
+               strsame(i(HttpResponseHeader.Connection.header_name()), constants.headers.values.connection.keep_alive, False)
     End Function
 
     <Extension()> Public Function if_modified_since(ByVal i As HttpListenerContext) As Date
@@ -107,7 +151,7 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return Nothing
         End If
-        Return if_modified_since(i("If-Modified-Since"))
+        Return if_modified_since(i(HttpRequestHeader.IfModifiedSince.header_name()))
     End Function
 
     <Extension()> Public Function if_modified_since(ByVal i As String) As Date
@@ -136,7 +180,7 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return False
         End If
-        Return chunked_transfer(i("Transfer-Encoding"))
+        Return chunked_transfer(i(HttpResponseHeader.TransferEncoding.header_name()))
     End Function
 
     <Extension()> Public Function chunked_transfer(ByVal i As String) As Boolean
@@ -178,7 +222,7 @@ Public Module _headers_extension
         If i Is Nothing Then
             Return Nothing
         End If
-        Return range_series(i("Range"))
+        Return range_series(i(HttpRequestHeader.Range.header_name()))
     End Function
 
     <Extension()> Public Function range_series(ByVal i As String) As _
