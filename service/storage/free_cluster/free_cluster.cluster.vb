@@ -70,7 +70,7 @@ Partial Public NotInheritable Class free_cluster
         End If
     End Function
 
-    Private Sub chained_clusters(ByVal h As cluster, ByVal cs As vector(Of cluster))
+    Private Function chained_clusters(ByVal h As cluster, ByVal cs As vector(Of cluster)) As Boolean
         assert(head_cluster(h))
         assert(Not cs Is Nothing AndAlso cs.empty())
         Dim visited As New unordered_set(Of Int64)()
@@ -81,11 +81,12 @@ Partial Public NotInheritable Class free_cluster
             End If
             If Not visited.emplace(h.id()).second Then
                 raise_error(error_type.warning, "detected cyclic cluster chain at cluster id ", h.id())
-                Exit Do
+                Return False
             End If
             cs.emplace_back(h)
         Loop While next_cluster(h, n)
-    End Sub
+        Return True
+    End Function
 
     'exp_size is the real size of the data
     Private Function free_cluster(ByVal exp_size As UInt64, ByVal c As ref(Of cluster)) As event_comb

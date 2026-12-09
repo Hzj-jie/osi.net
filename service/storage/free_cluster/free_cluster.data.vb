@@ -20,7 +20,9 @@ Partial Public NotInheritable Class free_cluster
                     Dim h As cluster = Nothing
                     If head_cluster(id, h) Then
                         Dim cs As New vector(Of cluster)()
-                        chained_clusters(h, cs)
+                        If Not chained_clusters(h, cs) Then
+                            Return False
+                        End If
                         assert(Not cs.empty())
                         Dim offset As UInt64 = 0
                         For i As UInt32 = 0 To cs.size() - uint32_1
@@ -112,7 +114,9 @@ Partial Public NotInheritable Class free_cluster
                                                  goto_end()
                                       End If
                                       cs = New vector(Of cluster)()
-                                      chained_clusters(h, cs)
+                                      If Not chained_clusters(h, cs) Then
+                                          Return False
+                                      End If
                                       assert(Not cs.empty())
                                       h = cs(cs.size() - uint32_1)
                                       cs.clear()
@@ -199,7 +203,8 @@ Partial Public NotInheritable Class free_cluster
                                   If head_cluster(id, h) Then
                                       assert(hcs.erase(h.id()))
                                       cs = New vector(Of cluster)()
-                                      chained_clusters(h, cs)
+                                      ' Ignore a cyclic-chain return value so delete still reclaims every unique reachable cluster once.
+                                      Call chained_clusters(h, cs)
                                       assert(Not cs.empty())
                                       ReDim ecs(CInt(cs.size()) - 1)
                                       For i As UInt32 = 0 To cs.size() - uint32_1
@@ -255,7 +260,9 @@ Partial Public NotInheritable Class free_cluster
                               Dim h As cluster = Nothing
                               If head_cluster(id, h) Then
                                   cs = New vector(Of cluster)()
-                                  chained_clusters(h, cs)
+                                  If Not chained_clusters(h, cs) Then
+                                      Return False
+                                  End If
                                   assert(Not cs.empty())
                                   Dim r As UInt64 = 0
                                   For i As UInt32 = 0 To cs.size() - uint32_1
