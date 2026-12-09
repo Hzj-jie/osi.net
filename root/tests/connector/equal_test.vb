@@ -431,6 +431,63 @@ Public Class equal_test
         Return True
     End Function
 
+    Private NotInheritable Class arg_ex_comparable
+        Implements IComparable
+
+        Private ReadOnly eq_result As Boolean
+
+        Public Sub New(ByVal eq_result As Boolean)
+            Me.eq_result = eq_result
+        End Sub
+
+        Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
+            Throw New ArgumentException("incompatible type")
+        End Function
+
+        Public Overrides Function Equals(ByVal obj As Object) As Boolean
+            Return eq_result
+        End Function
+    End Class
+
+    Private NotInheritable Class invalid_op_comparable
+        Implements IComparable
+
+        Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
+            Throw New InvalidOperationException("compare failure")
+        End Function
+    End Class
+
+    Private NotInheritable Class assert_fail_comparable
+        Implements IComparable
+
+        Public Function CompareTo(ByVal obj As Object) As Int32 Implements IComparable.CompareTo
+            assert(False)
+            Return 0
+        End Function
+    End Class
+
+    Private Shared Function runtime_compare_exception_case() As Boolean
+        Dim other As New Object()
+        assertion.is_false(runtime_equal(New arg_ex_comparable(False), other))
+        assertion.is_true(runtime_equal(New arg_ex_comparable(True), other))
+        assertion.is_false(runtime_equal(other, New arg_ex_comparable(False)))
+
+        assertion.thrown(Of InvalidOperationException)(
+            Sub()
+                runtime_equal(New invalid_op_comparable(), other)
+            End Sub)
+        assertion.thrown(Of InvalidOperationException)(
+            Sub()
+                runtime_equal(other, New invalid_op_comparable())
+            End Sub)
+
+        assertion.death(
+            Sub()
+                runtime_equal(New assert_fail_comparable(), other)
+            End Sub)
+        Return True
+    End Function
+
     Public Overrides Function run() As Boolean
         Return basic_cases() AndAlso
                iequality_case() AndAlso
@@ -440,6 +497,7 @@ Public Class equal_test
                equaler_inheritance_case() AndAlso
                runtime_and_object_equaler_case() AndAlso
                runtime_iequatable_of_object_case() AndAlso
-               lazy_equaler_case()
+               lazy_equaler_case() AndAlso
+               runtime_compare_exception_case()
     End Function
 End Class

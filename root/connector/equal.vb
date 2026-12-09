@@ -167,7 +167,7 @@ Public Module _equal
                 o = (cmp = 0)
                 Return True
             End If
-        Catch
+        Catch ex As ArgumentException
         End Try
         Return False
     End Function
